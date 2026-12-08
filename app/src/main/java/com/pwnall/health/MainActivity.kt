@@ -1453,7 +1453,7 @@ private const val SHARED_REPORT_DIR = "reports"
  */
 internal fun sweepStaleShares(cacheDir: File, now: Long) {
     listOf(SHARED_REPORT_DIR, ROUTE_SHARE_DIR, ROUTINE_SHARE_DIR).forEach { name ->
-        runCatching {
+        val _ = runCatching {
             File(cacheDir, name).walkBottomUp()
                 .filter { it.isFile && it.lastModified() < now - IN_FLIGHT_STALE_MS }
                 .forEach { it.delete() }

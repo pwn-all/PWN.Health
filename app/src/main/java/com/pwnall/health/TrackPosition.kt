@@ -60,7 +60,7 @@ internal fun rememberPhoneFix(listening: Boolean): PhoneFix? {
             .build()
         // A grant taken back between the screen's last look and this call throws; the screen then
         // shows no position until its next look turns the listening off.
-        runCatching {
+        val _ = runCatching {
             LocationManagerCompat.requestLocationUpdates(
                 manager,
                 provider,

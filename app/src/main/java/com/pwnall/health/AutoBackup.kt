@@ -122,7 +122,7 @@ internal object AutoBackup {
         // The grant may already be gone — the folder deleted, its provider uninstalled — and that
         // is no reason to keep the setting pointing at it.
         folder(context)?.let { tree ->
-            runCatching { context.contentResolver.releasePersistableUriPermission(tree, URI_FLAGS) }
+            val _ = runCatching { context.contentResolver.releasePersistableUriPermission(tree, URI_FLAGS) }
         }
         backupPrefs(context).edit {
             remove(KEY_FOLDER)
@@ -353,7 +353,7 @@ internal suspend fun <D> rotateAutomaticCopy(
 ) {
     export(create())
     autoBackupsToPrune(children.keys + name, startedOver = startedOver, written = name).forEach { stale ->
-        children[stale]?.let { id -> runCatching { delete(id) } }
+        children[stale]?.let { id -> val _ = runCatching { delete(id) } }
     }
 }
 

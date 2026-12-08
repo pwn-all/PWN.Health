@@ -163,7 +163,7 @@ internal class LingeringModel<T : AutoCloseable>(private val lingerMillis: Long 
         // This runs on the timers' scope, where an exception has no handler and takes the process
         // down with it. A session that would not close is native memory lost, not a crash owed to
         // somebody who finished scanning a minute ago — and it is not handed to the next scan either.
-        runCatching { model?.close() }
+        val _ = runCatching { model?.close() }
         model = null
     }
 

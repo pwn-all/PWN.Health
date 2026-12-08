@@ -281,7 +281,7 @@ class MultiWidgetConfigActivity : ComponentActivity() {
                         // Through refreshWidgets, which is what makes a face the launcher has
                         // already asked for read the row again; updateAll alone does not.
                         val app = applicationContext
-                        MainScope().launch { runCatching { refreshWidgets(app) } }
+                        MainScope().launch { val _ = runCatching { refreshWidgets(app) } }
                         finish()
                     }
                 }

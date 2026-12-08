@@ -1397,7 +1397,11 @@ internal fun ChatComposer(
     val field = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    LaunchedEffect(ask?.step, focus) { if (focus) runCatching { field.requestFocus() } }
+    LaunchedEffect(ask?.step, focus) {
+        if (focus) {
+            val _ = runCatching { field.requestFocus() }
+        }
+    }
     val send = {
         if (enabled && text.isNotBlank()) {
             // Sent as the log keeps them, trimmed: a reading's spans count from the first character read.

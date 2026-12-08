@@ -27,7 +27,7 @@ class ReportChartGeometryTest {
     private fun assertLadder(scale: ValueScale, what: String) {
         assertTrue("$what: ${scale.ticks.size} ticks", scale.ticks.size in 3..5)
         val step = scale.ticks[1] - scale.ticks[0]
-        scale.ticks.zipWithNext { a, b -> assertEquals("$what: uneven", step, b - a, step * 1e-6) }
+        scale.ticks.zipWithNext().forEach { (a, b) -> assertEquals("$what: uneven", step, b - a, step * 1e-6) }
         val mantissa = step / 10.0.pow(floor(log10(step) + 1e-9))
         assertTrue("$what: a step of $step", listOf(1.0, 2.0, 2.5, 5.0).any { abs(it - mantissa) < 1e-6 })
         scale.ticks.forEach { assertTrue("$what: $it off the axis", it >= scale.min - 1e-9 && it <= scale.max + 1e-9) }
@@ -417,7 +417,7 @@ class ReportChartGeometryTest {
         val bars = op.traces.single().bars
         assertEquals(21, bars.size)
         bars.forEach { assertEquals(op.plot.bottom, it.bottom, 1e-3f) }
-        bars.zipWithNext { a, b -> assertTrue("bars touch", a.right <= b.left) }
+        bars.zipWithNext().forEach { (a, b) -> assertTrue("bars touch", a.right <= b.left) }
     }
 
     @Test
@@ -463,7 +463,9 @@ class ReportChartGeometryTest {
         val op = draft(chart(line(*points), from = day.minusYears(1), width = ChartWidth.HALF), box = half)!!
         val dates = op.texts.filter { it.y > op.plot.bottom }
         assertTrue("only ${dates.size} dates", dates.size >= 3)
-        dates.zipWithNext { a, b -> assertTrue("${a.text} runs into ${b.text}", a.box().right < b.box().left) }
+        dates.zipWithNext().forEach { (a, b) ->
+            assertTrue("${a.text} runs into ${b.text}", a.box().right < b.box().left)
+        }
         assertEquals(dates.size, op.ticks.size)
     }
 

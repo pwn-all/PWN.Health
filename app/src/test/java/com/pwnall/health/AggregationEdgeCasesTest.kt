@@ -86,7 +86,7 @@ class AggregationEdgeCasesTest {
         listOf(0L, 99_999L, 100_000L, 750_000L, 3_000_000L, 9_000_000L).forEach { total ->
             val all = stepAchievements(days("2026-06-06" to total), 2026)
             assertEquals(STEP_MEDALS, all.map(Achievement::threshold))
-            all.zipWithNext { lower, higher ->
+            all.zipWithNext().forEach { (lower, higher) ->
                 assertTrue("$total: $lower then $higher", lower.earned || !higher.earned)
                 assertTrue("$total: $lower then $higher", lower.progress >= higher.progress)
             }

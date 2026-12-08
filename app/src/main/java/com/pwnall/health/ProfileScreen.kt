@@ -1137,7 +1137,7 @@ fun ProfileScreen(
                                     onToggle = { on ->
                                         if (on) {
                                             // A phone with no document provider that offers a tree is a phone.
-                                            runCatching { pickBackupFolder.launch(null) }
+                                            val _ = runCatching { pickBackupFolder.launch(null) }
                                         } else {
                                             AutoBackup.disable(context)
                                             autoBackup = AutoBackup.state(context)
@@ -2183,7 +2183,7 @@ private fun stageDocument(context: Context, uri: Uri): File {
     val staged = File.createTempFile("backup", ".bak", context.cacheDir)
     // A provider that will not open, or a copy that breaks off, leaves no half-file in the cache. One
     // that answers with no stream at all is said in words: a bare NullPointerException would carry none.
-    runCatching {
+    val _ = runCatching {
         val document = context.contentResolver.openInputStream(uri)
             ?: throw FileNotFoundException(context.getString(R.string.file_import_unopenable))
         document.use { input -> staged.outputStream().use(input::copyTo) }

@@ -303,7 +303,7 @@ internal fun rememberLocationGate(onDenied: () -> Unit = {}, onReady: () -> Unit
                     } else {
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
                     }
-                    runCatching { context.startActivity(intent) }
+                    val _ = runCatching { context.startActivity(intent) }
                 }) {
                     Text(
                         stringResource(
@@ -397,7 +397,9 @@ internal fun FacilityFinder(
         NearMeStatus(
             status = near.status,
             // As in the location dialog: a phone without the settings screen leaves the button doing nothing.
-            onSettings = { runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } },
+            onSettings = {
+                val _ = runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            },
             nothingNear = shown.nearest && near.status == NearStatus.FOUND && hits.isEmpty(),
             imperial = imperial,
         )

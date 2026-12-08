@@ -599,7 +599,9 @@ private suspend fun writeRouteDocument(context: Context, uri: Uri, format: Route
         }
     }.onFailure {
         val spoiled = opened || runCatching { resolver.openInputStream(uri)?.use { s -> s.read() } }.getOrNull() == -1
-        if (spoiled) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+        if (spoiled) {
+            val _ = runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+        }
     }.getOrThrow()
 }
 

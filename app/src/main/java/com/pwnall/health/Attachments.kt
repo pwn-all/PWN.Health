@@ -188,7 +188,7 @@ internal suspend fun StepsDb.releaseAttachmentsAfterWrite(uris: List<String>) {
     val shots = named.mapNotNullTo(HashSet(), ::labCaptureFileName)
     withContext(Dispatchers.IO) {
         uris.filterNot(named::contains).forEach { uri ->
-            runCatching {
+            val _ = runCatching {
                 app.contentResolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             labCaptureFileName(uri)?.takeUnless(shots::contains)?.let { File(labCaptureDir(app), it).delete() }
@@ -222,7 +222,9 @@ internal suspend fun sweepUnnamedAttachments(context: Context) {
                 it.uri.toString() !in named
         }
         .forEach {
-            runCatching { resolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val _ = runCatching {
+                resolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         }
     unnamedLabCaptures(labCaptureDir(context), named, now).forEach(File::delete)
 }
@@ -250,7 +252,7 @@ internal fun rememberAttachmentActions(value: String, onChange: (String) -> Unit
         // Without the persistable grant the reference is good until the next reboot and no longer.
         // Providers that refuse one still give a session grant, which is better than refusing the
         // attachment outright.
-        runCatching {
+        val _ = runCatching {
             context.contentResolver.takePersistableUriPermission(
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,

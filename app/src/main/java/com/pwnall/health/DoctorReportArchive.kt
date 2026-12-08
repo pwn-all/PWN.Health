@@ -242,7 +242,7 @@ internal suspend fun saveDoctorArchive(context: Context, report: DoctorReport, u
                 ?: throw FileNotFoundException(context.getString(R.string.file_import_unopenable))
             out.use { writeDoctorArchive(context, report, it) }
         }.onFailure {
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            val _ = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
             if (it is CancellationException) throw it
         }
     }

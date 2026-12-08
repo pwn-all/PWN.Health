@@ -624,7 +624,7 @@ internal class DirectBluetoothManager(
     fun stopScan() {
         // An earlier scan's auto-stop would otherwise still be pending and truncate this one.
         cancelScanTimeout()
-        runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
+        val _ = runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
         scanning = false
         onScanningChanged(false)
     }
@@ -735,8 +735,8 @@ internal class DirectBluetoothManager(
         scaleAdapter = null
         main.removeCallbacksAndMessages(null)
         if (receiverRegistered) {
-            runCatching { appContext.unregisterReceiver(bondReceiver) }
-            runCatching { appContext.unregisterReceiver(radioReceiver) }
+            val _ = runCatching { appContext.unregisterReceiver(bondReceiver) }
+            val _ = runCatching { appContext.unregisterReceiver(radioReceiver) }
             receiverRegistered = false
         }
     }
@@ -3817,7 +3817,7 @@ private fun ScanToggle(scanning: Boolean, secondary: Boolean, onClick: () -> Uni
 
 /** A settings page is another app's activity, and a device can lack any one of them. */
 internal fun Context.startSettings(intent: Intent) {
-    runCatching { startActivity(intent) }
+    val _ = runCatching { startActivity(intent) }
 }
 
 /** A reading's title, as a heading a screen reader can jump between. */

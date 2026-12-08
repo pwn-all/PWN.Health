@@ -501,7 +501,7 @@ class WorkPlaceCheckService : Service() {
             // A check that fails — out of time, a database that would not open, anything thrown —
             // is a skipped one: the next is booked all the same, and the process is not taken down
             // with it, as an exception left to this scope would.
-            runCatching { withTimeout(WORK_CHECK_LIMIT_MS) { WorkPlaceChecks.check(app) } }
+            val _ = runCatching { withTimeout(WORK_CHECK_LIMIT_MS) { WorkPlaceChecks.check(app) } }
             finish(app)
         }
         return START_NOT_STICKY
@@ -560,7 +560,7 @@ class WorkPlaceReceiver : BroadcastReceiver() {
             try {
                 // Cut short or failed, an alarm round has its backstop booked first (onAlarm), and
                 // nothing thrown here is allowed to take the process down.
-                runCatching {
+                val _ = runCatching {
                     withTimeout(RECEIVER_TIMEOUT_MS) {
                         when (action) {
                             WorkPlaceChecks.ACTION_CHECK -> WorkPlaceChecks.onAlarm(app)

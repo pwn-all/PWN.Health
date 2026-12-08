@@ -116,7 +116,7 @@ class BackupCryptoTest {
         val cut = SHORT_SEALED.copyOf(SHORT_SEALED.size - CUT_BYTES)
         val stream = BackupCrypto.decrypting(PASSWORD, ByteArrayInputStream(cut))
 
-        val thrown = assertThrows(IllegalStateException::class.java) { stream.readBytes() }
+        val thrown = assertThrows(IllegalStateException::class.java) { val _ = stream.readBytes() }
 
         assertEquals("truncated backup", thrown.message)
     }

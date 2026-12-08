@@ -115,7 +115,7 @@ class BackupRoundTripEdgeCasesExtraTest {
         LARGE_SEALED.copyOfRange(HEADER_BYTES, HEADER_BYTES + block).copyInto(swapped, HEADER_BYTES + block)
 
         BackupCrypto.decrypting(PASSWORD, ByteArrayInputStream(swapped)).use { stream ->
-            assertThrows(WrongBackupPasswordException::class.java) { stream.readBytes() }
+            assertThrows(WrongBackupPasswordException::class.java) { val _ = stream.readBytes() }
         }
     }
 
@@ -175,7 +175,7 @@ class BackupRoundTripEdgeCasesExtraTest {
     fun `a declared chunk length outside the format's bounds is refused at both edges`() {
         listOf(Int.MAX_VALUE, -1, BackupCrypto.CHUNK_BYTES + 1).forEach { declared ->
             val thrown = assertThrows(IllegalStateException::class.java) {
-                BackupCrypto.decrypting(PASSWORD, ByteArrayInputStream(forged(HEADER_BYTES, declared)))
+                val _ = BackupCrypto.decrypting(PASSWORD, ByteArrayInputStream(forged(HEADER_BYTES, declared)))
                     .use { it.readBytes() }
             }
 

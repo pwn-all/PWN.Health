@@ -212,7 +212,7 @@ class WorkActionReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 // Nothing thrown here may take the process down: the step service lives in it.
-                runCatching { withTimeout(WORK_ACTION_TIMEOUT_MS) { WorkClock.act(app, from, WorkState.IDLE) } }
+                val _ = runCatching { withTimeout(WORK_ACTION_TIMEOUT_MS) { WorkClock.act(app, from, WorkState.IDLE) } }
             } finally {
                 pending.finish()
             }

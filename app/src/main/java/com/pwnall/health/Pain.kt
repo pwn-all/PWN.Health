@@ -516,7 +516,7 @@ internal suspend fun savePainRow(
     sameDay: suspend (String) -> List<JournalEntry>,
     delete: suspend (Long) -> Unit,
 ): Result<Unit> = runCatching { write(row) }.onSuccess {
-    runCatching { noPainRowsOverruled(report, sameDay(row.day)).forEach { delete(it.id) } }
+    val _ = runCatching { noPainRowsOverruled(report, sameDay(row.day)).forEach { delete(it.id) } }
 }
 
 /** How far back an area marked again is looked for: the pain page's own month. */

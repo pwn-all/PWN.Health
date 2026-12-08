@@ -74,7 +74,9 @@ internal fun MedicineAlarmSettings() {
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedButton(
-                onClick = { runCatching { request.launch(MedicineAlarmNotification.channelSettings(context)) } },
+                onClick = {
+                    val _ = runCatching { request.launch(MedicineAlarmNotification.channelSettings(context)) }
+                },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.med_alarm_channel_open)) }
         }
@@ -83,14 +85,14 @@ internal fun MedicineAlarmSettings() {
                 val intent =
                     Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri())
                 // A build without the page throws, as [rememberAlarmAccessRequest] allows for.
-                runCatching { request.launch(intent) }
+                val _ = runCatching { request.launch(intent) }
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.med_alarm_exact_access)) }
         }
         if (alarm && !fullScreen && Build.VERSION.SDK_INT >= 34) {
             OutlinedButton(onClick = {
                 val intent =
                     Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, "package:${context.packageName}".toUri())
-                runCatching { request.launch(intent) }
+                val _ = runCatching { request.launch(intent) }
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.med_alarm_full_screen_access)) }
         }
     }
@@ -164,7 +166,7 @@ internal fun rememberAlarmAccessRequest(): () -> Unit {
         ) {
             val intent =
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, "package:${context.packageName}".toUri())
-            runCatching { fullScreen.launch(intent) }
+            val _ = runCatching { fullScreen.launch(intent) }
         }
     }
     val exact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {

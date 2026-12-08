@@ -565,7 +565,7 @@ dependencies {
     // is the whole point of asking.
     implementation("androidx.exifinterface:exifinterface:1.4.2")
 
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.foundation:foundation")
@@ -626,7 +626,7 @@ dependencies {
     // database would stop the app at every start. Data.kt builds the helper itself, with the same
     // quarantine the plain one has. Costs libsqlcipher.so — about 2.0 MB on arm64 and 1.0 MB on
     // armeabi-v7a — and declares no permissions, which [NoNetworkPermissionTest] keeps honest.
-    implementation("net.zetetic:sqlcipher-android:4.20.0")
+    implementation("net.zetetic:sqlcipher-android:4.21.0")
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
@@ -654,7 +654,7 @@ dependencies {
     // screen (OnboardingNextTest, ControlSemanticsTest). Kept to those: the sandbox takes some
     // three seconds to start, once for the run, and every test in it a fresh application.
     testImplementation("org.robolectric:robolectric:4.18.1")
-    testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    testImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.compose.ui:ui-test-manifest")
 

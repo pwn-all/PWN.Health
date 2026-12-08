@@ -212,7 +212,7 @@ internal suspend fun saveDoctorReport(context: Context, report: DoctorReport, ur
                 ?: throw FileNotFoundException(context.getString(R.string.file_import_unopenable))
             out.use { writeDoctorReport(context, report, it) }
         }.onFailure {
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            val _ = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
             if (it is CancellationException) throw it
         }
     }
@@ -266,10 +266,10 @@ internal suspend fun shareDoctorReport(context: Context, report: DoctorReport): 
  * process still holds, is not a reason to fail a launch.
  */
 internal fun sweepExportLeftovers(context: Context) {
-    runCatching { File(context.cacheDir, REPORT_CACHE_DIR).listFiles()?.forEach { it.delete() } }
-    runCatching { File(context.cacheDir, ROUTE_SHARE_DIR).deleteRecursively() }
-    runCatching { File(context.cacheDir, ROUTINE_SHARE_DIR).deleteRecursively() }
-    runCatching {
+    val _ = runCatching { File(context.cacheDir, REPORT_CACHE_DIR).listFiles()?.forEach { it.delete() } }
+    val _ = runCatching { File(context.cacheDir, ROUTE_SHARE_DIR).deleteRecursively() }
+    val _ = runCatching { File(context.cacheDir, ROUTINE_SHARE_DIR).deleteRecursively() }
+    val _ = runCatching {
         context.cacheDir.listFiles()
             ?.filter {
                 // Only an hour-old one, as below: the staged copy of an import waiting for its
@@ -282,7 +282,7 @@ internal fun sweepExportLeftovers(context: Context) {
     }
     // An exported history's copy, which the import deletes when it ends. Not while one is running:
     // the import lives with the process, which outlives the screen that started it.
-    runCatching {
+    val _ = runCatching {
         if (!fileImportRunning.value) {
             context.cacheDir.listFiles()
                 ?.filter { it.isFile && it.name.startsWith(IMPORT_COPY_PREFIX) }
@@ -291,15 +291,15 @@ internal fun sweepExportLeftovers(context: Context) {
     }
     // A restore's photographs parked under `.part` by a process that died before they took their
     // names: [sweepRestoreParts].
-    runCatching { sweepRestoreParts(context) }
+    val _ = runCatching { sweepRestoreParts(context) }
     // The shots with one fixed name — a progress photograph, a meal, the cut of a packet's label —
     // that the screen which asked for them never came back to read: [sweepLostCaptures].
-    runCatching { sweepLostCaptures(context.cacheDir, System.currentTimeMillis()) }
+    val _ = runCatching { sweepLostCaptures(context.cacheDir, System.currentTimeMillis()) }
     // A walk photograph whose shot was lost with the app's saved state — swiped away while the camera
     // was open — leaves the camera's full-size file behind, and a lab PDF being read when the app was
     // closed leaves its copy. Only an hour-old one goes: a shot or a reading still in flight in
     // another window of the app is younger than that.
-    runCatching {
+    val _ = runCatching {
         val stale = System.currentTimeMillis() - IN_FLIGHT_STALE_MS
         val shared = File(context.cacheDir, SHARED_CACHE_DIR)
         val shots = shared.listFiles()?.filter { it.name.startsWith(WALK_CAPTURE_PREFIX) }

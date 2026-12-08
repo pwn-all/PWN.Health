@@ -315,7 +315,7 @@ internal fun appVersion(context: Context): AppVersion {
 private fun Context.writeToDeveloper(versionName: String) {
     val mail = Intent(Intent.ACTION_SENDTO, "mailto:$DEVELOPER_ADDRESS".toUri())
         .putExtra(Intent.EXTRA_SUBJECT, "$APP_NAME $versionName")
-    runCatching { startActivity(mail) }
+    val _ = runCatching { startActivity(mail) }
 }
 
 /**
@@ -330,7 +330,7 @@ private fun Context.shareDiagnostics(report: String) {
         .putExtra(Intent.EXTRA_EMAIL, arrayOf(DEVELOPER_ADDRESS))
         .putExtra(Intent.EXTRA_SUBJECT, APP_NAME)
         .putExtra(Intent.EXTRA_TEXT, report)
-    runCatching { startActivity(Intent.createChooser(send, getString(R.string.about_copy_diagnostics))) }
+    val _ = runCatching { startActivity(Intent.createChooser(send, getString(R.string.about_copy_diagnostics))) }
 }
 
 /** The build and the phone it runs on. */

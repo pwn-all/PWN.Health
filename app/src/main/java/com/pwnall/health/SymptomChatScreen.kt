@@ -1090,7 +1090,7 @@ private fun SymptomConversation(
             if (activity?.isChangingConfigurations != true) {
                 ChatAway.leave(chatKey, System.currentTimeMillis())
                 keepDraft()
-                keepReads()
+                val _ = keepReads()
                 sealIfOver()
             }
         }

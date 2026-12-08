@@ -699,7 +699,7 @@ internal fun installId(context: Context): String = installIdIn(File(context.noBa
  */
 internal fun installIdIn(file: File): String =
     runCatching { file.readText().trim() }.getOrNull()?.takeIf(String::isNotEmpty)
-        ?: UUID.randomUUID().toString().also { id -> runCatching { file.writeText(id) } }
+        ?: UUID.randomUUID().toString().also { id -> val _ = runCatching { file.writeText(id) } }
 
 /**
  * Forgets the name, for a database that is starting over: one set aside because no key here opens
@@ -811,7 +811,9 @@ internal suspend fun <T> spooledExport(
             }
         }
     }.onFailure {
-        if (opened || documentIsEmpty()) runCatching { discard() }
+        if (opened || documentIsEmpty()) {
+            val _ = runCatching { discard() }
+        }
     }.also { spool?.delete() }.getOrThrow()
 }
 

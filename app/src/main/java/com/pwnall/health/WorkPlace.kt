@@ -377,7 +377,7 @@ internal suspend fun carryOutWorkCheck(
     autoStop: suspend (sessionStart: Long, end: Long) -> WorkStep,
 ): WorkCheckNotice? = when (val act = outcome.act) {
     WorkAutoAct.None -> {
-        saveIf(outcome.memory)
+        val _ = saveIf(outcome.memory)
         null
     }
 
@@ -386,7 +386,7 @@ internal suspend fun carryOutWorkCheck(
     WorkAutoAct.Start -> {
         val started = autoStart()
         if (started == null) {
-            saveIf(outcome.memory.copy(ownStart = 0L, lastInside = 0L))
+            val _ = saveIf(outcome.memory.copy(ownStart = 0L, lastInside = 0L))
             null
         } else {
             // Something of the person's came in meanwhile: the session is theirs, and an Undo

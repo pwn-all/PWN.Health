@@ -101,7 +101,7 @@ class ControlSemanticsTest {
         ruler.act(text(R.string.ruler_decrease))
         assertEquals(69, value)
         // A value asked for outright, as a slider's is: the position among the values, not the value.
-        ruler.performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
+        ruler.performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(5f) }
         assertEquals(45, value)
     }
 

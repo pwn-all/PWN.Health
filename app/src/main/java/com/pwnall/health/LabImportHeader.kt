@@ -97,7 +97,7 @@ internal fun rememberLabImport(
                     val pages = mutableListOf<LabImportPage>()
                     for (uri in picked.distinct()) {
                         // Our own camera URI needs no grant; document providers may grant persistent access.
-                        runCatching {
+                        val _ = runCatching {
                             context.contentResolver.takePersistableUriPermission(
                                 uri,
                                 Intent.FLAG_GRANT_READ_URI_PERMISSION,

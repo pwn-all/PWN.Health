@@ -100,9 +100,9 @@ class SyncedTextTest {
         val insert = checkNotNull(field.fetchSemanticsNode().config[SemanticsActions.InsertTextAtCursor].action)
         // One task on the main thread, so the second keystroke lands before any recomposition.
         compose.runOnUiThread {
-            insert(AnnotatedString("1"))
-            insert(AnnotatedString("2"))
-            insert(AnnotatedString("3"))
+            val _ = insert(AnnotatedString("1"))
+            val _ = insert(AnnotatedString("2"))
+            val _ = insert(AnnotatedString("3"))
         }
         compose.waitForIdle()
         assertEquals(listOf("1", "12", "123"), heard)

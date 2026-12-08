@@ -410,7 +410,7 @@ private fun ColumnScope.DoctorReportBody(
                 // scope is being torn down with the page.
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     withContext(NonCancellable + Dispatchers.IO) {
-                        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                        val _ = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
                     }
                 }
             }

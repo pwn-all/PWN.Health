@@ -228,7 +228,7 @@ private fun HealthConnectAccessCard(birthDate: String?) {
                     OutlinedButton(
                         onClick = {
                             val store = Intent(Intent.ACTION_VIEW, HEALTH_CONNECT_UPDATE.toUri())
-                            runCatching { context.startActivity(store) }
+                            val _ = runCatching { context.startActivity(store) }
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.sync_health_update)) }

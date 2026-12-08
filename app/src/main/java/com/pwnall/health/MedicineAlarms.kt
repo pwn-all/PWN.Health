@@ -456,7 +456,11 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                 // failed or was cut short has booked no next one, so it is asked for once more.
                 runCatchingCancellable { withTimeout(8_000) { MedicineAlarms.refresh(app) } }
                     // The retry is caught too: an alarm the system refuses to book throws out here.
-                    .onFailure { if (first) runCatching { MedicineAlarms.retrySoon(app) } }
+                    .onFailure {
+                        if (first) {
+                            val _ = runCatching { MedicineAlarms.retrySoon(app) }
+                        }
+                    }
                     // Caught is not the same as unseen: a check that keeps failing leaves the doses
                     // to the hourly worker, and the log is the one place that says why.
                     .onFailure { Log.w("MedicineAlarms", "the dose check failed", it) }

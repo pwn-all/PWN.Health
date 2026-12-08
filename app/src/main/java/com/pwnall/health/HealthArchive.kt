@@ -156,7 +156,7 @@ internal fun walkArchive(open: () -> InputStream, name: String, visit: (ArchiveE
     // lives, never held whole — an Apple archive is hundreds of megabytes.
     val head = open().use { it.readNBytes(ZIP_SIGNATURE_BYTES) }
     if (!head.startsWithZipMagic()) {
-        open().use { visit(ArchiveEntry(name, it)) }
+        val _ = open().use { visit(ArchiveEntry(name, it)) }
         return true
     }
     // Names are read as ISO 8859-1 unless an entry flags its own as UTF-8, which the stream honours

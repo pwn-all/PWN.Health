@@ -144,7 +144,7 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
 
             else -> Intent(action, "package:${app.packageName}".toUri())
         }
-        runCatching { settings.launch(intent) }
+        val _ = runCatching { settings.launch(intent) }
     }
 
     // Once Android has stopped showing its own prompt — refused twice, or "don't ask again" —

@@ -296,7 +296,7 @@ private fun rememberDocumentCapture(onFile: (String) -> Unit): LabImportLaunch {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             // Without the persistable grant the reference lasts until the next reboot.
-            runCatching {
+            val _ = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             onFile(uri.toString())

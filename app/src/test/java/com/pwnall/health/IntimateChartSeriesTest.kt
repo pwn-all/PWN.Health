@@ -86,7 +86,7 @@ class IntimateChartSeriesTest {
         assertEquals(INTIMATE_CHART_WEEKS, weeks.size)
         assertEquals(LocalDate.of(2026, 3, 28)..today, weeks.last())
         assertEquals(LocalDate.of(2026, 1, 10)..LocalDate.of(2026, 1, 16), weeks.first())
-        weeks.zipWithNext { older, newer -> assertEquals(older.endInclusive.plusDays(1), newer.start) }
+        weeks.zipWithNext().forEach { (older, newer) -> assertEquals(older.endInclusive.plusDays(1), newer.start) }
         assertEquals(today.minusDays(INTIMATE_CHART_DAYS - 1), weeks.first().start)
     }
 

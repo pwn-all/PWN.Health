@@ -433,8 +433,8 @@ class MedicineAlarmsTest {
         // Caught, and still said: the log is where a check that keeps failing can be seen to.
         launches.forEach { assertTrue(it, ".onFailure { Log.w(\"MedicineAlarms\", " in it) }
         assertTrue(launches.first(), "val first = intent.action != MedicineAlarms.ACTION_RETRY" in launches.first())
-        val retry = ".onFailure { if (first) runCatching { MedicineAlarms.retrySoon(app) } }"
-        assertTrue(launches.first(), retry in launches.first())
+        val retry = ".onFailure { if (first) { val _ = runCatching { MedicineAlarms.retrySoon(app) } } }"
+        assertTrue(launches.first(), retry in launches.first().replace(Regex("\\s+"), " "))
         // Its own alarm: booked over the check's, a retry would push back a dose's exact alarm.
         assertTrue("pending(context, ACTION_RETRY)" in alarms.substringAfter("fun retrySoon("))
         assertTrue("MedicineAlarms.ACTION_RETRY," in alarms.substringAfter("val ACTIONS = setOf("))

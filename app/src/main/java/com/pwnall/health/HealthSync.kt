@@ -265,7 +265,7 @@ internal fun heartDaysOfferedIn(file: java.io.File): Set<LocalDate> =
 
 /** Writes [days] down for the next exchange; a disk that will not take them leaves the last ones. */
 internal fun keepHeartDaysOffered(file: java.io.File, days: Set<LocalDate>) {
-    runCatching { file.writeText(days.sorted().joinToString("\n")) }
+    val _ = runCatching { file.writeText(days.sorted().joinToString("\n")) }
 }
 
 /**

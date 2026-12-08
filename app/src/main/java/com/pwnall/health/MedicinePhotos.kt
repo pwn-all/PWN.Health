@@ -137,7 +137,7 @@ internal fun keepPendingMedicinePhoto(
     val dir = into.apply { mkdirs() }
     val name = freeMedicinePhotoName(medicinePhotoName(now)) { File(dir, it).exists() }
     val target = File(dir, name)
-    runCatching { pending.copyTo(target) }.onFailure { target.delete() }.getOrThrow()
+    val _ = runCatching { pending.copyTo(target) }.onFailure { target.delete() }.getOrThrow()
     pending.delete()
     return name
 }
