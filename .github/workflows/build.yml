@@ -104,11 +104,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # A version tag: the same build with the release key, whose sideload APKs are the download. A job
-  # of its own that nothing but a tag starts, because GitHub hands a runner every secret its job
-  # names, in a step that is skipped as well, and code running in the job can read it from the
-  # runner's memory. A branch's build runs the pushed commit's build scripts, every plugin and every
-  # test with the libraries it loads, and on Dependabot's branches versions no person has read.
+  # A version tag: the same build with the release key, whose sideload APKs are the download and
+  # whose Play bundle is the Play Console's upload. A job of its own that nothing but a tag starts,
+  # because GitHub hands a runner every secret its job names, in a step that is skipped as well, and
+  # code running in the job can read it from the runner's memory. A branch's build runs the pushed
+  # commit's build scripts, every plugin and every test with the libraries it loads, and on
+  # Dependabot's branches versions no person has read.
   signed:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
@@ -140,19 +141,34 @@ jobs:
       - name: Check and build, signed
         run: ./gradlew --build-cache --max-workers=2 check assembleRelease -PrequireReleaseSigning
 
+      # A run of its own: AGP builds no bundle while it splits APKs by ABI, and app/build.gradle.kts
+      # turns the splits off for an invocation that asks for one. With the code compiled above, it
+      # takes a minute or two.
+      - name: Bundle for Play, signed
+        run: ./gradlew --build-cache --max-workers=2 bundlePlayRelease -PrequireReleaseSigning
+
       - name: Remove the signing material
         if: always()
         run: rm -rf "$HOME/keys"
 
-      # The download, which the release job below takes within minutes. Play's are built above as a
-      # check and left behind, since they differ from these by one manifest line and reach people as
-      # the .aab made for the Play Console. A branch keeps none: its are unsigned, which no phone
-      # installs, and kept for every push they would fill the repository's artifact storage.
+      # The download, which the release job below takes within minutes. Play's APKs are built above
+      # as a check and left behind, since they differ from these by one manifest line and reach
+      # people through the bundle kept after them. A branch keeps none: its are unsigned, which no
+      # phone installs, and kept for every push they would fill the repository's artifact storage.
       - name: Keep the sideload APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-release-apk
           path: app/build/outputs/apk/sideload/release/*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+      # The Play Console's upload. Its R8 mapping travels inside it, where the Console reads it.
+      - name: Keep the Play bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-release-aab
+          path: app/build/outputs/bundle/playRelease/*.aab
           if-no-files-found: error
           retention-days: 1
 
@@ -214,17 +230,24 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: app-release-aab
+          path: aab
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
           name: app-release-mapping
           path: mapping
 
       # `*-release.apk` cannot match AGP's `*-release-unsigned.apk`, and no match fails the job, so
       # a release page can never carry an unsigned build even if the guard above is ever loosened.
+      # A bundle has no unsigned name to tell it by; -PrequireReleaseSigning above is its guard.
       # `**` because where an artifact puts its files under `apk/` is the upload action's choice.
       - name: Publish a release for a version tag
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           files: |
             apk/**/*-release.apk
+            aab/**/*-release.aab
             mapping/**/*-mapping.txt.gz
           fail_on_unmatched_files: true
           body_path: ${{ runner.temp }}/notes.md

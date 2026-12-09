@@ -61,15 +61,23 @@ class CiWorkflowTest {
 
     /**
      * The download is the sideload APK. Play's flavour reaches people as the bundle the Play Console
-     * signs, and an unsigned APK installs on nobody's phone over the app they have.
+     * takes, published beside it, and an unsigned APK installs on nobody's phone over the app they
+     * have. The bundle is built in an invocation of its own, since AGP builds none beside the ABI
+     * splits, and with -PrequireReleaseSigning, the only thing that keeps it from going out unsigned.
      */
     @Test
-    fun aReleaseCarriesTheSignedSideloadApksOnly() {
+    fun aReleaseCarriesTheSignedSideloadApksAndThePlayBundle() {
         assertTrue("app/build/outputs/apk/sideload/release/*.apk" in build)
         assertFalse("outputs/apk/*/" in build)
         val published = step("Publish a release for a version tag")
         val apks = published.lines().filter { ".apk" in it }
         assertTrue(published, apks.isNotEmpty() && apks.all { it.trim().endsWith("*-release.apk") })
+        assertTrue(published, published.lines().any { it.trim() == "aab/**/*-release.aab" })
+        assertEquals(
+            "run: ./gradlew --build-cache --max-workers=2 bundlePlayRelease -PrequireReleaseSigning",
+            step("Bundle for Play, signed").trim(),
+        )
+        assertTrue("app/build/outputs/bundle/playRelease/*.aab" in step("Keep the Play bundle"))
     }
 
     /** A release says what the changelog's section for its version says (ChangelogVersionTest holds that heading). */

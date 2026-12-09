@@ -2,6 +2,25 @@
 
 Newest first. Each entry says what changed and, where the change is not self-evident, why.
 
+## 2.0.2
+
+### Sleep
+
+- **A screen that lights by itself no longer erases the night.** The estimate from phone use took
+  every lit screen for somebody awake, so a message or an alarm's page at five cut a night begun at
+  three into two halves it refused, one too short and one begun too late, and no sleep was
+  recorded at all. A lit spell now counts as a waking only with a touch or an unlock in it, or once
+  it stays on past a minute, and the night begins when the screen went dark.
+- **A short waking does not erase a late night.** When no single quiet stretch fits the night's
+  hours, one broken by at most twenty minutes on the phone is read as the night across it. A night
+  that fits on its own ends at the first waking, as before.
+
+### Release
+
+- **Each release carries the Play bundle.** A version tag's build now publishes
+  `app-play-release.aab`, signed with the same key, beside the sideload APKs and the mapping; it
+  used to be built by hand only. 2.0.2 is versionCode 80.
+
 ## 2.0.1
 
 ### Release

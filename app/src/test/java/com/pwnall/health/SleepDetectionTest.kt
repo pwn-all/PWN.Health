@@ -141,6 +141,98 @@ class SleepDetectionTest {
         assertFalse(estimateIsOnFile(onFile, estimate.copy(startAt = 22 * hour)))
     }
 
+    private val moscow = ZoneId.of("Europe/Moscow")
+
+    private fun at(day: Int, hour: Int, minute: Int = 0, second: Int = 0): Long =
+        LocalDateTime.of(2026, 12, day, hour, minute, second).atZone(moscow).toInstant().toEpochMilli()
+
+    /** The night of the 8th to the 9th, read at noon, by the windows detectEstimatedSleep passes. */
+    private fun nightOfThe9th(vararg events: UsageEventRecord): EstimatedSleep? =
+        checkNotNull(nightWindow(LocalDate.of(2026, 12, 9), moscow, at(9, 12))).estimate(awakeMoments(events.toList()))
+
+    private val asleepAtThree = arrayOf(
+        UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(9, 2, 40)),
+        UsageEventRecord(UsageEvents.Event.ACTIVITY_RESUMED, at(9, 2, 41)),
+        UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(9, 3)),
+    )
+
+    private val upAtNine = arrayOf(
+        UsageEventRecord(UsageEvents.Event.SCREEN_INTERACTIVE, at(9, 9)),
+        UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(9, 9, 0, 5)),
+    )
+
+    /**
+     * Asleep at three, up at nine, and a message lit the screen at five for ten seconds. Filed as a
+     * waking, it left 03:00 → 05:00, too short, and 05:00 → 09:00, begun after 04:00: no night.
+     */
+    @Test
+    fun `a screen lit by a message at five does not erase a night begun at three`() {
+        val estimate = nightOfThe9th(
+            *asleepAtThree,
+            UsageEventRecord(UsageEvents.Event.SCREEN_INTERACTIVE, at(9, 5)),
+            UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(9, 5, 0, 10)),
+            *upAtNine,
+        )
+
+        assertEquals(EstimatedSleep(at(9, 3), at(9, 9)), estimate)
+    }
+
+    /** The same night with a minute on the phone at five: a hand, so a waking, but not the night's end. */
+    @Test
+    fun `a minute on the phone at five does not erase a night begun at three`() {
+        val estimate = nightOfThe9th(
+            *asleepAtThree,
+            UsageEventRecord(UsageEvents.Event.SCREEN_INTERACTIVE, at(9, 5)),
+            UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(9, 5, 0, 5)),
+            UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(9, 5, 1)),
+            *upAtNine,
+        )
+
+        assertEquals(EstimatedSleep(at(9, 3), at(9, 9)), estimate)
+    }
+
+    /** Half an hour on the phone at five is a night broken, and is not read across. */
+    @Test
+    fun `a long waking after four leaves no night`() {
+        val estimate = nightOfThe9th(
+            *asleepAtThree,
+            UsageEventRecord(UsageEvents.Event.SCREEN_INTERACTIVE, at(9, 5)),
+            UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(9, 5, 0, 5)),
+            UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(9, 5, 30)),
+            *upAtNine,
+        )
+
+        assertNull(estimate)
+    }
+
+    /** A night that stands on its own is not stretched over the phone checked on waking. */
+    @Test
+    fun `a night found whole ends at the first waking`() {
+        val estimate = nightOfThe9th(
+            UsageEventRecord(UsageEvents.Event.ACTIVITY_RESUMED, at(8, 23)),
+            UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(9, 7)),
+            UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(9, 7, 3)),
+            UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(9, 9, 30)),
+        )
+
+        assertEquals(EstimatedSleep(at(8, 23), at(9, 7)), estimate)
+    }
+
+    /** With no lock screen there is no unlock to see: a screen kept lit past a glance is somebody at it. */
+    @Test
+    fun `a screen lit past a glance counts without a touch`() {
+        val moments = awakeMoments(
+            listOf(
+                UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(9, 1)),
+                UsageEventRecord(UsageEvents.Event.SCREEN_INTERACTIVE, at(9, 5)),
+                UsageEventRecord(UsageEvents.Event.ACTIVITY_RESUMED, at(9, 5, 0, 2)),
+                UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(9, 5, 20)),
+            ),
+        )
+
+        assertEquals(listOf(at(9, 1), at(9, 5), at(9, 5, 0, 2), at(9, 5, 20)), moments)
+    }
+
     /** Restarting the phone by hand and unlocking it is still a person getting up. */
     @Test
     fun `an unlock right after a restart is still a waking moment`() {

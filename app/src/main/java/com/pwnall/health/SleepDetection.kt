@@ -44,25 +44,46 @@ private val HUMAN_EVENT_TYPES = setOf(
 /** How long after a restart its own screen-on and activity resumes keep arriving. */
 private const val BOOT_SETTLE_MS = 5L * 60 * 1_000
 
+/** The longest a screen nobody touched stays lit by itself: a notification's, a clock glance's. */
+private const val GLANCE_MS = 60L * 1_000
+
+/** The longest waking in the night that a night too late to survive it whole is still read across. */
+private const val BRIEF_WAKE_MS = 20L * 60 * 1_000
+
 /** One event as the platform reports it, kept with its type so a restart can be told from a hand. */
 internal data class UsageEventRecord(val type: Int, val at: Long)
 
 /**
- * The moments somebody was awake, minus the burst a restart makes.
+ * The moments somebody was awake, minus the burst a restart makes and a screen lit with nobody at it.
  *
  * A phone that restarts itself in the night — an idle-reboot policy, a crash, an update — lights
- * its lock screen, which is not a person waking up. Filed as one, a single such timestamp would be
- * enough to lose the whole night, because the windows [detectEstimatedSleep] passes admit exactly
- * one pair of consecutive interactions: the one straddling 04:00. A restart at 03:20 would leave
- * 03:21 → 07:00, three and a half hours, under [MIN_SLEEP_GAP_MS], and the night would estimate to
- * nothing at all. A touch or an unlock still counts, so somebody who really does restart their
+ * its lock screen, which is not a person waking up. Filed as one, a single such timestamp would cut
+ * the night where it fell: the windows [detectEstimatedSleep] passes want one quiet stretch across
+ * 04:00, and a restart at 03:20 would leave 03:21 → 07:00, three and a half hours, under
+ * [MIN_SLEEP_GAP_MS]. A touch or an unlock still counts, so somebody who really does restart their
  * phone and unlock it at seven keeps their waking moment.
+ *
+ * The same goes for a screen that lights by itself: a message, an alarm's page. Each lit spell runs
+ * to the screen going dark, and one that went dark within [GLANCE_MS] with no touch or unlock in it
+ * is nobody awake; otherwise one message at five would cut a night begun at three into two halves
+ * the estimate refuses. A spell that counts adds its going dark, the moment the phone was put down.
+ * The first spell may have begun before the events do, so it always counts.
  */
 internal fun awakeMoments(events: List<UsageEventRecord>): List<Long> {
     val boots = events.filter { it.type == UsageEvents.Event.DEVICE_STARTUP }.map { it.at }
     fun isBootNoise(event: UsageEventRecord) = event.type !in HUMAN_EVENT_TYPES &&
         boots.any { event.at - it in 0..BOOT_SETTLE_MS }
-    return events.filter { it.type in INTERACTION_EVENT_TYPES && !isBootNoise(it) }.map { it.at }
+    val spells = mutableListOf(mutableListOf<UsageEventRecord>())
+    events.filter { it.type in INTERACTION_EVENT_TYPES || it.type == UsageEvents.Event.SCREEN_NON_INTERACTIVE }
+        .filterNot(::isBootNoise)
+        .forEach { event ->
+            spells.last() += event
+            if (event.type == UsageEvents.Event.SCREEN_NON_INTERACTIVE) spells += mutableListOf<UsageEventRecord>()
+        }
+    fun used(spell: List<UsageEventRecord>) = spell.any { it.type in HUMAN_EVENT_TYPES } ||
+        spell.lastOrNull()?.type != UsageEvents.Event.SCREEN_NON_INTERACTIVE ||
+        spell.last().at - spell.first().at >= GLANCE_MS
+    return spells.filterIndexed { index, spell -> index == 0 || used(spell) }.flatten().map { it.at }
 }
 
 internal data class EstimatedSleep(
@@ -72,6 +93,11 @@ internal data class EstimatedSleep(
 
 /**
  * Returns the longest interaction-free gap whose beginning and end fit a night window.
+ *
+ * Failing that, the longest span made of such gaps around a waking of at most [BRIEF_WAKE_MS]: a
+ * night begun at three and broken by a minute on the phone at five is two halves the window refuses
+ * on their own, too short and too late. Only then, because the first answer is the better one when
+ * there is one: the phone checked at seven by somebody who then gets up would stretch the night.
  *
  * This is deliberately only an estimate of phone inactivity. It cannot distinguish sleep from a
  * powered-off phone, reading, a movie, travel, or simply leaving the device in another room.
@@ -86,17 +112,20 @@ internal fun estimateNightSleep(
     wakeLatest: Long,
     minGapMs: Long = MIN_SLEEP_GAP_MS,
     maxGapMs: Long = MAX_SLEEP_GAP_MS,
-): EstimatedSleep? = interactions
-    .asSequence()
-    .filter { it in startEarliest..wakeLatest }
-    .distinct()
-    .sorted()
-    .zipWithNext()
-    .map { (start, end) -> EstimatedSleep(start, end) }
-    .filter { it.startAt in startEarliest..startLatest }
-    .filter { it.endAt in wakeEarliest..wakeLatest }
-    .filter { (it.endAt - it.startAt) in minGapMs..maxGapMs }
-    .maxByOrNull { it.endAt - it.startAt }
+): EstimatedSleep? {
+    val gaps = interactions.filter { it in startEarliest..wakeLatest }.distinct().sorted()
+        .zipWithNext { start, end -> EstimatedSleep(start, end) }
+    fun Sequence<EstimatedSleep>.longestNight() = filter { it.startAt in startEarliest..startLatest }
+        .filter { it.endAt in wakeEarliest..wakeLatest }
+        .filter { (it.endAt - it.startAt) in minGapMs..maxGapMs }
+        .maxByOrNull { it.endAt - it.startAt }
+    val acrossBriefWakes = gaps.indices.asSequence().flatMap { first ->
+        (first + 1 until gaps.size).asSequence()
+            .takeWhile { gaps[it].startAt - gaps[first].endAt <= BRIEF_WAKE_MS }
+            .map { EstimatedSleep(gaps[first].startAt, gaps[it].endAt) }
+    }
+    return gaps.asSequence().longestNight() ?: acrossBriefWakes.longestNight()
+}
 
 internal fun hasUsageStatsAccess(context: Context): Boolean {
     val appOps = context.getSystemService(AppOpsManager::class.java)

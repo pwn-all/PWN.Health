@@ -59,8 +59,8 @@ android {
         targetSdk = 37
         // versionCode must rise for every tagged build: Android refuses to install an APK over one
         // that already carries the same code.
-        versionCode = 79
-        versionName = "2.0.1"
+        versionCode = 80
+        versionName = "2.0.2"
         // The runner for app/src/androidTest: what only a device can run, MigrationTest first among
         // it. The dependencies block says what that source set costs and why it is worth paying.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

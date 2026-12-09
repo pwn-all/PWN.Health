@@ -64,6 +64,7 @@ PWN.Health 可以计步、记录步行路线，记下饮食、身体、睡眠、
 |---|---|
 | `app-sideload-arm64-v8a-release.apk` | 64 位 ARM 手机——几乎所有运行 Android 13 的手机 |
 | `app-sideload-armeabi-v7a-release.apk` | 32 位 ARM 手机 |
+| `app-play-release.aab` | 上传到 Google Play Console 的安装包；不能直接安装到手机 |
 
 需要 Android 13 或更高版本；没有 x86 版本。每个版本都用同一把密钥签名，其证书的 SHA-256 指纹为
 

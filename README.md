@@ -86,6 +86,7 @@ Signed APKs are on the [Releases](https://github.com/pwn-all/PWN.Health/releases
 |---|---|
 | `app-sideload-arm64-v8a-release.apk` | 64-bit ARM phones — nearly every phone that runs Android 13 |
 | `app-sideload-armeabi-v7a-release.apk` | 32-bit ARM phones |
+| `app-play-release.aab` | The Google Play Console's upload; a phone does not install it as it is |
 
 Android 13 or newer is required; there is no x86 build. Every release is signed with the same key,
 whose certificate has the SHA-256 fingerprint

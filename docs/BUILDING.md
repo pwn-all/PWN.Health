@@ -153,7 +153,7 @@ secrets only in the job that builds a version tag, which nothing else starts (Gi
 every secret its job names, and code running there can read it from memory), and `CiWorkflowTest`
 holds it to that. On the tag it passes `-PrequireReleaseSigning`, so that a publishing run fails
 loudly instead of shipping an artifact nobody can install or upgrade. The release page gets the two
-signed sideload APKs and R8's mapping for them, packed.
+signed sideload APKs, R8's mapping for them, packed, and the signed Play bundle.
 
 The key's fingerprint is the app's identity on Play: `SHA-256
 96:95:4A:82:2B:8A:96:C3:E2:4B:2D:81:17:90:E5:E9:87:6D:C5:C8:F0:8F:BD:87:8A:31:C7:3A:C8:BB:7D:63`.
@@ -165,8 +165,9 @@ somewhere that is neither this repo nor this machine.
 ## Releasing
 
 `git tag v<versionName> && git push origin v<versionName>` is the whole release. The `signed` job of
-`.github/workflows/build.yml` runs `check assembleRelease -PrequireReleaseSigning` with the key
-restored from two Actions secrets, `KEYSTORE_B64` (the `.jks`, base64) and `KEYSTORE_PASSWORD`;
-the `release` job then publishes the two signed sideload APKs and the packed R8 mapping on a GitHub
-release whose text is the version's section of `CHANGELOG.md`. A tag whose version has no section
+`.github/workflows/build.yml` runs `check assembleRelease -PrequireReleaseSigning`, then
+`bundlePlayRelease -PrequireReleaseSigning` on its own, with the key restored from two Actions
+secrets, `KEYSTORE_B64` (the `.jks`, base64) and `KEYSTORE_PASSWORD`; the `release` job then
+publishes the two signed sideload APKs, the packed R8 mapping and `app-play-release.aab`, the Play
+Console's upload, on a GitHub release whose text is the version's section of `CHANGELOG.md`. A tag whose version has no section
 fails before anything is published.
