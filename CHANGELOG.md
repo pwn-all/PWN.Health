@@ -2,6 +2,71 @@
 
 Newest first. Each entry says what changed and, where the change is not self-evident, why.
 
+## 2.0.3
+
+### Health Connect & Sync
+
+- **Menstruation periods and flow keep separate change cursors.** Both record types share one read
+  permission and previously shared one change-token key, which could drop records when one type
+  advanced the cursor for the other. Each now tracks its own cursor with legacy deletion draining.
+- **Imported workouts, nutrition and daily heart rates stay consistent across updates.**
+  Reclassified workouts update their `activityCode` so walking calories are not double-counted;
+  explicit zero nutrition updates and food-to-caffeine reclassifications replace stale fields
+  instead of keeping old values; daily heart-rate refreshes and imported activity energy updates
+  run atomically inside Room transactions and never overwrite hand-edited or deleted rows.
+- **Planned exercise blocks and route exports match Health Connect contracts.** Planned steps map
+  through `ExerciseSegment` constants rather than `ExerciseSessionRecord` constants, timed blocks
+  emit individual active and rest steps without multiplying total duration by set count, and route
+  publication caches a route only when distance, elevation and speed inserts all succeed.
+
+### Medication, Sleep, Cycle & Time Zones
+
+- **Medication reminders handle cross-midnight meals and DST transitions.** Early-morning doses
+  consider meals logged late the previous evening, spring-forward schedules include the wall-clock
+  food deadline, autumn rollbacks reject unfireable snoozes, and chat course/dose filing freezes
+  the date across midnight and honours edited times after Undo.
+- **Sleep duration, wake spread and chat prefills stay accurate across DST.** The sleep dial,
+  validation, chat prefill (`chatNightSelection`) and `sleepEpochRange` preserve overlap offsets
+  on fall-back nights and elapsed length on spring-forward nights, `sleepSummary` no longer creates
+  a 12-hour wake spread on clock rollback, and cycle sleep comparisons merge overlapping sleep
+  intervals per day.
+- **Automatic workplace tracking stays quiet across westward zone changes.** Quiet days record
+  the event instant across both manual taps and alarm settles, and usual work hours keep wall-clock
+  end times across DST.
+
+### Bluetooth, Sensors & Workouts
+
+- **Fitness machines, foot pods, Concept2 PM5 and meters handle resets and dropouts cleanly.**
+  FTMS accumulators clear stale fields when an unavailability sentinel arrives, Concept2 PM5 clears
+  previous workout power and calories on new pieces without wiping live workouts on delayed packets,
+  running pods rebase after odometer resets, glucose meters recompute clock plausibility on
+  inherited offsets and deliver buffered records on RACP timeout, and siteless thermometer queues
+  and overrun exercise durations are handled accurately.
+- **Routines, routes, walks and file imports close edge cases.** Partial legacy routines save the
+  completed set count, timed stairs preserve measured floors, routine player navigation clears
+  stale prompts, restored GPS routes replay uninterrupted anchors, jump height checks real sample
+  timestamps, antimeridian route splits avoid `NaN`, and Strong/Hevy/wger/Apple Health/Garmin
+  imports handle DST gaps, offset-qualified fall-back workouts, distance/weight units, duplicate
+  rows and backup step merges without data loss.
+
+### OCR, Nutrition, Labs, Reports & Widgets
+
+- **Lab sheets, nutrition labels, allergens and micronutrients guard edge cases.** Censored lab
+  readings (including split `<` boxes) and conflicting multi-date headers refuse auto-fill,
+  `"Calories 200 Calories from Fat 90"` preserves calories while excluding fat calories, localized
+  sub-nutrients (`Zucker`, `Salz`, etc.) no longer lend values to `Protein`, peanut-butter allergen
+  decoys handle adjacent occurrences, and non-finite micronutrient quantities are rejected.
+- **Doctor reports, pain stats and widgets harden failure paths.** Long nutrition chart windows
+  aggregate to weekly means, lab chart ticks stay within `maxLabels`, archive previews warn about
+  unreadable attachments, pain starts ignore rise-only follow-ups, `WidgetClock` clears delivered
+  keys and records alarms only after scheduling succeeds, and drink dialogs report write failures
+  without flagging post-commit widget refreshes as unsaved.
+
+### Release
+
+- **2.0.3 is versionCode 81**, incorporating 85 verified logic, algorithmic, concurrency, DST and
+  protocol fixes with full regression test coverage.
+
 ## 2.0.2
 
 ### Sleep
