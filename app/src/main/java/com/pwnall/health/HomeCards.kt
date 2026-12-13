@@ -96,6 +96,7 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -295,7 +296,7 @@ internal fun rememberHomeToday(profile: UserProfile): HomeToday {
     // todayDate is a key as well, or the card holds yesterday's near-full standby burn for up to a
     // minute after midnight while every other number on it has already turned over.
     val standbyKcal = remember(profile, minuteTick, todayDate) {
-        standbyCaloriesSoFar(profile, LocalDateTime.now())
+        standbyCaloriesSoFar(profile, ZonedDateTime.now())
     }
     val motion = remember(steps, hourly, tracks, journal, profile.heightCm, todayDate, minuteTick) {
         dayStepsMotion(steps, hourly, tracks, journal, profile.heightCm, todayDate, System.currentTimeMillis())

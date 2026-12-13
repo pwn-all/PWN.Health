@@ -2846,7 +2846,7 @@ internal fun quarantineDatabaseFiles(path: String): Boolean {
  * leak, and the type is what says so.
  */
 @Volatile
-private var widgetApp: Application? = null
+internal var widgetApp: Application? = null
 
 /**
  * Redraws the home-screen widgets after a write they show.
@@ -2856,9 +2856,14 @@ private var widgetApp: Application? = null
  * five launcher updates. A caller holding its own transaction around one of the writes below is
  * the widget code itself, which redraws when it commits.
  */
-internal suspend fun StepsDb.refreshWidgetsAfterWrite(kind: String? = null) {
+internal suspend fun StepsDb.refreshWidgetsAfterWrite(
+    kind: String? = null,
+    refresh: suspend (Application, String?) -> Unit = ::refreshWidgets,
+) {
     if (inTransaction()) return
-    widgetApp?.let { refreshWidgets(it, kind) }
+    val app = widgetApp ?: return
+    runCatching { refresh(app, kind) }
+        .onFailure { if (it is CancellationException) throw it else Log.w("StepsDb", "the widget refresh failed", it) }
 }
 
 /**

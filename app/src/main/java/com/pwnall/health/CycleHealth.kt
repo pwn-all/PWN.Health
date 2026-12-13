@@ -284,19 +284,21 @@ internal suspend fun importCycleRecords(
     val resources = context.resources
     val zone = ZoneId.systemDefault()
     val today = now.atZone(zone).toLocalDate()
-    // Read once and added to as the read goes, so two records of one page — two apps' copies of one
-    // period — are held against each other as well as against the journal: a page is written only
-    // once all of it has been mapped.
-    val marks = db.dao().cycleMarksNow().toMutableList()
+    imports.prepareMenstruation()
+    // Read lazily after retired-token deletions run, then added to as the read goes, so two
+    // records of one page — two apps' copies of one period — are held against each other as well
+    // as against the journal: a page is written only once all of it has been mapped.
+    var marks: MutableList<JournalEntry>? = null
     var imported = 0
     imported += imports.readEach(MenstruationPeriodRecord::class) { record, marker ->
+        val seen = marks ?: db.dao().cycleMarksNow().toMutableList().also { marks = it }
         val (start, end) = importedPeriodDays(
             record.startTime,
             record.endTime,
             record.startZoneOffset ?: zone,
             record.endZoneOffset ?: zone,
         ) ?: return@readEach emptyList()
-        if (!importedPeriodFits(marks, start, end, marker, today)) return@readEach emptyList()
+        if (!importedPeriodFits(seen, start, end, marker, today)) return@readEach emptyList()
         listOf(
             cycleEntry(resources, start.toString()).copy(
                 occurredAt = record.startTime.toEpochMilli(),
@@ -310,7 +312,7 @@ internal suspend fun importCycleRecords(
                 healthConnectRecordKey = periodEndMarker(marker),
                 zoneOffsetSeconds = record.endZoneOffset?.totalSeconds,
             ),
-        ).also { marks += it }
+        ).also { seen += it }
     }
 
     fun logged(log: CycleLog, time: Instant, offset: ZoneOffset?, marker: String) =

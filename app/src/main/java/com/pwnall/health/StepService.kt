@@ -469,13 +469,18 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     private fun restoreTrack(stop: Job? = routeWrite) = scope.launch {
         stop?.join()
         val active = db.dao().activeTrackNow()
-        val recentPoints = active?.let { db.dao().recentAcceptedPoints(it.id, 2).reversed() }.orEmpty()
+        val acceptedPoints = active?.let { db.dao().trackPointsNow(it.id).filter(TrackPointEntity::accepted) }
+            .orEmpty()
+        val recentPoints = acceptedPoints.takeLast(2)
+        val stretchStart = acceptedPoints.indexOfLast { it.segmentStart || it.movement() == RouteMovement.STOPPED }
+            .coerceAtLeast(0)
+        val anchors = restoredAnchors(acceptedPoints.subList(stretchStart, acceptedPoints.size))
         val imperial = db.dao().profileNow()?.imperial ?: false
         ContextCompat.getMainExecutor(this@StepService).execute {
             if (!restoring) return@execute
             restoring = false
             if (active != null) {
-                installTrack(active, recentPoints)
+                installTrack(active, recentPoints, anchors)
                 trackImperial = imperial
                 registerAccelerometer()
                 registerTemperature()
@@ -494,7 +499,11 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     }
 
     // Restores every field of a recording interrupted by a process death.
-    private fun installTrack(active: TrackEntity, recentPoints: List<TrackPointEntity>) {
+    private fun installTrack(
+        active: TrackEntity,
+        recentPoints: List<TrackPointEntity>,
+        anchors: RouteAnchors? = null,
+    ) {
         trackId = active.id
         trackRow = CompletableDeferred(active.id)
         // A resume that came while the route was read back has a pause behind it, whether the read
@@ -515,10 +524,12 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
         // The line runs on from the last fix only when this boot took it and no pause lies, or may lie,
         // between it and now; otherwise the next fix starts a stretch of its own, as after a pause.
         val point = last?.takeUnless { restartBreaksLine(active, it.ageMillis(), resumedMeanwhile) } ?: return
+        val position = point.toRoutePosition()
         routeTally.runOnFrom(
-            point.toRoutePosition(),
+            position,
             point.barometricAltitudeM?.toDouble() ?: point.altitudeM,
             point.movement(),
+            anchors ?: RouteAnchors(position, position),
         )
         previousPointPressureHpa = point.pressureHpa
         previousPointTemperatureC = point.ambientTemperatureC
@@ -1285,10 +1296,6 @@ private fun TrackPointEntity.isFromCurrentBoot(): Boolean {
  */
 private fun TrackPointEntity.ageMillis(): Long =
     (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / 1_000_000
-
-/** Where a stored fix put the walker, for the anchors to be measured from again. */
-private fun TrackPointEntity.toRoutePosition() =
-    RoutePosition(correctedLat ?: lat, correctedLon ?: lon, timestamp, elapsedRealtimeNanos)
 
 /** A stored fix as the correlation filter saw it, for the filter to pick up from after a restart. */
 private fun TrackPointEntity.toRouteFix() = RouteFix(

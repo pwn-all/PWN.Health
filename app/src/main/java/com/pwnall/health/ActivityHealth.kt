@@ -19,6 +19,7 @@ import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Power
 import androidx.health.connect.client.units.Velocity
+import androidx.room.withTransaction
 import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
@@ -212,12 +213,14 @@ internal suspend fun exportActivityRecords(
     client.insertChanged(powerRecords)
     client.insertChanged(stepsCadenceRecords)
     client.insertChanged(bikeCadenceRecords)
-    client.insertIfAllowed(trackDistanceRecords.ofRoutes(owedRoutes))
-    client.insertIfAllowed(trackElevationRecords.ofRoutes(owedRoutes))
-    client.insertIfAllowed(trackSpeedRecords)
+    val distanceOk = client.insertIfAllowed(trackDistanceRecords.ofRoutes(owedRoutes))
+    val elevationOk = client.insertIfAllowed(trackElevationRecords.ofRoutes(owedRoutes))
+    val speedOk = client.insertIfAllowed(trackSpeedRecords)
     // Only now, with all three through: a route whose records were not taken is still owed.
     publishedRoutes.keys.retainAll(tracks.mapTo(HashSet()) { it.id })
-    tracks.filter { it.id in owedRoutes }.forEach { publishedRoutes[it.id] = it.hashCode() }
+    if (distanceOk && elevationOk && speedOk) {
+        tracks.filter { it.id in owedRoutes }.forEach { publishedRoutes[it.id] = it.hashCode() }
+    }
     client.insertChanged(totalEnergyRecords)
 
     removeStalePwnFitRecords(
@@ -506,6 +509,13 @@ internal suspend fun importActivityDetails(db: StepsDb, client: HealthConnectCli
             return
         }
         val updated = session.withMeasuredEnergy(kcal)
-        if (updated != session) db.dao().saveJournalEntry(updated)
+        if (updated != session) {
+            db.withTransaction {
+                val dao = db.dao()
+                if (dao.journalEntry(session.id) == session) {
+                    dao.saveJournalEntry(updated)
+                }
+            }
+        }
     }
 }

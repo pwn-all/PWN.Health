@@ -2,7 +2,6 @@ package com.pwnall.health
 
 import kotlin.math.abs
 import kotlin.math.acos
-import kotlin.math.ceil
 import kotlin.math.sqrt
 
 /** Which sensor carries the repetition. */
@@ -112,7 +111,7 @@ private const val FREE_FALL_MS2 = 3.0
 private const val CONTACT_MS2 = 14.0
 
 /** How far either side of the flight to look for that contact. */
-private const val CONTACT_WINDOW_SECONDS = 0.4
+private const val CONTACT_WINDOW_NANOS = 400_000_000L
 
 /** Shorter than this is noise between two footfalls; longer is a phone that was dropped. */
 private const val MIN_FLIGHT_SECONDS = 0.15
@@ -136,7 +135,6 @@ fun jumpHeightM(samples: List<Accel>): Double {
     if (samples.size < 3) return 0.0
     val period = medianPeriodSeconds(samples)
     if (period <= 0.0) return 0.0
-    val contactSamples = ceil(CONTACT_WINDOW_SECONDS / period).toInt()
 
     var best = 0.0
     var airborneFrom = -1
@@ -145,7 +143,7 @@ fun jumpHeightM(samples: List<Accel>): Double {
         if (airborne && airborneFrom < 0) airborneFrom = i
         // A run still open at the end of the recording never landed, so it was never a jump.
         if (!airborne && airborneFrom >= 0) {
-            best = maxOf(best, jumpHeight(samples, airborneFrom, i - 1, period, contactSamples))
+            best = maxOf(best, jumpHeight(samples, airborneFrom, i - 1, period))
             airborneFrom = -1
         }
     }
@@ -157,19 +155,31 @@ private fun jumpHeight(
     from: Int,
     to: Int,
     period: Double,
-    contactSamples: Int,
 ): Double {
     // N airborne samples span N-1 intervals, plus about half an interval of air at each end.
     val flight = (samples[to].t - samples[from].t) / 1e9 + period
     val jumped = flight in MIN_FLIGHT_SECONDS..MAX_FLIGHT_SECONDS &&
-        contact(samples, from - contactSamples, from) &&
-        contact(samples, to + 1, to + 1 + contactSamples)
+        contact(samples, from, direction = -1) &&
+        contact(samples, to, direction = 1)
     return if (jumped) GRAVITY_MS2 * flight * flight / 8.0 else 0.0
 }
 
-private fun contact(samples: List<Accel>, from: Int, until: Int): Boolean =
-    (from.coerceAtLeast(0) until until.coerceAtMost(samples.size))
-        .any { samples[it].magnitude >= CONTACT_MS2 }
+private fun contact(samples: List<Accel>, edge: Int, direction: Int): Boolean {
+    val boundary = samples[edge].t
+    var previous = boundary
+    var index = edge + direction
+    while (index in samples.indices) {
+        val sample = samples[index]
+        val reversed = if (direction < 0) sample.t > previous else sample.t < previous
+        if (reversed) return false
+        val elapsed = if (direction < 0) boundary - sample.t else sample.t - boundary
+        if (elapsed !in 0L..CONTACT_WINDOW_NANOS) return false
+        if (sample.magnitude >= CONTACT_MS2) return true
+        previous = sample.t
+        index += direction
+    }
+    return false
+}
 
 private fun medianPeriodSeconds(samples: List<Accel>): Double {
     val gaps = (1 until samples.size).map { (samples[it].t - samples[it - 1].t) / 1e9 }.sorted()

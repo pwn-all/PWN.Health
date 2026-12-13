@@ -195,7 +195,8 @@ internal suspend fun <T> GlanceAppWidget.provideReading(
  */
 internal suspend fun refreshWidgets(context: Context, kind: String? = null) {
     // Midnight changes every "today" with no write behind it, so it is asked for by name ([WidgetClock]).
-    WidgetClock.armMidnight(context)
+    runCatching { WidgetClock.armMidnight(context) }
+        .onFailure { if (it is CancellationException) throw it }
     widgetRefreshes.update { it + 1 }
     for (widget in widgetsShowing(kind)) {
         // Guarded one at a time rather than all of them together: a widget that cannot render must

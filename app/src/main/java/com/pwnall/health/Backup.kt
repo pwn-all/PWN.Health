@@ -600,11 +600,20 @@ internal fun mergeDirectBleDays(
     val local = existing.associateBy { it.sourceId to it.day }
     return imported.map { row ->
         val held = local[row.sourceId to row.day] ?: return@map row
-        when {
-            held.updatedAt > row.updatedAt -> held
-            held.updatedAt < row.updatedAt -> row
-            held.steps >= row.steps -> held
-            else -> row
+        if (row.sourceId.startsWith(FILE_IMPORT_MARKER_PREFIX)) {
+            when {
+                held.steps > row.steps -> held
+                held.steps < row.steps -> row
+                held.updatedAt >= row.updatedAt -> held
+                else -> row
+            }
+        } else {
+            when {
+                held.updatedAt > row.updatedAt -> held
+                held.updatedAt < row.updatedAt -> row
+                held.steps >= row.steps -> held
+                else -> row
+            }
         }
     }
 }
@@ -1270,22 +1279,53 @@ private suspend fun importRoutines(
     )
     val ids = merge.matched.toMutableMap()
     val taken = here.mapTo(HashSet(), Routine::id)
+    val hereById = here.associateBy(Routine::id)
     dir?.listFiles { file -> file.name.endsWith(PART_SUFFIX) }?.forEach(File::delete)
     insertIds(merge.inserts, Routine::id, taken, sameInstall).forEach { (row, wanted) ->
         val id = dao.insertRoutine(row.copy(id = wanted, photo = ""))
         ids[row.id] = id
-        val jpeg = jpegs[row.id].orEmpty()
-        if (dir == null || jpeg.isEmpty() || row.photo.isEmpty()) return@forEach
-        dir.mkdirs()
-        val part = File(dir, "routine-$id$PART_SUFFIX").apply { writeBytes(Base64.getDecoder().decode(jpeg)) }
-        val name = freeMedicinePhotoName(row.photo) { taken ->
-            File(dir, taken).exists() || staged.any { it.target == File(dir, taken) }
-        }
-        staged += StagedPhoto(row = null, part = part, target = File(dir, name), routineId = id)
+        stageRoutinePhoto(dir, id, row, jpegs, staged)
     }
+    stagePendingRoutinePhotos(dir, routines, merge.matched, hereById, jpegs, staged)
     val inserted = merge.inserts.associate { it.id to ids.getValue(it.id) }
     restoredRoutineExercises(exercises, inserted).forEach { dao.insertRoutineExercise(it) }
     return ids
+}
+
+private fun stageRoutinePhoto(
+    dir: File?,
+    localId: Long,
+    row: Routine,
+    jpegs: Map<Long, String>,
+    staged: MutableList<StagedPhoto>,
+) {
+    val jpeg = jpegs[row.id].orEmpty()
+    if (dir == null || jpeg.isEmpty() || row.photo.isEmpty()) return
+    dir.mkdirs()
+    pendingRoutinePhotoMarker(dir, localId).writeBytes(ByteArray(0))
+    val part = File(dir, "routine-$localId$PART_SUFFIX").apply { writeBytes(Base64.getDecoder().decode(jpeg)) }
+    val name = freeMedicinePhotoName(row.photo) { takenName ->
+        File(dir, takenName).exists() || staged.any { it.target == File(dir, takenName) }
+    }
+    staged += StagedPhoto(row = null, part = part, target = File(dir, name), routineId = localId)
+}
+
+private fun stagePendingRoutinePhotos(
+    dir: File?,
+    routines: List<Routine>,
+    matched: Map<Long, Long>,
+    hereById: Map<Long, Routine>,
+    jpegs: Map<Long, String>,
+    staged: MutableList<StagedPhoto>,
+) {
+    if (dir == null) return
+    routines.forEach { row ->
+        val localId = matched[row.id] ?: return@forEach
+        val local = hereById[localId] ?: return@forEach
+        if (local.photo.isEmpty() && pendingRoutinePhotoMarker(dir, localId).exists()) {
+            stageRoutinePhoto(dir, localId, row, jpegs, staged)
+        }
+    }
 }
 
 /**
@@ -1610,12 +1650,20 @@ private suspend fun restoreStagedPhotos(dao: StepsDao, staged: List<StagedPhoto>
             photo.labCapture -> Unit
             photo.row != null -> dao.saveProgressPhoto(photo.row)
             photo.trackPhoto != null -> dao.saveTrackPhoto(photo.trackPhoto)
-            photo.routineId != 0L -> dao.setRoutinePhoto(photo.routineId, photo.target.name)
+            photo.routineId != 0L -> completeRoutinePhoto(dao, photo)
             else -> dao.setMedicationPhoto(photo.courseId, photo.target.name)
         }
     }
     return lost
 }
+
+private suspend fun completeRoutinePhoto(dao: StepsDao, photo: StagedPhoto) {
+    dao.setRoutinePhoto(photo.routineId, photo.target.name)
+    photo.target.parentFile?.let { pendingRoutinePhotoMarker(it, photo.routineId).delete() }
+}
+
+internal fun pendingRoutinePhotoMarker(dir: File, routineId: Long): File =
+    File(dir, ".routine-$routineId.pending")
 
 private fun ProgressPhoto.toJson(jpeg: String) = JSONObject()
     .put("day", day)

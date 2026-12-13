@@ -876,7 +876,6 @@ private fun ExportDocument.garminActivities(): List<HealthRecord> {
 private fun ExportDocument.garminWeights(): List<HealthRecord> =
     jsonArray()?.objects().orEmpty()
         .mapNotNull { snapshot -> snapshot.optJSONObject("weight") }
-        .distinctBy { it.optString("timestampGMT") }
         .mapNotNull { weight ->
             val at = garminInstantMs(weight.opt("timestampGMT")) ?: return@mapNotNull null
             val kg = weight.positive("weight")?.div(GRAMS_IN_A_KILOGRAM)?.takeIf { it in PLAUSIBLE_KG }
@@ -892,6 +891,7 @@ private fun ExportDocument.garminWeights(): List<HealthRecord> =
                     ?.takeIf { it in Vital.BODY_WATER.valid },
             )
         }
+        .distinctBy { it.atMs }
 
 /**
  * A Garmin instant, which is a number in some files and a string in others.

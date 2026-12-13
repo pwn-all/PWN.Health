@@ -180,6 +180,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -437,6 +438,8 @@ fun EntryEditorScreen(
     }
     var sleepStartMinute by rememberSaveable(entryId) { mutableIntStateOf(23 * 60) }
     var sleepEndMinute by rememberSaveable(entryId) { mutableIntStateOf(7 * 60) }
+    var sleepStartLaterOffset by rememberSaveable(entryId) { mutableStateOf(false) }
+    var sleepEndLaterOffset by rememberSaveable(entryId) { mutableStateOf(false) }
     var chatSleepDuration by rememberSaveable(entryId, initialJournal) {
         mutableStateOf(
             journalSeed?.takeIf { it.type == ChatJournalType.SLEEP_LOG }
@@ -451,6 +454,12 @@ fun EntryEditorScreen(
     // again would write the stored row over an edit that was still being typed.
     var loadedId by rememberSaveable { mutableStateOf<Long?>(null) }
 
+    val todayDate = rememberToday()
+    val sleepZone = ZoneId.systemDefault()
+    val sleepEndDay = original?.sleepEndAt?.let { Instant.ofEpochMilli(it).atZone(sleepZone).toLocalDate() }
+        ?: initialDay?.toLocalDateOrNull()
+        ?: todayDate
+
     LaunchedEffect(entryId, initialJournal) {
         val seed = journalSeed ?: return@LaunchedEffect
         if (journalApplied) return@LaunchedEffect
@@ -464,15 +473,19 @@ fun EntryEditorScreen(
             load = seed.prefillQuantity("LOAD", "mass")?.let { it / 1000 * loadUnitFactor }?.asInput().orEmpty()
         }
         if (seed.type == ChatJournalType.SLEEP_LOG) {
-            val night = chatNight(
+            val night = chatNightSelection(
                 start = seed.prefillClock("START_TIME"),
                 end = seed.prefillClock("END_TIME"),
                 // As Save reads the box under it, so the dial opens on a night Save will take.
                 minutes = chatSleepDuration.number().toInt(),
                 opensAt = sleepStartMinute to sleepEndMinute,
+                endDay = sleepEndDay,
+                zone = sleepZone,
             )
-            sleepStartMinute = night.first
-            sleepEndMinute = night.second
+            sleepStartMinute = night.startMinute
+            sleepEndMinute = night.endMinute
+            sleepStartLaterOffset = night.offsets.startLater
+            sleepEndLaterOffset = night.offsets.endLater
         }
         journalApplied = true
     }
@@ -551,6 +564,8 @@ fun EntryEditorScreen(
             val end = Instant.ofEpochMilli(entry.sleepEndAt).atZone(zone)
             sleepStartMinute = start.hour * 60 + start.minute
             sleepEndMinute = end.hour * 60 + end.minute
+            sleepStartLaterOffset = start.isLaterOffsetAtOverlap()
+            sleepEndLaterOffset = end.isLaterOffsetAtOverlap()
         }
         measurementSource = entry.measurementSource ?: "MANUAL"
         // A machine session is reopened with the console's own account of it intact. Without this
@@ -573,7 +588,7 @@ fun EntryEditorScreen(
     // save such a session keeps the code, name, MET and energy it arrived with, until the exercise
     // picker is used to name a catalogue one — see [workoutRow].
     val specTitle = stringResource(spec.titleRes)
-    val budgetYear = rememberToday().year
+    val budgetYear = todayDate.year
     val dailyBudgetKcal = remember(profile, budgetYear) { energyBudget(profile, budgetYear).targetKcal }
     val manualFood = FoodState(
         title = title,
@@ -684,7 +699,13 @@ fun EntryEditorScreen(
             weightKg = measuredWeightKg,
             heightCm = measuredHeightCm,
             heartRateBpm = measuredHeartRateBpm,
-            sleepMinutes = sleepDurationMinutes(sleepStartMinute, sleepEndMinute),
+            sleepMinutes = sleepDurationMinutes(
+                sleepEndDay,
+                sleepStartMinute,
+                sleepEndMinute,
+                sleepZone,
+                SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
+            ),
             chatSleepDuration = chatSleepDuration,
             // Moved on a new entry, or read off the row being corrected: its note can be changed
             // without the tape being taken out again.
@@ -863,6 +884,7 @@ fun EntryEditorScreen(
             heartRateBpm = measuredHeartRateBpm,
             sleepStartMinute = sleepStartMinute,
             sleepEndMinute = sleepEndMinute,
+            sleepOffsets = SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
             girthCm = measuredGirthCm,
             touchedGirth = touchedGirth,
             measurementSource = measurementSource,
@@ -1725,7 +1747,16 @@ fun EntryEditorScreen(
                     // do not it would stay dark with nothing to say why, so this line says what the
                     // dial shows: a chat that named both times and a length that contradicts them,
                     // or a number typed over.
-                    sleepLengthMismatch(sleepDurationMinutes(sleepStartMinute, sleepEndMinute), chatSleepDuration)
+                    sleepLengthMismatch(
+                        sleepDurationMinutes(
+                            sleepEndDay,
+                            sleepStartMinute,
+                            sleepEndMinute,
+                            sleepZone,
+                            SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
+                        ),
+                        chatSleepDuration,
+                    )
                         ?.let { dialMinutes ->
                             Text(
                                 stringResource(R.string.sleep_duration_mismatch, dialMinutes.toString()),
@@ -1742,6 +1773,8 @@ fun EntryEditorScreen(
                     heartRateBpm = measuredHeartRateBpm,
                     sleepStartMinute = sleepStartMinute,
                     sleepEndMinute = sleepEndMinute,
+                    sleepEndDay = sleepEndDay,
+                    sleepOffsets = SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
                     unitSystem = profile.unitSystem,
                     source = measurementSource,
                     onMode = if (measurementTabsOffered(entryId)) {
@@ -1769,15 +1802,29 @@ fun EntryEditorScreen(
                     // night, and Save stays dark while they disagree, with nothing to say why.
                     onSleepStartMinute = {
                         sleepStartMinute = it
+                        sleepStartLaterOffset = false
                         if (chatSleepDuration.isNotBlank()) {
-                            chatSleepDuration = sleepDurationMinutes(it, sleepEndMinute).toString()
+                            chatSleepDuration = sleepDurationMinutes(
+                                sleepEndDay,
+                                it,
+                                sleepEndMinute,
+                                sleepZone,
+                                SleepDialOffsets(startLater = false, endLater = sleepEndLaterOffset),
+                            ).toString()
                         }
                         measurementSource = "MANUAL"
                     },
                     onSleepEndMinute = {
                         sleepEndMinute = it
+                        sleepEndLaterOffset = false
                         if (chatSleepDuration.isNotBlank()) {
-                            chatSleepDuration = sleepDurationMinutes(sleepStartMinute, it).toString()
+                            chatSleepDuration = sleepDurationMinutes(
+                                sleepEndDay,
+                                sleepStartMinute,
+                                it,
+                                sleepZone,
+                                SleepDialOffsets(startLater = sleepStartLaterOffset, endLater = false),
+                            ).toString()
                         }
                         measurementSource = "MANUAL"
                     },
@@ -2211,6 +2258,7 @@ internal data class EditorForm(
     val heartRateBpm: Int,
     val sleepStartMinute: Int,
     val sleepEndMinute: Int,
+    val sleepOffsets: SleepDialOffsets = SleepDialOffsets(),
     val girthCm: Map<Vital, Int>,
     val touchedGirth: Set<Vital>,
     val measurementSource: String,
@@ -2256,7 +2304,7 @@ private fun EditorForm.dialledNight(
     if (kind != KIND_MEASUREMENT || measurementMode != "SLEEP") return null
     // A corrected night ends on the day it ended on; only a new one is of the day being recorded.
     val endDay = previous?.sleepEndAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: recordingDay
-    return sleepEpochRange(endDay, sleepStartMinute, sleepEndMinute, zone)
+    return sleepEpochRange(endDay, sleepStartMinute, sleepEndMinute, zone, sleepOffsets)
 }
 
 /**
@@ -2456,13 +2504,76 @@ private fun String.holdsOnlyGirths(): Boolean {
  * back from it, since the morning is the end most people can still name. A length that is no night,
  * nought or a day and more, moves nothing.
  */
-internal fun chatNight(start: Int?, end: Int?, minutes: Int, opensAt: Pair<Int, Int>): Pair<Int, Int> {
+internal data class SleepDialOffsets(
+    val startLater: Boolean = false,
+    val endLater: Boolean = false,
+)
+
+internal data class ChatNightSelection(
+    val startMinute: Int,
+    val endMinute: Int,
+    val offsets: SleepDialOffsets = SleepDialOffsets(),
+)
+
+private fun ZonedDateTime.isLaterOffsetAtOverlap(): Boolean {
+    val valid = zone.rules.getValidOffsets(toLocalDateTime())
+    return valid.size > 1 && offset == valid[1]
+}
+
+internal fun chatNightSelection(
+    start: Int?,
+    end: Int?,
+    minutes: Int,
+    opensAt: Pair<Int, Int>,
+    endDay: LocalDate? = null,
+    zone: ZoneId = ZoneId.systemDefault(),
+): ChatNightSelection {
     val wake = end ?: opensAt.second
     return when {
-        minutes !in 1..1_439 || (start != null && end != null) -> (start ?: opensAt.first) to wake
-        start != null -> start to (start + minutes) % 1_440
-        else -> (wake - minutes + 1_440) % 1_440 to wake
+        minutes !in 1..1_439 || (start != null && end != null) ->
+            ChatNightSelection(start ?: opensAt.first, wake)
+
+        endDay != null && start != null -> {
+            val sameDayEnd = endDay.atTime(start / 60, start % 60).atZone(zone).toInstant()
+                .plusSeconds(minutes * 60L).atZone(zone)
+            val resolvedEnd = if (sameDayEnd.toLocalDate() == endDay) {
+                sameDayEnd
+            } else {
+                endDay.minusDays(1).atTime(start / 60, start % 60).atZone(zone).toInstant()
+                    .plusSeconds(minutes * 60L).atZone(zone)
+            }
+            ChatNightSelection(
+                startMinute = start,
+                endMinute = resolvedEnd.hour * 60 + resolvedEnd.minute,
+                offsets = SleepDialOffsets(endLater = resolvedEnd.isLaterOffsetAtOverlap()),
+            )
+        }
+
+        endDay != null -> {
+            val endInstant = endDay.atTime(wake / 60, wake % 60).atZone(zone).toInstant()
+            val startZdt = endInstant.minusSeconds(minutes * 60L).atZone(zone)
+            ChatNightSelection(
+                startMinute = startZdt.hour * 60 + startZdt.minute,
+                endMinute = wake,
+                offsets = SleepDialOffsets(startLater = startZdt.isLaterOffsetAtOverlap()),
+            )
+        }
+
+        start != null -> ChatNightSelection(start, (start + minutes) % 1_440)
+
+        else -> ChatNightSelection((wake - minutes + 1_440) % 1_440, wake)
     }
+}
+
+internal fun chatNight(
+    start: Int?,
+    end: Int?,
+    minutes: Int,
+    opensAt: Pair<Int, Int>,
+    endDay: LocalDate? = null,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Pair<Int, Int> = chatNightSelection(start, end, minutes, opensAt, endDay, zone).let {
+    it.startMinute to it.endMinute
 }
 
 /**
@@ -2529,6 +2640,26 @@ internal fun sleepDurationMinutes(startMinute: Int, endMinute: Int): Int =
     (endMinute.coerceIn(0, 1_439) - startMinute.coerceIn(0, 1_439) + 1_440) % 1_440
 
 /**
+ * Elapsed minutes of the night ending on [endDay] in [zone], matching [sleepEpochRange] across DST
+ * transitions so the dial, validation and saved history always agree.
+ */
+internal fun sleepDurationMinutes(
+    endDay: LocalDate,
+    startMinute: Int,
+    endMinute: Int,
+    zone: ZoneId = ZoneId.systemDefault(),
+    offsets: SleepDialOffsets = SleepDialOffsets(),
+): Int {
+    if (startMinute.coerceIn(0, 1_439) == endMinute.coerceIn(0, 1_439) &&
+        offsets.startLater == offsets.endLater
+    ) {
+        return 0
+    }
+    val (startMs, endMs) = sleepEpochRange(endDay, startMinute, endMinute, zone, offsets)
+    return ((endMs - startMs).coerceAtLeast(0L) / 60_000L).toInt()
+}
+
+/**
  * The instants two picked clock times name, resolved on the wall clock rather than on the epoch.
  *
  * Adding minutes to the start of the day walks the instant time line, so on a day that gains or
@@ -2541,12 +2672,23 @@ internal fun sleepEpochRange(
     startMinute: Int,
     endMinute: Int,
     zone: ZoneId = ZoneId.systemDefault(),
+    offsets: SleepDialOffsets = SleepDialOffsets(),
 ): Pair<Long, Long> {
     val safeStart = startMinute.coerceIn(0, 1_439)
     val safeEnd = endMinute.coerceIn(0, 1_439)
-    val startDay = if (safeStart >= safeEnd) endDay.minusDays(1) else endDay
-    val start = startDay.atTime(safeStart / 60, safeStart % 60).atZone(zone).toInstant()
-    val end = endDay.atTime(safeEnd / 60, safeEnd % 60).atZone(zone).toInstant()
+    val end = endDay.atTime(safeEnd / 60, safeEnd % 60).atZone(zone)
+        .let { if (offsets.endLater) it.withLaterOffsetAtOverlap() else it }
+        .toInstant()
+    val sameDayStart = endDay.atTime(safeStart / 60, safeStart % 60).atZone(zone)
+        .let { if (offsets.startLater) it.withLaterOffsetAtOverlap() else it }
+        .toInstant()
+    val start = if (sameDayStart.isBefore(end)) {
+        sameDayStart
+    } else {
+        endDay.minusDays(1).atTime(safeStart / 60, safeStart % 60).atZone(zone)
+            .let { if (offsets.startLater) it.withLaterOffsetAtOverlap() else it }
+            .toInstant()
+    }
     return start.toEpochMilli() to end.toEpochMilli()
 }
 
@@ -3011,7 +3153,14 @@ private fun VerticalRulerCard(
  * wheels for anyone who knows the minutes exactly. Two instruments, one value.
  */
 @Composable
-private fun SleepCard(startMinute: Int, endMinute: Int, onStart: (Int) -> Unit, onEnd: (Int) -> Unit) {
+private fun SleepCard(
+    startMinute: Int,
+    endMinute: Int,
+    endDay: LocalDate,
+    offsets: SleepDialOffsets = SleepDialOffsets(),
+    onStart: (Int) -> Unit,
+    onEnd: (Int) -> Unit,
+) {
     var editing by rememberSaveable { mutableStateOf(false) }
     PwnCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -3021,7 +3170,7 @@ private fun SleepCard(startMinute: Int, endMinute: Int, onStart: (Int) -> Unit, 
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.fillMaxWidth(),
             )
-            SleepDial(startMinute, endMinute, onStart, onEnd)
+            SleepDial(startMinute, endMinute, onStart, onEnd, endDay = endDay, offsets = offsets)
             Spacer(Modifier.height(12.dp))
             Surface(
                 onClick = { editing = !editing },
@@ -3351,6 +3500,8 @@ private fun MeasurementFields(
     heartRateBpm: Int,
     sleepStartMinute: Int,
     sleepEndMinute: Int,
+    sleepEndDay: LocalDate,
+    sleepOffsets: SleepDialOffsets = SleepDialOffsets(),
     unitSystem: String,
     source: String,
     /** Changes the tab; none on a saved row, which draws no strip — see [measurementTabsOffered]. */
@@ -3424,6 +3575,8 @@ private fun MeasurementFields(
         "SLEEP" -> SleepCard(
             startMinute = sleepStartMinute,
             endMinute = sleepEndMinute,
+            endDay = sleepEndDay,
+            offsets = sleepOffsets,
             onStart = onSleepStartMinute,
             onEnd = onSleepEndMinute,
         )

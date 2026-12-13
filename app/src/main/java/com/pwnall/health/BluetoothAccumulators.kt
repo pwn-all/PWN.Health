@@ -1,5 +1,7 @@
 package com.pwnall.health
 
+import java.time.ZoneId
+
 /**
  * Pairs the two consecutive indications used when a BCS value does not fit in one ATT payload.
  *
@@ -73,10 +75,18 @@ internal class GlucoseRecordAccumulator {
         lastTimeOffsetMinutes = null
     }
 
-    fun update(measurement: GlucoseMeasurement): GlucoseRecord? {
+    fun update(
+        measurement: GlucoseMeasurement,
+        arrivalMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): GlucoseRecord? {
         measurement.timeOffsetMinutes?.let { lastTimeOffsetMinutes = it }
         val normalized = if (measurement.timeOffsetMinutes == null && lastTimeOffsetMinutes != null) {
-            measurement.copy(timeOffsetMinutes = lastTimeOffsetMinutes)
+            val shifted = measurement.copy(timeOffsetMinutes = lastTimeOffsetMinutes)
+            val hasTimeFault = ((shifted.sensorStatus ?: 0) and BluetoothGlucose.STATUS_TIME_FAULT) != 0
+            shifted.copy(
+                deviceClockSet = !hasTimeFault && shifted.userFacingTime.isPlausibleDeviceTime(arrivalMillis, zoneId),
+            )
         } else {
             measurement
         }

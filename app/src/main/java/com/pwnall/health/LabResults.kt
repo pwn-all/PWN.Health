@@ -185,19 +185,27 @@ fun labChartTicks(window: LabChartWindow, zone: ZoneId, maxLabels: Int): List<Lo
     if (maxLabels < 1) return emptyList()
     val first = Instant.ofEpochMilli(window.startMs).atZone(zone).toLocalDate().withDayOfMonth(1)
     val last = Instant.ofEpochMilli(window.endMs).atZone(zone).toLocalDate()
-    val months = java.time.temporal.ChronoUnit.MONTHS.between(first, last) + 1
-    val step = LAB_TICK_MONTHS.firstOrNull { months / it <= maxLabels } ?: LAB_TICK_MONTHS.last()
-    // Started from a whole number of steps since the epoch year rather than from the window's own
-    // first month, so the marks stay where they are while the chart is dragged: a ladder measured
-    // from the left edge would walk the labels along under the finger.
     val anchor = LocalDate.of(1970, 1, 1)
     val since = java.time.temporal.ChronoUnit.MONTHS.between(anchor, first)
-    var tick = anchor.plusMonths(since / step * step)
-    if (tick < first) tick = tick.plusMonths(step)
-    val ticks = mutableListOf<Long>()
-    while (tick <= last && ticks.size <= maxLabels) {
-        ticks += tick.atStartOfDay(zone).toInstant().toEpochMilli()
-        tick = tick.plusMonths(step)
+
+    fun ticksFor(step: Long): List<Long> {
+        // Started from a whole number of steps since the epoch year rather than from the window's own
+        // first month, so the marks stay where they are while the chart is dragged: a ladder measured
+        // from the left edge would walk the labels along under the finger.
+        var tick = anchor.plusMonths(since / step * step)
+        if (tick < first) tick = tick.plusMonths(step)
+        val ticks = mutableListOf<Long>()
+        while (tick <= last && ticks.size <= maxLabels) {
+            val at = tick.atStartOfDay(zone).toInstant().toEpochMilli()
+            if (at in window.startMs..window.endMs) ticks += at
+            tick = tick.plusMonths(step)
+        }
+        return ticks
     }
-    return ticks.filter { it in window.startMs..window.endMs }
+
+    for (step in LAB_TICK_MONTHS) {
+        val ticks = ticksFor(step)
+        if (ticks.size <= maxLabels) return ticks
+    }
+    return ticksFor(LAB_TICK_MONTHS.last()).take(maxLabels)
 }

@@ -171,6 +171,7 @@ internal data class DrinkRecord(
     val kind: String,
     val amount: Double,
     val wallClock: Boolean = false,
+    val dailyAggregate: Boolean = false,
 ) : HealthRecord
 
 /** What one export turned into: the service that wrote it, and every fact read out of it. */
@@ -264,6 +265,7 @@ internal fun HealthImportFile.rows(
                 day = day.toString(),
                 steps = sameDay.maxOf(StepDayRecord::steps),
                 sourceLabel = app.label,
+                updatedAt = nowMs,
             )
         }
     return HealthImportRows(entries, steps, undated)
@@ -372,6 +374,29 @@ internal fun String.withFitbitDayStamp(): String? {
     return midnight?.takeIf { it.toLocalTime() == LocalTime.MIDNIGHT }
         ?.let { word + wallClockStamp(it.withHour(NOON_HOUR).toInstant().toEpochMilli(), ZoneOffset.UTC) }
 }
+
+private val APPLE_DRINK_PREFIXES = listOf(
+    "$FILE_IMPORT_MARKER_PREFIX${HealthExportApp.APPLE_HEALTH.label}:water:",
+    "$FILE_IMPORT_MARKER_PREFIX${HealthExportApp.APPLE_HEALTH.label}:caffeine:",
+)
+
+/** Maps a legacy timestamp-based Apple Health daily drink marker onto its calendar-day marker. */
+internal fun String.withAppleDrinkDayStamp(zone: ZoneId): String? {
+    val prefix = APPLE_DRINK_PREFIXES.firstOrNull { startsWith(it) } ?: return null
+    val millis = removePrefix(prefix).toLongOrNull() ?: return null
+    return prefix + millis.dayIn(zone)
+}
+
+private fun String?.isAppleDailyDrinkMarker(): Boolean =
+    this != null && APPLE_DRINK_PREFIXES.any { startsWith(it) }
+
+/** Updates an unedited Apple Health daily drink aggregate when a later export revises the day's total. */
+internal fun refreshedAppleDrink(existing: JournalEntry, incoming: JournalEntry): JournalEntry? =
+    existing.copy(
+        occurredAt = incoming.occurredAt,
+        servingG = incoming.servingG,
+        healthConnectRecordKey = incoming.healthConnectRecordKey,
+    ).takeIf { existing.editedAt == null && it != existing }
 
 /** What the markers of Fitbit's two daily figures begin with, up to the stamp. */
 private val FITBIT_DAY_FIGURES = listOf(Vital.RESTING_HEART_RATE, Vital.OXYGEN_SATURATION)
@@ -608,17 +633,20 @@ private fun PeriodRecord.periodEntry(app: HealthExportApp, zone: ZoneId, titles:
 }
 
 /** A drink, which is nothing but its amount: where that is no amount, there is no row. */
-private fun DrinkRecord.drinkEntry(app: HealthExportApp, zone: ZoneId, titles: HealthImportTitles) =
-    JournalEntry(
-        day = atMs.dayIn(zone),
+private fun DrinkRecord.drinkEntry(app: HealthExportApp, zone: ZoneId, titles: HealthImportTitles): JournalEntry? {
+    val day = atMs.dayIn(zone)
+    val stamp = if (dailyAggregate) day else importStamp(atMs, wallClock, zone)
+    return JournalEntry(
+        day = day,
         occurredAt = atMs,
         kind = kind,
         title = if (kind == KIND_WATER) titles.water else titles.caffeine,
         calories = 0.0,
         servingG = amount,
         measurementSource = app.label,
-        healthConnectRecordKey = healthImportMarker(app, kind.lowercase(), importStamp(atMs, wallClock, zone)),
+        healthConnectRecordKey = healthImportMarker(app, kind.lowercase(), stamp),
     ).takeIf { amount in CREDIBLE_AMOUNT }
+}
 
 /** Below this a distance is a treadmill's rounding rather than a distance covered. */
 private const val MEANINGFUL_DISTANCE_M = 100.0
@@ -1014,10 +1042,15 @@ suspend fun StepsDb.importHealthExport(
         // ([withWallClockStampLast], [withFitbitDayStamp]): a row whose marker names the instant
         // rather than the wall clock, or a day's figure by its UTC midnight rather than its day, is
         // still the same history.
-        val filed = dao.fileImportMarkers(FILE_IMPORT_MARKER_PREFIX) +
-            dao.allTombstones().map(JournalTombstone::recordKey)
+        val tombstones = dao.allTombstones().map(JournalTombstone::recordKey)
+        val tombstoned = tombstones.toSet() + tombstones.mapNotNull { it.withWallClockStampLast(zone) } +
+            tombstones.mapNotNull(String::withFitbitDayStamp) +
+            tombstones.mapNotNull { it.withAppleDrinkDayStamp(zone) }
+        val filed = dao.fileImportMarkers(FILE_IMPORT_MARKER_PREFIX) + tombstones
         val held = filed.toSet() + filed.mapNotNull { it.withWallClockStampLast(zone) } +
-            filed.mapNotNull(String::withFitbitDayStamp)
+            filed.mapNotNull(String::withFitbitDayStamp) +
+            filed.mapNotNull { it.withAppleDrinkDayStamp(zone) }
+        val updated = refreshAppleDailyDrinks(dao, rows.entries, tombstoned, zone)
         // One marker, one row — also within the file: two sources recording one instant would
         // otherwise both land, and the second import would then rightly skip both. The rows a file
         // gave no instant for are not folded here: [rows] has already named them apart.
@@ -1049,8 +1082,8 @@ suspend fun StepsDb.importHealthExport(
         if (fresh.isNotEmpty()) recalculateJournal()
         HealthImportOutcome(
             label = files.joinToString(" + ") { it.app.label },
-            added = fresh.size,
-            alreadyHeld = rows.entries.size - fresh.size,
+            added = fresh.size + updated,
+            alreadyHeld = rows.entries.size - fresh.size - updated,
             stepDays = rows.stepDays.size,
             skipped = exports.skipped,
             cutShort = exports.cutShort,
@@ -1070,4 +1103,30 @@ suspend fun StepsDb.importHealthExport(
         outcome.redrawsStepsAlone() -> refreshWidgetsAfterWrite(WIDGETS_OF_STEPS)
     }
     return outcome
+}
+
+private suspend fun refreshAppleDailyDrinks(
+    dao: StepsDao,
+    entries: List<JournalEntry>,
+    tombstoned: Set<String>,
+    zone: ZoneId,
+): Int {
+    val candidates = entries
+        .filter { it.healthConnectRecordKey.isAppleDailyDrinkMarker() && it.healthConnectRecordKey !in tombstoned }
+        .distinctBy { it.healthConnectRecordKey }
+    if (candidates.isEmpty()) return 0
+    val byMarker = dao.rowsMarked("$FILE_IMPORT_MARKER_PREFIX${HealthExportApp.APPLE_HEALTH.label}:")
+        .filter { it.kind == KIND_WATER || it.kind == KIND_CAFFEINE }
+        .associateBy { row ->
+            val marker = row.healthConnectRecordKey.orEmpty()
+            marker.withAppleDrinkDayStamp(zone) ?: marker
+        }
+    var updated = 0
+    candidates.forEach { incoming ->
+        val existing = byMarker[incoming.healthConnectRecordKey] ?: return@forEach
+        val refreshed = refreshedAppleDrink(existing, incoming) ?: return@forEach
+        dao.saveJournalEntry(refreshed)
+        updated += 1
+    }
+    return updated
 }

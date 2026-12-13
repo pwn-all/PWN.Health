@@ -131,15 +131,16 @@ internal object WorkPlaceChecks {
                 return@withContext
             }
             val now = System.currentTimeMillis()
-            val today = LocalDate.now(ZoneId.systemDefault())
+            val zone = ZoneId.systemDefault()
+            val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
             val session = WorkClock.read(app)
-            val memory = WorkPlaceStore.settle(app, session, today)
+            val memory = WorkPlaceStore.settle(app, session, today, now)
             val at = nextWorkCheckAt(
                 now = now,
-                zone = ZoneId.systemDefault(),
+                zone = zone,
                 windowOn = windowOn ?: windows(app, now),
                 ownRunning = memory.ownStart != 0L,
-                watching = memory.watching(session, today),
+                watching = memory.watching(session, today, zone),
                 lastLookAt = WorkPlaceStore.lastLookAt(app),
             )
             val manager = app.getSystemService(AlarmManager::class.java)
@@ -212,7 +213,7 @@ internal object WorkPlaceChecks {
         WorkPlaceStore.setLastLookAt(app, now)
         val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
         val session = WorkClock.read(app)
-        val memory = WorkPlaceStore.settle(app, session, today)
+        val memory = WorkPlaceStore.settle(app, session, today, now)
         val windowOn = windows(app, now)
         roundWindows = now to windowOn
         val window = windowOn(today)
@@ -254,7 +255,7 @@ internal object WorkPlaceChecks {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val session = WorkClock.read(app)
         val before = WorkPlaceStore.memory(app)
-        val outcome = decideWorkCheck(before, session, placeReading(place, fix), now, today)
+        val outcome = decideWorkCheck(before, session, placeReading(place, fix), now, today, zone)
         val notice = carryOutWorkCheck(
             outcome,
             session,
@@ -281,7 +282,7 @@ internal object WorkPlaceChecks {
         NotificationManagerCompat.from(app).cancel(NotificationIds.WORK_PLACE_NOTICE)
         if (!undoStartAccepted(WorkPlaceStore.memory(app), WorkClock.read(app), sessionStart, now, zone)) return
         WorkClock.discard(app, sessionStart)
-        WorkPlaceStore.saveMemory(app, quietMemory(Instant.ofEpochMilli(now).atZone(zone).toLocalDate()))
+        WorkPlaceStore.saveMemory(app, quietMemory(Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), now))
         reschedule(app)
     }
 
@@ -297,7 +298,7 @@ internal object WorkPlaceChecks {
         NotificationManagerCompat.from(app).cancel(NotificationIds.WORK_PLACE_NOTICE)
         if (!undoStopAccepted(WorkPlaceStore.memory(app), WorkClock.read(app), sessionStart, now, zone)) return
         WorkClock.reopen(app, sessionStart)
-        WorkPlaceStore.saveMemory(app, quietMemory(Instant.ofEpochMilli(now).atZone(zone).toLocalDate()))
+        WorkPlaceStore.saveMemory(app, quietMemory(Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), now))
         reschedule(app)
     }
 

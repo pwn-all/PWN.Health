@@ -33,15 +33,21 @@ internal object WidgetClock {
     /** Asks for one redraw of the widgets showing [kind], all of them for null, at [atMs]; asked again, it moves. */
     fun redrawAt(context: Context, kind: String?, atMs: Long) {
         val action = widgetClockAction(kind)
-        if (asked.put(action, atMs) == atMs) return
+        if (asked[action] == atMs) return
         val app = context.applicationContext
+        val manager = app.getSystemService(AlarmManager::class.java) ?: return
         val pending = PendingIntent.getBroadcast(
             app,
             0,
             Intent(app, WidgetClockReceiver::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        app.getSystemService(AlarmManager::class.java)?.setWindow(AlarmManager.RTC, atMs, WINDOW_MS, pending)
+        manager.setWindow(AlarmManager.RTC, atMs, WINDOW_MS, pending)
+        asked[action] = atMs
+    }
+
+    internal fun clearAsked(action: String?) {
+        if (action != null) asked.remove(action)
     }
 
     /**
@@ -68,6 +74,7 @@ private val widgetClockScope = CoroutineScope(SupervisorJob() + Dispatchers.Defa
 /** Receives the moments [WidgetClock] asked for, and redraws what was asked. */
 class WidgetClockReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        WidgetClock.clearAsked(intent.action)
         val kind = widgetClockKind(intent.action)
         val app = context.applicationContext
         // The steps notification says "today" as the widgets do. A service standing in the

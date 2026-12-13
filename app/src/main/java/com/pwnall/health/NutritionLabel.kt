@@ -94,7 +94,8 @@ private class LabelSketch(private var label: NutritionLabel) {
             return
         }
         carryOver(line)
-        if (ENERGY_WORDS.any(line::contains)) energy += energyOn(line)
+        val energyLine = line.substringBefore("caloriesfromfat").substringBefore("fromfat")
+        if (ENERGY_WORDS.any(energyLine::contains)) energy += energyOn(energyLine)
         // "Углеводы 44 г, в том числе сахара 20 г": the parent figure lives before the marker and
         // the sub-row after it, whether they share a printed line or not. So the plain macros read
         // only the head of the line, and the sub-nutrients read all of it.
@@ -644,8 +645,9 @@ private val WHOLE_WORD_ONLY = setOf("сол", "sůl", "sul", "soľ", "sol", "só
 private val HIDING_WORDS = mapOf(
     "соль" to listOf("фасоль"),
     "sals" to listOf("salsa"),
+    "salt" to listOf("salted", "unsalted"),
     "жир" to listOf("обезжир", "нежир"),
-    "fat" to listOf("fatfree", "fat-free"),
+    "fat" to listOf("fatfree", "fat-free", "fromfat"),
 )
 
 // satfat and sat.fat are how a small US panel abbreviates the row; the text is space-stripped

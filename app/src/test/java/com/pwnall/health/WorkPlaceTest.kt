@@ -314,7 +314,7 @@ class WorkPlaceTest {
 
     @Test
     fun arrivingStartsTheTimerNowAndRemembersItsOwnSession() {
-        val outcome = decideWorkCheck(WorkAutoMemory(), idle, PlaceReading.INSIDE, mon(8, 50), monday)
+        val outcome = decideWorkCheck(WorkAutoMemory(), idle, PlaceReading.INSIDE, mon(8, 50), monday, zone)
         assertEquals(WorkAutoAct.Start, outcome.act)
         assertEquals(WorkAutoMemory(ownStart = mon(8, 50), lastInside = mon(8, 50)), outcome.memory)
     }
@@ -322,18 +322,18 @@ class WorkPlaceTest {
     @Test
     fun awayOrUnsureWhileIdleStartsNothing() {
         listOf(PlaceReading.AWAY, PlaceReading.UNSURE).forEach { reading ->
-            assertEquals(WorkAutoAct.None, decideWorkCheck(WorkAutoMemory(), idle, reading, mon(8), monday).act)
+            assertEquals(WorkAutoAct.None, decideWorkCheck(WorkAutoMemory(), idle, reading, mon(8), monday, zone).act)
         }
     }
 
     @Test
     fun aDayThePersonTookOverStartsNothingButTheNextDayDoes() {
         val quiet = quietMemory(monday)
-        assertEquals(WorkAutoAct.None, decideWorkCheck(quiet, idle, PlaceReading.INSIDE, mon(9), monday).act)
+        assertEquals(WorkAutoAct.None, decideWorkCheck(quiet, idle, PlaceReading.INSIDE, mon(9), monday, zone).act)
         val tuesday = monday.plusDays(1)
         assertEquals(
             WorkAutoAct.Start,
-            decideWorkCheck(quiet, idle, PlaceReading.INSIDE, at(tuesday, 9), tuesday).act,
+            decideWorkCheck(quiet, idle, PlaceReading.INSIDE, at(tuesday, 9), tuesday, zone).act,
         )
     }
 
@@ -341,10 +341,10 @@ class WorkPlaceTest {
     fun oneAwayCheckIsNotEnoughAndAnInsideOneStartsTheCountAgain() {
         val start = mon(8, 50)
         val own = WorkAutoMemory(ownStart = start, lastInside = mon(12))
-        val once = decideWorkCheck(own, running(start), PlaceReading.AWAY, mon(12, 10), monday)
+        val once = decideWorkCheck(own, running(start), PlaceReading.AWAY, mon(12, 10), monday, zone)
         assertEquals(WorkAutoAct.None, once.act)
         assertEquals(1, once.memory.awayChecks)
-        val back = decideWorkCheck(once.memory, running(start), PlaceReading.INSIDE, mon(12, 20), monday)
+        val back = decideWorkCheck(once.memory, running(start), PlaceReading.INSIDE, mon(12, 20), monday, zone)
         assertEquals(WorkAutoAct.None, back.act)
         assertEquals(WorkAutoMemory(ownStart = start, lastInside = mon(12, 20)), back.memory)
     }
@@ -353,31 +353,34 @@ class WorkPlaceTest {
     fun awayTwiceInARowStopsAtTheLastCheckInsideAndAnUnsureOneDoesNotBreakTheRun() {
         val start = mon(8, 50)
         var memory = WorkAutoMemory(ownStart = start, lastInside = mon(17, 30))
-        memory = decideWorkCheck(memory, running(start), PlaceReading.AWAY, mon(17, 40), monday).memory
-        memory = decideWorkCheck(memory, running(start), PlaceReading.UNSURE, mon(17, 50), monday).memory
-        val stop = decideWorkCheck(memory, running(start), PlaceReading.AWAY, mon(18), monday)
+        memory = decideWorkCheck(memory, running(start), PlaceReading.AWAY, mon(17, 40), monday, zone).memory
+        memory = decideWorkCheck(memory, running(start), PlaceReading.UNSURE, mon(17, 50), monday, zone).memory
+        val stop = decideWorkCheck(memory, running(start), PlaceReading.AWAY, mon(18), monday, zone)
         assertEquals(WorkAutoAct.Stop(mon(17, 30)), stop.act)
         // Not a day taken over: coming back later starts a new session. The stop is remembered for its Undo.
         assertEquals(WorkAutoMemory(stoppedStart = start, stoppedAt = mon(18)), stop.memory)
-        assertEquals(WorkAutoAct.Start, decideWorkCheck(stop.memory, idle, PlaceReading.INSIDE, mon(19), monday).act)
+        assertEquals(
+            WorkAutoAct.Start,
+            decideWorkCheck(stop.memory, idle, PlaceReading.INSIDE, mon(19), monday, zone).act,
+        )
     }
 
     @Test
     fun aSessionThePersonStartedOrPausedIsNeverStoppedByACheck() {
         val theirs = running(mon(8))
-        val outcome = decideWorkCheck(WorkAutoMemory(), theirs, PlaceReading.AWAY, mon(18), monday)
+        val outcome = decideWorkCheck(WorkAutoMemory(), theirs, PlaceReading.AWAY, mon(18), monday, zone)
         assertEquals(WorkAutoAct.None, outcome.act)
         val paused = theirs.pause(mon(12)).session
-        assertFalse(WorkAutoMemory(ownStart = mon(8)).watching(paused, monday))
+        assertFalse(WorkAutoMemory(ownStart = mon(8)).watching(paused, monday, zone))
     }
 
     @Test
     fun anOwnSessionThatEndedAnotherWayHandsTheDayToThePerson() {
         val memory = WorkAutoMemory(ownStart = mon(8, 50), lastInside = mon(9))
         // Stopped at the cap, or by a tap the check never saw: the timer is idle, the memory still says ours.
-        val outcome = decideWorkCheck(memory, idle, PlaceReading.INSIDE, mon(9, 10), monday)
+        val outcome = decideWorkCheck(memory, idle, PlaceReading.INSIDE, mon(9, 10), monday, zone)
         assertEquals(WorkAutoAct.None, outcome.act)
-        assertEquals(quietMemory(monday), outcome.memory)
+        assertEquals(quietMemory(monday, mon(9, 10)), outcome.memory)
     }
 
     /** A whole Monday, check by check: at home, on the way, at work, a walk to lunch, home again. */
@@ -400,7 +403,7 @@ class WorkPlaceTest {
             mon(17, 30) to north(3_000.0),
         )
         day.forEach { (now, fix) ->
-            val outcome = decideWorkCheck(memory, timer, placeReading(office, fix), now, monday)
+            val outcome = decideWorkCheck(memory, timer, placeReading(office, fix), now, monday, zone)
             memory = outcome.memory
             when (val act = outcome.act) {
                 WorkAutoAct.Start -> timer = timer.start(now).session
@@ -416,7 +419,7 @@ class WorkPlaceTest {
     @Test
     fun aNewStartForgetsTheStopBeforeIt() {
         val stopped = WorkAutoMemory(stoppedStart = mon(8, 50), stoppedAt = mon(12, 30))
-        val again = decideWorkCheck(stopped, idle, PlaceReading.INSIDE, mon(13, 30), monday)
+        val again = decideWorkCheck(stopped, idle, PlaceReading.INSIDE, mon(13, 30), monday, zone)
         assertEquals(WorkAutoAct.Start, again.act)
         assertEquals(WorkAutoMemory(ownStart = mon(13, 30), lastInside = mon(13, 30)), again.memory)
     }

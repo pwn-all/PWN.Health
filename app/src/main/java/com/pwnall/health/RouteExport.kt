@@ -67,12 +67,16 @@ internal data class GeoPosition(val lon: Double, val lat: Double, val elevation:
  */
 internal fun cutAtAntimeridian(line: List<GeoPosition>): List<List<GeoPosition>> {
     val pieces = mutableListOf(mutableListOf<GeoPosition>())
-    for (index in line.indices) {
-        val here = line[index]
-        val before = line.getOrNull(index - 1)
+    for (here in line) {
+        val before = pieces.last().lastOrNull()
         if (before != null && abs(here.lon - before.lon) > ANTIMERIDIAN) {
+            val unwrappedDelta = unwrapLongitude(here.lon, before.lon) - before.lon
+            if (unwrappedDelta == 0.0) {
+                pieces.last() += here.copy(lon = before.lon)
+                continue
+            }
             val edge = if (before.lon > 0) ANTIMERIDIAN else -ANTIMERIDIAN
-            val share = (edge - before.lon) / (unwrapLongitude(here.lon, before.lon) - before.lon)
+            val share = (edge - before.lon) / unwrappedDelta
             val lat = before.lat + (here.lat - before.lat) * share
             val from = before.elevation
             val to = here.elevation
@@ -152,7 +156,7 @@ private fun Double?.metres() = this?.let(::metres).orEmpty()
 
 /** RFC 4180: quote when the value could otherwise end the field, and double any quote inside it. */
 private fun csvField(value: String): String =
-    if (value.any { it == ',' || it == '"' || it == '\n' }) {
+    if (value.any { it in ",\"\n\r" }) {
         "\"" + value.replace("\"", "\"\"") + "\""
     } else {
         value

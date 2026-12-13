@@ -219,9 +219,18 @@ private fun setStretches(exercise: RoutineExercise, index: Int, restAfter: Int):
  * One set as it went: the plan's figures where it had them, the seconds it took, the rest taken after
  * it, and the [reps] actually done where they fell short of the plan's.
  */
-internal data class SetDone(val figures: RoutineSet?, val seconds: Int, val restAfter: Int, val reps: Int? = null) {
+internal data class SetDone(
+    val figures: RoutineSet?,
+    val seconds: Int,
+    val restAfter: Int,
+    val reps: Int? = null,
+    val floors: Int = 0,
+) {
     /** The reps this set counts: those said to be done, else the plan's. */
     val repsDone: Int get() = reps ?: figures?.reps ?: 0
+
+    /** The floors this set counts: those measured during the set, else the plan's. */
+    val floorsDone: Int get() = if (floors > 0) floors else figures?.floors ?: 0
 
     /** The set as it went, the [exercise]'s own reps and load standing in for a plan kept in minutes. */
     fun asDone(exercise: RoutineExercise): RoutineSet = RoutineSet(
@@ -229,7 +238,7 @@ internal data class SetDone(val figures: RoutineSet?, val seconds: Int, val rest
         loadKg = if (figures == null) exercise.loadKg else figures.loadKg,
         seconds = seconds,
         restSeconds = restAfter,
-        floors = figures?.floors ?: 0,
+        floors = floorsDone,
     )
 }
 
@@ -259,6 +268,7 @@ internal fun routineOutcomes(
     spent: IntArray,
     held: BooleanArray,
     doneReps: IntArray,
+    doneFloors: IntArray = IntArray(phases.size),
 ): List<RoutineOutcome> {
     val positions = linkedMapOf<Int, MutableList<Int>>()
     // The rest after a step, kept by the exercise it followed.
@@ -280,7 +290,13 @@ internal fun routineOutcomes(
             // The rest straight after a set is that set's, as a session's own plan keeps it.
             val rest = phases.getOrNull(at + 1)?.takeIf { it.kind == PhaseKind.REST && it.owner == stretch.index }
                 ?.let { spent[at + 1] } ?: 0
-            SetDone(own.getOrNull((stretch.set - 1).coerceAtLeast(0)), spent[at], rest, doneReps[at].takeIf { it >= 0 })
+            SetDone(
+                own.getOrNull((stretch.set - 1).coerceAtLeast(0)),
+                spent[at],
+                rest,
+                doneReps[at].takeIf { it >= 0 },
+                doneFloors.getOrElse(at) { 0 },
+            )
                 .takeIf { if (stretch.manual) held[at] else spent[at] > 0 }
         }
         RoutineOutcome(
@@ -447,6 +463,7 @@ internal fun RoutinePlayer(
     var spent by rememberSaveable(routine.id) { mutableStateOf(IntArray(phases.size)) }
     var held by rememberSaveable(routine.id) { mutableStateOf(BooleanArray(phases.size)) }
     var doneReps by rememberSaveable(routine.id) { mutableStateOf(IntArray(phases.size) { -1 }) }
+    var doneFloors by rememberSaveable(routine.id) { mutableStateOf(IntArray(phases.size)) }
     // A set of reps left by Skip or Finish rather than by "Complete set" asks first whether it was done.
     var asking by rememberSaveable { mutableStateOf<SetLeave?>(null) }
     // How many exercises the end logged; -1 until the session has ended. And what it logged, for the
@@ -530,8 +547,9 @@ internal fun RoutinePlayer(
     fun keepCounted(at: Int, handled: Boolean) {
         if (phases.getOrNull(at)?.manual != false) return
         val setTracker = tracking.second?.takeIf { tracking.first == at } ?: return
-        val count = setTracker.final(handled).count
-        if (count > 0) doneReps = doneReps.copyOf().also { it[at] = count }
+        val tracked = setTracker.final(handled)
+        if (tracked.count > 0) doneReps = doneReps.copyOf().also { it[at] = tracked.count }
+        if (tracked.floors > 0) doneFloors = doneFloors.copyOf().also { it[at] = tracked.floors }
     }
 
     // A set of reps being left, asked about first — with what the phone counted of it, where it counted.
@@ -540,13 +558,18 @@ internal fun RoutinePlayer(
         asking = how
     }
 
+    fun recordCompletion(reps: Int?) {
+        doneReps = doneReps.copyOf().also { it[phase] = reps ?: -1 }
+        held = held.copyOf().also { it[phase] = reps == null || reps > 0 }
+    }
+
     fun end() {
         if (ending || logged >= 0) return
         if (phase < phases.size) {
             spend(phase, runSoFar())
             keepCounted(phase, handled = true)
         }
-        val outcomes = routineOutcomes(phases, spent, held, doneReps)
+        val outcomes = routineOutcomes(phases, spent, held, doneReps, doneFloors)
         // Nothing done at all: nothing is logged or celebrated.
         if (outcomes.all { it.done.isEmpty() }) {
             onClose()
@@ -573,6 +596,8 @@ internal fun RoutinePlayer(
 
     // Stretch [to], from its start, still paused if the session was; the one left counts what it ran.
     fun jump(to: Int) {
+        asking = null
+        counted = -1
         if (phase < phases.size) {
             spend(phase, runSoFar())
             keepCounted(phase, handled = true)
@@ -669,8 +694,7 @@ internal fun RoutinePlayer(
                             // Done in full, or the reps that were done: written either way, and a set
                             // short of its reps marks the exercise's goal as not reached.
                             asking = null
-                            if (reps != null) doneReps = doneReps.copyOf().also { it[phase] = reps }
-                            if (reps == null || reps > 0) held = held.copyOf().also { it[phase] = true }
+                            recordCompletion(reps)
                             if (leave == SetLeave.FINISH) end() else jump(phase + 1)
                         }
 
@@ -680,7 +704,7 @@ internal fun RoutinePlayer(
                             if (completeAsks(tracker != null, tracker?.blind == true, tracker?.interrupted == true)) {
                                 leave(SetLeave.COMPLETE)
                             } else {
-                                held = held.copyOf().also { it[phase] = true }
+                                recordCompletion(null)
                                 jump(phase + 1)
                             }
                         }
@@ -1290,7 +1314,7 @@ private const val COUNTDOWN_TONES = 3
 private const val MAX_SET_REPS = 999
 
 /** Most sets an exercise's minutes are shared out among; past it the exercise is one stretch. */
-private const val MAX_SPLIT_SETS = 20
+internal const val MAX_SPLIT_SETS = 20
 
 /** The pause button's share of the foot against skip's and finish's one each. */
 private const val PAUSE_WEIGHT = 1.7f

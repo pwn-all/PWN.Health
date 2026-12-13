@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,13 +81,30 @@ internal fun WidgetDrinkDialog(
         mutableStateOf(seed?.prefillWaterMl()?.asWeightText().orEmpty())
     }
     var saving by remember { mutableStateOf(false) }
-    fun saveWater(portion: Int) {
+    var saveFailed by remember { mutableStateOf(false) }
+    fun saveDrink(write: suspend () -> Unit) {
         if (saving) return
         saving = true
         scope.launch {
-            withContext(NonCancellable) { db.logWater(waterEntry(resources, portion, proposedDay)) }
-            onDismiss()
+            val outcome = runCatching { withContext(NonCancellable) { write() } }
+            outcome.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            if (outcome.isSuccess) {
+                onDismiss()
+            } else {
+                saving = false
+                saveFailed = true
+            }
         }
+    }
+    fun saveWater(portion: Int) = saveDrink { db.logWater(waterEntry(resources, portion, proposedDay)) }
+    if (saveFailed) {
+        AlertDialog(
+            onDismissRequest = { saveFailed = false },
+            title = { Text(stringResource(R.string.quick_log_not_saved)) },
+            confirmButton = {
+                TextButton(onClick = { saveFailed = false }) { Text(stringResource(R.string.common_close)) }
+            },
+        )
     }
     if (showWaterDialog) {
         AlertDialog(
@@ -295,15 +313,10 @@ internal fun WidgetDrinkDialog(
                                 // Enabled only for a figure above 0: drawn in the full enabled
                                 // fill, an empty field or a typed 0 would make the tap do nothing
                                 // at all, with nothing to say why.
-                                enabled = customCaffeineMg.toIntOrNull()?.let { it > 0 } == true,
+                                enabled = !saving && customCaffeineMg.toIntOrNull()?.let { it > 0 } == true,
                                 onClick = {
                                     customCaffeineMg.toIntOrNull()?.takeIf { it > 0 }?.let { mg ->
-                                        scope.launch {
-                                            withContext(NonCancellable) {
-                                                db.logCaffeine(caffeineEntry(resources, mg, today))
-                                            }
-                                        }
-                                        onDismiss()
+                                        saveDrink { db.logCaffeine(caffeineEntry(resources, mg, today)) }
                                     }
                                 },
                                 shape = RoundedCornerShape(PwnCorners.large),
@@ -395,15 +408,13 @@ internal fun WidgetDrinkDialog(
             },
             confirmButton = {
                 sizingDrink?.let { drink ->
-                    TextButton(onClick = {
-                        val millilitres = CUP_SIZES[sizeIndex].second
-                        scope.launch {
-                            withContext(NonCancellable) {
-                                db.logCaffeine(caffeineEntry(resources, drink, millilitres, today))
-                            }
-                        }
-                        onDismiss()
-                    }) {
+                    TextButton(
+                        enabled = !saving,
+                        onClick = {
+                            val millilitres = CUP_SIZES[sizeIndex].second
+                            saveDrink { db.logCaffeine(caffeineEntry(resources, drink, millilitres, today)) }
+                        },
+                    ) {
                         Text(stringResource(R.string.common_add))
                     }
                 }

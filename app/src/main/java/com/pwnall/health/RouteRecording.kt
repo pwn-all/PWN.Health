@@ -6,6 +6,41 @@ package com.pwnall.health
  */
 internal data class RouteClock(val timeMs: Long, val elapsedRealtimeNanos: Long)
 
+/** Independent distance and speed anchors reconstructed across a service restart. */
+internal data class RouteAnchors(val distance: RoutePosition, val speed: RoutePosition)
+
+/** Where a stored fix put the walker, for the anchors to be measured from again. */
+internal fun TrackPointEntity.toRoutePosition() =
+    RoutePosition(correctedLat ?: lat, correctedLon ?: lon, timestamp, elapsedRealtimeNanos)
+
+/**
+ * Replays the accepted fixes of the current uninterrupted stretch so a restart after an
+ * [AnchorStep.HOLD] retains the uncredited distance anchor and independent speed anchor.
+ */
+internal fun restoredAnchors(fixes: List<TrackPointEntity>): RouteAnchors? {
+    val first = fixes.firstOrNull() ?: return null
+    var distance = first.toRoutePosition()
+    var speed = distance
+    for (index in 1 until fixes.size) {
+        val fix = fixes[index]
+        val here = fix.toRoutePosition()
+        val movement = fix.movement()
+        val accuracy = fix.accuracyM?.toDouble() ?: 0.0
+        if (fix.segmentStart) {
+            distance = here
+            speed = here
+            continue
+        }
+        if (anchorStep(metresBetween(distance, here), accuracy, movement) != AnchorStep.HOLD) {
+            distance = here
+        }
+        if (speedAnchorMoves(metresBetween(speed, here), accuracy, movement)) {
+            speed = here
+        }
+    }
+    return RouteAnchors(distance, speed)
+}
+
 /**
  * The clock after a fix taken at [fixTimeMs] by its own clock and [fixElapsedNanos] by the boot's.
  *
@@ -203,10 +238,15 @@ internal class RouteTally {
     }
 
     /** Runs the line on from [position], the last fix stored before a restart, as if it had just been booked. */
-    fun runOnFrom(position: RoutePosition, elevationM: Double?, movement: RouteMovement) {
+    fun runOnFrom(
+        position: RoutePosition,
+        elevationM: Double?,
+        movement: RouteMovement,
+        anchors: RouteAnchors = RouteAnchors(position, position),
+    ) {
         last = position
-        distanceAnchor = position
-        speedAnchor = position
+        distanceAnchor = anchors.distance
+        speedAnchor = anchors.speed
         lastElevationM = elevationM
         elevationMeanM = elevationM
         lastMovement = movement

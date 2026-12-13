@@ -309,7 +309,7 @@ private val CONTENT_ENTRY = Regex("""([A-Z0-9_]+)=([0-9]+(?:\.[0-9]+)?)""")
 fun contentsOf(text: String): Map<Nutrient, Double> = CONTENT_ENTRY.findAll(text).mapNotNull { match ->
     val nutrient = Nutrient.entries.firstOrNull { it.name == match.groupValues[1] } ?: return@mapNotNull null
     // Never by a call that throws, whatever the pattern says it took. See IcuRegexTest.
-    match.groupValues[2].toDoubleOrNull()?.takeIf { it > 0.0 }?.let { nutrient to it }
+    match.groupValues[2].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }?.let { nutrient to it }
 }.toMap()
 
 /**
@@ -317,7 +317,7 @@ fun contentsOf(text: String): Map<Nutrient, Double> = CONTENT_ENTRY.findAll(text
  * `1.0E-4`, which [contentsOf] would not read, and a formatter in the phone's locale writes a comma.
  */
 fun contentsText(contents: Map<Nutrient, Double>): String = contents.entries
-    .filter { it.value > 0.0 }
+    .filter { it.value.isFinite() && it.value > 0.0 }
     .sortedBy { it.key.ordinal }
     .joinToString(";") { (nutrient, amount) ->
         "${nutrient.name}=${java.math.BigDecimal(amount.toString()).stripTrailingZeros().toPlainString()}"

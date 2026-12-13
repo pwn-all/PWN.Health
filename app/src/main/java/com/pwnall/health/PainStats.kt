@@ -250,8 +250,8 @@ internal fun PainDiary.startsFrom(
                 spans.minOf { it.start }..spans.minOf { it.endInclusive }
             }
 
-            today.nrs != null && then.nrs != null && today.nrs - then.nrs >= PAIN_START_RISE ->
-                maxOf(before.plusDays(1), placed.minOfOrNull { it.start } ?: before.plusDays(1))..day
+            today.nrs != null && then.nrs != null && today.nrs - then.nrs >= PAIN_START_RISE && placed.isNotEmpty() ->
+                maxOf(before.plusDays(1), placed.minOf { it.start })..day
 
             else -> null
         }

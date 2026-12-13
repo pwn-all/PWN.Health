@@ -687,7 +687,13 @@ private class FilingAct(
         previous: FiledLink?,
     ): FiledLink? {
         val kind = draft.door.kind
-        val reuse = previous?.at?.takeIf { previous.kind == kind && doors.port.journalAt(kind, it).isEmpty() }
+        val reuse = previous?.at?.takeIf { at ->
+            val doseTimeChanged = draft.door == JournalDoor.DOSE &&
+                previous.sig != sig &&
+                draft.wanted != null &&
+                movedFrom(at, draft.wanted)
+            previous.kind == kind && !doseTimeChanged && doors.port.journalAt(kind, at).isEmpty()
+        }
         val at = reuse ?: doors.freeMoment(kind, draft.wanted ?: defaultMoment(), ctx.past, namedMoments(kind))
         val shell = JournalEntry(day = dayOf(at).toString(), occurredAt = at, kind = kind, title = "", calories = 0.0)
         val made = runCatching { draft.build(shell, idsOf(thread.id)) }

@@ -5,6 +5,8 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.changes.Change
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.MenstruationFlowRecord
+import androidx.health.connect.client.records.MenstruationPeriodRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.request.ChangesTokenRequest
@@ -34,7 +36,19 @@ import kotlin.reflect.KClass
  * token after an update — silently, and for good, since a token that is used never expires.
  */
 internal fun changesTokenKey(recordType: KClass<out Record>): String =
-    "changesToken:${HealthPermission.getReadPermission(recordType)}"
+    "changesToken:${HealthPermission.getReadPermission(recordType)}" +
+        when (recordType) {
+            MenstruationPeriodRecord::class -> ":period"
+            MenstruationFlowRecord::class -> ":flow"
+            else -> ""
+        }
+
+/**
+ * The old shared preference key that both menstruation types used before they were given keys of
+ * their own. Retained until [HealthImport.prepareMenstruation] drains any outstanding deletions.
+ */
+internal const val LEGACY_MENSTRUATION_KEY =
+    "changesToken:android.permission.health.READ_MENSTRUATION"
 
 /**
  * The types whose import is an aggregation over the whole window rather than a row per record.
@@ -207,7 +221,7 @@ internal fun retiredTokens(stored: Map<String, *>): Map<String, String> =
  */
 internal fun retireChangeTokensIfAppChanged(prefs: android.content.SharedPreferences, versionCode: Long) {
     if (prefs.getLong(KEY_CHANGES_TOKENS_VERSION, -1L) == versionCode) return
-    val stored = prefs.all
+    val stored = prefs.all - LEGACY_MENSTRUATION_KEY
     prefs.edit {
         retiredTokens(stored).forEach { (key, token) -> putString(key, token) }
         stored.keys.filter { it.startsWith(CHANGES_TOKEN_PREFIX) }.forEach(::remove)

@@ -313,7 +313,12 @@ fun medNudge(
     nowMinute = nowMinute + MINUTES_PER_DAY,
     lastMealMinute = lastMealMinute?.plus(MINUTES_PER_DAY) ?: yesterdayMeal,
     lastFoodMinute = lastFoodMinute?.plus(MINUTES_PER_DAY) ?: yesterdayFood,
-) ?: overdueNudge(doses, nowMinute, lastMealMinute, lastFoodMinute)
+) ?: overdueNudge(
+    doses = doses,
+    nowMinute = nowMinute,
+    lastMealMinute = lastMealMinute ?: yesterdayMeal?.minus(MINUTES_PER_DAY),
+    lastFoodMinute = lastFoodMinute ?: yesterdayFood?.minus(MINUTES_PER_DAY),
+)
 
 private fun overdueNudge(
     doses: List<PlannedDose>,

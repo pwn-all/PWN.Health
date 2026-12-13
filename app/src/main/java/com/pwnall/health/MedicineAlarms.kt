@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -53,16 +54,24 @@ internal fun dueMedicine(
     val now = Instant.ofEpochMilli(nowMs).atZone(zone)
     val today = now.toLocalDate()
     val minute = now.hour * 60 + now.minute
+    val yesterday = today.minusDays(1)
     val past = journal.filter { it.occurredAt <= nowMs }
     val meal = lastMealMinuteOf(past, today, zone)
     val food = lastMealMinuteOf(past, today, zone, cups = true)
-    return listOf(today.minusDays(1), today).flatMap { day ->
+    val previousMeal = lastMealMinuteOf(past, yesterday, zone)
+    val previousFood = lastMealMinuteOf(past, yesterday, zone, cups = true)
+    return listOf(yesterday, today).flatMap { day ->
         val doses = plannedDoses(medications, journal, day, wakeMinuteOf(journal, day, zone))
-        val previousMeal = lastMealMinuteOf(past, day, zone)
-        val previousFood = lastMealMinuteOf(past, day, zone, cups = true)
         doses.mapNotNull { dose ->
             val nudge = if (day == today) {
-                medNudge(listOf(dose), minute, meal, lastFoodMinute = food)
+                medNudge(
+                    doses = listOf(dose),
+                    nowMinute = minute,
+                    lastMealMinute = meal,
+                    yesterdayMeal = previousMeal,
+                    lastFoodMinute = food,
+                    yesterdayFood = previousFood,
+                )
             } else {
                 medNudge(emptyList(), minute, meal, listOf(dose), previousMeal, food, previousFood)
             }
@@ -96,22 +105,34 @@ internal fun nextMedicineCheck(
             .filterNot(PlannedDose::taken)
             .flatMap { dose ->
                 val local = day.atTime(dose.minuteOfDay / 60, dose.minuteOfDay % 60)
-                // A time the clocks skip is due when they pass it, as [dueMedicine] reads the wall
-                // clock; placed in the zone it would move a gap's length on, and 02:30 would ring at 03:30.
-                val skipped = zone.rules.getTransition(local)?.takeIf { it.isGap }?.instant
-                val due = (skipped ?: local.atZone(zone).toInstant()).toEpochMilli()
-                val offsets = if (dose.food == MedFood.AFTER || dose.food == MedFood.WITH) {
+                val due = medicineWallTime(local, zone)
+                val waitsForFood = dose.food == MedFood.AFTER || dose.food == MedFood.WITH
+                val offsets = if (waitsForFood) {
                     listOf(0, 60, MED_MEAL_WAIT_MINUTES, 120, 180, MED_GRACE_MINUTES)
                 } else {
                     listOf(0, 60, 120, 180, MED_GRACE_MINUTES)
                 }
-                offsets.map { due + it * 60_000L }
+                val checks = offsets.map { due + it * 60_000L }
+                if (waitsForFood) {
+                    checks + medicineWallTime(local.plusMinutes(MED_MEAL_WAIT_MINUTES.toLong()), zone)
+                } else {
+                    checks
+                }
             }
     }
     // A dose put off by hand is due again at the moment it was put off until, which is not on any
     // ladder counted from its own time.
     val snoozes = snoozedUntil.values
     return (candidates + snoozes + followUps + tomorrow).filter { it > nowMs }.minOrNull()
+}
+
+/**
+ * A time the clocks skip is due when they pass it, as [dueMedicine] reads the wall clock; placed
+ * in the zone it would move a gap's length on, and 02:30 would ring at 03:30.
+ */
+private fun medicineWallTime(local: LocalDateTime, zone: ZoneId): Long {
+    val skipped = zone.rules.getTransition(local)?.takeIf { it.isGap }?.instant
+    return (skipped ?: local.atZone(zone).toInstant()).toEpochMilli()
 }
 
 /**
@@ -331,7 +352,11 @@ internal object MedicineAlarms {
     internal fun snoozable(dose: DatedMedNudge, nowMs: Long, zone: ZoneId): Boolean {
         val back = Instant.ofEpochMilli(nowMs + SNOOZE_MS).atZone(zone).toLocalDateTime()
         val late = ChronoUnit.MINUTES.between(dose.day.atStartOfDay(), back) - dose.nudge.dose.minuteOfDay
-        return late <= MED_GRACE_MINUTES
+        val earliest = when (dose.nudge.reason) {
+            MedReason.NEEDS_FOOD, MedReason.NEEDS_WITH_FOOD -> MED_MEAL_WAIT_MINUTES
+            else -> 0
+        }
+        return late in earliest.toLong()..MED_GRACE_MINUTES.toLong()
     }
 
     /** The doses due just now: what a notification's tag names is recomputed from the record, not carried in it. */

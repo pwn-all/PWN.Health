@@ -255,6 +255,8 @@ private fun responseOf(
         other.id != course.id && pairing.nutrient in contentsOf(other.contents) && other.overlaps(start, counted)
     }
     val amounts = (listOf(course) + overlapping).map { perDayOf(it, pairing.nutrient) }
+    val commonStart = overlapping.mapNotNull { it.startDay.asDay() }.fold(start) { day, other -> maxOf(day, other) }
+    val concurrent = commonStart <= counted && overlapping.all { it.activeOn(commonStart) }
     val ended = draws.after?.first?.let { day -> end?.takeIf { it < day }?.let { daysBetween(it, day) } }
     val state = stateOf(pairing, draws, start)
     // The earlier result is printed only where it is set beside the later one, so only there is
@@ -271,7 +273,7 @@ private fun responseOf(
         after = draws.after?.second,
         perDay = perDay,
         overlapping = overlapping,
-        combinedPerDay = amounts.takeIf { overlapping.isNotEmpty() && null !in it }?.sumOf { it ?: 0.0 },
+        combinedPerDay = amounts.takeIf { overlapping.isNotEmpty() && concurrent && null !in it }?.sumOf { it ?: 0.0 },
         marked = markedUpTo(course, start, counted, record),
         everMarked = record.journal.any { medSlotOf(it)?.first == course.id },
         countedFrom = maxOf(start, Instant.ofEpochMilli(course.createdAt).atZone(record.zone).toLocalDate()),

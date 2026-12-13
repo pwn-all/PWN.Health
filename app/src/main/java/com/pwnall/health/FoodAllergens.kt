@@ -52,7 +52,7 @@ internal object FoodAllergens {
                 // stops being a milk food before the milk words are looked for, and goes on being a
                 // peanut one, because the peanut pass never saw the phrase removed.
                 val searched = DECOYS[allergen].orEmpty().fold(text) { carried, decoy ->
-                    carried.replace(" $decoy ", " ")
+                    carried.replace(decoy, "")
                 }
                 KEYWORDS.getValue(allergen).any { keyword -> searched.holds(keyword) }
             }
@@ -90,7 +90,7 @@ internal object FoodAllergens {
      * one. They are removed only from the pass for the allergen they mislead: an almond milk stops
      * being a milk and goes on being an almond, so no nut butter or nut milk is a decoy for the nut.
      */
-    private val DECOYS: Map<Allergen, List<String>> = mapOf(
+    private val DECOYS: Map<Allergen, List<Regex>> = mapOf(
         Allergen.MILK to listOf(
             "peanut butter", "almond butter", "cashew butter", "nut butter", "shea butter",
             "cocoa butter", "apple butter", "butter bean", "butter beans", "coconut milk",
@@ -99,7 +99,9 @@ internal object FoodAllergens {
         ),
         Allergen.EGGS to listOf("eggplant", "eggplants"),
         Allergen.FISH to listOf("shellfish", "cuttlefish", "jellyfish", "fish sauce free"),
-    )
+    ).mapValues { (_, phrases) ->
+        phrases.map { Regex(" ${Regex.escape(it)}(?= )") }
+    }
 
     /**
      * The words that name each allergen in a food's name.

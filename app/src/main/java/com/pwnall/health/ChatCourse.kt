@@ -1,8 +1,10 @@
 package com.pwnall.health
 
 import android.content.res.Resources
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 // The COURSE thread: a medicine a doctor prescribed, written down in today's chat with the
@@ -121,7 +123,14 @@ private class CourseView(val state: ChatState, val zone: ZoneId) {
     /** Whether the person said the course began on a day gone by: "start from tomorrow instead" is no answer then. */
     val begunBefore: Boolean
         get() = values[SymptomStep.COURSE_START]?.let { it.toLocalDateOrNull() }
-            ?.let { it < today } == true
+            ?.let { it < slotDay } == true
+
+    /**
+     * The day [pastSlots] were calculated on, frozen alongside `COURSE_LENGTH.past` so answering the
+     * dose question after midnight still refers to the day whose slots were asked about.
+     */
+    val slotDay: LocalDate
+        get() = report.meta["COURSE_LENGTH.day"].toLocalDateOrNull() ?: today
 
     /**
      * The day "today's doses" were answered about, frozen with that answer ([courseFreeze]). Food and who
@@ -488,19 +497,29 @@ private val AFTER_CARD_STEPS = setOf(SymptomStep.COURSE_FOOD, SymptomStep.COURSE
  * is made; the notes of its close once it is over.
  */
 internal fun courseFreeze(state: ChatState, step: SymptomStep): Map<String, String> {
-    val view = CourseView(state, MedicineClock.zone())
     val now = MedicineClock.now()
+    val zone = MedicineClock.zone()
+    val viewState = when (step) {
+        SymptomStep.COURSE_LENGTH, SymptomStep.COURSE_TODAY, SymptomStep.COURSE_TODAY_SLOTS ->
+            state.copy(thread = state.thread.copy(today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()))
+
+        else -> state
+    }
+    val view = CourseView(viewState, zone)
     val facts = when (step) {
         SymptomStep.COURSE_NAME -> nameFacts(view)
 
         // A chat goes on past midnight on the day it was begun: the start's "today" is the date it was said on.
         SymptomStep.COURSE_START -> mapOf("COURSE_START.day" to view.today.toString())
 
-        SymptomStep.COURSE_LENGTH -> mapOf("COURSE_LENGTH.past" to pastSlotsNow(view, now).joinToString(","))
+        SymptomStep.COURSE_LENGTH -> mapOf(
+            "COURSE_LENGTH.day" to view.today.toString(),
+            "COURSE_LENGTH.past" to pastSlotsNow(view, now).joinToString(","),
+        )
 
         SymptomStep.COURSE_TODAY, SymptomStep.COURSE_TODAY_SLOTS -> mapOf(
             "${step.name}.soon" to soonNow(view, now),
-            "${step.name}.day" to view.today.toString(),
+            "${step.name}.day" to view.slotDay.toString(),
         )
 
         in MED_WORD_STEPS -> doseFreeze(state, step)
@@ -577,9 +596,10 @@ private fun pastSlotsNow(view: CourseView, now: Long): List<String> {
  */
 private fun soonNow(view: CourseView, now: Long): String {
     val minute = minuteOfDay(now, view.zone)
-    val wake = wakeMinuteOf(view.env.dayJournal, view.today, view.zone)
+    val wake = wakeMinuteOf(view.env.dayJournal, view.slotDay, view.zone)
+    val offset = ChronoUnit.DAYS.between(view.slotDay, view.today) * 1440L
     val soon = (view.pastSlots - view.takenSlots.toSet()).any { slot ->
-        minute - (slot.toIntOrNull() ?: wake) <= MED_GRACE_MINUTES
+        offset + minute - (slot.toIntOrNull() ?: wake) in 0L..MED_GRACE_MINUTES.toLong()
     }
     return if (soon && !view.tomorrowInstead) "1" else "0"
 }

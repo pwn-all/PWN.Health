@@ -872,13 +872,9 @@ internal fun sleepPattern(entries: List<JournalEntry>, today: LocalDate): CycleI
 
     val onPeriod = mutableListOf<Int>()
     val otherwise = mutableListOf<Int>()
-    entries.forEach { entry ->
-        val start = entry.sleepStartAt ?: return@forEach
-        val end = entry.sleepEndAt ?: return@forEach
-        val minutes = ((end - start) / 60_000L).toInt()
-        if (minutes !in PLAUSIBLE_SLEEP_MINUTES) return@forEach
-        val date = entry.day.toLocalDateOrNull() ?: return@forEach
+    cycleSleepMinutesByDay(entries).forEach { (date, minutes) ->
         if (date.isAfter(today)) return@forEach
+        if (minutes !in PLAUSIBLE_SLEEP_MINUTES) return@forEach
         if (date in bleeding) onPeriod += minutes else otherwise += minutes
     }
 
@@ -887,6 +883,42 @@ internal fun sleepPattern(entries: List<JournalEntry>, today: LocalDate): CycleI
     val other = otherwise.average().roundToInt()
     if (kotlin.math.abs(period - other) < SLEEP_PATTERN_MIN_MINUTES) return null
     return CycleInsight.SleepPattern(period, other, onPeriod.size + otherwise.size)
+}
+
+/**
+ * Total sleep minutes per day for cycle comparison, merging overlapping intervals (e.g. a phone
+ * estimate alongside a watch recording) so duplicate rows for one night are not double-counted
+ * past [PLAUSIBLE_SLEEP_MINUTES], while non-overlapping naps still add to the day.
+ */
+internal fun cycleSleepMinutesByDay(entries: List<JournalEntry>): Map<LocalDate, Int> = entries
+    .mapNotNull { entry ->
+        val start = entry.sleepStartAt ?: return@mapNotNull null
+        val end = entry.sleepEndAt ?: return@mapNotNull null
+        val minutes = ((end - start) / 60_000L).toInt()
+        if (minutes !in 1..1_439) return@mapNotNull null
+        val day = entry.day.toLocalDateOrNull() ?: return@mapNotNull null
+        day to (start to end)
+    }
+    .groupBy({ it.first }, { it.second })
+    .mapValues { (_, intervals) -> mergedSleepIntervalsMinutes(intervals).coerceAtMost(1_439) }
+
+private fun mergedSleepIntervalsMinutes(intervals: List<Pair<Long, Long>>): Int {
+    val sorted = intervals.sortedBy { it.first }
+    var totalMs = 0L
+    var currentStart = sorted.first().first
+    var currentEnd = sorted.first().second
+    for (index in 1 until sorted.size) {
+        val (start, end) = sorted[index]
+        if (start <= currentEnd) {
+            if (end > currentEnd) currentEnd = end
+        } else {
+            totalMs += currentEnd - currentStart
+            currentStart = start
+            currentEnd = end
+        }
+    }
+    totalMs += currentEnd - currentStart
+    return (totalMs / 60_000L).toInt()
 }
 
 /** A night this app is willing to average: anything outside is a sensor fault or a forgotten stop. */

@@ -146,7 +146,28 @@ internal suspend fun writeReportArchive(
     }
 }
 
-private suspend fun writeDoctorArchive(context: Context, report: DoctorReport, output: OutputStream) {
+/** Distinct attachments in [report] split into readable vs unavailable paths on this device. */
+internal data class ArchiveAttachmentAvailability(
+    val readableCount: Int,
+    val unavailablePaths: List<String>,
+)
+
+internal fun DoctorReport.archiveAttachmentAvailability(context: Context): ArchiveAttachmentAvailability {
+    val files = attachments.distinctBy { it.uri }.mapIndexed { index, attachment ->
+        ArchiveFile(attachment.uri, archiveAttachmentPath(index, context.attachmentName(attachment.uri)))
+    }
+    val (readable, unavailable) = files.partition { file -> context.canOpen(file.uri) }
+    return ArchiveAttachmentAvailability(
+        readableCount = readable.size,
+        unavailablePaths = unavailable.map(ArchiveFile::path),
+    )
+}
+
+private suspend fun writeDoctorArchive(
+    context: Context,
+    report: DoctorReport,
+    output: OutputStream,
+): List<String> {
     val files = report.attachments.distinctBy { it.uri }.mapIndexed { index, attachment ->
         ArchiveFile(attachment.uri, archiveAttachmentPath(index, context.attachmentName(attachment.uri)))
     }
@@ -154,6 +175,7 @@ private suspend fun writeDoctorArchive(context: Context, report: DoctorReport, o
     // another phone — is listed as unreadable and left out of the archive, rather than failing the
     // whole export on the one attachment nobody can produce anyway.
     val readable = files.filterTo(HashSet()) { file -> context.canOpen(file.uri) }
+    val unavailable = files.filter { it !in readable }.map(ArchiveFile::path)
     val paths = files.associate {
         it.uri to if (it in readable) it.path else context.getString(R.string.report_archive_unavailable, it.path)
     }
@@ -188,6 +210,7 @@ private suspend fun writeDoctorArchive(context: Context, report: DoctorReport, o
         },
         pdf = { writeDoctorReport(context, reportWithAttachmentCatalog(report, paths), it) },
     )
+    return unavailable
 }
 
 /**
@@ -234,7 +257,7 @@ internal fun reportWithAttachmentCatalog(report: DoctorReport, paths: Map<String
     )
 }
 
-internal suspend fun saveDoctorArchive(context: Context, report: DoctorReport, uri: Uri): Result<Unit> =
+internal suspend fun saveDoctorArchive(context: Context, report: DoctorReport, uri: Uri): Result<List<String>> =
     withContext(Dispatchers.IO) {
         runCatching {
             // As the PDF's own save does: no stream is a document that cannot be written, in words.
@@ -247,18 +270,18 @@ internal suspend fun saveDoctorArchive(context: Context, report: DoctorReport, u
         }
     }
 
-internal suspend fun shareDoctorArchive(context: Context, report: DoctorReport): Result<Unit> = runCatching {
-    val file = withContext(Dispatchers.IO) {
+internal suspend fun shareDoctorArchive(context: Context, report: DoctorReport): Result<List<String>> = runCatching {
+    val (file, omitted) = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "reports").apply { mkdirs() }
         // Whatever was shared before goes as the next file is made, the way the PDF's own share
         // does it: an archive holds whole copies of the attached scans, and they would pile up here.
         folder.listFiles()?.forEach { it.delete() }
         // Under the name the saved archive has: it is what the app it is handed to shows.
-        File(folder, doctorArchiveFileName(report)).also { target ->
-            runCatching {
-                target.outputStream().use { writeDoctorArchive(context, report, it) }
-            }.onFailure { target.delete() }.getOrThrow()
-        }
+        val target = File(folder, doctorArchiveFileName(report))
+        val omitted = runCatching {
+            target.outputStream().use { writeDoctorArchive(context, report, it) }
+        }.onFailure { target.delete() }.getOrThrow()
+        target to omitted
     }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
     val title = context.getString(R.string.report_share_title)
@@ -269,4 +292,5 @@ internal suspend fun shareDoctorArchive(context: Context, report: DoctorReport):
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, title))
+    omitted
 }.onFailure { if (it is CancellationException) throw it }

@@ -3,7 +3,6 @@ package com.pwnall.health
 import java.math.BigDecimal
 import java.math.MathContext
 import java.time.LocalDate
-import kotlin.math.abs
 
 internal data class LabImportPage(val source: String, val scan: LabSheetScan)
 
@@ -20,11 +19,7 @@ internal fun labImportDrafts(pages: List<LabImportPage>): List<LabImportDraft> {
         val human = group.map { it.scan }.filterNot { it.veterinary }
         val readings = human.flatMap { it.readings }.groupBy { it.marker }
         val agreed = readings.values.mapNotNull { copies ->
-            copies.first().takeIf { first ->
-                copies.all { other ->
-                    abs(other.value - first.value) <= maxOf(abs(first.value) * 0.001, 1e-9)
-                }
-            }?.let { first ->
+            copies.first().takeIf { copies.figuresAgree() }?.let { first ->
                 val ranges = copies.map { it.range }.filterNot { it.empty }.distinct()
                 // The value may agree while laboratories use different ranges. Keep neither range.
                 first.copy(range = ranges.singleOrNull() ?: ReportedRange())

@@ -27,7 +27,10 @@ data class FitnessMachineMeasurement(
      * field. Set only on a raw frame; [FitnessMachineAccumulator] clears it on what it hands out.
      */
     val moreData: Boolean = false,
-)
+) {
+    /** Bitmask of fields present in this raw frame whose value was the FTMS "not available" sentinel. */
+    internal var unavailableFields: Int = 0
+}
 
 /**
  * Joins an FTMS record that a small ATT_MTU split across two notifications.
@@ -49,12 +52,44 @@ internal class FitnessMachineAccumulator {
 
     fun update(frame: FitnessMachineMeasurement): FitnessMachineMeasurement {
         if (frame.moreData) {
+            primary = primary?.takeIf { it.type == frame.type }?.withoutFieldsOf(frame)
             continuation = frame
-            return primary?.takeIf { it.type == frame.type }?.overlaid(frame) ?: frame.copy(moreData = false)
+            return primary?.overlaid(frame) ?: frame.copy(moreData = false)
         }
+        continuation = continuation?.takeIf { it.type == frame.type }?.withoutFieldsOf(frame)
         primary = frame
-        return continuation?.takeIf { it.type == frame.type }?.overlaid(frame) ?: frame
+        return continuation?.overlaid(frame) ?: frame
     }
+
+    /** Clears fields explicitly carried or marked unavailable by [newer] so stale halves cannot resurrect them. */
+    private fun FitnessMachineMeasurement.withoutFieldsOf(newer: FitnessMachineMeasurement) = copy(
+        speedKph = keepIfAbsent(speedKph, newer.speedKph),
+        cadenceRpm = keepIfAbsent(cadenceRpm, newer.cadenceRpm),
+        strokeRateSpm = keepIfAbsent(strokeRateSpm, newer.strokeRateSpm),
+        strokeCount = keepIfAbsent(strokeCount, newer.strokeCount),
+        totalDistanceMeters = keepIfAbsent(totalDistanceMeters, newer.totalDistanceMeters),
+        inclinationPercent = keepIfAbsent(
+            inclinationPercent,
+            newer.inclinationPercent,
+            newer.unavailableFields and UNAVAILABLE_INCLINATION != 0,
+        ),
+        resistanceLevel = keepIfAbsent(resistanceLevel, newer.resistanceLevel),
+        powerWatts = keepIfAbsent(
+            powerWatts,
+            newer.powerWatts,
+            newer.unavailableFields and UNAVAILABLE_POWER != 0,
+        ),
+        totalEnergyKcal = keepIfAbsent(
+            totalEnergyKcal,
+            newer.totalEnergyKcal,
+            newer.unavailableFields and UNAVAILABLE_ENERGY != 0,
+        ),
+        heartRateBpm = keepIfAbsent(heartRateBpm, newer.heartRateBpm),
+        elapsedSeconds = keepIfAbsent(elapsedSeconds, newer.elapsedSeconds),
+    )
+
+    private fun <T> keepIfAbsent(older: T?, newer: T?, unavailable: Boolean = false): T? =
+        if (newer != null || unavailable) null else older
 
     /** This record with every field [newer] carries written over it. */
     private fun FitnessMachineMeasurement.overlaid(newer: FitnessMachineMeasurement) =
@@ -65,14 +100,33 @@ internal class FitnessMachineAccumulator {
             strokeRateSpm = newer.strokeRateSpm ?: strokeRateSpm,
             strokeCount = newer.strokeCount ?: strokeCount,
             totalDistanceMeters = newer.totalDistanceMeters ?: totalDistanceMeters,
-            inclinationPercent = newer.inclinationPercent ?: inclinationPercent,
+            inclinationPercent = mergeField(
+                inclinationPercent,
+                newer.inclinationPercent,
+                newer.unavailableFields and UNAVAILABLE_INCLINATION != 0,
+            ),
             resistanceLevel = newer.resistanceLevel ?: resistanceLevel,
-            powerWatts = newer.powerWatts ?: powerWatts,
-            totalEnergyKcal = newer.totalEnergyKcal ?: totalEnergyKcal,
+            powerWatts = mergeField(
+                powerWatts,
+                newer.powerWatts,
+                newer.unavailableFields and UNAVAILABLE_POWER != 0,
+            ),
+            totalEnergyKcal = mergeField(
+                totalEnergyKcal,
+                newer.totalEnergyKcal,
+                newer.unavailableFields and UNAVAILABLE_ENERGY != 0,
+            ),
             heartRateBpm = newer.heartRateBpm ?: heartRateBpm,
             elapsedSeconds = newer.elapsedSeconds ?: elapsedSeconds,
         )
+
+    private fun <T> mergeField(older: T?, newer: T?, unavailable: Boolean): T? =
+        if (unavailable) null else newer ?: older
 }
+
+private const val UNAVAILABLE_INCLINATION = 1 shl 0
+private const val UNAVAILABLE_POWER = 1 shl 1
+private const val UNAVAILABLE_ENERGY = 1 shl 2
 
 /**
  * Bluetooth SIG Fitness Machine Service 1.0.1 packet decoder.
@@ -166,7 +220,10 @@ object BluetoothFitnessMachine {
             heartRateBpm = heartRate,
             elapsedSeconds = elapsed,
             moreData = flags and 0x0001 != 0,
-        )
+        ).apply {
+            if (flags and 0x0040 != 0 && power == null) unavailableFields = unavailableFields or UNAVAILABLE_POWER
+            if (flags and 0x0100 != 0 && energy == null) unavailableFields = unavailableFields or UNAVAILABLE_ENERGY
+        }
     }
 
     // Flag-driven FTMS frame: every flag bit adds an optional field.
@@ -208,7 +265,13 @@ object BluetoothFitnessMachine {
             heartRateBpm = heartRate,
             elapsedSeconds = elapsed,
             moreData = flags and 0x0001 != 0,
-        )
+        ).apply {
+            if (flags and 0x0008 != 0 && inclination == null) {
+                unavailableFields = unavailableFields or UNAVAILABLE_INCLINATION
+            }
+            if (flags and 0x0080 != 0 && energy == null) unavailableFields = unavailableFields or UNAVAILABLE_ENERGY
+            if (flags and 0x1000 != 0 && power == null) unavailableFields = unavailableFields or UNAVAILABLE_POWER
+        }
     }
 
     // Flag-driven FTMS frame: every flag bit adds an optional field.
@@ -240,7 +303,10 @@ object BluetoothFitnessMachine {
             heartRateBpm = heartRate,
             elapsedSeconds = elapsed,
             moreData = flags and 0x0001 != 0,
-        )
+        ).apply {
+            if (flags and 0x0020 != 0 && power == null) unavailableFields = unavailableFields or UNAVAILABLE_POWER
+            if (flags and 0x0100 != 0 && energy == null) unavailableFields = unavailableFields or UNAVAILABLE_ENERGY
+        }
     }
 }
 

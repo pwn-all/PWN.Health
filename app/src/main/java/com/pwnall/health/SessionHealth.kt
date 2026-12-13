@@ -5,6 +5,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi
 import androidx.health.connect.client.records.ExerciseCompletionGoal
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.MindfulnessSessionRecord
 import androidx.health.connect.client.records.PlannedExerciseBlock
 import androidx.health.connect.client.records.PlannedExerciseSessionRecord
@@ -125,25 +126,7 @@ private suspend fun plannedSessionRecords(
             val day = entry.day.toLocalDateOrNull() ?: return@healthRecords null
             val routineId = entry.planRoutineId() ?: return@healthRecords null
             val exercises = exercisesOf[routineId].orEmpty().ifEmpty { return@healthRecords null }
-            val blocks = exercises.map { exercise ->
-                PlannedExerciseBlock(
-                    repetitions = (exercise.sets ?: 1).coerceAtLeast(1),
-                    steps = listOf(
-                        PlannedExerciseStep(
-                            exerciseType = healthConnectExerciseType(exercise.activityCode),
-                            exercisePhase = PlannedExerciseStep.EXERCISE_PHASE_ACTIVE,
-                            // Reps when the exercise counts them, minutes when it does not.
-                            performanceTargets = emptyList(),
-                            completionGoal = exercise.reps
-                                ?.let { ExerciseCompletionGoal.RepetitionsGoal(it) }
-                                ?: ExerciseCompletionGoal.DurationGoal(
-                                    Duration.ofSeconds((exercise.durationMinutes * 60).toLong().coerceAtLeast(1)),
-                                ),
-                        ),
-                    ),
-                    description = null,
-                )
-            }
+            val blocks = exercises.map(::plannedExerciseBlock)
             PlannedExerciseSessionRecord(
                 metadata = Metadata.manualEntry(
                     clientRecordId = publishedClientId(PLAN_CLIENT_ID_PREFIX, generation, entry.id),
@@ -165,6 +148,110 @@ private suspend fun plannedSessionRecords(
 internal fun JournalEntry.planRoutineId(): Long? {
     val json = measurementPayloadJson ?: return null
     return runCatching { JSONObject(json).optLong(PLAN_ROUTINE_KEY) }.getOrNull()?.takeIf { it > 0 }
+}
+
+/**
+ * One exercise of a template as a Health Connect [PlannedExerciseBlock].
+ *
+ * Counted exercises repeat their single rep step; timed exercises list each active stretch and
+ * intervening rest once, because [RoutineExercise.durationMinutes] already sums every set and rest.
+ */
+internal fun plannedExerciseBlock(exercise: RoutineExercise): PlannedExerciseBlock {
+    val segmentType = healthConnectSegmentType(exercise.activityCode)
+    val reps = exercise.reps
+    if (reps != null) {
+        return PlannedExerciseBlock(
+            repetitions = (exercise.sets ?: 1).coerceAtLeast(1),
+            steps = listOf(
+                PlannedExerciseStep(
+                    exerciseType = segmentType,
+                    exercisePhase = PlannedExerciseStep.EXERCISE_PHASE_ACTIVE,
+                    performanceTargets = emptyList(),
+                    completionGoal = ExerciseCompletionGoal.RepetitionsGoal(reps),
+                ),
+            ),
+            description = null,
+        )
+    }
+    val timedSteps = plannedTimedSteps(exercise, segmentType)
+    return PlannedExerciseBlock(
+        repetitions = 1,
+        steps = timedSteps,
+        description = null,
+    )
+}
+
+private fun plannedTimedSteps(exercise: RoutineExercise, segmentType: Int): List<PlannedExerciseStep> {
+    val own = if (exercise.setsJson.isEmpty()) emptyList() else routineSets(exercise)
+    if (own.isNotEmpty()) {
+        return buildList {
+            own.forEachIndexed { index, set ->
+                add(activeDurationStep(segmentType, set.duration().coerceAtLeast(1)))
+                if (index < own.lastIndex && set.restSeconds > 0 && exercise.superset == null) {
+                    add(restDurationStep(set.restSeconds))
+                }
+            }
+        }
+    }
+    val total = (exercise.durationMinutes * 60).toLong().coerceAtLeast(1)
+    val sets = exercise.sets?.takeIf { it in 2..MAX_SPLIT_SETS && it <= total } ?: 1
+    return List(sets) { set ->
+        val seconds = total / sets + if (set == sets - 1) total % sets else 0L
+        activeDurationStep(segmentType, seconds.toInt().coerceAtLeast(1))
+    }
+}
+
+private fun activeDurationStep(segmentType: Int, seconds: Int) = PlannedExerciseStep(
+    exerciseType = segmentType,
+    exercisePhase = PlannedExerciseStep.EXERCISE_PHASE_ACTIVE,
+    performanceTargets = emptyList(),
+    completionGoal = ExerciseCompletionGoal.DurationGoal(Duration.ofSeconds(seconds.toLong())),
+)
+
+private fun restDurationStep(seconds: Int) = PlannedExerciseStep(
+    exerciseType = ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST,
+    exercisePhase = PlannedExerciseStep.EXERCISE_PHASE_REST,
+    performanceTargets = emptyList(),
+    completionGoal = ExerciseCompletionGoal.DurationGoal(Duration.ofSeconds(seconds.toLong())),
+)
+
+/**
+ * Maps an app activity code to Health Connect's [ExerciseSegment] constant for [PlannedExerciseStep],
+ * distinct from [healthConnectExerciseType] which returns [ExerciseSessionRecord] constants.
+ */
+@Suppress("CyclomaticComplexMethod")
+internal fun healthConnectSegmentType(activityCode: String?): Int = when (activityCode) {
+    "WALK" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_WALKING
+    "RUN" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING
+    "CYCLING" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_BIKING
+    "STAIRS" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_STAIR_CLIMBING
+    "ELLIPTICAL" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_ELLIPTICAL
+    "ROWING_MACHINE" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_ROWING_MACHINE
+    "SWIMMING" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_SWIMMING_POOL
+    "HIIT" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING
+    "JUMP_ROPE" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_JUMP_ROPE
+    "JUMPING_JACKS" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_JUMPING_JACK
+    "PLANK" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_PLANK
+    "SQUATS" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_SQUAT
+    "LUNGES" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LUNGE
+    "PULLUPS" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_PULL_UP
+    "BURPEES" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_BURPEE
+    "BAR_LEG_RAISE" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LEG_RAISE
+    "BENCH_PRESS" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_BENCH_PRESS
+    "DEADLIFT" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_DEADLIFT
+    "BICEPS_CURL" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_ARM_CURL
+    "OVERHEAD_PRESS" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_SHOULDER_PRESS
+    "LAT_PULLDOWN", "LAT_PULLDOWN_CLOSE" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LAT_PULL_DOWN
+    "BACK_EXTENSION" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_BACK_EXTENSION
+    "HIP_THRUST" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_HIP_THRUST
+    "LEG_CURL" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LEG_CURL
+    "LEG_EXTENSION" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LEG_EXTENSION
+    "LEG_PRESS" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LEG_PRESS
+    "STRENGTH" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_WEIGHTLIFTING
+    "YOGA" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_YOGA
+    "PILATES" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_PILATES
+    "STRETCHING" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_STRETCHING
+    else -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
 }
 
 /**

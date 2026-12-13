@@ -54,7 +54,7 @@ class WorkPlaceStoreTest {
         val stopped = own.copy(ownStart = 0L, lastInside = 0L, stoppedStart = start, stoppedAt = tapAt)
 
         assertFalse(WorkPlaceStore.saveMemoryIf(context, own, stopped))
-        assertEquals(quietMemory(LocalDate.of(2026, 10, 5)), WorkPlaceStore.memory(context))
+        assertEquals(quietMemory(LocalDate.of(2026, 10, 5), tapAt), WorkPlaceStore.memory(context))
     }
 
     /** A check finishing after the switch went off, or after Remove, writes nothing back. */

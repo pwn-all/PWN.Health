@@ -1252,6 +1252,31 @@ internal class HealthImport(
         return importPlan(recordType, originFiltered = false, storedToken = token) is ImportPlan.Full
     }
 
+    /**
+     * Hands off any legacy shared menstruation token (live or retired) into separate per-type
+     * retired cursors after draining outstanding deletions from the shared feed.
+     */
+    suspend fun prepareMenstruation() {
+        val legacyKeys = listOf(retiredTokenKey(LEGACY_MENSTRUATION_KEY), LEGACY_MENSTRUATION_KEY)
+        if (legacyKeys.none { prefs.contains(it) }) return
+        val periodToken = changesTokenFor(client, MenstruationPeriodRecord::class)
+        val flowToken = changesTokenFor(client, MenstruationFlowRecord::class)
+        val drained = legacyKeys.map { key -> forgetDeletedSinceRetired(key, explicitKey = key) }.all { it }
+        val periodRetiredKey = retiredTokenKey(changesTokenKey(MenstruationPeriodRecord::class))
+        val flowRetiredKey = retiredTokenKey(changesTokenKey(MenstruationFlowRecord::class))
+        prefs.edit {
+            if (periodToken != null && !prefs.contains(periodRetiredKey)) {
+                putString(periodRetiredKey, periodToken)
+            }
+            if (flowToken != null && !prefs.contains(flowRetiredKey)) {
+                putString(flowRetiredKey, flowToken)
+            }
+            if (drained && periodToken != null && flowToken != null) {
+                legacyKeys.forEach(::remove)
+            }
+        }
+    }
+
     suspend fun <T : Record> read(
         recordType: KClass<T>,
         window: ImportWindow = yearWindow,
@@ -1344,7 +1369,7 @@ internal class HealthImport(
         val token = if (seedToken) changesTokenFor(client, recordType) else null
         // After the fresh token is issued, so no deletion falls between the two feeds, and before
         // the read, so a record deleted and since written again is met by the pages below.
-        if (seedToken) forgetDeletedSinceRetired(tokenKey)
+        val drained = if (seedToken) forgetDeletedSinceRetired(tokenKey) else true
         var imported = 0
         var pageToken: String? = null
         do {
@@ -1370,7 +1395,7 @@ internal class HealthImport(
             imported += db.withTransaction { rows.count { (record, entry) -> place(record, entry) } }
             pageToken = response.pageToken
         } while (!pageToken.isNullOrEmpty())
-        if (token != null) {
+        if (token != null && drained) {
             requireEveryAppReadable()
             prefs.edit {
                 putString(tokenKey, token)
@@ -1388,13 +1413,18 @@ internal class HealthImport(
      * goes when the fresh token is kept. A grant since withdrawn leaves it waiting, as [readChanged]
      * leaves a live one; a token Health Connect has forgotten has nothing left to say.
      */
-    private suspend fun forgetDeletedSinceRetired(tokenKey: String) {
-        val retiredKey = retiredTokenKey(tokenKey)
-        val retired = prefs.getString(retiredKey, null) ?: return
-        when (val feed = readChangeFeed(retired) { changesPage(it) }) {
-            ChangeFeed.Denied -> Unit
+    private suspend fun forgetDeletedSinceRetired(
+        tokenKey: String,
+        explicitKey: String = retiredTokenKey(tokenKey),
+    ): Boolean {
+        val retired = prefs.getString(explicitKey, null) ?: return true
+        return when (val feed = readChangeFeed(retired) { changesPage(it) }) {
+            ChangeFeed.Denied -> false
 
-            ChangeFeed.Expired -> prefs.edit { remove(retiredKey) }
+            ChangeFeed.Expired -> {
+                prefs.edit { remove(explicitKey) }
+                true
+            }
 
             is ChangeFeed.Changes -> {
                 // In one commit, as [applyChanges] places a feed: the nights go this way on every
@@ -1402,7 +1432,8 @@ internal class HealthImport(
                 // journal for each.
                 val deleted = feed.changes.filterIsInstance<DeletionChange>().map { it.recordId }
                 db.withTransaction { forgetDeleted(deleted) }
-                prefs.edit { putString(retiredKey, feed.nextToken) }
+                prefs.edit { putString(explicitKey, feed.nextToken) }
+                true
             }
         }
     }
@@ -1559,7 +1590,7 @@ internal class HealthImport(
         if (db.dao().isTombstoned(marker)) return false
         val alreadyImported = db.dao().hasImportedEntry(marker)
         if (origin != ownPackageName) {
-            if (alreadyImported) return refreshImported(entry, marker)
+            if (alreadyImported) return refreshImported(entry, marker, record as? NutritionRecord)
             // The same history by the other road: the service's own export file brought it first.
             if (broughtByAFile(entry)) return false
             db.dao().saveJournalEntry(entry)
@@ -1617,9 +1648,13 @@ internal class HealthImport(
      * this app's. A record whose time has moved to another day, and one the source app has deleted,
      * are past what a marker alone can find.
      */
-    private suspend fun refreshImported(imported: JournalEntry, marker: String): Boolean {
+    private suspend fun refreshImported(
+        imported: JournalEntry,
+        marker: String,
+        nutrition: NutritionRecord? = null,
+    ): Boolean {
         val local = db.dao().importedEntry(marker)
-        val refreshed = local?.refreshedFromImport(imported) ?: return false
+        val refreshed = local?.refreshedFromImport(imported, nutrition) ?: return false
         db.dao().saveJournalEntry(refreshed)
         return true
     }
@@ -1790,7 +1825,9 @@ internal class HealthImport(
         val offered = heartDaysFile(context)
         forgetVanishedHeartRates(heartDaysLost(heartDaysOfferedIn(offered), perDay.keys, firstDay))
         keepHeartDaysOffered(offered, perDay.keys)
-        return perDay.count { (day, latest) -> storeDailyHeartRate(day, latest.first, latest.second) }
+        return perDay.count { (day, latest) ->
+            storeDailyHeartRate(day, latest.first, latest.second, wholeDay = day.isAfter(firstDay))
+        }
     }
 
     /**
@@ -1814,32 +1851,37 @@ internal class HealthImport(
         day: LocalDate,
         sample: HeartRateRecord.Sample,
         offset: ZoneOffset?,
+        wholeDay: Boolean = false,
     ): Boolean {
         val bpm = sample.beatsPerMinute.toInt().takeIf { it in 30..250 } ?: return false
         val marker = dailyHeartRateMarker(day)
-        // This day's rate was deleted here; it is filed under the day, so it would otherwise be
-        // imported again on the next sync and again after every deletion.
-        // Either spelling: the standing-row lookup below also accepts the package-qualified marker
-        // some stored rows carry, so the deletion check has to reach just as far.
-        if (db.dao().isDailyHeartRateTombstoned(marker, day.toString())) return false
-        // Whichever wearable won the day: the day itself is what may hold one of these.
-        val standing = db.dao().journalOnNow(day.toString()).firstOrNull {
-            isDailyHeartRateMarker(it.healthConnectRecordKey, day)
+        return db.withTransaction {
+            val dao = db.dao()
+            // This day's rate was deleted here; it is filed under the day, so it would otherwise be
+            // imported again on the next sync and again after every deletion.
+            // Either spelling: the standing-row lookup below also accepts the package-qualified marker
+            // some stored rows carry, so the deletion check has to reach just as far.
+            if (dao.isDailyHeartRateTombstoned(marker, day.toString())) return@withTransaction false
+            // Whichever wearable won the day: the day itself is what may hold one of these.
+            val standing = dao.journalOnNow(day.toString()).firstOrNull {
+                isDailyHeartRateMarker(it.healthConnectRecordKey, day)
+            }
+            if (standing != null) {
+                val refreshed = refreshedDailyHeartRate(
+                    standing,
+                    occurredAt = sample.time.toEpochMilli(),
+                    bpm = bpm,
+                    wholeDay = wholeDay,
+                ) ?: return@withTransaction false
+                dao.saveJournalEntry(refreshed)
+                return@withTransaction true
+            }
+            dao.saveJournalEntry(
+                measurementEntry(context, sample.time, R.string.measurement_heart_rate_title, marker, offset)
+                    .copy(measurementHeartRateBpm = bpm),
+            )
+            true
         }
-        if (standing != null) {
-            val refreshed = refreshedDailyHeartRate(
-                standing,
-                occurredAt = sample.time.toEpochMilli(),
-                bpm = bpm,
-            ) ?: return false
-            db.dao().saveJournalEntry(refreshed)
-            return true
-        }
-        db.dao().saveJournalEntry(
-            measurementEntry(context, sample.time, R.string.measurement_heart_rate_title, marker, offset)
-                .copy(measurementHeartRateBpm = bpm),
-        )
-        return true
     }
 
     /**
@@ -2034,10 +2076,15 @@ internal fun refreshedDailyHeartRate(
     existing: JournalEntry,
     occurredAt: Long,
     bpm: Int,
+    wholeDay: Boolean = false,
 ): JournalEntry? = existing.copy(
     occurredAt = occurredAt,
     measurementHeartRateBpm = bpm,
-).takeIf { occurredAt > existing.occurredAt && it != existing }
+).takeIf {
+    existing.editedAt == null &&
+        (wholeDay || occurredAt >= existing.occurredAt) &&
+        it != existing
+}
 
 internal data class ImportedNutrition(
     val kind: String,
@@ -2285,7 +2332,13 @@ private fun mergedPayload(local: String?, imported: String?): String? {
  * A session keeps the energy the journal recalculated for it: the import can only guess that back
  * from the same MET and duration, and [recalculateJournal] would undo the guess on the same sync.
  */
-internal fun JournalEntry.refreshedFromImport(imported: JournalEntry): JournalEntry? {
+internal fun JournalEntry.refreshedFromImport(imported: JournalEntry): JournalEntry? =
+    refreshedFromImport(imported, null)
+
+internal fun JournalEntry.refreshedFromImport(
+    imported: JournalEntry,
+    nutrition: NutritionRecord?,
+): JournalEntry? {
     // A row a person corrected by hand is theirs. Refreshing it would put the source's figure back
     // within minutes of the correction, with "Saved" having been shown and nothing else said.
     if (editedAt != null) return null
@@ -2295,6 +2348,8 @@ internal fun JournalEntry.refreshedFromImport(imported: JournalEntry): JournalEn
     // nothing else, but the row it lands in can hold a meal's worth of typed detail. An unset
     // number arrives here as null, or as zero on the columns that cannot be null, and either way it
     // means the record is not speaking about that column.
+    val switchedFoodKind = (kind == KIND_EAT && imported.kind == KIND_CAFFEINE) ||
+        (kind == KIND_CAFFEINE && imported.kind == KIND_EAT)
     return copy(
         // The record type decides the kind, and a caffeine-only Nutrition record is not a meal,
         // whatever its row was filed as. Without this the row stays EAT for ever and the milligrams
@@ -2304,31 +2359,56 @@ internal fun JournalEntry.refreshedFromImport(imported: JournalEntry): JournalEn
         occurredAt = imported.occurredAt,
         title = imported.title.ifEmpty { title },
         subtitle = imported.subtitle.ifEmpty { subtitle },
-        calories = if (kind == KIND_ACTIVITY) calories else stated(imported.calories, calories),
+        calories = when {
+            kind == KIND_ACTIVITY -> calories
+            switchedFoodKind -> imported.calories
+            else -> stated(imported.calories, calories, nutrition?.energy != null)
+        },
     )
-        .withNutritionFrom(imported)
+        .withNutritionFrom(imported, nutrition, switchedFoodKind)
         .withSessionFrom(imported)
         .withMeasurementsFrom(imported)
         .takeIf { it != this }
 }
 
 /** Zero is how a record that does not measure food arrives, so it means "unsaid", not "none". */
-private fun stated(fresh: Double, local: Double) = if (fresh == 0.0) local else fresh
+private fun stated(fresh: Double, local: Double, present: Boolean = false) =
+    if (fresh == 0.0 && !present) local else fresh
 
-private fun JournalEntry.withNutritionFrom(imported: JournalEntry) = copy(
-    caffeineMg = imported.caffeineMg ?: caffeineMg,
-    proteinG = stated(imported.proteinG, proteinG),
-    fatG = stated(imported.fatG, fatG),
-    carbsG = stated(imported.carbsG, carbsG),
-    servingG = stated(imported.servingG, servingG),
-    fiberG = imported.fiberG ?: fiberG,
-    sugarG = imported.sugarG ?: sugarG,
-    saturatedFatG = imported.saturatedFatG ?: saturatedFatG,
-    sodiumMg = imported.sodiumMg ?: sodiumMg,
-    cholesterolMg = imported.cholesterolMg ?: cholesterolMg,
-)
+private fun JournalEntry.withNutritionFrom(
+    imported: JournalEntry,
+    nutrition: NutritionRecord? = null,
+    switchedFoodKind: Boolean = false,
+) = if (switchedFoodKind) {
+    copy(
+        caffeineMg = imported.caffeineMg,
+        proteinG = imported.proteinG,
+        fatG = imported.fatG,
+        carbsG = imported.carbsG,
+        servingG = imported.servingG,
+        fiberG = imported.fiberG,
+        sugarG = imported.sugarG,
+        saturatedFatG = imported.saturatedFatG,
+        sodiumMg = imported.sodiumMg,
+        cholesterolMg = imported.cholesterolMg,
+    )
+} else {
+    copy(
+        caffeineMg = if (nutrition?.caffeine?.inGrams == 0.0) null else imported.caffeineMg ?: caffeineMg,
+        proteinG = stated(imported.proteinG, proteinG, nutrition?.protein != null),
+        fatG = stated(imported.fatG, fatG, nutrition?.totalFat != null),
+        carbsG = stated(imported.carbsG, carbsG, nutrition?.totalCarbohydrate != null),
+        servingG = stated(imported.servingG, servingG),
+        fiberG = imported.fiberG ?: fiberG,
+        sugarG = imported.sugarG ?: sugarG,
+        saturatedFatG = imported.saturatedFatG ?: saturatedFatG,
+        sodiumMg = imported.sodiumMg ?: sodiumMg,
+        cholesterolMg = imported.cholesterolMg ?: cholesterolMg,
+    )
+}
 
 private fun JournalEntry.withSessionFrom(imported: JournalEntry) = copy(
+    activityCode = imported.activityCode ?: activityCode,
     met = imported.met ?: met,
     durationMinutes = imported.durationMinutes ?: durationMinutes,
     sets = imported.sets ?: sets,

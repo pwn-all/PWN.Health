@@ -1105,6 +1105,7 @@ internal class DirectBluetoothManager(
         cancelGlucoseRacpTimeout()
         val timeout = Runnable {
             if (this.gatt === gatt && connected?.kind == DirectDeviceKind.GLUCOSE_METER) {
+                deliverBufferedGlucoseRecords()
                 fail(gatt, "glucose_racp_timeout")
             }
         }
@@ -1461,7 +1462,7 @@ internal class DirectBluetoothManager(
         const val MAX_GLUCOSE_PROCEDURE_RECORDS = 4_096
 
         /** Readings kept until the thermometer's site is read; one without the characteristic never says. */
-        const val MAX_SITELESS_TEMPERATURES = 64
+        const val MAX_SITELESS_TEMPERATURES = 1_024
     }
 
     private fun handleCharacteristic(uuid: UUID, value: ByteArray) {
@@ -1675,21 +1676,13 @@ internal class DirectBluetoothManager(
         when (val completion = BluetoothGlucoseRacp.parseReportCompletion(value)) {
             GlucoseRacpCompletion.Success -> {
                 cancelGlucoseRacpTimeout()
-                // A context the meter promised and never sent does not void the records of the
-                // transfer. The reading stands without it, as it does when the pairing buffer
-                // overruns: only the context is missing, and the context is not mandatory.
-                glucoseAccumulator.drainPending().forEach(::bufferGlucoseRecord)
-                val records = glucoseProcedureRecords.values.toList()
-                glucoseProcedureRecords.clear()
+                val count = deliverBufferedGlucoseRecords()
                 val unreadable = glucoseUnreadable
                 glucoseUnreadable = 0
                 main.post {
-                    records.forEach {
-                        onProfileMeasurement(DirectProfileMeasurement.Glucose(it))
-                    }
                     // Said for every finished transfer, not only an empty one: once the records are
                     // saved and their list cleared, the page would otherwise go back to "waiting for data".
-                    onGlucoseSyncComplete(records.size, unreadable)
+                    onGlucoseSyncComplete(count, unreadable)
                 }
             }
 
@@ -1708,6 +1701,23 @@ internal class DirectBluetoothManager(
 
             null -> fail(activeGatt, "glucose_racp_response")
         }
+    }
+
+    /**
+     * Drains any pending contextless glucose measurements and posts every buffered record to the
+     * listener, so neither a missing context nor a dropped terminal RACP indication loses readings
+     * that were already parsed.
+     */
+    private fun deliverBufferedGlucoseRecords(): Int {
+        glucoseAccumulator.drainPending().forEach(::bufferGlucoseRecord)
+        val records = glucoseProcedureRecords.values.toList()
+        glucoseProcedureRecords.clear()
+        if (records.isNotEmpty()) {
+            main.post {
+                records.forEach { onProfileMeasurement(DirectProfileMeasurement.Glucose(it)) }
+            }
+        }
+        return records.size
     }
 
     private fun bufferGlucoseRecord(record: GlucoseRecord) {
@@ -2402,8 +2412,16 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
             onRunning = {
                 if (!session.workoutFinished) {
                     // The pod's distance is its odometer; the card, the note and the saved workout
-                    // all take what it has gained since the first packet.
-                    if (session.runningStartMeters == null) session.runningStartMeters = it.totalDistanceMeters
+                    // all take what it has gained since the first packet. Once the counter resets
+                    // below that baseline, count from zero so climbing back past the old start does
+                    // not drop the displayed distance.
+                    val total = it.totalDistanceMeters
+                    val start = session.runningStartMeters
+                    if (start == null) {
+                        session.runningStartMeters = total
+                    } else if (total != null && total < start) {
+                        session.runningStartMeters = 0.0
+                    }
                     runningMeasurement = it.sinceStart(session.runningStartMeters)
                     if (workoutStartedAt == null) workoutStartedAt = System.currentTimeMillis()
                 }
@@ -3579,7 +3597,7 @@ private fun GlucoseMeasurementContext.toJournalPayload(): JSONObject = JSONObjec
     .put("meal", meal)
     .put("tester", tester)
     .put("health", health)
-    .put("exerciseDurationSeconds", exerciseDurationSeconds)
+    .put("exerciseDurationSeconds", exerciseDurationSeconds?.takeUnless { exerciseDurationOverrun })
     .put("exerciseIntensityPercent", exerciseIntensityPercent)
     .put("medicationId", medicationId)
     .put("medication", medication)

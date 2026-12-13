@@ -136,6 +136,7 @@ internal class Concept2Pm5Accumulator {
     private var machineKind = Concept2MachineKind.UNKNOWN
 
     fun update(partial: Concept2Pm5Measurement): FitnessMachineMeasurement {
+        if (isWorkoutReset(partial)) clearWorkoutTotals()
         elapsedSeconds = partial.elapsedSeconds ?: elapsedSeconds
         distanceMeters = partial.distanceMeters ?: distanceMeters
         speedMps = partial.speedMps ?: speedMps
@@ -164,6 +165,32 @@ internal class Concept2Pm5Accumulator {
             heartRateBpm = heartRateBpm,
             elapsedSeconds = elapsedSeconds?.roundToInt(),
         )
+    }
+
+    private fun isWorkoutReset(partial: Concept2Pm5Measurement): Boolean {
+        val previousElapsed = elapsedSeconds ?: return false
+        val incomingElapsed = partial.elapsedSeconds ?: return false
+        if (incomingElapsed + RESET_DROP_SECONDS >= previousElapsed) return false
+        val previousDistance = distanceMeters
+        val incomingDistance = partial.distanceMeters
+        return if (incomingDistance != null) {
+            previousDistance == null || incomingDistance < previousDistance
+        } else {
+            incomingElapsed <= RESET_NEW_WORKOUT_MAX_SECONDS
+        }
+    }
+
+    private fun clearWorkoutTotals() {
+        distanceMeters = null
+        speedMps = null
+        strokeRateSpm = null
+        averagePowerWatts = null
+        totalEnergyKcal = null
+    }
+
+    private companion object {
+        const val RESET_DROP_SECONDS = 5.0
+        const val RESET_NEW_WORKOUT_MAX_SECONDS = 15.0
     }
 }
 

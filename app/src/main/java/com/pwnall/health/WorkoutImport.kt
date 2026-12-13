@@ -53,6 +53,10 @@ internal data class ImportedSet(
     val warmup: Boolean,
     /** The session's whole length in seconds, where the file states one; null where it does not. */
     val sessionSeconds: Int?,
+    /** Source-local wall clock before zone conversion, so DST gaps never shift a session's identity. */
+    val wallClockStamp: String? = null,
+    /** False when the file carried an explicit UTC offset so the instant itself identifies the session. */
+    val wallClock: Boolean = true,
 )
 
 /**
@@ -65,7 +69,12 @@ internal data class ImportedSet(
  * instant is then the same on every phone and is what the row is named by. A date with no offset
  * was made an instant in the phone's zone, and that row is named by the wall clock instead.
  */
-internal data class ImportedWeight(val atMs: Long, val kg: Double, val wallClock: Boolean = true)
+internal data class ImportedWeight(
+    val atMs: Long,
+    val kg: Double,
+    val wallClock: Boolean = true,
+    val wallClockStamp: String? = null,
+)
 
 /** What one file turned into: the app that wrote it, and everything it held. */
 internal data class WorkoutImportFile(
@@ -191,7 +200,8 @@ internal class CsvRow(private val columns: Map<String, Int>, private val cells: 
      * `distance_km` or `distance_miles`, and the two settings are independent of each other — so
      * the reader has to ask which of them the file carries before it can read the number under it.
      */
-    fun startingWith(prefix: String): String? = columns.keys.firstOrNull { it.startsWith(prefix) }
+    fun startingWith(prefix: String, excluding: String? = null): String? =
+        columns.keys.firstOrNull { it.startsWith(prefix) && it != excluding }
 }
 
 // ─── the formats ────────────────────────────────────────────────────────────────────────────────
@@ -257,6 +267,7 @@ internal class ExportInstants(private val zone: ZoneId) {
     private val dates = DATE_PATTERNS.formatters()
     private val known = HashMap<String, Long?>()
     private val zoned = HashSet<String>()
+    private val localStamps = HashMap<String, String>()
 
     /**
      * How many times a row's own moment was asked for and no shape read it: the rows the file lost
@@ -282,6 +293,9 @@ internal class ExportInstants(private val zone: ZoneId) {
      * stamp that carries its offset is one instant everywhere and is named by that.
      */
     fun isWallClock(text: String): Boolean = text !in zoned
+
+    /** Source-local wall clock stamp before zone resolution, or null when offset was stated or unreadable. */
+    fun wallClockStampOf(text: String): String? = localStamps[text]
 
     /**
      * One stamp, as milliseconds.
@@ -310,14 +324,16 @@ internal class ExportInstants(private val zone: ZoneId) {
         if (stated != null) zoned += text
         return stated
             ?: timestamps.firstNotNullOfOrNull { pattern ->
-                runCatching { LocalDateTime.parse(cleaned, pattern).atZone(zone).toInstant().toEpochMilli() }
-                    .getOrNull()
+                runCatching { LocalDateTime.parse(cleaned, pattern) }.getOrNull()?.let { local ->
+                    localStamps[text] = local.format(WALL_CLOCK_STAMP)
+                    local.atZone(zone).toInstant().toEpochMilli()
+                }
             }
             ?: dates.firstNotNullOfOrNull { pattern ->
-                runCatching { LocalDate.parse(cleaned, pattern).atTime(NOON, 0).atZone(zone) }
-                    .getOrNull()
-                    ?.toInstant()
-                    ?.toEpochMilli()
+                runCatching { LocalDate.parse(cleaned, pattern).atTime(NOON, 0) }.getOrNull()?.let { local ->
+                    localStamps[text] = local.format(WALL_CLOCK_STAMP)
+                    local.atZone(zone).toInstant().toEpochMilli()
+                }
             }
     }
 }
@@ -405,6 +421,8 @@ private fun lyftaFormat(instants: ExportInstants, imperial: Boolean) = ExportFor
         rir = null,
         warmup = row["settype"].headerKey() == "warmupset",
         sessionSeconds = clockSeconds(row["duration"]),
+        wallClockStamp = instants.wallClockStampOf(row["date"]),
+        wallClock = instants.isWallClock(row["date"]),
     )
 }
 
@@ -440,6 +458,8 @@ private fun fitNotesFormat(instants: ExportInstants) = ExportFormat(
         // FitNotes has no notion of a warm-up set: every row it writes is a set that was performed.
         warmup = false,
         sessionSeconds = null,
+        wallClockStamp = instants.wallClockStampOf(row["date"]),
+        wallClock = instants.isWallClock(row["date"]),
     )
 }
 
@@ -470,14 +490,23 @@ private fun poundsPerUnit(unit: String): Double =
  *
  * Seven of them, because the iOS FitNotes offers seven — the Android one writes only the first four.
  */
-private fun metresPerUnit(unit: String): Double = when (unit.headerKey()) {
-    "km" -> METRES_IN_A_KILOMETRE
-    "mi", "miles" -> METRES_IN_A_MILE
-    "ft", "feet" -> METRES_IN_A_FOOT
-    "yd", "yards" -> METRES_IN_A_YARD
-    "cm" -> METRES_IN_A_CENTIMETRE
-    "in", "inches" -> METRES_IN_AN_INCH
-    else -> 1.0
+private fun metresPerUnit(unit: String): Double = recognizedMetresPerUnit(unit) ?: 1.0
+
+private fun recognizedMetresPerUnit(unit: String): Double? = when (unit.headerKey()) {
+    "km", "kilometer", "kilometers", "kilometre", "kilometres" -> METRES_IN_A_KILOMETRE
+    "mi", "mile", "miles" -> METRES_IN_A_MILE
+    "m", "meter", "meters", "metre", "metres" -> 1.0
+    "ft", "foot", "feet" -> METRES_IN_A_FOOT
+    "yd", "yard", "yards" -> METRES_IN_A_YARD
+    "cm", "centimeter", "centimeters", "centimetre", "centimetres" -> METRES_IN_A_CENTIMETRE
+    "in", "inch", "inches" -> METRES_IN_AN_INCH
+    else -> recognizedLocalizedMetresPerUnit(unit)
+}
+
+private fun recognizedLocalizedMetresPerUnit(unit: String): Double? = when {
+    unit.trim().lowercase(Locale.ROOT) in METRE_WORDS -> 1.0
+    MILE_WORDS.any { unit.startsWith(it, ignoreCase = true) } -> METRES_IN_A_MILE
+    else -> null
 }
 
 /**
@@ -522,6 +551,8 @@ private fun hevyFormat(instants: ExportInstants) = ExportFormat(
             ?.minus(startedAt)
             ?.takeIf { it > 0 }
             ?.let { (it / MILLISECONDS_IN_A_SECOND).toInt() },
+        wallClockStamp = instants.wallClockStampOf(row["starttime"]),
+        wallClock = instants.isWallClock(row["starttime"]),
     )
 }
 
@@ -604,6 +635,8 @@ private fun strongFormat(instants: ExportInstants, imperial: Boolean) = ExportFo
         // a plain count of seconds on the fourth.
         sessionSeconds = spanSeconds(row["duration"].ifBlank { row["workoutduration"] })
             ?: row.int("durationsec"),
+        wallClockStamp = instants.wallClockStampOf(row["date"]),
+        wallClock = instants.isWallClock(row["date"]),
     )
 }
 
@@ -630,7 +663,7 @@ private fun String.isStrongSet(): Boolean =
  * all, which lands on the same profile fallback as a file that never had the column.
  */
 private fun strongLoadKg(row: CsvRow, imperial: Boolean): Double? {
-    val named = row.startingWith("weight")?.takeIf { it != "weightunit" } ?: return null
+    val named = row.startingWith("weight", excluding = "weightunit") ?: return null
     // The Android export is the semicolon-separated one, and a comma is its decimal mark wherever
     // the phone's language writes one: `82,5`.
     val raw = row.number(named)?.takeIf { it > 0.0 } ?: return null
@@ -646,13 +679,13 @@ private fun strongLoadKg(row: CsvRow, imperial: Boolean): Double? {
  * unit named is read as kilometres.
  */
 private fun strongDistanceM(row: CsvRow): Double? {
-    val named = row.startingWith("distance")?.takeIf { it != "distanceunit" } ?: return null
+    val named = row.startingWith("distance", excluding = "distanceunit") ?: return null
     val raw = row.number(named)?.takeIf { it > 0.0 } ?: return null
-    return raw * when {
-        named == "distancemeters" -> 1.0
-        MILE_WORDS.any { row["distanceunit"].startsWith(it, ignoreCase = true) } -> METRES_IN_A_MILE
-        else -> METRES_IN_A_KILOMETRE
-    }
+    val headingSuffix = named.removePrefix("distance")
+    val factor = headingSuffix.takeIf { it.isNotEmpty() }?.let(::recognizedMetresPerUnit)
+        ?: recognizedMetresPerUnit(row["distanceunit"])
+        ?: METRES_IN_A_KILOMETRE
+    return raw * factor
 }
 
 /** How many of a named unit make a kilogram, or the profile's answer when the name is not one of these. */
@@ -667,6 +700,7 @@ private fun namedUnitFactor(unit: String, imperial: Boolean): Double = when {
 private val POUND_WORDS = listOf("lb", "фунт", "libra", "livre", "pfund", "ポンド", "파운드", "磅")
 private val KILOGRAM_WORDS = listOf("kg", "кг", "kilo", "キロ", "킬로", "公斤", "千克")
 private val MILE_WORDS = listOf("mi", "ми", "мил", "マイル", "마일", "英里")
+private val METRE_WORDS = setOf("m", "м", "метр", "метры", "метров", "meter", "meters", "metre", "metres")
 
 /**
  * A written span — `1h 5m`, `48m`, `8s`, `1ч 15м` — as seconds, or a bare number taken as seconds.
@@ -677,13 +711,31 @@ private val MILE_WORDS = listOf("mi", "ми", "мил", "マイル", "마일", "
  * the shapes this app has ever seen out of these files.
  */
 internal fun spanSeconds(text: String): Int? {
-    val parts = SPAN_PART.findAll(text).toList()
-    return text.trim().toDoubleOrNull()?.toInt()
-        ?: parts.takeIf { it.isNotEmpty() }
-            ?.sumOf { part -> part.groupValues[1].toInt() * part.groupValues[2].spanUnitSeconds() }
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return null
+    val bare = trimmed.toDoubleOrNull()
+    if (bare != null) {
+        return bare.takeIf { it.isFinite() && it in 0.0..Int.MAX_VALUE.toDouble() }?.toInt()
+    }
+    return spanPartsSeconds(trimmed)
 }
 
-private val SPAN_PART = Regex("""([0-9]+)$SPACE*([^0-9${SPACE_CHARS}]+)""")
+private fun spanPartsSeconds(text: String): Int? {
+    if (!SPAN_WHOLE.matches(text)) return null
+    val parts = SPAN_PART.findAll(text).toList()
+    if (parts.isEmpty()) return null
+    var total = 0L
+    for (part in parts) {
+        val amount = part.groupValues[1].toLongOrNull() ?: return null
+        val unit = part.groupValues[2].spanUnitSeconds().toLong()
+        if (amount > (Int.MAX_VALUE - total) / unit) return null
+        total += amount * unit
+    }
+    return total.toInt()
+}
+
+private val SPAN_PART = Regex("""([0-9]+)$SPACE*([\p{L}]+)""")
+private val SPAN_WHOLE = Regex("""(?:[0-9]+$SPACE*[\p{L}]+$SPACE*)+""")
 
 private fun String.spanUnitSeconds(): Int = when (first().lowercaseChar()) {
     'h', 'ч', '時', '시' -> SECONDS_IN_AN_HOUR
@@ -723,7 +775,9 @@ private fun wgerWeights(records: List<List<String>>, instants: ExportInstants, i
         val at = instants.of(row[WGER_DATE]) ?: return@mapNotNull null
         if (!WGER_WEIGHT.matches(row[WGER_VALUE])) return@mapNotNull null
         val kg = row.number(WGER_VALUE)?.div(unitLessFactor(imperial)) ?: return@mapNotNull null
-        ImportedWeight(at, kg, instants.isWallClock(row[WGER_DATE])).takeIf { kg in PLAUSIBLE_KG }
+        val dateText = row[WGER_DATE]
+        ImportedWeight(at, kg, instants.isWallClock(dateText), instants.wallClockStampOf(dateText))
+            .takeIf { kg in PLAUSIBLE_KG }
     }
     return if (weights.isEmpty() || weights.size != body.size) {
         null
@@ -960,7 +1014,7 @@ private fun ImportedWeight.journalEntry(
     // By the instant where the file stated one and by the wall clock where the phone's zone made
     // it, so that either way another zone names the row the same ([importMarker]).
     healthConnectRecordKey = "$FILE_IMPORT_MARKER_PREFIX${app.label}:" +
-        "${if (wallClock) wallClockStamp(atMs, zone) else atMs.toString()}:weight",
+        "${if (wallClock) (wallClockStamp ?: wallClockStamp(atMs, zone)) else atMs.toString()}:weight",
 )
 
 /**
@@ -987,10 +1041,11 @@ private fun importedWorkoutEntries(
     imperial: Boolean,
 ): List<JournalEntry> {
     val sets = file.sets.map { it.heldToBounds() }
-    val setsPerSession = sets.groupingBy(ImportedSet::startedAtMs).eachCount()
+    val sessionKeyOf: (ImportedSet) -> String = { it.wallClockStamp ?: it.startedAtMs.toString() }
+    val setsPerSession = sets.groupingBy(sessionKeyOf).eachCount()
     val factor = if (imperial) POUNDS_IN_A_KILOGRAM else 1.0
     return sets
-        .groupBy { it.startedAtMs to it.exercise }
+        .groupBy { sessionKeyOf(it) to it.exercise }
         .map { (_, group) ->
             val first = group.first()
             val spec = ACTIVITY_CATALOG.firstOrNull { it.code == activityCodeFor(first.exercise) }
@@ -1019,7 +1074,7 @@ private fun importedWorkoutEntries(
                 calories = 0.0,
                 activityCode = spec.code,
                 met = spec.met,
-                durationMinutes = exerciseSeconds(group, setsPerSession[first.startedAtMs] ?: group.size) /
+                durationMinutes = exerciseSeconds(group, setsPerSession[sessionKeyOf(first)] ?: group.size) /
                     SECONDS_IN_A_MINUTE,
                 sets = working.sets.takeIf { it > 0 },
                 reps = working.reps.takeIf { it > 0 },
@@ -1039,8 +1094,14 @@ private fun importedWorkoutEntries(
  * was in when it read the file, and the same export imported after a move to another zone would
  * carry every set under a new name and land the whole history a second time.
  */
-internal fun importMarker(app: WorkoutExportApp, set: ImportedSet, zone: ZoneId): String =
-    "$FILE_IMPORT_MARKER_PREFIX${app.label}:${wallClockStamp(set.startedAtMs, zone)}:${set.exercise}"
+internal fun importMarker(app: WorkoutExportApp, set: ImportedSet, zone: ZoneId): String {
+    val stamp = if (set.wallClock) {
+        set.wallClockStamp ?: wallClockStamp(set.startedAtMs, zone)
+    } else {
+        set.startedAtMs.toString()
+    }
+    return "$FILE_IMPORT_MARKER_PREFIX${app.label}:$stamp:${set.exercise}"
+}
 
 /** `2025-12-05T113700`: the wall clock in [zone], without the colons that separate a marker's parts. */
 internal fun wallClockStamp(atMs: Long, zone: ZoneId): String =
@@ -1063,7 +1124,25 @@ internal fun String.withWallClockStamp(zone: ZoneId): String? {
     val tail = afterApp.substringAfter(':', "")
     val filedUnderAnInstant = rest != this && stamp.isNotEmpty() && tail.isNotEmpty() && stamp.all(Char::isDigit)
     if (!filedUnderAnInstant) return null
-    return "$FILE_IMPORT_MARKER_PREFIX$app:${wallClockStamp(stamp.toLong(), zone)}:$tail"
+    val instantMs = stamp.toLongOrNull() ?: return null
+    return "$FILE_IMPORT_MARKER_PREFIX$app:${wallClockStamp(instantMs, zone)}:$tail"
+}
+
+/**
+ * Legacy resolved marker for a workout stamped inside a DST spring-forward gap (where older builds
+ * shifted e.g. `02:30` to `03:30` via `atZone`), so re-importing the same file does not duplicate it.
+ */
+private fun JournalEntry.legacyGapImportMarker(zone: ZoneId): String? {
+    val key = healthConnectRecordKey ?: return null
+    val rest = key.removePrefix(FILE_IMPORT_MARKER_PREFIX)
+    if (rest == key) return null
+    val app = rest.substringBefore(':')
+    val afterApp = rest.substringAfter(':', "")
+    val stamp = afterApp.substringBefore(':')
+    val tail = afterApp.substringAfter(':', "")
+    if (stamp.isEmpty() || tail.isEmpty() || !stamp.contains('T')) return null
+    val resolved = wallClockStamp(occurredAt, zone)
+    return if (resolved == stamp) null else "$FILE_IMPORT_MARKER_PREFIX$app:$resolved:$tail"
 }
 
 /**
@@ -1166,7 +1245,12 @@ suspend fun StepsDb.importWorkoutExport(
         val filed = dao.fileImportMarkers(FILE_IMPORT_MARKER_PREFIX) +
             dao.allTombstones().map(JournalTombstone::recordKey)
         val held = filed.toSet() + filed.mapNotNull { it.withWallClockStamp(zone) }
-        val fresh = entries.filterNot { it.healthConnectRecordKey in held }
+        val fresh = entries
+            .filterNot { entry ->
+                entry.healthConnectRecordKey in held ||
+                    entry.legacyGapImportMarker(zone)?.let { it in held } == true
+            }
+            .distinctBy { it.healthConnectRecordKey }
         if (fresh.isNotEmpty()) dao.insertJournalEntries(fresh)
         // The session Health Connect brought from the logger's own app is the same training without
         // its sets, and gives way to them ([sessionsTheSetsReplace]). It leaves its tombstone, as a

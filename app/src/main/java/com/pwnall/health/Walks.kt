@@ -125,7 +125,7 @@ internal fun walkCalories(
     points.forEachIndexed { index, point ->
         // The stretch before a pause ends at the height it stood at; see [WalkCost.climbTo].
         val joins = joinsPrevious(points, index)
-        if (!joins) cost.close(point)
+        if (index > 0 && !joins) cost.close(points[index - 1])
         cost.climbTo(point, joins)
         if (joins) cost.stride(points[index - 1], point)
     }

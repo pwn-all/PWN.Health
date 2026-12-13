@@ -305,5 +305,5 @@ private fun mayReadShort(row: NutrientRow, reference: NutrientReference, complet
 internal fun nutrientFigure(value: Double): String = when {
     value >= 10.0 -> value.roundToInt().toString()
     value <= 0.0 -> "0"
-    else -> BigDecimal(value).round(MathContext(2, RoundingMode.HALF_UP)).stripTrailingZeros().toPlainString()
+    else -> BigDecimal.valueOf(value).round(MathContext(2, RoundingMode.HALF_UP)).stripTrailingZeros().toPlainString()
 }

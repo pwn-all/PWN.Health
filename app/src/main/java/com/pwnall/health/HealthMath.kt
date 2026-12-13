@@ -1,7 +1,9 @@
 package com.pwnall.health
 
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
 import kotlin.math.max
 import kotlin.math.min
 
@@ -738,6 +740,17 @@ fun restingCaloriesPerDay(profile: UserProfile, currentYear: Int): Double {
 fun standbyCaloriesSoFar(profile: UserProfile, now: LocalDateTime): Double {
     val elapsedMinutes = now.hour * 60 + now.minute + now.second / 60.0
     return restingCaloriesPerDay(profile, now.year) * elapsedMinutes / (24.0 * 60.0)
+}
+
+fun standbyCaloriesSoFar(profile: UserProfile, now: ZonedDateTime): Double {
+    val date = now.toLocalDate()
+    val start = date.atStartOfDay(now.zone).toInstant()
+    val end = date.plusDays(1).atStartOfDay(now.zone).toInstant()
+    val dayMs = Duration.between(start, end).toMillis()
+    if (dayMs <= 0L) return 0.0
+    val elapsedMs = Duration.between(start, now.toInstant()).toMillis()
+    val share = (elapsedMs.toDouble() / dayMs).coerceIn(0.0, 1.0)
+    return restingCaloriesPerDay(profile, date.year) * share
 }
 
 /**

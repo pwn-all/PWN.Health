@@ -152,7 +152,7 @@ object BluetoothGlucose {
     private const val CONTEXT_PRESENCE_MASK = 0xDF
 
     private const val STATUS_RFU_MASK = 0xF000
-    private const val STATUS_TIME_FAULT = 1 shl 11
+    internal const val STATUS_TIME_FAULT = 1 shl 11
 
     @Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount")
     fun parse(

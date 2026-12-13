@@ -83,13 +83,16 @@ internal fun scanLabSheet(page: List<TextBox>, today: LocalDate, monthFirst: Boo
     }
     val headers = dateHeaders(rows, anchors, today, monthFirst)
     val named = anchors.filter { !it.ratio }.mapNotNull { it.marker }.toSet()
+    if (headers.mapNotNull { it.dates.maxOrNull() }.distinct().size > 1) {
+        return LabSheetScan(unread = named.count { !it.derived })
+    }
     val read = anchors.mapNotNull { anchor ->
         anchor.marker?.takeIf { !anchor.ratio }?.let { marker ->
             candidateFor(anchor, rows, anchors, headers)?.let { settle(marker, it) }
         }
     }
     val kept = read.groupBy { it.marker }.mapNotNull { (_, same) ->
-        same.first().takeIf { first -> same.all { abs(it.value - first.value) <= first.value * SAME_FIGURE } }
+        same.first().takeIf { same.figuresAgree() }
     }
     return LabSheetScan(
         readings = kept,
@@ -100,6 +103,16 @@ internal fun scanLabSheet(page: List<TextBox>, today: LocalDate, monthFirst: Boo
 
 /** Two readings of one marker are one when they agree to a thousandth. */
 private const val SAME_FIGURE = 0.001
+
+/**
+ * Whether every copy of one marker agrees within [SAME_FIGURE] across the whole group — compared
+ * between extremes rather than against the first copy so reordering pages or rows never flips the answer.
+ */
+internal fun List<SheetReading>.figuresAgree(): Boolean {
+    val low = minOf { it.value }
+    val high = maxOf { it.value }
+    return high - low <= maxOf(abs(low) * SAME_FIGURE, 1e-9)
+}
 
 /** One OCR box, cleaned, and where it sits on the page. */
 private class Cell(val text: String, val x0: Int, val x1: Int, val height: Int) {
@@ -433,9 +446,10 @@ private fun candidateFor(
     headers: List<DateHeader>,
 ): Candidate? {
     val nameCell = rows[anchor.row].cells[anchor.cell]
-    val own = rows[anchor.row].cells.withIndex()
+    val ownCells = rows[anchor.row].cells.withIndex()
         .filter { (index, cell) -> index > anchor.cell && cell.centre in anchor.from until anchor.until }
-        .map { (_, cell) -> readCell(cell.text, cell.centre) }
+        .map { (_, cell) -> cell }
+    val own = readCells(ownCells)
     val first = listOfNotNull(readCell(anchor.tail, nameCell.centre).takeIf { anchor.tail.isNotBlank() }) + own
     val below = continuation(anchor, rows, anchors)
     val above = if (first.all { it.figure == null } && below.all { line -> line.all { it.figure == null } }) {
@@ -475,8 +489,7 @@ private fun continuation(anchor: Anchor, rows: List<SheetRow>, anchors: List<Anc
     for (index in anchor.row + 1..minOf(rows.lastIndex, anchor.row + CONTINUATION_LINES)) {
         if (anchors.any { it.row == index && overlaps(it, anchor) }) break
         if (rows[index].cells.firstOrNull()?.let { it.x0 < nameCell.x1 && it.isCode() } == true) break
-        val cells = rows[index].cells.filter { it.centre in anchor.from until anchor.until }
-            .map { readCell(it.text, it.centre) }
+        val cells = readCells(rows[index].cells.filter { it.centre in anchor.from until anchor.until })
         if (cells.any { it.words }) break
         lines += cells
     }
@@ -499,7 +512,7 @@ private fun overlaps(other: Anchor, anchor: Anchor): Boolean = other.from < anch
 private fun borrowedFromAbove(anchor: Anchor, rows: List<SheetRow>, anchors: List<Anchor>): List<CellRead> {
     val above = rows.getOrNull(anchor.row - 1) ?: return emptyList()
     if (above.cells.firstOrNull()?.isCode() != true || anchors.any { it.row == anchor.row - 1 }) return emptyList()
-    return above.cells.drop(1).map { readCell(it.text, it.centre) }
+    return readCells(above.cells.drop(1))
 }
 
 private const val CODE_LENGTH = 6
@@ -527,6 +540,29 @@ private fun figureOf(line: List<CellRead>, header: DateHeader?, below: Boolean =
     return before.singleOrNull() ?: after.singleOrNull()?.takeIf { before.isEmpty() }
 }
 
+/**
+ * Reads a row's cells, joining a standalone inequality box (`<`, `<=`, `>`) with the immediately
+ * following box so OCR splitting `<` from `1` does not turn a censored result into an exact figure.
+ */
+private fun readCells(cells: List<Cell>): List<CellRead> {
+    val result = ArrayList<CellRead>(cells.size)
+    var index = 0
+    while (index < cells.size) {
+        val current = cells[index]
+        val next = cells.getOrNull(index + 1)
+        if (next != null && current.text.trim() in STANDALONE_INEQUALITY) {
+            result += readCell("${current.text.trim()} ${next.text}", next.centre)
+            index += 2
+        } else {
+            result += readCell(current.text, current.centre)
+            index += 1
+        }
+    }
+    return result
+}
+
+private val STANDALONE_INEQUALITY = setOf("<", ">", "<=", ">=", "≤", "≥", "=<", "=>")
+
 /** One cell, taken apart: its unit, its range, and the figure left standing if it is a clean one. */
 private fun readCell(raw: String, centre: Int): CellRead {
     if (gauge(raw)) return CellRead(figure = null, unit = null, range = null, words = false, centre = centre)
@@ -539,15 +575,16 @@ private fun readCell(raw: String, centre: Int): CellRead {
     text = text.replace(AGE, " ")
     val range = rangeIn(text)
     range?.let { (hit, _) -> text = text.removeRange(hit.range).let { " $it " } }
+    val ambiguous = ONE_SIDED.containsMatchIn(text)
     val tokens = text.split(NOT_TOKEN).filter(String::isNotEmpty)
     val figures = tokens.mapNotNull(::figureToken)
     val words = tokens.any { token ->
         figureToken(token) == null && token.count(Char::isLetter) >= 2 && token !in FLAGS && token !in LABELS
     }
     return CellRead(
-        figure = figures.singleOrNull()?.takeIf { !words },
+        figure = figures.singleOrNull()?.takeIf { !words && !ambiguous },
         unit = unit,
-        range = range?.second,
+        range = range?.second?.takeIf { !ambiguous },
         words = words && figures.isEmpty() && range == null && unit == null,
         centre = centre,
         forAnAge = forAnAge,

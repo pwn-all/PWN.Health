@@ -387,12 +387,27 @@ private fun ColumnScope.DoctorReportBody(
             // The screen can close under the write; the document is finished or removed regardless,
             // never left half written.
             withContext(NonCancellable) {
-                val outcome = if (archive) {
-                    saveDoctorArchive(context, built, uri)
+                if (archive) {
+                    saveDoctorArchive(context, built, uri).fold(
+                        { omitted ->
+                            val saved = resources.getString(R.string.report_saved)
+                            val notice = if (omitted.isEmpty()) {
+                                saved
+                            } else {
+                                saved + "\n" + omitted.joinToString("\n") {
+                                    resources.getString(R.string.report_archive_unavailable, it)
+                                }
+                            }
+                            onSaved(notice)
+                        },
+                        { onFailed(failure(it)) },
+                    )
                 } else {
-                    saveDoctorReport(context, built, uri)
+                    saveDoctorReport(context, built, uri).fold(
+                        { onSaved(resources.getString(R.string.report_saved)) },
+                        { onFailed(failure(it)) },
+                    )
                 }
-                outcome.fold({ onSaved(resources.getString(R.string.report_saved)) }, { onFailed(failure(it)) })
             }
         }
     }
@@ -556,8 +571,20 @@ private fun ColumnScope.DoctorReportBody(
 
                     door == ARCHIVE_SAVE_PREVIEW -> saveArchive.launch(doctorArchiveFileName(built))
 
-                    door == ARCHIVE_SHARE_PREVIEW ->
-                        export { shareDoctorArchive(context, built).onFailure { onFailed(failure(it)) } }
+                    door == ARCHIVE_SHARE_PREVIEW -> export {
+                        shareDoctorArchive(context, built).fold(
+                            { omitted ->
+                                if (omitted.isNotEmpty()) {
+                                    onSaved(
+                                        omitted.joinToString("\n") {
+                                            resources.getString(R.string.report_archive_unavailable, it)
+                                        },
+                                    )
+                                }
+                            },
+                            { onFailed(failure(it)) },
+                        )
+                    }
 
                     door == SHARE_PREVIEW ->
                         export { shareDoctorReport(context, built).onFailure { onFailed(failure(it)) } }
@@ -1143,10 +1170,22 @@ private fun ReportPreviewSheet(
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = PwnBorder)
             if (withFiles) {
+                val context = LocalContext.current
+                val availability by produceState<ArchiveAttachmentAvailability?>(null, built.attachments) {
+                    value = withContext(Dispatchers.IO) { built.archiveAttachmentAvailability(context) }
+                }
+                val readableCount = availability?.readableCount ?: built.attachments.distinctBy { it.uri }.size
                 Text(
-                    stringResource(R.string.report_archive_preview, built.attachments.distinctBy { it.uri }.size),
+                    stringResource(R.string.report_archive_preview, readableCount),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                availability?.unavailablePaths.orEmpty().forEach { path ->
+                    Text(
+                        stringResource(R.string.report_archive_unavailable, path),
+                        color = PwnWarn,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             // Said whichever way it falls, and said last, where the eye stops. The morning check-ins
             // are named on a line of their own: their question promised nothing about sexual activity,

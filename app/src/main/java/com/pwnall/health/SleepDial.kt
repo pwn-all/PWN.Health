@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -118,6 +119,8 @@ internal fun SleepDial(
     words: DialWords? = null,
     startIcon: ImageVector = SleepIcon,
     endIcon: ImageVector = Icons.Outlined.WbSunny,
+    endDay: LocalDate? = null,
+    offsets: SleepDialOffsets = SleepDialOffsets(),
 ) {
     val start by rememberUpdatedState(startMinute)
     val end by rememberUpdatedState(endMinute)
@@ -135,7 +138,8 @@ internal fun SleepDial(
         measurer.measure(DIAL_LABELS.first().second, labelStyle).size.height.toDp()
     }
     val margin = DIAL_HANDLE / 2 + DIAL_LABEL_GAP + labelHeight
-    val minutes = sleepDurationMinutes(startMinute, endMinute)
+    val minutes = endDay?.let { sleepDurationMinutes(it, startMinute, endMinute, offsets = offsets) }
+        ?: sleepDurationMinutes(startMinute, endMinute)
     val rangeText = stringResource(
         R.string.sleep_clock_summary,
         clockText(startMinute),

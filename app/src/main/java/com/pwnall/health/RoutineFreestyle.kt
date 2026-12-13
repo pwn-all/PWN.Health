@@ -766,8 +766,15 @@ internal fun FreestyleLog(
 internal fun loggedSets(code: String, seconds: Int, count: Int, reps: Int, kg: Double?): List<FreeSet> {
     if (count == 0) return listOf(FreeSet(code, seconds))
     val each = if (seconds > 0) seconds / count else RoutineSet(reps = reps).duration()
+    val remainder = if (seconds > 0) seconds % count else 0
     return List(count) { at ->
-        FreeSet(code, each, reps, kg, if (seconds > 0 || at == count - 1) 0 else DEFAULT_REST_SECONDS)
+        FreeSet(
+            code,
+            each + if (at < remainder) 1 else 0,
+            reps,
+            kg,
+            if (seconds > 0 || at == count - 1) 0 else DEFAULT_REST_SECONDS,
+        )
     }
 }
 

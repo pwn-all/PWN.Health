@@ -855,7 +855,8 @@ internal fun sessionRows(
             // the editor reopening it set by set, and the columns the sum a session's columns are.
             val sets = doneSets(outcome, factor)
             val minutes = sets.sumOf { it.actualSeconds + it.actualRestSeconds } / 60.0
-            val whole = sets.takeIf { exercise.setsJson.isNotEmpty() }?.aggregate()
+            val hasSetPayload = exercise.setsJson.isNotEmpty() || outcome.done.any { it.floorsDone > 0 }
+            val whole = sets.takeIf { hasSetPayload }?.aggregate()
             val payload = whole?.let { sets.encodeToJson(loadUnitFactor = factor, preserveTrailingRest = true) }
             val loadKg = if (whole != null) (whole.load / factor).takeIf { it > 0.0 } else exercise.loadKg
             val costedMet = loadedMet(spec.code, spec.met, profile.weightKg, loadKg)
@@ -869,7 +870,7 @@ internal fun sessionRows(
                 activityCode = spec.code,
                 met = spec.met,
                 durationMinutes = minutes,
-                sets = whole?.sets ?: exercise.sets,
+                sets = whole?.sets ?: if (outcome.plannedSets > 1) outcome.done.size else exercise.sets,
                 reps = if (whole != null) whole.reps.takeIf { it > 0 } else exercise.reps,
                 loadKg = loadKg,
                 measurementPayloadJson = shortfallJson(payload, outcome),
@@ -895,7 +896,7 @@ private fun doneSets(outcome: RoutineOutcome, factor: Double): List<PlannedSet> 
         completed = true,
         actualSeconds = set.seconds,
         actualRestSeconds = set.restAfter + if (at == outcome.done.lastIndex) outcome.restAfter else 0,
-        floors = set.figures?.floors ?: 0,
+        floors = set.floorsDone,
     )
 }
 

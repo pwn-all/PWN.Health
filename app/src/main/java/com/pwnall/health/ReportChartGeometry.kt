@@ -409,7 +409,7 @@ internal class ChartDrafter(
         private val texts = mutableListOf<ChartText>()
         private val series = chart.series.map { chart.drawnPoints(it) to it }.filter { it.first.isNotEmpty() }
 
-        fun op(): ChartOp {
+        fun op(): ChartOp? {
             val legendTop = box.top + header()
             val (swatches, legendHeight) = legend(legendTop)
             val scale = valueScale(
@@ -426,6 +426,7 @@ internal class ChartDrafter(
                 right = box.right - PLOT_END_GAP,
                 bottom = box.bottom - X_LABEL_ROOM,
             )
+            if (plot.top >= plot.bottom || plot.left >= plot.right) return null
             val grid = scale.ticks.map { valueY(it, scale, plot.top, plot.bottom) }
             grid.zip(labels).forEach { (y, label) ->
                 val width = measure(label, SheetType.NOTE)
@@ -467,7 +468,8 @@ internal class ChartDrafter(
          */
         private fun header(): Float {
             val lines = chart.title?.let { title ->
-                wrapText(text(title), box.width, locale) { measure(it, SheetType.LABEL) }
+                val plain = text(title).lineSequence().joinToString(" ") { it.trim() }
+                wrapText(plain, box.width, locale) { measure(it, SheetType.LABEL) }
             }.orEmpty()
             lines.forEachIndexed { index, line ->
                 atStart(line, SheetType.LABEL, 0f, box.top + HEADER_BASELINE + index * HEADER_LINE)

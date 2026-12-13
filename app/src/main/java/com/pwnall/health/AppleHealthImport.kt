@@ -578,7 +578,7 @@ private class AppleDrinkDays(private val zone: ZoneId) {
     }
 
     fun records(): List<HealthRecord> = totals.map { (key, amount) ->
-        DrinkRecord(firstAt.getValue(key), key.first, amount)
+        DrinkRecord(firstAt.getValue(key), key.first, amount, dailyAggregate = true)
     }
 }
 

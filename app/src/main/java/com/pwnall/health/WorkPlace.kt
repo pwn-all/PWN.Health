@@ -129,11 +129,17 @@ internal fun usualWorkHours(
         .mapNotNull { row ->
             val segments = workSegmentsOf(row).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val first = segments.minOf { it.from }
+            val last = segments.maxOf { it.to }
             val start = Instant.ofEpochMilli(first).atZone(zone)
             if (start.dayOfWeek in daysOff) return@mapNotNull null
             val startMinute = start.hour * 60 + start.minute
-            val length = ((segments.maxOf { it.to } - first) / 60_000L).toInt()
-            startMinute to minOf(startMinute + length, MINUTES_PER_DAY)
+            val end = Instant.ofEpochMilli(last).atZone(zone)
+            val endMinute = if (end.toLocalDate().isAfter(start.toLocalDate())) {
+                MINUTES_PER_DAY
+            } else {
+                (end.hour * 60 + end.minute).coerceAtLeast(startMinute)
+            }
+            startMinute to endMinute
         }
     if (spans.size < WORK_HOURS_MIN_SESSIONS) return null
     val starts = spans.map { it.first }.sorted()
@@ -256,19 +262,21 @@ internal data class WorkAutoMemory(
     val quietDay: String? = null,
     val stoppedStart: Long = 0L,
     val stoppedAt: Long = 0L,
+    val quietAt: Long = 0L,
 )
 
 /** The day taken over by the person: what any tap of theirs, and either Undo, leaves. */
-internal fun quietMemory(today: LocalDate): WorkAutoMemory = WorkAutoMemory(quietDay = today.toString())
+internal fun quietMemory(today: LocalDate, now: Long = 0L): WorkAutoMemory =
+    WorkAutoMemory(quietDay = today.toString(), quietAt = now)
 
 /**
  * The memory squared with the timer as it stands. A session the app started that is no longer
  * running as it left it — stopped at the sixteen-hour cap, or replaced — means the day is the
  * person's now.
  */
-internal fun WorkAutoMemory.settled(session: WorkSession, today: LocalDate): WorkAutoMemory =
+internal fun WorkAutoMemory.settled(session: WorkSession, today: LocalDate, now: Long = 0L): WorkAutoMemory =
     if (ownStart != 0L && (session.state != WorkState.RUNNING || session.sessionStart != ownStart)) {
-        quietMemory(today)
+        quietMemory(today, now)
     } else {
         this
     }
@@ -278,10 +286,24 @@ internal fun WorkAutoMemory.settled(session: WorkSession, today: LocalDate): Wor
  * over, so an arrival would start it; or the session running is the one the app started, so a
  * departure would stop it. A session the person started, or paused, is theirs, and takes no checks.
  */
-internal fun WorkAutoMemory.watching(session: WorkSession, today: LocalDate): Boolean = when (session.state) {
-    WorkState.IDLE -> quietDay != today.toString()
+internal fun WorkAutoMemory.watching(
+    session: WorkSession,
+    today: LocalDate,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Boolean = when (session.state) {
+    WorkState.IDLE -> !isQuietOn(today, zone)
     WorkState.RUNNING -> ownStart != 0L && ownStart == session.sessionStart
     WorkState.PAUSED -> false
+}
+
+/**
+ * Whether the person took over [today] in [zone]. Comparing the tap's instant in the current zone
+ * keeps a quiet day quiet after a westward zone change moves the local date back.
+ */
+private fun WorkAutoMemory.isQuietOn(today: LocalDate, zone: ZoneId): Boolean = if (quietAt != 0L) {
+    Instant.ofEpochMilli(quietAt).atZone(zone).toLocalDate() == today
+} else {
+    quietDay == today.toString()
 }
 
 /** What a check does to the timer. */
@@ -317,10 +339,11 @@ internal fun decideWorkCheck(
     reading: PlaceReading,
     now: Long,
     today: LocalDate,
+    zone: ZoneId = ZoneId.systemDefault(),
 ): WorkAutoOutcome {
-    val settled = memory.settled(session, today)
+    val settled = memory.settled(session, today, now)
     return when {
-        !settled.watching(session, today) -> WorkAutoOutcome(settled, WorkAutoAct.None)
+        !settled.watching(session, today, zone) -> WorkAutoOutcome(settled, WorkAutoAct.None)
 
         session.state == WorkState.IDLE && reading == PlaceReading.INSIDE ->
             WorkAutoOutcome(
@@ -490,6 +513,7 @@ internal object WorkPlaceStore {
     private const val LAST_INSIDE = "lastInside"
     private const val AWAY = "awayChecks"
     private const val QUIET_DAY = "quietDay"
+    private const val QUIET_AT = "quietAt"
     private const val STOPPED_START = "stoppedStart"
     private const val STOPPED_AT = "stoppedAt"
     private const val LAST_LOOK = "lastLookAt"
@@ -561,7 +585,7 @@ internal object WorkPlaceStore {
         prefs(context).edit { clear() }
     }
 
-    private val memoryKeys = listOf(OWN_START, LAST_INSIDE, AWAY, QUIET_DAY, STOPPED_START, STOPPED_AT)
+    private val memoryKeys = listOf(OWN_START, LAST_INSIDE, AWAY, QUIET_DAY, QUIET_AT, STOPPED_START, STOPPED_AT)
 
     @Synchronized
     fun memory(context: Context): WorkAutoMemory = memory(prefs(context))
@@ -573,6 +597,7 @@ internal object WorkPlaceStore {
         quietDay = prefs.getString(QUIET_DAY, null),
         stoppedStart = prefs.getLong(STOPPED_START, 0L),
         stoppedAt = prefs.getLong(STOPPED_AT, 0L),
+        quietAt = prefs.getLong(QUIET_AT, 0L),
     )
 
     /**
@@ -589,6 +614,7 @@ internal object WorkPlaceStore {
             putLong(LAST_INSIDE, memory.lastInside)
             putInt(AWAY, memory.awayChecks)
             if (memory.quietDay == null) remove(QUIET_DAY) else putString(QUIET_DAY, memory.quietDay)
+            putLong(QUIET_AT, memory.quietAt)
             putLong(STOPPED_START, memory.stoppedStart)
             putLong(STOPPED_AT, memory.stoppedAt)
         }
@@ -612,9 +638,9 @@ internal object WorkPlaceStore {
      * memory as it stood before the check.
      */
     @Synchronized
-    fun settle(context: Context, session: WorkSession, today: LocalDate): WorkAutoMemory {
+    fun settle(context: Context, session: WorkSession, today: LocalDate, now: Long = 0L): WorkAutoMemory {
         val stored = memory(prefs(context))
-        val settled = stored.settled(session, today)
+        val settled = stored.settled(session, today, now)
         if (settled != stored) saveMemory(context, settled)
         return settled
     }
@@ -628,7 +654,7 @@ internal object WorkPlaceStore {
     fun tapped(context: Context, now: Long) {
         NotificationManagerCompat.from(context).cancel(NotificationIds.WORK_PLACE_NOTICE)
         if (!enabled(context)) return
-        saveMemory(context, quietMemory(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()))
+        saveMemory(context, quietMemory(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate(), now))
     }
 
     fun lastLookAt(context: Context): Long = prefs(context).getLong(LAST_LOOK, 0L)

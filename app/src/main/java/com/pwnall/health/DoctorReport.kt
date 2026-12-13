@@ -1857,10 +1857,10 @@ private fun nutritionSection(
         provenance = provenanceOf(logged.map(JournalEntry::measurementSource)),
         rows = rows,
         charts = listOfNotNull(
-            dailyBars(fullDays, energy, R.string.unit_kcal, period),
+            dailyBars(fullDays, energy, R.string.unit_kcal, period, DAILY_FULL_BARS_DAYS),
         ) + listOfNotNull(
-            dailyBars(water, res(R.string.water_title), R.string.unit_ml, period),
-            dailyBars(caffeine, res(R.string.caffeine_title), R.string.unit_milligrams, period),
+            dailyBars(water, res(R.string.water_title), R.string.unit_ml, period, DAILY_HALF_BARS_DAYS),
+            dailyBars(caffeine, res(R.string.caffeine_title), R.string.unit_milligrams, period, DAILY_HALF_BARS_DAYS),
         ).sideBySide(),
     )
 }
@@ -1871,18 +1871,38 @@ private fun dailyTotals(entries: List<JournalEntry>, of: (JournalEntry) -> Doubl
     .groupBy({ it.first }, { it.second })
     .mapValues { (_, figures) -> figures.sum() }
 
-/** A bar on each day of [perDay], in [unitRes] a day. */
+/**
+ * Longest period whose nutrition bars stay daily: beyond this a bar's minimum width exceeds one
+ * day's slot, so adjacent bars would cover a quiet day between them.
+ */
+private const val DAILY_HALF_BARS_DAYS = 200
+private const val DAILY_FULL_BARS_DAYS = 400
+
+/** A bar on each day of [perDay], or a weekly mean past [maxDailyDays], in [unitRes] a day. */
 private fun dailyBars(
     perDay: Map<String, Double>,
     title: ReportText,
     unitRes: Int,
     period: ClosedRange<LocalDate>,
-): ReportChart? = chartOf(
-    period,
-    res(R.string.report_per_day_rate, res(unitRes)),
-    listOf(ChartSeries(perDay.byDate().points(), ChartStyle.BARS)),
-    title,
-)
+    maxDailyDays: Int,
+): ReportChart? {
+    val byDate = perDay.byDate()
+    val periodDays = ChronoUnit.DAYS.between(period.start, period.endInclusive) + 1
+    val weekly = if (periodDays > maxDailyDays) {
+        byWeek(byDate, period.endInclusive).mapValues { (_, week) -> week.average() }
+    } else {
+        null
+    }
+    val useWeekly = weekly != null && weekly.size >= 2
+    val points = if (useWeekly) weekly.points() else byDate.points()
+    val heading = if (useWeekly) join(title, res(R.string.report_chart_week_mean)) else title
+    return chartOf(
+        period,
+        res(R.string.report_per_day_rate, res(unitRes)),
+        listOf(ChartSeries(points, ChartStyle.BARS)),
+        heading,
+    )
+}
 
 /**
  * The meals: the average day where enough full days hold one, and always the counts that say how

@@ -322,17 +322,17 @@ internal fun List<TextBox>.asTableText(): String {
  * hands over nothing, and as the shorter neighbour it would otherwise win the choice and then leave
  * the nutrient with the empty half of a Japanese carton's energy row.
  */
-private fun String.lendable(): Boolean = lastFigure() != null && !namesNutrient()
+private fun String.lendable(): Boolean = lastFigure() != null && !namesNutrient() && !namesSubNutrient()
 
 /**
  * The figure the row ends with, optionally with its unit: "Amount per serving 250" hands over the
  * 250, and the 55 of "Serving size 2/3 cup (55g)" stays with that prose, because a table column
  * ends in its number and a sentence carries the number in the middle.
  */
-private fun String.lastFigure(): String? = TRAILING_FIGURE.find(trim())?.groupValues?.get(1)
+private fun String.lastFigure(): String? = TRAILING_FIGURE.find(trim())?.value
 
 private val TRAILING_FIGURE = Regex(
-    """([0-9]{1,4}(?:[.,][0-9]{1,2})?)$SPACE*(?:kj|kcal|g|mg|ml|кдж|ккал|г|мг|мл)?$""",
+    """([0-9]{1,4}(?:[.,][0-9]{1,3})?)$SPACE*(?:kj|kcal|g|mg|ml|кдж|ккал|г|мг|мл)?$""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -411,7 +411,7 @@ private val PER_HUNDRED_HEAD =
  * rule blind to exactly the tables it is written for.
  */
 private val FIGURE_ONLY = Regex(
-    """[0-9]{1,4}(?:[.,][0-9]{1,2})?$SPACE*(?:kj|kcal|g|mg|ml|кдж|ккал|г|мг|мл)?""",
+    """[0-9]{1,4}(?:[.,][0-9]{1,3})?$SPACE*(?:kj|kcal|g|mg|ml|кдж|ккал|г|мг|мл)?""",
     RegexOption.IGNORE_CASE,
 )
 private val PANEL_WORDS = listOf("nutrition", "facts", "calor", "serving", "daily value", "энергет", "пищевая")
@@ -488,6 +488,25 @@ private fun String.namesNutrient(): Boolean {
 private val NUTRIENT_ROOTS = listOf(
     "calor", "kcal", "ккал", "энерг", "энэрг", "energ", "熱量", "ネルギー",
     "protein", "белк", "たんぱ", "fat", "жир", "脂質", "carb", "углевод", "化物",
+)
+
+private fun String.namesSubNutrient(): Boolean {
+    val text = lowercase()
+    return SUB_NUTRIENT_ROOTS.any(text::contains)
+}
+
+private val SUB_NUTRIENT_ROOTS = listOf(
+    "sugar", "сахар", "захар", "цукр", "zucker", "sucre", "suiker", "cukr", "cukor", "cukur",
+    "zahar", "suhkru", "šećer", "secer", "sladkor", "azúcar", "azucar", "zuccher", "açúcar",
+    "acucar", "cukry", "şeker", "seker", "糖類",
+    "sodium", "натри", "natrium", "sodio", "sód",
+    "salt", "соль", "сіль", "salz", "sůl", "soľ", "sool", "sare", "sāls", "drusk", "食塩",
+    "fibre", "fiber", "клетчат", "волокн", "влакнин", "vlákn", "vlakn", "błonnik", "blonnik",
+    "ballaststoff", "šķiedrviel", "skiedrviel", "skaidul", "kiudaine", "食物繊維", "繊維",
+    "saturat", "насыщен", "насичен", "наситен", "gesättigt", "gesattigt", "nasycen", "nasýten",
+    "nasyten", "nasycon", "nasičen", "nasicen", "zasićen", "zasicen", "telített", "telitett",
+    "piesātinā", "piesatina", "飽和",
+    "cholesterol", "холестерин", "cholesterin", "colesterol",
 )
 
 /** Half of the shorter region's height has to fall inside the row's for it to be that row. */

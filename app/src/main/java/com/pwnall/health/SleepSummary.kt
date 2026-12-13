@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import java.time.Instant
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -82,12 +83,15 @@ fun sleepSummary(entries: List<JournalEntry>, zone: ZoneId = ZoneId.systemDefaul
     // than the start plus the whole minutes slept, so on the night the clocks change a waking at
     // seven still reads as seven, and 23:14:37 to 07:02:11 wakes at 07:02, as wakeMinuteOf reads it,
     // not at 07:01.
-    fun clockMinute(at: Long) = Instant.ofEpochMilli(at).atZone(zone).let { it.hour * 60 + it.minute }
     val times = nights.map { (night, _) ->
         val (start, end) = night
-        val bedClock = clockMinute(start)
-        val bedtime = if (bedClock < 12 * 60) bedClock + 24 * 60 else bedClock
-        bedtime to bedtime + (clockMinute(end) - bedClock).mod(24 * 60)
+        val bed = Instant.ofEpochMilli(start).atZone(zone)
+        val wake = Instant.ofEpochMilli(end).atZone(zone)
+        val bedClock = bed.hour * 60 + bed.minute
+        val wakeClock = wake.hour * 60 + wake.minute
+        val rotation = if (bedClock < 12 * 60) 24 * 60 else 0
+        val dayOffset = ChronoUnit.DAYS.between(bed.toLocalDate(), wake.toLocalDate()).toInt()
+        (bedClock + rotation) to (wakeClock + rotation + dayOffset * 24 * 60)
     }
     val spread = standardDeviation(times.map { it.first })
 

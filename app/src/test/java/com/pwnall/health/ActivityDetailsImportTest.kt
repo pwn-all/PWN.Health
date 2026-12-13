@@ -10,6 +10,7 @@ import androidx.room.Room
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +37,7 @@ class ActivityDetailsImportTest {
     private val now: Instant = Instant.parse("2026-11-01T12:00:00Z")
     private val asked = mutableListOf<AggregateRequest>()
     private var refused = false
+    private var onAggregate: (() -> Unit)? = null
 
     private val client = Proxy.newProxyInstance(
         HealthConnectClient::class.java.classLoader,
@@ -45,6 +47,7 @@ class ActivityDetailsImportTest {
             "aggregate" -> {
                 if (refused) throw SecurityException("READ_ACTIVE_CALORIES_BURNED")
                 asked += args[0] as AggregateRequest
+                onAggregate?.invoke()
                 answer(245.0)
             }
 
@@ -123,5 +126,32 @@ class ActivityDetailsImportTest {
 
         assertEquals(1, asked.size)
         assertEquals(245.0, db.dao().journalEntry(1)!!.calories, 0.0)
+    }
+
+    @Test
+    fun aSessionDeletedDuringAggregationIsNotResurrected() = runBlocking {
+        db.dao().insertJournalEntries(listOf(session(1, endedAgo = Duration.ofDays(10))))
+        onAggregate = { runBlocking { db.dao().deleteJournalEntry(1) } }
+
+        importActivityDetails(db, client, now)
+
+        assertNull(db.dao().journalEntry(1))
+    }
+
+    @Test
+    fun aSessionEditedDuringAggregationIsNotOverwritten() = runBlocking {
+        val initial = session(1, endedAgo = Duration.ofDays(10))
+        db.dao().insertJournalEntries(listOf(initial))
+        onAggregate = {
+            runBlocking {
+                db.dao().saveJournalEntry(initial.copy(calories = 310.0, editedAt = now.toEpochMilli()))
+            }
+        }
+
+        importActivityDetails(db, client, now)
+
+        val current = db.dao().journalEntry(1)!!
+        assertEquals(310.0, current.calories, 0.0)
+        assertEquals(now.toEpochMilli(), current.editedAt)
     }
 }
