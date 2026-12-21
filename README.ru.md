@@ -148,7 +148,7 @@ Public License версии 3 или (по вашему выбору) любой
 | Модели PaddleOCR PP-OCR | Apache-2.0 |
 | Читатель чата: Microsoft Multilingual-MiniLM, токенизатор XLM-R | MIT |
 | Карта: Natural Earth, ETOPO 2022 | Public domain (общественное достояние) |
-| Карта: GeoNames, ESA WorldCover | CC BY 4.0 |
+| Карта: GeoNames, ESA WorldCover, HydroLAKES, SWORD | CC BY 4.0 |
 | Таблица продуктов: USDA FoodData Central | CC0 |
 | Единицы измерения в анализах: UCUM | UCUM licence |
 | Клиники и больницы: официальные реестры и открытые данные | Указаны в `Facilities.kt` |

@@ -894,6 +894,8 @@
     <string name="about_use_natural_earth">Rotanın altındaki çevrimdışı harita</string>
     <string name="about_use_geonames">Haritadaki şehirler</string>
     <string name="about_use_worldcover">Haritadaki ormanlar</string>
+    <string name="about_use_hydrolakes">Haritadaki göller</string>
+    <string name="about_use_sword">Haritadaki nehirler</string>
     <string name="about_use_etopo">Haritadaki tepeler ve dağlar</string>
     <string name="about_use_usda">Besin kataloğundaki 100 g başına değerler</string>
     <string name="about_use_compendium">Aktivite kestirimlerinin arkasındaki MET değerleri</string>

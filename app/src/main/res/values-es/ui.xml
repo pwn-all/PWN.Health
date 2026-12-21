@@ -919,6 +919,8 @@
     <string name="about_use_natural_earth">El mapa sin conexión bajo una ruta</string>
     <string name="about_use_geonames">Las ciudades y pueblos del mapa</string>
     <string name="about_use_worldcover">Los bosques del mapa</string>
+    <string name="about_use_hydrolakes">Los lagos del mapa</string>
+    <string name="about_use_sword">Los ríos del mapa</string>
     <string name="about_use_etopo">Las colinas y montañas del mapa</string>
     <string name="about_use_usda">Las cifras por 100 g del catálogo de alimentos</string>
     <string name="about_use_compendium">Los valores MET detrás de las estimaciones de actividad</string>

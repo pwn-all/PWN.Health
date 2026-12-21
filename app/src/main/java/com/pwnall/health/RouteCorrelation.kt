@@ -201,17 +201,21 @@ internal class RouteCorrelationFilter {
      * confirmed by the next. The anchor is [STALE_ANCHOR_S] old, because noise can argue with a
      * walk for a quarter of a minute and a count alone is that short at a fix a second. And the fix
      * is further from the anchor than a walk covers in that time: a cluster a few metres off could
-     * have been walked to, and stays out of the route as an offset.
+     * have been walked to, and stays out of the route as an offset — unless the cluster has [walkedOn]
+     * itself from an anchor read far less sharply than it: a first fix from Wi-Fi forty metres off the
+     * door, and a walk setting off across that jump at a stroll, would otherwise be refused for good.
+     * From a sharp anchor a cluster walking beside the walker is a reflection that walks with them, and
+     * stays out.
      *
      * The service starts a new stretch of line at a re-anchored fix, as after a pause, so nothing
      * is drawn or counted across what the phone did not see.
      */
-    private fun reanchorIfStale(anchor: RouteFix, fix: RouteFix): RouteFixResolution? {
+    private fun reanchorIfStale(anchor: RouteFix, fix: RouteFix, walkedOn: Boolean = false): RouteFixResolution? {
         refusedInARow++
         val seconds = secondsBetween(anchor, fix)
         val stale = refusedInARow >= STALE_ANCHOR_FIXES &&
             seconds >= STALE_ANCHOR_S &&
-            vectorMeters(anchor, fix).length / seconds > WALKING_PRODUCT_LIMIT_MPS
+            (walkedOn || vectorMeters(anchor, fix).length / seconds > WALKING_PRODUCT_LIMIT_MPS)
         if (!stale) return null
         reset()
         return accept(fix, RouteFixReason.REANCHORED)
@@ -326,8 +330,17 @@ internal class RouteCorrelationFilter {
         val sequenceStart = pendingSequenceStart ?: held
         if (hasCumulativeProgress(anchor, sequenceStart, fix)) return acceptContinuation(held, fix)
         // This branch never reaches evaluate(), so a cluster far from a stale anchor would roll on
-        // here for good: a 2.8 m walking step is under the progress a 5 m fix has to show.
-        val reanchored = reanchorIfStale(anchor, fix)
+        // here for good: a 2.8 m walking step is under the progress a 5 m fix has to show. Nor does a
+        // cluster walking on across its jump ever carry it on, however far it goes.
+        // Blurred against the cluster as a whole, not one sharp fix of it; and walking by more than the
+        // satellites' word for it where the phone's own sensors are silent.
+        val clusterAccuracy = max(fix.accuracyM, sequenceStart.accuracyM)
+        val trustedSpeed = trustedRouteSpeedMps(fix.reportedSpeedMps, fix.speedAccuracyMps)
+        val walkedOn = vectorMeters(sequenceStart, fix).length >= CLUSTER_WALKED_M &&
+            anchor.accuracyM >= BLURRED_ANCHOR_FACTOR * clusterAccuracy &&
+            fix.motion != Motion.STILL &&
+            (trustedSpeed == null || trustedSpeed >= MIN_WALKER_SPEED_MPS)
+        val reanchored = reanchorIfStale(anchor, fix, walkedOn)
         if (reanchored == null) pending = fix
         return listOfNotNull(reject(held, RouteFixReason.UNCONFIRMED_JUMP), reanchored)
     }
@@ -447,5 +460,20 @@ internal class RouteCorrelationFilter {
          * covers 83 m, which leaves 33 m: more than the 25 m of error the quality gate lets in.
          */
         const val STALE_ANCHOR_S = 60.0
+
+        /**
+         * How far a cluster of refused fixes must have moved since the jump to be a walker, not an
+         * offset: twice the widest return radius, past where a standing fix's noise wanders.
+         */
+        const val CLUSTER_WALKED_M = 2 * MAX_RETURN_RADIUS_M
+
+        /**
+         * How much less sharply an anchor must have been read than the cluster walking away from it for
+         * the cluster to be the walker: a Wi-Fi or cell fix against the satellites', not two of theirs.
+         */
+        const val BLURRED_ANCHOR_FACTOR = 2.0
+
+        /** The least speed the satellites must read for a cluster to be a walker and not a phone laid down. */
+        const val MIN_WALKER_SPEED_MPS = 0.5
     }
 }

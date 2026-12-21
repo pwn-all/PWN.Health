@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="track_recording_paused">기록 일시정지됨 — %1$s</string>
+    <string name="track_recording_interrupted">%1$s에서 기록이 중단됨 — 탭하여 재개</string>
     <string name="widget_track_paused">일시정지됨</string>
 </resources>

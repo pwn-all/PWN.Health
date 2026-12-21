@@ -112,7 +112,7 @@ PWN.Health 是自由软件：本仓库中的代码依据 GNU 通用公共许可�
 | PaddleOCR PP-OCR 模型 | Apache-2.0 |
 | 聊天阅读模型：Microsoft Multilingual-MiniLM、XLM-R 分词器 | MIT |
 | 地图：Natural Earth、ETOPO 2022 | Public domain（公有领域） |
-| 地图：GeoNames、ESA WorldCover | CC BY 4.0 |
+| 地图：GeoNames、ESA WorldCover、HydroLAKES、SWORD | CC BY 4.0 |
 | 食物成分表：USDA FoodData Central | CC0 |
 | 化验单位：UCUM | UCUM licence |
 | 诊所和医院：官方登记名录和开放数据 | 以 `Facilities.kt` 中所列为准 |

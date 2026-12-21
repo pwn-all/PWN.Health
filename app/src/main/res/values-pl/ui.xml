@@ -938,6 +938,8 @@
     <string name="about_use_natural_earth">Mapa offline pod trasą</string>
     <string name="about_use_geonames">Miejscowości na mapie</string>
     <string name="about_use_worldcover">Lasy na mapie</string>
+    <string name="about_use_hydrolakes">Jeziora na mapie</string>
+    <string name="about_use_sword">Rzeki na mapie</string>
     <string name="about_use_etopo">Wzgórza i góry na mapie</string>
     <string name="about_use_usda">Wartości na 100 g w katalogu produktów</string>
     <string name="about_use_compendium">Wartości MET, na których opierają się szacunki aktywności</string>

@@ -3,6 +3,10 @@
     <!-- The ongoing notification's title while a route stands paused, with the distance so far; while
          it records the title is recording_distance. The day's steps go under either. -->
     <string name="track_recording_paused">Recording paused — %1$s</string>
+    <!-- The ongoing notification's title while a route is held but cannot be recorded: the service
+         was refused location, or the permission is gone. A tap opens the track screen, which takes it
+         back. -->
+    <string name="track_recording_interrupted">Recording interrupted at %1$s — tap to resume</string>
     <!-- The track widget's title while the route stands paused, where widget_track_recording stands
          while it records. Short: it shares one row with the Stop button. -->
     <string name="widget_track_paused">Paused</string>

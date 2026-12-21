@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Previous hue</string>
     <string name="theme_more_saturation">Increase saturation</string>
     <string name="theme_less_saturation">Decrease saturation</string>
+    <string name="map_solid_title">Solid map</string>
+    <string name="map_solid_body">Paint the map’s ground in solid colors instead of dots.</string>
 </resources>

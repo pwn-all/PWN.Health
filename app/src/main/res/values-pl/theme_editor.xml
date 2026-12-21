@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Poprzedni odcień</string>
     <string name="theme_more_saturation">Zwiększ nasycenie</string>
     <string name="theme_less_saturation">Zmniejsz nasycenie</string>
+    <string name="map_solid_title">Mapa ciągła</string>
+    <string name="map_solid_body">Rysuj teren mapy jednolitymi kolorami zamiast kropek.</string>
 </resources>

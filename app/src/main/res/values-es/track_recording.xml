@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="track_recording_paused">Grabación en pausa — %1$s</string>
+    <string name="track_recording_interrupted">Grabación interrumpida en %1$s — toca para continuar</string>
     <string name="widget_track_paused">En pausa</string>
 </resources>

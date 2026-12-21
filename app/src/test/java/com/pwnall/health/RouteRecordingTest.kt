@@ -40,6 +40,192 @@ class RouteRecordingTest {
         verticalAccuracyM = null,
     )
 
+    /** Heights read at every other fix, climbing a metre a fix: the fixes without one leave the climb as it is. */
+    @Test
+    fun fixesWithoutAHeightLeaveTheClimbAlone() {
+        val tally = RouteTally()
+        (0 until 120).forEach { index ->
+            val height = if (index % 2 == 0) 100.0 + index / 2 else null
+            tally.add(
+                walking(index * 1.4, index.toLong()).copy(
+                    elevationM = height,
+                    verticalAccuracyM = 3f,
+                    altitudeMsl =
+                    height != null,
+                ),
+            )
+        }
+        assertTrue("climbed ${tally.totals.elevationGainM} m", tally.totals.elevationGainM > 40.0)
+    }
+
+    /**
+     * A walk on level ground, half an hour stood still while the barometer drifts four metres with the
+     * weather, then the walk on: the drift is no climb, booked neither during the stop nor after it.
+     */
+    @Test
+    fun aStopsDriftIsNoClimbAfterIt() {
+        val tally = RouteTally()
+        fun barometer(fix: TalliedFix, height: Double) = fix.copy(elevationM = height, barometric = true)
+        (0 until 30).forEach { tally.add(barometer(walking(it * 1.4, it.toLong()), 100.0)) }
+        val stood = walking(29 * 1.4, 29)
+        (1..1_800).forEach { second ->
+            val still = stood.copy(
+                position = stood.position.copy(
+                    timeMs = stood.position.timeMs + second * 1_000L,
+                    elapsedRealtimeNanos = stood.position.elapsedRealtimeNanos + second * 1_000_000_000L,
+                ),
+                reportedSpeedMps = 0.0,
+                reading = MotionReading(motion = Motion.STILL, std = 0.02f, cadenceHz = 0f, periodicity = 0f),
+                stepsCounted = false,
+            )
+            tally.add(barometer(still, 100.0 + 4.0 * second / 1_800))
+        }
+        (30 until 60).forEach { tally.add(barometer(walking(it * 1.4, 1_800L + it), 104.0)) }
+        assertEquals(0.0, tally.totals.elevationGainM, 1.0)
+    }
+
+    /**
+     * Ten flights of a metre each, under the barometer's 1.5 m step, a half-minute stop after each: the
+     * stops' drift is none of the climb, and the ten metres climbed between them are all booked.
+     */
+    @Test
+    fun aClimbBetweenStopsUnderTheStepIsStillBooked() {
+        val tally = RouteTally()
+        fun barometer(fix: TalliedFix, height: Double) = fix.copy(elevationM = height, barometric = true)
+        var second = 0L
+        var north = 0.0
+        repeat(10) { flight ->
+            repeat(20) { step ->
+                tally.add(barometer(walking(north, second), 100.0 + flight + step / 20.0))
+                north += 1.4
+                second++
+            }
+            val stood = walking(north, second)
+            repeat(30) {
+                second++
+                val still = stood.copy(
+                    position = stood.position.copy(
+                        timeMs = start + second * 1_000L,
+                        elapsedRealtimeNanos = boot + second * 1_000_000_000L,
+                    ),
+                    reportedSpeedMps = 0.0,
+                    reading = MotionReading(motion = Motion.STILL, std = 0.02f, cadenceHz = 0f, periodicity = 0f),
+                    stepsCounted = false,
+                )
+                tally.add(barometer(still, 101.0 + flight))
+            }
+        }
+        repeat(20) { tally.add(barometer(walking(north + it * 1.4, second + it), 110.0)) }
+        assertEquals(10.0, tally.totals.elevationGainM, 1.5)
+    }
+
+    /**
+     * A stop at 100 m, half an hour without a fix, one reading at 104 m still stood, then the walk on at
+     * 104 m: the reading after the silence is where the stop now stands, and the walk climbs nothing.
+     */
+    @Test
+    fun aStopReadAgainAfterASilenceIsNoClimb() {
+        val tally = RouteTally()
+        fun barometer(fix: TalliedFix, height: Double) = fix.copy(elevationM = height, barometric = true)
+        (0 until 30).forEach { tally.add(barometer(walking(it * 1.4, it.toLong()), 100.0)) }
+        val stood = walking(29 * 1.4, 29)
+        fun still(second: Long) = stood.copy(
+            position = stood.position.copy(
+                timeMs = start + second * 1_000L,
+                elapsedRealtimeNanos = boot + second * 1_000_000_000L,
+            ),
+            reportedSpeedMps = 0.0,
+            reading = MotionReading(motion = Motion.STILL, std = 0.02f, cadenceHz = 0f, periodicity = 0f),
+            stepsCounted = false,
+        )
+        (30L..60L).forEach { tally.add(barometer(still(it), 100.0)) }
+        tally.add(barometer(still(1_860L), 104.0))
+        (0 until 30).forEach { tally.add(barometer(walking(29 * 1.4 + it * 1.4, 1_861L + it), 104.0)) }
+        assertEquals(0.0, tally.totals.elevationGainM, 1.0)
+    }
+
+    /**
+     * The same stop with no height read through it, and the walk after it four metres higher: the
+     * height the stop began at is no baseline for after it.
+     */
+    @Test
+    fun aStopWithNoHeightsKeepsNoBaseline() {
+        val tally = RouteTally()
+        fun barometer(fix: TalliedFix, height: Double?) = fix.copy(elevationM = height, barometric = true)
+        (0 until 30).forEach { tally.add(barometer(walking(it * 1.4, it.toLong()), 100.0)) }
+        val stood = walking(29 * 1.4, 29)
+        (1..1_800).forEach { second ->
+            val still = stood.copy(
+                position = stood.position.copy(
+                    timeMs = stood.position.timeMs + second * 1_000L,
+                    elapsedRealtimeNanos = stood.position.elapsedRealtimeNanos + second * 1_000_000_000L,
+                ),
+                reportedSpeedMps = 0.0,
+                reading = MotionReading(motion = Motion.STILL, std = 0.02f, cadenceHz = 0f, periodicity = 0f),
+                stepsCounted = false,
+            )
+            tally.add(barometer(still, null))
+        }
+        (30 until 60).forEach { tally.add(barometer(walking(it * 1.4, 1_800L + it), 104.0)) }
+        assertEquals(0.0, tally.totals.elevationGainM, 1.0)
+    }
+
+    /** No barometer; the receiver over the sea, then over the ellipsoid for ten fixes, then the sea again: no climb. */
+    @Test
+    fun aReceiverChangingDatumBooksNoClimb() {
+        val tally = RouteTally()
+        (0 until 40).forEach { index ->
+            val ellipsoid = index in 15 until 25
+            tally.add(
+                walking(index * 1.4, index.toLong()).copy(
+                    elevationM = if (ellipsoid) 225.0 else 180.0,
+                    verticalAccuracyM = 3f,
+                    altitudeMsl = !ellipsoid,
+                ),
+            )
+        }
+        assertEquals(0.0, tally.totals.elevationGainM, 1.0)
+        assertEquals(0.0, tally.totals.elevationLossM, 1.0)
+    }
+
+    /** Run on after a restart from a barometric height: a first fix on the receiver books no climb. */
+    @Test
+    fun aRestartRemembersWhichInstrumentTheHeightCameFrom() {
+        val tally = RouteTally()
+        val first = walking(0.0, 0)
+        tally.runOnFrom(first.position, 180.0, RouteMovement.WALKING, source = elevationSourceOf(true, false))
+        (1 until 20).forEach { index ->
+            tally.add(
+                walking(
+                    index * 1.4,
+                    index.toLong(),
+                ).copy(elevationM = 225.0, barometric = false, verticalAccuracyM = 5f),
+            )
+        }
+        assertEquals(0.0, tally.totals.elevationGainM, 1.0)
+    }
+
+    /**
+     * The barometer at 180 m, then a stretch on the receiver at 225 m on its own datum, then the
+     * barometer again: the switches are no climb and no descent.
+     */
+    @Test
+    fun aSwitchBetweenBarometerAndReceiverBooksNoClimb() {
+        val tally = RouteTally()
+        (0 until 60).forEach { index ->
+            val receiver = index in 20 until 40
+            tally.add(
+                walking(index * 1.4, index.toLong()).copy(
+                    elevationM = if (receiver) 225.0 else 180.0,
+                    barometric = !receiver,
+                    verticalAccuracyM = if (receiver) 5f else null,
+                ),
+            )
+        }
+        assertEquals(0.0, tally.totals.elevationGainM, 1.0)
+        assertEquals(0.0, tally.totals.elevationLossM, 1.0)
+    }
+
     /**
      * Only the first fix keeps its own time; after it the boot clock, which never steps, says how much
      * later each one is. The fix's own clock stepping back an hour leaves the line in order, and a
@@ -412,7 +598,8 @@ class RouteRecordingTest {
     /**
      * What a read on the service scope hands to the main thread is dropped by a service destroyed in
      * the meantime: a restore's install or a command to stop would register the sensors again on an
-     * instance whose onDestroy has already unregistered them.
+     * instance whose onDestroy has already unregistered them. Nor does a restore a Stop came after
+     * install the route it read: another restore, begun after the Stop, may have set `restoring` again.
      */
     @Test
     fun nothingReachesTheMainThreadOfADestroyedService() {
@@ -422,7 +609,7 @@ class RouteRecordingTest {
         val drop = source.substringAfter("private fun dropRouteClosedElsewhere(").substringBefore("\n    }\n")
 
         assertTrue(destroy, "restoring = false" in destroy)
-        assertTrue(restore, "if (!restoring) return@execute" in restore)
+        assertTrue(restore, "if (!restoring || routeWrite !== stop) return@execute" in restore)
         assertTrue(drop, "scope.coroutineContext.job.isActive" in drop)
     }
 
@@ -432,6 +619,11 @@ class RouteRecordingTest {
         assertNull(routeNotificationTitle(route = false, paused = true))
         assertEquals(R.string.recording_distance, routeNotificationTitle(route = true, paused = false))
         assertEquals(R.string.track_recording_paused, routeNotificationTitle(route = true, paused = true))
+        // A route the service holds no `location` for does not claim to record, paused or not.
+        val interrupted = R.string.track_recording_interrupted
+        assertEquals(interrupted, routeNotificationTitle(route = true, paused = false, unlocated = true))
+        assertEquals(interrupted, routeNotificationTitle(route = true, paused = true, unlocated = true))
+        assertNull(routeNotificationTitle(route = false, paused = false, unlocated = true))
     }
 
     /** The words as the English resources hold them, the distance after either. */
@@ -447,9 +639,9 @@ class RouteRecordingTest {
     }
 
     /**
-     * Every language says the pause in its own words, on the notification and on the widget, as it says
-     * the recording: an English one left in a translation switches the notification's language as the
-     * route pauses, and lint's MissingTranslation is satisfied by it.
+     * Every language says the pause, and a recording interrupted, in its own words, on the notification
+     * and on the widget, as it says the recording: an English one left in a translation switches the
+     * notification's language as the route pauses, and lint's MissingTranslation is satisfied by it.
      */
     @Test
     fun everyLanguageSaysThePauseInItsOwnWords() {
@@ -462,13 +654,15 @@ class RouteRecordingTest {
             .map { File(it, "track_recording.xml") }
             .filter(File::exists)
 
-        assertEquals(setOf("track_recording_paused", "widget_track_paused"), english.keys)
+        val names = setOf("track_recording_paused", "track_recording_interrupted", "widget_track_paused")
+        assertEquals(names, english.keys)
         assertEquals("track_recording.xml in the fifteen translations", 15, translations.size)
         translations.forEach { file ->
             val shown = strings(file)
             assertEquals(file.path, english.keys, shown.keys)
             english.forEach { (name, words) -> assertNotEquals("$name in ${file.path}", words, shown[name]) }
             assertTrue(file.path, shown.getValue("track_recording_paused").contains("%1\$s"))
+            assertTrue(file.path, shown.getValue("track_recording_interrupted").contains("%1\$s"))
         }
     }
 }

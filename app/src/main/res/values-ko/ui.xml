@@ -874,6 +874,8 @@
     <string name="about_use_natural_earth">경로 아래에 깔리는 오프라인 지도</string>
     <string name="about_use_geonames">지도의 도시</string>
     <string name="about_use_worldcover">지도의 숲</string>
+    <string name="about_use_hydrolakes">지도의 호수</string>
+    <string name="about_use_sword">지도의 강</string>
     <string name="about_use_etopo">지도의 언덕과 산</string>
     <string name="about_use_usda">식품 카탈로그의 100 g당 수치</string>
     <string name="about_use_compendium">활동 추정에 쓰이는 MET 값</string>

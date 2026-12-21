@@ -909,6 +909,8 @@
     <string name="about_use_natural_earth">O mapa offline sob um percurso</string>
     <string name="about_use_geonames">As cidades e vilas do mapa</string>
     <string name="about_use_worldcover">As florestas do mapa</string>
+    <string name="about_use_hydrolakes">Os lagos do mapa</string>
+    <string name="about_use_sword">Os rios do mapa</string>
     <string name="about_use_etopo">As colinas e montanhas do mapa</string>
     <string name="about_use_usda">Os valores por 100 g do catálogo de alimentos</string>
     <string name="about_use_compendium">Os valores MET por trás das estimativas de atividade</string>

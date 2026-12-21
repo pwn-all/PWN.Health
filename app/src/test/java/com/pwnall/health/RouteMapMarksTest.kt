@@ -33,6 +33,16 @@ class RouteMapMarksTest {
         bearingDeg = bearing,
     )
 
+    /** A restored photograph at no place on Earth is not marked anywhere; the others keep their numbers. */
+    @Test
+    fun aPhotographAtNoPlaceOnEarthIsNotMarked() {
+        val marks = projectPhotos(
+            listOf(photo(1, 51.5, 1e308), photo(2, 51.6, -0.2)),
+            emptyList(),
+        )
+        assertEquals(listOf(2), marks.map { it.number })
+    }
+
     @Test
     fun photographsKeepTheirPlaceInTheListAsTheirNumber() {
         val marks = projectPhotos(

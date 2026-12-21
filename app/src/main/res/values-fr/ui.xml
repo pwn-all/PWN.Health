@@ -919,6 +919,8 @@
     <string name="about_use_natural_earth">La carte hors ligne sous un itinéraire</string>
     <string name="about_use_geonames">Les villes de la carte</string>
     <string name="about_use_worldcover">Les forêts de la carte</string>
+    <string name="about_use_hydrolakes">Les lacs de la carte</string>
+    <string name="about_use_sword">Les rivières de la carte</string>
     <string name="about_use_etopo">Les collines et montagnes de la carte</string>
     <string name="about_use_usda">Les valeurs pour 100 g du catalogue d’aliments</string>
     <string name="about_use_compendium">Les valeurs MET derrière les estimations d’activité</string>

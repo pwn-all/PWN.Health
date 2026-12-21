@@ -54,6 +54,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -75,8 +76,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.inset
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -110,13 +111,16 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.NumberFormat
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -151,11 +155,14 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
     // is counted over them is counted where they are read, see [routeFixes], and not here: every
     // fix re-materialises the whole set, and by the end of a long route that would be tens of
     // thousands of rows walked three times over on the thread that draws the screen.
-    val fixes by remember(shown?.id, profile) {
-        (shown?.id?.let { dao.trackPoints(it) } ?: flowOf(emptyList()))
-            .map { routeFixes(it, profile.weightKg, profile.heightCm, profile.restingKcalPerHour()) }
+    // Each answer with the walk it was read for, an empty one too: the map waits for the recording's.
+    val read by remember(shown?.id, profile) {
+        val id = shown?.id
+        (id?.let { dao.trackPoints(it) } ?: flowOf(emptyList()))
+            .map { id to routeFixes(it, profile.weightKg, profile.heightCm, profile.restingKcalPerHour()) }
             .flowOn(Dispatchers.Default)
-    }.collectAsStateWithLifecycle(NO_FIXES)
+    }.collectAsStateWithLifecycle(null to NO_FIXES)
+    val fixes = read.second
     val allPoints = fixes.all
     val points = fixes.accepted
     val rejected = fixes.rejected
@@ -300,6 +307,8 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
                 controlsInset = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(MAP_CONTROLS_CLEAR),
                 photos = if (line.isEmpty()) emptyList() else photos,
                 position = here,
+                // Until Room has said whether a walk records, and given its fixes.
+                loading = opened == null || (active != null && read.first != active.id),
                 // Square to the window's own edges: rounded, its corners would show the water.
                 shape = RectangleShape,
             )
@@ -365,6 +374,7 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
                     points = points,
                     rejected = rejected,
                     kcal = kcal,
+                    altitudes = fixes.altitudes,
                     imperial = imperial,
                     onBack = closePage,
                     onSaved = ::confirm,
@@ -401,7 +411,8 @@ private class OpenRoute(val track: TrackEntity?)
 /**
  * One reading of a route's fixes with what the screen counts over them: [all] as stored, parted
  * into the ones the filter [accepted] and the ones it [rejected], what the accepted ones burned
- * ([walkCalories]) and how many [stops] they hold.
+ * ([walkCalories]), how many [stops] they hold, and the last, lowest and highest of their heights on
+ * one datum ([altitudes], [liftReadings]; null with none).
  */
 internal class RouteFixes(
     val all: List<TrackPointEntity>,
@@ -409,6 +420,7 @@ internal class RouteFixes(
     val rejected: List<TrackPointEntity>,
     val kcal: Double,
     val stops: Int,
+    val altitudes: Triple<Double, Double, Double>? = null,
 )
 
 /**
@@ -423,12 +435,16 @@ internal fun routeFixes(
     restingKcalPerHour: Double,
 ): RouteFixes {
     val (accepted, rejected) = all.partition { it.accepted }
+    // Worked out once, here off the thread that draws, for the calories and the telemetry both.
+    val heights = liftReadings(accepted)
+    val read = heights.filterNotNull()
     return RouteFixes(
         all = all,
         accepted = accepted,
         rejected = rejected,
-        kcal = walkCalories(accepted, weightKg, heightCm, restingKcalPerHour),
+        kcal = walkCalories(accepted, weightKg, heightCm, restingKcalPerHour, heights),
         stops = accepted.stopCount(),
+        altitudes = if (read.isEmpty()) null else Triple(read.last(), read.min(), read.max()),
     )
 }
 
@@ -446,18 +462,84 @@ internal class DrawnRoute(
     val route: DoubleArray,
     val lift: FloatArray,
     val ink: RouteInk,
+    /** The walk worked out, even where none of its fixes was left to draw. */
+    private val trackId: Long? = points.firstOrNull()?.trackId,
 ) {
+    /** The walk's width or height, the larger, in map units: what its climb is raised against. */
+    val extent: Double = routeExtent(route)
+
+    /** How far the walk climbed, its highest fix over its lowest, in metres. */
+    val climb: Float = (lift.maxOrNull() ?: 0f) - (lift.minOrNull() ?: 0f)
+
+    /** The box round every fix, null for none: what [drawRouteTilted] checks against the fog first. */
+    val bounds: Rect? = routeBounds(route)
+
+    /** Where each fix lands on screen, and whether it does, for [drawRouteTilted]: one frame's, kept for the next. */
+    val air = FloatArray(route.size)
+    val shown = BooleanArray(route.size / 2)
+    val heights = FloatArray(route.size / 2)
+
+    /** Which sides of the fog's square each fix lies past, as [TiltCamera.fogSide] tells them: one frame's. */
+    val sides = ByteArray(route.size / 2)
+
     /**
      * Whether this is the walk [fixes] belong to, or as empty as they are. A fix or two behind them
      * it is still that walk; another walk's line, or any line once there is none to draw, is not.
      */
-    fun isOf(fixes: List<TrackPointEntity>): Boolean = points.firstOrNull()?.trackId == fixes.firstOrNull()?.trackId
+    fun isOf(fixes: List<TrackPointEntity>): Boolean = trackId == fixes.firstOrNull()?.trackId
 }
 
-/** [points] with all of that worked out, the line in [style]'s inks. */
+/** [points] with all of that worked out, the line in [style]'s inks, of the fixes that are places on Earth. */
 internal fun drawnRoute(points: List<TrackPointEntity>, style: MapStyle): DrawnRoute {
-    val route = projectRoute(points)
-    return DrawnRoute(points, route, routeLift(points), routeInk(points, route, style))
+    val fixes = onEarth(points)
+    val route = projectRoute(fixes)
+    return DrawnRoute(
+        fixes,
+        route,
+        routeLift(fixes, route),
+        routeInk(fixes, route, style),
+        points.firstOrNull()?.trackId,
+    )
+}
+
+/**
+ * How far the ground [this] picture holds reaches from [view]'s middle before its fog closes, in
+ * pixels: what the route and the marks are drawn within. No fog where there is no picture, or one
+ * left from elsewhere that the middle has moved off, being classified again: it would hide them all.
+ */
+private fun GroundImage?.fogFor(view: TiltCamera, relief: ReliefImage?): Float =
+    this?.takeIf { it.covers.contains(Offset(view.centerX.toFloat(), view.centerY.toFloat())) }
+        ?.let { fogReach(it.covers, relief, view) } ?: Float.POSITIVE_INFINITY
+
+/**
+ * [this] limit and a quarter of [view]'s longer side round it, poles kept: what a reader reads, so a
+ * limit that moves a little with the phone stays inside what was read rather than asking again.
+ */
+private fun Rect.overscan(view: Rect): Rect =
+    inflate(maxOf(view.width, view.height) * LIMIT_OVERSCAN).let {
+        Rect(it.left, maxOf(it.top, 0f), it.right, minOf(it.bottom, 1f))
+    }
+
+/**
+ * [points] less any that is no place on Earth, or no time a phone could have read it at: a restored
+ * backup may hold anything, and one fix at 1e308, or at the end of what a Long holds, would overflow the
+ * arithmetic of the whole line. A pause on a fix left out passes to the next.
+ */
+private fun onEarth(points: List<TrackPointEntity>): List<TrackPointEntity> {
+    fun TrackPointEntity.placed() = displayLat in -MAX_LAT_DEG..MAX_LAT_DEG &&
+        displayLon in -MAX_LON_DEG..MAX_LON_DEG && timestamp in 0L..MAX_FIX_TIME_MS
+    if (points.all { it.placed() }) return points
+    val kept = ArrayList<TrackPointEntity>(points.size)
+    var pause = false
+    for (fix in points) {
+        if (!fix.placed()) {
+            pause = pause || fix.segmentStart
+            continue
+        }
+        kept += if (pause && kept.isNotEmpty() && !fix.segmentStart) fix.copy(segmentStart = true) else fix
+        pause = false
+    }
+    return kept
 }
 
 private val NO_ROUTE = DrawnRoute(emptyList(), DoubleArray(0), FloatArray(0), RouteInk(IntArray(0), FloatArray(0)))
@@ -471,9 +553,23 @@ private val NO_ROUTE = DrawnRoute(emptyList(), DoubleArray(0), FloatArray(0), Ro
  * leaves the map at once and the last one's never shows under a new recording.
  */
 @Composable
-private fun rememberDrawnRoute(points: List<TrackPointEntity>, style: MapStyle): DrawnRoute {
-    val drawn by produceState(NO_ROUTE, points, style) {
-        value = if (points.isEmpty()) NO_ROUTE else withContext(Dispatchers.Default) { drawnRoute(points, style) }
+private fun rememberDrawnRoute(points: List<TrackPointEntity>, style: MapStyle, shown: Boolean = true): DrawnRoute {
+    // One at a time, of the newest list, each seen through: restarted at every fix, a day's walk that
+    // takes longer to work out than a fix takes to come would never be drawn at all.
+    val latest by rememberUpdatedState(points)
+    var drawn by remember { mutableStateOf(NO_ROUTE) }
+    // A map not drawn — the page's, under the full-screen one — works nothing out; it keeps what it has.
+    LaunchedEffect(style, shown) {
+        if (!shown) return@LaunchedEffect
+        snapshotFlow { latest }.conflate().collect { fixes ->
+            // A walk the arithmetic fails on is left undrawn rather than taking the app down with it.
+            val next = if (fixes.isEmpty()) {
+                NO_ROUTE
+            } else {
+                withContext(Dispatchers.Default) { runCatching { drawnRoute(fixes, style) }.getOrNull() }
+            }
+            if (next != null) drawn = next
+        }
     }
     return if (drawn.isOf(points)) drawn else NO_ROUTE
 }
@@ -569,6 +665,9 @@ private const val HERE_FRAME = -1L
  * the two share one camera, and a page map still drawn behind the dialog would render every turn of it
  * a second time, which nobody sees; its compass rests too, or the two would take turns at the heading,
  * and so do its readers of the map, the relief and the ground.
+ *
+ * [loading] true while the page's walk has not come from the database yet: the camera is left as it is
+ * meanwhile, and a view set by hand and saved is not held to a world with no walk in it.
  */
 @Composable
 internal fun RouteMap(
@@ -585,9 +684,13 @@ internal fun RouteMap(
     photos: List<TrackPhotoEntity> = emptyList(),
     interactive: Boolean = true,
     fitBottomInset: Dp = 0.dp,
+    // The strip at the map's foot something covers, in pixels, as it stands at the moment of drawing:
+    // what the ground is marched above. Without it, [fitBottomInset] as composed.
+    coveredNow: (() -> Float)? = null,
     position: PhoneFix? = null,
     shape: Shape = RoundedCornerShape(PwnCorners.medium),
     drawn: Boolean = true,
+    loading: Boolean = false,
 ) {
     val world = rememberWorldMap()
     val relief = rememberWorldRelief()
@@ -596,22 +699,116 @@ internal fun RouteMap(
     // Null where the renderer will not build the shaders: without the ground's the map is drawn flat,
     // in lines and fills without the dots, and without the relief's own the land is flat too.
     val tilted = remember { GroundShading.createOrNull() }
+    val solid = LocalThemePreferences.current.solidMap
     val shading = remember { ReliefShading.createOrNull() }
     val dotSpacing = with(LocalDensity.current) { DOT_SPACING.toPx() }
     // Everything from here on draws [fixes], the ones the arrays beside them were worked out for,
     // and never [points] as just handed in: see [rememberDrawnRoute].
-    val walk = rememberDrawnRoute(points, style)
+    val walk = rememberDrawnRoute(points, style, drawn)
     val fixes = walk.points
     val route = walk.route
-    val lift = walk.lift
     // The phone's longitude is unwrapped against the route's first fix, as the route's own are.
-    val origin = fixes.firstOrNull()?.displayLon
-    // Tilted, the map turns with the phone, so the box framed is the one that fits whichever way it faces.
-    val bounds = remember(route, position, origin, tilted) {
-        routeBounds(route).spanning(position?.let { viewAround(it.lat, it.lon, origin ?: it.lon) })
-            ?.let { if (tilted != null) it.anyTurn() else it }
+    // Without a route the phone is unwrapped against where it was first seen, not against itself: stepping
+    // over the antimeridian it stays beside the camera rather than leap a world away.
+    // Found again after the phone was lost — location off and on — or left alone by a walk ended, it is
+    // unwrapped against the copy of the world the camera already shows.
+    val phoneOrigin = remember(position == null, fixes.isEmpty()) {
+        position?.let { here ->
+            if (camera.pixelsPerUnit > 0.0) unwrapLongitude(here.lon, (camera.centerX - 0.5) * 360.0) else here.lon
+        }
+    }
+    val origin = fixes.firstOrNull()?.displayLon ?: phoneOrigin
+    // The walk laid into the tilted ground, below; declared here for the room its climb is framed with.
+    var fitted by remember { mutableStateOf<WalkGround?>(null) }
+    // The relief, shaded below; declared here for the rise of the ground under the walk the box makes room for.
+    // Kept while a new theme's is shaded, as the ground below is while towns and forest arrive.
+    var reliefImage by remember { mutableStateOf<ReliefImage?>(null) }
+    // The ground under every fix, for the tilted walk: once a relief, not at every frame of a turn.
+    val floors = remember(route, reliefImage) { routeFloors(route, reliefImage?.ground) }
+    // Tilted, the map turns with the phone, so the box framed is the one that fits whichever way it faces,
+    // with room for the walk's climb, once laid into the ground, and the relief's under it — a walk with
+    // no heights still follows the ground — to rise on screen past its ends.
+    val raised = fitted?.takeIf { fixes.isNotEmpty() && it.trackId == fixes.first().trackId }?.climbM ?: 0f
+    // The ground under the fixes against the ground at the box's middle, which the camera stands on:
+    // between two fixes on a ridge the middle can lie in the valley below them both.
+    // Held at the most any picture holding the whole walk has shown, per walk: the box it widens sets
+    // the camera's limit and so the picture read next, which must not narrow it again or flip levels.
+    // Kept for the walk, not for each fix's new route: a fix more does not forget what was measured.
+    var reliefRise by remember(fixes.firstOrNull()?.trackId) { mutableFloatStateOf(0f) }
+    LaunchedEffect(floors, walk, reliefImage, position) {
+        val under = floors?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        // The box framed, the phone in it: the camera stands on the ground at its middle.
+        val box = walk.bounds.spanning(position?.let { viewAround(it.lat, it.lon, origin ?: it.lon) })
+            ?: return@LaunchedEffect
+        val picture = reliefImage ?: return@LaunchedEffect
+        if (!picture.covers.holds(box)) return@LaunchedEffect
+        val middle = picture.ground.heightAt(box.center.x.toDouble(), box.center.y.toDouble())
+        val phone = position?.let {
+            picture.ground.heightAt(mercatorX(unwrapLongitude(it.lon, origin ?: it.lon)), mercatorY(it.lat))
+        } ?: middle
+        val high = maxOf(under.max(), middle, phone)
+        val low = minOf(under.min(), middle, phone)
+        reliefRise = maxOf(reliefRise, high - low)
+    }
+    val bounds = remember(walk, position, origin, tilted, raised, reliefRise) {
+        walk.bounds.spanning(position?.let { viewAround(it.lat, it.lon, origin ?: it.lon) })
+            ?.let { box ->
+                if (tilted == null) {
+                    box
+                } else {
+                    box.anyTurn().let { square -> square.inflate(square.width * TILT_FIT_ROOM) }
+                        .withRoomToRise(raised, reliefRise)
+                }
+            }
     }
     val marks = remember(photos, fixes) { projectPhotos(photos, fixes) }
+    // The walk laid into the tilted ground round it, off the thread that draws: on flat ground until
+    // the relief is read, or for good where it cannot be. One fit at a time, of the latest walk, never
+    // given up half done for a newer fix; while a walk records the last one goes on being drawn, laid
+    // again at most every WALK_REFIT_MS however often the fixes come. Another walk, or the relief
+    // read at last, is laid at once; another walk's ground is never drawn.
+    val latestWalk by rememberUpdatedState(walk)
+    LaunchedEffect(relief, tilted, drawn) {
+        if (tilted == null || !drawn) return@LaunchedEffect
+        var lastTrack: Long? = null
+        var lastAt = 0L
+        var laid: DrawnRoute? = null
+        snapshotFlow { latestWalk }.conflate().collect {
+            val track = latestWalk.points.firstOrNull()?.trackId
+            if (track != null && track == lastTrack) {
+                // The throttle is waited out, but not for another walk, or for none.
+                val _ = withTimeoutOrNull(lastAt + WALK_REFIT_MS - SystemClock.elapsedRealtime()) {
+                    snapshotFlow { latestWalk.points.firstOrNull()?.trackId }.first { it != track }
+                }
+            }
+            val next = latestWalk
+            // The walk laid last time, come round again from the conflated queue: nothing new to lay.
+            if (next === laid) return@collect
+            // A relief tile that cannot be read is tried again a few times; the ground laid before stays
+            // meanwhile, and a walk that could not be laid is not taken as laid.
+            var result = Result.success<WalkGround?>(null)
+            if (next.route.isNotEmpty()) {
+                val track = next.points.firstOrNull()?.trackId
+                var attempt = 0
+                do {
+                    result = withContext(Dispatchers.Default) { runCatching { walkGround(next, relief) } }
+                    // The wait is cut short by another walk, or none: that is laid next instead. Null
+                    // only for the wait run out — a walk ended is null too, and is not tried again.
+                    val again = result.isFailure && attempt++ < WALK_FIT_RETRIES &&
+                        withTimeoutOrNull(WALK_FIT_RETRY_MS) {
+                            val _ = snapshotFlow { latestWalk.points.firstOrNull()?.trackId }.first { it != track }
+                        } == null
+                } while (again)
+            }
+            if (result.isSuccess) {
+                fitted = result.getOrNull()
+                laid = next
+            }
+            lastTrack = next.points.firstOrNull()?.trackId
+            lastAt = SystemClock.elapsedRealtime()
+        }
+    }
+    val walkGround = fitted?.takeIf { it.trackId == fixes.firstOrNull()?.trackId }
     // Blended once per new fix rather than on every frame a pinch draws.
     val ink = walk.ink
     val labels = rememberPhotoLabels(photos.size)
@@ -648,7 +845,14 @@ internal fun RouteMap(
     val routeId = fixes.firstOrNull()?.trackId ?: HERE_FRAME.takeIf { position != null }
     var framedRoute by remember { mutableStateOf<Long?>(null) }
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(bounds, frame, follow, camera.manual, camera.zoomed) {
+    // Zoomed by hand, the middle follows the phone even where its box stays the same.
+    // A route handed in but not yet worked out is no box yet: the camera, shared with the other map of
+    // the walk, is left as it is rather than let out to the whole world and pulled about meanwhile.
+    // Nor does a map not drawn — the page's, under the full-screen one — move the camera they share.
+    val pending = loading || (points.isNotEmpty() && !walk.isOf(points))
+    val followed = if (camera.zoomed) position else null
+    LaunchedEffect(bounds, frame, follow, camera.manual, camera.zoomed, followed, pending, drawn) {
+        if (pending || !drawn) return@LaunchedEffect
         camera.restrict(bounds, frame)
         when {
             !follow || camera.manual -> {
@@ -687,25 +891,54 @@ internal fun RouteMap(
     // reaches as far as the ground the camera looks across. Blank, the map reads nothing, nor do the
     // relief's and the ground's readers below: the full-screen map over it reads for the same camera,
     // and these would decode every view of it a second time. What they hold is kept for the way back.
+    // A part of an asset that cannot be read leaves that layer as it was: the walk still draws.
     var level by remember(world) { mutableStateOf<MapLevel?>(null) }
     LaunchedEffect(world, tilted, drawn) {
         if (!drawn) return@LaunchedEffect
         val map = world ?: return@LaunchedEffect
-        snapshotFlow { map.levelFor(camera.degreesPerPixel()) to camera.viewport(canvasSize) }
+        // The camera's limit read in the snapshot too: a limit set once the route is worked out, the view
+        // unmoved, is read again for.
+        snapshotFlow { Triple(map.levelFor(camera.degreesPerPixel()), camera.viewport(canvasSize), camera.limit) }
             .conflate()
-            .collect { (index, view) ->
+            .collect { (asked, view, limit) ->
+                // Before the canvas is laid out and the camera framed, the view is the whole world.
+                if (canvasSize.minDimension <= 0f || camera.pixelsPerUnit <= 0.0) return@collect
                 val wanted = if (tilted != null) view.tiltReach() else view
-                val seen = if (tilted != null) camera.limit.tiltLimit(view) else camera.limit
+                val seen = if (tilted != null) limit.tiltLimit(view) else limit
+                // The view and half of it again all round, and a little past the camera's limit. The
+                // finest level is read a tile at a time and keeps the tiles it has read, so a pan past
+                // this reads only the tiles it brings in.
+                val region = wanted.inflate(maxOf(view.width, view.height) / 2).intersect(seen.overscan(view))
+                val index = map.levelWithin(asked, region)
                 val held = level
                 if (held != null && held.index == index && held.covers.holds(wanted.intersect(seen))) {
                     return@collect
                 }
-                // Reading a patch still costs one pass over the whole level, so the patch has to
-                // be big enough that panning almost never asks for another: a few hundred
-                // kilometres, and never wider than the camera can see from where it may go.
-                val span = mapUnitsFor(MAP_READ_METRES, view.center.y.toDouble()).toFloat()
-                val region = wanted.inflate(maxOf(view.width, view.height, span)).intersect(seen)
-                level = withContext(Dispatchers.Default) { map.level(index, region) }
+                withContext(Dispatchers.Default) { runCatching { map.level(index, region) }.getOrNull() }
+                    ?.let { level = it }
+            }
+    }
+
+    // The towns for the flat map, read for the view and half of it again round it, at the level whose
+    // cells are a couple of pixels across, and again once the view leaves them or the zoom wants
+    // another level. The patch in hand keeps drawing while the next is read.
+    var townPatch by remember(towns) { mutableStateOf<TownPatch?>(null) }
+    LaunchedEffect(towns, tilted, drawn) {
+        val mask = towns ?: return@LaunchedEffect
+        if (tilted != null || !drawn) return@LaunchedEffect
+        snapshotFlow {
+            Triple(mask.levelForPixels(camera.degreesPerPixel()), camera.viewport(canvasSize), camera.limit)
+        }
+            .conflate()
+            .collect { (index, view, limit) ->
+                // Before the canvas is laid out the view is the whole world, at a town level for a street.
+                if (canvasSize.minDimension <= 0f || camera.pixelsPerUnit <= 0.0) return@collect
+                if (camera.degreesPerPixel() > COUNTRY_ZOOM) return@collect
+                val held = townPatch
+                if (held != null && held.level == index && held.covers.holds(view.intersect(limit))) return@collect
+                val region = view.inflate(maxOf(view.width, view.height) / 2).intersect(limit.overscan(view))
+                withContext(Dispatchers.Default) { runCatching { mask.patch(index, region) }.getOrNull() }
+                    ?.let { townPatch = it }
             }
     }
 
@@ -723,24 +956,52 @@ internal fun RouteMap(
             if (bearingGap(wanted, lightFrom) >= RELIEF_LIGHT_STEP) lightFrom = wanted
         }
     }
-    var reliefImage by remember(relief, style) { mutableStateOf<ReliefImage?>(null) }
-    // The ground under every fix, for the tilted walk: once a relief, not at every frame of a turn.
-    val floors = remember(route, reliefImage) { routeFloors(route, reliefImage?.cells) }
     LaunchedEffect(relief, style, shading, tilted, drawn) {
         val source = relief ?: return@LaunchedEffect
         if (!drawn || (shading == null && tilted == null)) return@LaunchedEffect
         var asked: Pair<Pair<Int, Float>, Rect>? = null
-        snapshotFlow { Triple(source.levelFor(camera.degreesPerPixel()), camera.viewport(canvasSize), lightFrom) }
+        // Whether the picture in hand was narrowed, the world too wide for one: what it holds is then
+        // never all that is wanted, and it is shaded again only as the view nears its sides.
+        var narrowed = false
+        snapshotFlow {
+            Triple(source.levelFor(camera.degreesPerPixel()) to lightFrom, camera.viewport(canvasSize), camera.limit)
+        }
             .conflate()
-            .collect { (index, view, light) ->
-                if (canvasSize.minDimension <= 0f) return@collect
-                val seen = if (tilted != null) camera.limit.tiltLimit(view) else camera.limit
+            .collect { (levelLight, view, limit) ->
+                val (finest, light) = levelLight
+                if (canvasSize.minDimension <= 0f || camera.pixelsPerUnit <= 0.0) return@collect
+                val seen = if (tilted != null) limit.tiltLimit(view) else limit
                 val wanted = (if (tilted != null) view.tiltReach() else view).intersect(seen)
+                val region = wanted.inflate(
+                    maxOf(view.width, view.height) * RELIEF_MARGIN,
+                ).intersect(seen.overscan(view))
+                // Filed under the level the picture is painted at, which a wide region coarsens: zoomed
+                // in later inside it, the finer level is asked for rather than the coarse one kept.
+                val index = source.levelWithin(region, finest)
                 val last = asked
-                if (last != null && last.first == (index to light) && last.second.holds(wanted)) return@collect
-                val region = wanted.inflate(maxOf(view.width, view.height) * RELIEF_MARGIN).intersect(seen)
+                val held = last?.second
+                // A narrowed picture is let off holding all that is wanted only while no picture could.
+                val inHand = held != null &&
+                    (held.holds(wanted) || (narrowed && wanted.width > held.width && held.holdsMiddleOf(view, wanted)))
+                if (last != null && last.first == (index to light) && inHand) return@collect
                 asked = (index to light) to region
-                reliefImage = withContext(Dispatchers.Default) { source.render(region, index, style.relief, light) }
+                val shaded = withContext(Dispatchers.Default) {
+                    runCatching { source.render(region, index, style.relief, light) }
+                }
+                // A tile that cannot be read leaves the picture on screen, as the map's other readers do,
+                // and the region is asked for again at the next move of the view.
+                if (shaded.isFailure) {
+                    asked = last
+                    return@collect
+                }
+                val image = shaded.getOrNull()
+                reliefImage = image
+                // A world too wide for one picture is shaded round its middle only: what came back is
+                // what is held, or a pan toward the part left out would never shade it.
+                if (image != null) {
+                    asked = (index to light) to region.intersect(image.covers)
+                    narrowed = image.covers.width < region.width
+                }
             }
     }
 
@@ -748,24 +1009,36 @@ internal fun RouteMap(
     // lattice the zoom draws and read from the map level in hand: again when the lattice leaves the
     // levels the picture serves (see servesLattice), the view leaves what was classified, or a finer
     // map level arrives.
-    var ground by remember(world, towns, forest) { mutableStateOf<GroundImage?>(null) }
+    var ground by remember { mutableStateOf<GroundImage?>(null) }
     LaunchedEffect(world, towns, forest, tilted, dotSpacing, drawn) {
         if (tilted == null || !drawn) return@LaunchedEffect
         var classified: MapLevel? = null
-        snapshotFlow { Triple(level, dotLevel(camera.pixelsPerUnit, dotSpacing), camera.viewport(canvasSize)) }
+        snapshotFlow {
+            Triple(level to dotLevel(camera.pixelsPerUnit, dotSpacing), camera.viewport(canvasSize), camera.limit)
+        }
             .conflate()
-            .collect { (map, latticeLevel, view) ->
+            .collect { (levels, view, limit) ->
+                val (map, latticeLevel) = levels
                 if (map == null || canvasSize.minDimension <= 0f || camera.pixelsPerUnit <= 0.0) return@collect
-                val seen = camera.limit.tiltLimit(view)
+                val seen = limit.tiltLimit(view)
                 val wanted = view.tiltReach().intersect(seen)
+                // A level read for somewhere else holds no land here: classified from it, the ground in
+                // sight would all be sea. The picture in hand stays until the level for here arrives.
+                if (!map.covers.holds(wanted)) return@collect
                 val held = ground
                 val holds = held != null && servesLattice(held.level, latticeLevel) && held.covers.holds(wanted)
                 if (holds && classified === map) return@collect
-                val region = wanted.inflate(view.width * GROUND_MARGIN).intersect(seen)
-                ground = withContext(Dispatchers.Default) {
-                    classifyGround(map, towns, forest, region, groundTexel(latticeLevel), latticeLevel)
+                val region = wanted.inflate(
+                    view.width * GROUND_MARGIN,
+                ).intersect(seen.overscan(view)).intersect(map.covers)
+                withContext(Dispatchers.Default) {
+                    runCatching { classifyGround(map, towns, forest, region, groundTexel(latticeLevel), latticeLevel) }
+                        .getOrNull()
+                }?.let {
+                    ground = it
+                    // Only a picture made counts as this level classified: a failed read is tried again.
+                    classified = map
                 }
-                classified = map
             }
     }
 
@@ -786,23 +1059,50 @@ internal fun RouteMap(
                 ),
         ) {
             // Blank, it reads nothing a turn or a pinch changes, so neither redraws it.
-            if (!drawn) return@Canvas
+            // Nor does a camera not yet framed, or a canvas of no size: a tilted view of either is all infinities.
+            if (!drawn || camera.pixelsPerUnit <= 0.0 || size.minDimension <= 0f) return@Canvas
             inset(0f, -covered, 0f, 0f) {
                 if (tilted != null) {
-                    val view = tiltCamera(camera, tilt, size, reliefImage)
-                    val heights = reliefImage?.cells
-                    ground?.let { with(tilted) { drawGround(it, reliefImage, view, style.dots) } }
-                    val picture = ground
-                    if (picture != null) level?.let { drawRiversTilted(it, view, heights, style.dotPens, picture) }
-                    drawRouteTilted(fixes, route, lift, floors, view, ink, style)
-                    drawPhotoMarksTilted(marks, labels, view, heights, markFill, markInk, style.land)
+                    val reliefHere = reliefImage.at(camera.centerX, camera.centerY)
+                    // A ground picture the middle has left is not drawn: paper until the next is read.
+                    val groundHere = ground?.takeIf {
+                        it.covers.contains(Offset(camera.centerX.toFloat(), camera.centerY.toFloat()))
+                    }
+                    val (view, heights) = tiltView(
+                        camera,
+                        tilt,
+                        size,
+                        reliefHere,
+                        walkGround,
+                        frame,
+                        groundHere?.covers,
+                    )
+                    tilt.shownPitch = view.pitch
+                    // Marched only above the sheet that covers the map's foot, and its rounded corners: the
+                    // sheet is opaque, and the ground under it would be worked out every frame for nothing.
+                    clipRect(bottom = size.height - (coveredNow?.invoke() ?: covered) + SHEET_CORNER_ROOM.toPx()) {
+                        groundHere?.let {
+                            with(tilted) { drawGround(it, reliefHere, heights, view, style.dots, solid) }
+                        }
+                    }
+                    val picture = groundHere
+                    if (picture != null) {
+                        level?.let {
+                            drawRiversTilted(it, view, heights, style.dotPens, picture, solid, reliefHere)
+                        }
+                    }
+                    val fog = picture.fogFor(view, reliefHere)
+                    drawRouteTilted(walk, floors.takeIf { reliefHere != null }, heights, view, style, fog)
+                    drawPhotoMarksTilted(marks, labels, view, heights, markFill, markInk, style.land, fog)
                 } else {
                     level?.let { map ->
+                        // The towns inside the land, after its relief: a town cell over a lake's shore is
+                        // clipped to the land, and the lakes drawn after it are water still.
                         drawWorld(map, camera, path, style.pens) {
                             val image = reliefImage
                             if (image != null && shading != null) with(shading) { drawRelief(image, camera) }
+                            townPatch?.let { drawTowns(it, camera, style.town) }
                         }
-                        towns?.let { drawTowns(it, camera, style.town) }
                     }
                     drawRoute(fixes, route, camera, path, style, ink)
                     drawPhotoMarks(marks, labels, camera, markFill, markInk, style.land)
@@ -816,11 +1116,29 @@ internal fun RouteMap(
         // with the phone and both layers redraw; held still by hand, only this one does.
         if (tilted != null && position != null && drawn) {
             Canvas(Modifier.matchParentSize().clip(shape)) {
+                if (camera.pixelsPerUnit <= 0.0 || size.minDimension <= 0f) return@Canvas
                 inset(0f, -covered, 0f, 0f) {
-                    val view = tiltCamera(camera, tilt, size, reliefImage)
-                    val heights = reliefImage?.cells
+                    val reliefHere = reliefImage.at(camera.centerX, camera.centerY)
+                    val (view, heights) = tiltView(
+                        camera,
+                        tilt,
+                        size,
+                        reliefHere,
+                        walkGround,
+                        frame,
+                        ground?.covers,
+                    )
                     val from = origin ?: position.lon
-                    drawPositionTilted(position, from, view, heights, markFill, style.land, tilt.facing)
+                    drawPositionTilted(
+                        position,
+                        from,
+                        view,
+                        heights,
+                        markFill,
+                        style.land,
+                        tilt.facing,
+                        ground.fogFor(view, reliefHere),
+                    )
                 }
             }
         }
@@ -848,6 +1166,16 @@ internal fun RouteMap(
     }
 }
 
+/**
+ * Whether [this], a relief picture narrowed round the middle of a world too wide for one, still holds
+ * [view] across and [wanted] up and down: it is shaded again only past that.
+ */
+private fun Rect.holdsMiddleOf(view: Rect, wanted: Rect): Boolean {
+    // The whole view where the picture is wider; where not, its middle half, or it is never held.
+    val half = if (view.width < width) view.width / 2 else width / 4
+    return holds(Rect(view.center.x - half, wanted.top, view.center.x + half, wanted.bottom))
+}
+
 /** [this] box grown to the square its diagonal spans: what stays framed whichever way the map is turned. */
 private fun Rect.anyTurn(): Rect {
     val half = sqrt(width * width + height * height) / 2
@@ -873,10 +1201,7 @@ private fun Modifier.tiltGestures(camera: MapCamera, tilt: MapTilt, covered: Flo
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
             val slop = viewConfiguration.touchSlop
-            var tipping: Boolean? = null
-            // The two fingers' way and pinch since the second came down, until the move is told.
-            var pairPath = Offset.Zero
-            var pairPinch = 1f
+            val pair = PairMove()
             // One finger's way since it was last alone, until it is far enough to be a drag.
             var dragPath = Offset.Zero
             var dragging = false
@@ -889,22 +1214,29 @@ private fun Modifier.tiltGestures(camera: MapCamera, tilt: MapTilt, covered: Flo
                     // The finger left when one lifts starts its own way from there.
                     dragPath = Offset.Zero
                     dragging = false
-                    if (tipping == null) {
-                        pairPath += pan
-                        pairPinch *= zoom
-                        tipping = tipsCamera(pairPath, pairPinch, slop)
-                    }
-                } else if (!dragging) {
-                    dragPath += pan
-                    dragging = dragsMap(dragPath, slop)
-                }
-                if (fingers >= 2 && tipping == true) {
-                    tilt.pitch = (tilt.pitch + pan.y * PITCH_PER_PX).coerceIn(MIN_PITCH, MAX_PITCH)
+                    pair.add(pan, zoom, event.calculateRotation(), slop)
                 } else {
-                    // Only one finger drags: two pinch about the middle, and their drift is not a drag
-                    // that would stop the map following and turning with the phone.
-                    val drag = if (fingers == 1 && dragging) pan else Offset.Zero
-                    moveTilted(camera, tilt, event.calculateCentroid(), drag, zoom, event.calculateRotation(), covered)
+                    // Fingers put down again are a move of their own, told afresh: a tip, then a pinch.
+                    pair.reset()
+                    if (!dragging) {
+                        dragPath += pan
+                        dragging = dragsMap(dragPath, slop)
+                    }
+                }
+                // Two fingers not yet told move nothing: a tip's first jitter would zoom and turn the map.
+                when (if (fingers >= 2) pair.tipping else false) {
+                    // From the pitch on screen, which the ground behind may hold steeper than the one asked.
+                    true -> tilt.pitch = pair.tip(pan.y * PITCH_PER_PX, tilt.shownPitch ?: tilt.pitch)
+
+                    false -> {
+                        // Only one finger drags — two put it back to not dragging — two pinch about the
+                        // middle, and their drift is not a drag that would stop the map following.
+                        val drag = if (dragging) pan else Offset.Zero
+                        val turn = event.calculateRotation()
+                        moveTilted(camera, tilt, event.calculateCentroid(), drag, zoom, turn, covered)
+                    }
+
+                    null -> Unit
                 }
                 // A finger still within its slop is left to the tap detector below, which gives up
                 // on a touch whose move was taken: a double tap that slid a pixel still zooms.
@@ -915,6 +1247,39 @@ private fun Modifier.tiltGestures(camera: MapCamera, tilt: MapTilt, covered: Flo
     }.pointerInput(camera, covered) {
         detectTapGestures(onDoubleTap = { camera.zoomBy(MAP_ZOOM_STEP, framed(size.toSize(), covered)) })
     }
+
+/** A two-finger move's way, pinch and twist since the second finger came down, until [tipsCamera] tells it. */
+private class PairMove {
+    var tipping: Boolean? = null
+        private set
+    private var path = Offset.Zero
+    private var pinch = 1f
+    private var turn = 0f
+    private var pitch: Float? = null
+
+    /**
+     * The pitch this tip asks for, [by] degrees more: from the pitch on screen when it began, [shown],
+     * which the ground behind may hold steeper than the one asked, and from its own after that, so moves
+     * that come faster than frames add up rather than each starting again from the last frame's.
+     */
+    fun tip(by: Float, shown: Float): Float = ((pitch ?: shown) + by).coerceIn(MIN_PITCH, MAX_PITCH).also { pitch = it }
+
+    fun add(pan: Offset, zoom: Float, rotation: Float, slop: Float) {
+        if (tipping != null) return
+        path += pan
+        pinch *= zoom
+        turn += rotation
+        tipping = tipsCamera(path, pinch, turn, slop)
+    }
+
+    fun reset() {
+        tipping = null
+        path = Offset.Zero
+        pinch = 1f
+        turn = 0f
+        pitch = null
+    }
+}
 
 /**
  * Whether one finger has come far enough from where it landed — [travelled], against the system's
@@ -927,14 +1292,14 @@ internal fun dragsMap(travelled: Offset, slop: Float): Boolean = travelled.getDi
  * landed: true when it tips the camera — [travelled] runs [TIP_STEEPNESS] times as far up or down as
  * across, and the fingers have drawn no more than [TIP_PINCH] together or apart, [pinch] being the
  * share their spread has changed by — false when it pinches, twists and drags instead, and null
- * while it has not come far enough to say.
+ * while it has not come far enough to say. A pinch past [TIP_PINCH] or a twist past [TIP_TURN_DEG],
+ * [turn] degrees, is told at once, however still the fingers' middle.
  */
-internal fun tipsCamera(travelled: Offset, pinch: Float, slop: Float): Boolean? =
-    if (travelled.getDistance() <= slop / 2) {
-        null
-    } else {
-        abs(travelled.y) > abs(travelled.x) * TIP_STEEPNESS && abs(pinch - 1f) < TIP_PINCH
-    }
+internal fun tipsCamera(travelled: Offset, pinch: Float, turn: Float, slop: Float): Boolean? = when {
+    abs(pinch - 1f) >= TIP_PINCH || abs(turn) >= TIP_TURN_DEG -> false
+    travelled.getDistance() <= slop / 2 -> null
+    else -> abs(travelled.y) > abs(travelled.x) * TIP_STEEPNESS
+}
 
 /**
  * A pinch, a twist and a drag on the tilted map: the zoom about the middle, which keeps the map
@@ -957,8 +1322,9 @@ private fun PointerInputScope.moveTilted(
     if (zoom != 1f) camera.zoomBy(zoom, frame)
     if (centroid == Offset.Unspecified || pan == Offset.Zero) return
     val canvas = Size(size.width.toFloat(), size.height + covered)
-    val view =
-        TiltCamera(camera.centerX, camera.centerY, camera.pixelsPerUnit, tilt.heading, tilt.pitch, canvas, 0f, 0f)
+    // At the pitch the map was drawn at, which a mountainside behind may have made steeper than asked.
+    val pitch = tilt.shownPitch ?: tilt.pitch
+    val view = TiltCamera(camera.centerX, camera.centerY, camera.pixelsPerUnit, tilt.heading, pitch, canvas, 0f, 0f)
     val before = view.groundUnder(centroid.x - pan.x, centroid.y + covered - pan.y)
     val after = view.groundUnder(centroid.x, centroid.y + covered)
     if (before != null && after != null) camera.shift(before.x - after.x, before.y - after.y, frame)
@@ -969,9 +1335,23 @@ private const val TIP_STEEPNESS = 2f
 
 /** ...and pinches no more than this share. */
 private const val TIP_PINCH = 0.02f
+private const val TIP_TURN_DEG = 3f
 
 /** Degrees the camera tips for each pixel two fingers are drawn up or down. */
 private const val PITCH_PER_PX = 0.15f
+private const val MAX_LAT_DEG = 90.0
+private const val LIMIT_OVERSCAN = 0.25f
+
+// A longitude a turn either way still names a place: one written past the date line, unwrapped.
+private const val MAX_LON_DEG = 360.0
+
+// The latest time a fix is taken to be read at, in the year 2527: far past any phone, and so far short
+// of the end of a Long that no sum or difference of two times overflows.
+private const val MAX_FIX_TIME_MS = 1L shl 44
+
+// What of the map under a covering sheet's top edge still shows: its rounded corners, the largest the
+// theme gives a sheet, and a margin.
+private val SHEET_CORNER_ROOM = 36.dp
 
 private const val FULL_TURN_DEGREES = 360f
 
@@ -1022,7 +1402,8 @@ private fun MapControls(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier) {
-        if (camera.manual && fitLabel != null) {
+        // Zoomed by hand, the button is the way back to the framed walk as well as from a drag.
+        if ((camera.manual || camera.zoomed) && fitLabel != null) {
             MapButton(Icons.Outlined.MyLocation, fitLabel, camera::follow)
         }
         onToggle?.let { toggle ->
@@ -1058,6 +1439,13 @@ private fun MapButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     FilledTonalIconButton(onClick) { Icon(icon, label, tint = PwnMuted) }
 }
 
+/** The least time between two layings of a walk still recording into the ground, in milliseconds. */
+private const val WALK_REFIT_MS = 15_000L
+
+/** How many times, and how far apart, a walk whose relief could not be read is laid again. */
+private const val WALK_FIT_RETRIES = 3
+private const val WALK_FIT_RETRY_MS = 10_000L
+
 /** How far one tap of plus, minus or a double tap zooms: twice as close, or twice as far. */
 private const val MAP_ZOOM_STEP = 2f
 
@@ -1082,8 +1470,8 @@ private fun DrawScope.drawRoute(
     // shades the land from cream to slate, and the line owes its 3:1 to whatever it is drawn on: on
     // its casing it is always drawn on the land colour RouteInkTest measures it against. Laid whole
     // before any of the line, so no stretch's casing cuts into the stretch before it.
-    traceRoute(points, ::at, path, ink, casing = style.land)
-    traceRoute(points, ::at, path, ink)
+    traceRoute(points, route, ::at, path, ink, casing = style.land)
+    traceRoute(points, route, ::at, path, ink)
     drawRouteMarks(points, route, camera, style)
 }
 
@@ -1103,6 +1491,7 @@ private fun DrawScope.drawRoute(
  */
 private fun DrawScope.traceRoute(
     points: List<TrackPointEntity>,
+    route: DoubleArray,
     at: (Int) -> Offset,
     path: Path,
     ink: RouteInk,
@@ -1113,7 +1502,7 @@ private fun DrawScope.traceRoute(
     for (index in points.indices) {
         val here = at(index)
         if (index > 0 &&
-            drawsSegment(points, index, previous, here)
+            drawsSegment(points, route, index, previous, here)
         ) {
             tracer.bendTo(here, index)
         } else {
@@ -1204,7 +1593,7 @@ private class RouteTracer(
  * Whether two inks are the same to the eye: no channel more than [ROUTE_INK_TOLERANCE] apart. A fade
  * moves every channel a little at each fix, and a path a fix would be a draw call a fix.
  */
-private fun sameInk(a: Int, b: Int): Boolean {
+internal fun sameInk(a: Int, b: Int): Boolean {
     var shift = 0
     var same = true
     while (same && shift < Int.SIZE_BITS) {
@@ -1266,11 +1655,26 @@ internal fun joinsPrevious(points: List<TrackPointEntity>, index: Int): Boolean 
     index > 0 && !points[index].segmentStart
 
 /**
- * Whether the segment that ends at fix [index], from [start] to [end] on the canvas, is drawn at all:
- * not across a pause, whichever colours the line is drawn in, and not wholly off the canvas.
+ * Whether the line is drawn into fix [index] of [route] from the fix before: as [joinsPrevious] has
+ * it, and not between two fixes either side of the meridian opposite the walk's first fix, where the
+ * longitudes [projectRoute] unwraps jump a whole turn — drawn, the few metres between them would be a
+ * line round the world. Only the drawing breaks there: the walk, its totals and its heights run on.
  */
-private fun DrawScope.drawsSegment(points: List<TrackPointEntity>, index: Int, start: Offset, end: Offset): Boolean =
-    joinsPrevious(points, index) && !offCanvas(start, end, size)
+internal fun drawsInto(points: List<TrackPointEntity>, route: DoubleArray, index: Int): Boolean =
+    joinsPrevious(points, index) && abs(route[index * 2] - route[index * 2 - 2]) <= HALF_WORLD
+
+/**
+ * Whether the segment that ends at fix [index], from [start] to [end] on the canvas, is drawn at all:
+ * not across a pause or the cut ([drawsInto]), whichever colours the line is drawn in, and not wholly
+ * off the canvas.
+ */
+private fun DrawScope.drawsSegment(
+    points: List<TrackPointEntity>,
+    route: DoubleArray,
+    index: Int,
+    start: Offset,
+    end: Offset,
+): Boolean = drawsInto(points, route, index) && !offCanvas(start, end, size)
 
 /**
  * Each photograph where it was taken: a pale wedge for the way the camera faced, then a numbered
@@ -1330,36 +1734,40 @@ private fun DrawScope.drawPosition(fix: PhoneFix, origin: Double, camera: MapCam
 }
 
 /**
- * Each town as a filled circle or ellipse of its own area, where the map is drawn in fills: from a
- * large country's view in. This map keeps north up, so a
- * town's turn on the map is its turn on the screen.
+ * The town cells of [patch] as filled boxes, where the map is drawn in fills: from a large country's
+ * view in. A row's run of town cells is one box, its top and bottom projected at the row's own edges.
  */
-private fun DrawScope.drawTowns(towns: WorldTowns, camera: MapCamera, color: Color) {
+private fun DrawScope.drawTowns(patch: TownPatch, camera: MapCamera, color: Color) {
     if (camera.pixelsPerUnit <= 0.0 || camera.degreesPerPixel() > COUNTRY_ZOOM) return
+    val cell = patch.cellDegrees
+    fun x(column: Int) = camera.screenPosition(mercatorX(column * cell - HALF_TURN_DEGREES), 0.0, size).x
+    // Only the columns on screen: the patch reaches half a view past it every way.
     val view = camera.viewport(size)
-    val pixelsPerUnit = camera.pixelsPerUnit.toFloat()
-    // Past the antimeridian, as the land is: see [turnsInto].
-    for (turn in turnsInto(view)) {
-        for (town in 0 until towns.size) {
-            val x = towns.x[town] + turn
-            val y = towns.y[town]
-            val reach = towns.reach[town]
-            val onScreenX = x + reach >= view.left && x - reach <= view.right
-            val onScreenY = y + reach >= view.top && y - reach <= view.bottom
-            // A village seen from a country's width is under a pixel: thousands of them, drawn for nothing.
-            val seen = reach * pixelsPerUnit >= MIN_TOWN_PX
-            if (!seen || !onScreenX || !onScreenY) continue
-            val center = camera.screenPosition(x.toDouble(), y.toDouble(), size)
-            val long = reach * pixelsPerUnit
-            val short = long * towns.narrowness(town)
-            rotate(towns.turnDegrees(town), pivot = center) {
-                drawOval(color, topLeft = Offset(center.x - long, center.y - short), size = Size(2 * long, 2 * short))
+    fun column(mapX: Float) = floor(mapX * FULL_TURN_DEGREES / cell).toInt() - patch.firstColumn
+    val from = (column(view.left) - 1).coerceIn(0, patch.columns)
+    val until = (column(view.right) + 2).coerceIn(from, patch.columns)
+    for (row in 0 until patch.rows) {
+        val north = QUARTER_TURN_DEGREES - (patch.firstRow + row) * cell
+        val top = camera.screenPosition(0.0, mercatorY(north), size).y
+        val bottom = camera.screenPosition(0.0, mercatorY(north - cell), size).y
+        if (bottom < 0f || top > size.height) continue
+        var column = from
+        while (column < until) {
+            if (!patch.cells[row * patch.columns + column]) {
+                column++
+                continue
             }
+            val start = column
+            while (column < until && patch.cells[row * patch.columns + column]) column++
+            val left = x(patch.firstColumn + start)
+            val right = x(patch.firstColumn + column)
+            drawRect(color, Offset(left, top), Size(right - left, bottom - top))
         }
     }
 }
 
-private const val MIN_TOWN_PX = 0.5f
+private const val HALF_TURN_DEGREES = 180.0
+private const val QUARTER_TURN_DEGREES = 90.0
 private val HERE_RADIUS = 7.dp
 private val HERE_RING = 2.dp
 private const val HERE_HALO_ALPHA = 0.16f
@@ -1377,8 +1785,9 @@ internal data class PhotoMark(val number: Int, val x: Double, val y: Double, val
 internal fun projectPhotos(photos: List<TrackPhotoEntity>, points: List<TrackPointEntity>): List<PhotoMark> {
     val origin = points.firstOrNull()?.displayLon ?: 0.0
     return photos.mapIndexedNotNull { index, photo ->
-        val lat = photo.lat
-        val lon = photo.lon
+        // A restored backup may hold anything: a photograph at no place on Earth is not marked anywhere.
+        val lat = photo.lat?.takeIf { it in -MAX_LAT_DEG..MAX_LAT_DEG }
+        val lon = photo.lon?.takeIf { it in -MAX_LON_DEG..MAX_LON_DEG }
         if (lat == null || lon == null) {
             null
         } else {
@@ -1460,7 +1869,23 @@ private val ROUTE_RIDE_WIDTH = 2.dp
 private val ROUTE_CASING_WIDTH = 6.dp
 
 /** Each fix's piece of line: its colour as ARGB, and its width in dp. */
-internal class RouteInk(val colors: IntArray, val widths: FloatArray)
+internal class RouteInk(val colors: IntArray, val widths: FloatArray) {
+    /**
+     * Where each run of one ink ends, one past its last fix, in order: worked out with the ink, off the
+     * thread that draws, not found again on every frame the compass turns the map.
+     */
+    val runEnds: IntArray = run {
+        val ends = ArrayList<Int>()
+        var from = 0
+        while (from < colors.size) {
+            var to = from + 1
+            while (to < colors.size && widths[to] == widths[from] && sameInk(colors[to], colors[from])) to++
+            ends += to
+            from = to
+        }
+        ends.toIntArray()
+    }
+}
 
 /**
  * The colour and width of the line at each fix: its movement's, faded into the next movement's over
@@ -1474,18 +1899,23 @@ internal class RouteInk(val colors: IntArray, val widths: FloatArray)
  * leaves the line the colour around it — its dot marks it — however many fixes it held. Nor has a
  * stretch the classifier has not decided yet: drawn grey, the few seconds it takes at every change
  * would flash between the two colours, and the legend has no key for it; it is the fade between
- * them instead. Only a line with no movement told at all is drawn in [MapStyle.unknown]. A pause starts the
- * line afresh in the movement after it. Widths are kept to quarter dps, so the line steps in widths
+ * them instead. Only a part of the line with no movement told at all is drawn in [MapStyle.unknown]. A
+ * pause starts the line afresh in the movement after it. Widths are kept to quarter dps, so the line steps in widths
  * the eye cannot tell apart while a fade stays a few dozen paths.
  */
 internal fun routeInk(points: List<TrackPointEntity>, route: DoubleArray, style: MapStyle): RouteInk {
     val count = points.size
     if (count == 0) return RouteInk(IntArray(0), FloatArray(0))
-    val reach = mapUnitsFor(ROUTE_BLEND_M, route[1])
+    // At the walk's middle latitude, not its first fix's: one misplaced at the pole would smear every fade.
+    val reach = ROUTE_BLEND_M / routeMetresPerUnit(route)
+    // One ink a movement, converted once rather than at every fix; [blend] never writes into one.
+    val inks = HashMap<String, FloatArray>()
     val target = Array(count) { index ->
         points[index].movementType.takeIf { it in INKED_MOVEMENTS }?.let { movement ->
-            val lab = style.of(movement).convert(ColorSpaces.Oklab)
-            floatArrayOf(lab.red, lab.green, lab.blue, routeWidth(movement).value)
+            inks.getOrPut(movement) {
+                val lab = style.of(movement).convert(ColorSpaces.Oklab)
+                floatArrayOf(lab.red, lab.green, lab.blue, routeWidth(movement).value)
+            }
         }
     }
 
@@ -1503,11 +1933,12 @@ internal fun routeInk(points: List<TrackPointEntity>, route: DoubleArray, style:
     }
 
     val blended = Array(count) { FloatArray(INK_CHANNELS) }
-    var ink = target.firstNotNullOfOrNull { it } ?: style.unknown.convert(ColorSpaces.Oklab).let {
+    val unknown = style.unknown.convert(ColorSpaces.Oklab).let {
         floatArrayOf(it.red, it.green, it.blue, ROUTE_WIDTH.value)
     }
+    var ink = startInk(points, target, 0, unknown)
     for (index in 0 until count) {
-        val own = target[index]
+        val own = if (joinsPrevious(points, index)) target[index] else startInk(points, target, index, unknown)
         if (index > 0 && own != null) ink = blend(ink, own, pull(index))
         ink.copyInto(blended[index])
     }
@@ -1516,13 +1947,40 @@ internal fun routeInk(points: List<TrackPointEntity>, route: DoubleArray, style:
         ink = blend(ink, blended[index], pull(index + 1))
         ink.copyInto(blended[index])
     }
+    // A long run of one ink blends to the same values fix after fix: converted back once for the run.
+    var lastLab: FloatArray? = null
+    var lastArgb = 0
     return RouteInk(
         IntArray(count) {
-            val (l, a, b) = blended[it]
-            Color(l, a, b, 1f, ColorSpaces.Oklab).convert(ColorSpaces.Srgb).toArgb()
+            val lab = blended[it]
+            if (lastLab?.contentEquals(lab) != true) {
+                val (l, a, b) = lab
+                lastArgb = Color(l, a, b, 1f, ColorSpaces.Oklab).convert(ColorSpaces.Srgb).toArgb()
+                lastLab = lab
+            }
+            lastArgb
         },
         FloatArray(count) { (blended[it][INK_CHANNELS - 1] * WIDTH_STEPS_PER_DP).roundToInt() / WIDTH_STEPS_PER_DP },
     )
+}
+
+/**
+ * The first of [inks] told in the part of the walk that starts at fix [from]: a part that starts on a
+ * fix not yet classified starts in the movement after it, not in the one before the pause; [unknown]
+ * where the part tells none.
+ */
+private fun startInk(
+    points: List<TrackPointEntity>,
+    inks: Array<FloatArray?>,
+    from: Int,
+    unknown: FloatArray,
+): FloatArray {
+    var index = from
+    while (index < points.size && (index == from || joinsPrevious(points, index))) {
+        inks[index]?.let { return it }
+        index++
+    }
+    return unknown
 }
 
 private fun blend(from: FloatArray, to: FloatArray, share: Float): FloatArray =
@@ -1841,3 +2299,12 @@ private val TrackPointEntity.displayLon: Double get() = correctedLon ?: lon
 
 private fun Context.sendToService(action: String) =
     ContextCompat.startForegroundService(this, Intent(this, StepService::class.java).setAction(action))
+
+/** Two fixes further apart in map units across than this lie either side of the cut: half a turn. */
+private const val HALF_WORLD = 0.5
+
+/**
+ * How much of its side the tilted map's box is grown by on each side: looking low across the ground,
+ * the camera magnifies what lies toward it, by up to 3% at the edge of a square screen.
+ */
+private const val TILT_FIT_ROOM = 0.015f

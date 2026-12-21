@@ -24,6 +24,15 @@ internal class ThemePreferences(private val preferences: SharedPreferences) {
     var dark by mutableStateOf(read(true))
         private set
 
+    /** The map's ground painted whole rather than in dots. */
+    var solidMap by mutableStateOf(preferences.getBoolean(SOLID_MAP_KEY, false))
+        private set
+
+    fun saveSolidMap(on: Boolean) {
+        preferences.edit { putBoolean(SOLID_MAP_KEY, on) }
+        solidMap = on
+    }
+
     fun palette(darkTheme: Boolean): ThemePalette = if (darkTheme) dark else light
 
     fun save(darkTheme: Boolean, palette: ThemePalette) {
@@ -40,10 +49,13 @@ internal class ThemePreferences(private val preferences: SharedPreferences) {
     fun reload() {
         light = read(false)
         dark = read(true)
+        solidMap = preferences.getBoolean(SOLID_MAP_KEY, false)
     }
 
     private fun read(darkTheme: Boolean): ThemePalette = themePaletteFromPreferences(preferences.all, darkTheme)
 }
+
+private const val SOLID_MAP_KEY = "map.solid"
 
 internal fun themePreferenceKey(dark: Boolean, role: ThemeColorRole): String =
     "${if (dark) "dark" else "light"}.${role.name}"

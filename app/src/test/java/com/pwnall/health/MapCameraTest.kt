@@ -165,6 +165,25 @@ class MapCameraTest {
         assertFalse(camera.manual || camera.zoomed)
     }
 
+    /**
+     * The phone framed just past the antimeridian, x = 1.00001; then a walk begun there, its box on the
+     * copy of the world at x = 0.00001: the view moves a whole turn onto it, not across the world.
+     */
+    @Test
+    fun aViewPastTheAntimeridianMovesAWholeTurnOntoTheArea() {
+        val camera = MapCamera()
+        val past = Rect(1.000005f, 0.45f, 1.000015f, 0.45001f)
+        camera.restrict(past, size)
+        camera.fitTo(past, size)
+        assertEquals(1.00001, camera.centerX, 1e-6)
+        val y = camera.centerY
+
+        camera.restrict(Rect(0.000005f, 0.45f, 0.000015f, 0.45001f), size)
+
+        assertEquals(0.00001, camera.centerX, 1e-6)
+        assertEquals(y, camera.centerY, 1e-9)
+    }
+
     @Test
     fun aLongerRouteWidensTheAreaItAllows() {
         val camera = MapCamera()

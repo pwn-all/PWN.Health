@@ -101,6 +101,7 @@ private data class CapturedRouteSample(
         elevationM = calibratedAltitudeM?.toDouble() ?: gpsAltitudeM,
         barometric = calibratedAltitudeM != null,
         verticalAccuracyM = location.verticalAccuracyMeters.takeIf { location.hasVerticalAccuracy() },
+        altitudeMsl = altitudeMsl,
     )
 
     /**
@@ -234,6 +235,7 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     private val capturedRouteSamples = mutableMapOf<Long, CapturedRouteSample>()
 
     private var latestPressureHpa: Float? = null
+    private var latestPressureAtNanos = 0L
     private var rawBarometricAltitudeM: Float? = null
     private var barometricOffsetM: Float? = null
     private var latestTemperatureC: Float? = null
@@ -321,11 +323,17 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
                 )
 
             Sensor.TYPE_PRESSURE -> {
-                latestPressureHpa = event.values.firstOrNull()
-                rawBarometricAltitudeM = latestPressureHpa?.let {
-                    SensorManager.getAltitude(SensorManager.PRESSURE_STANDARD_ATMOSPHERE, it)
+                // A pressure no air on Earth has is a fault, not a height: the last good reading stands,
+                // and goes stale as any other does.
+                val hpa = event.values.firstOrNull()
+                if (hpa.isPressure()) {
+                    latestPressureHpa = hpa
+                    latestPressureAtNanos = event.timestamp
+                    rawBarometricAltitudeM = hpa?.let {
+                        SensorManager.getAltitude(SensorManager.PRESSURE_STANDARD_ATMOSPHERE, it)
+                    }
+                    rawBarometricAltitudeM?.let { recordBarometer(event.timestamp, it.toDouble()) }
                 }
-                rawBarometricAltitudeM?.let { recordBarometer(event.timestamp, it.toDouble()) }
             }
 
             Sensor.TYPE_AMBIENT_TEMPERATURE ->
@@ -477,7 +485,9 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
         val anchors = restoredAnchors(acceptedPoints.subList(stretchStart, acceptedPoints.size))
         val imperial = db.dao().profileNow()?.imperial ?: false
         ContextCompat.getMainExecutor(this@StepService).execute {
-            if (!restoring) return@execute
+            // Not a restore a Stop has come after since it read the row: another restore, begun after
+            // that Stop, is the one to install — or nothing, the route being over.
+            if (!restoring || routeWrite !== stop) return@execute
             restoring = false
             if (active != null) {
                 installTrack(active, recentPoints, anchors)
@@ -491,6 +501,8 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
                 pushForeground()
                 return@execute
             }
+            // Nothing to resume: no route is unlocated, and the next one starts without the warning.
+            routeUnlocated = false
             // Nothing to resume and no steps to count: nothing left to keep a foreground service
             // alive, as onStartCommand decides it for a command.
             val counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
@@ -530,6 +542,7 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
             point.barometricAltitudeM?.toDouble() ?: point.altitudeM,
             point.movement(),
             anchors ?: RouteAnchors(position, position),
+            source = elevationSourceOf(point.barometricAltitudeM != null, point.altitudeMsl),
         )
         previousPointPressureHpa = point.pressureHpa
         previousPointTemperatureC = point.ambientTemperatureC
@@ -562,6 +575,7 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
         removeLocationUpdates()
         if (id != null) routeCorrelation.flush().forEach { resolveRouteFix(id, it) }
         trackId = null
+        routeUnlocated = false
         // Let go of once the fix the filter held has been sent to it. Kept, a row still being
         // inserted would have its id installed when it arrived ([startTrack]): the stopped route would
         // be in hand again, its distance in the notification and the next Start ignored, until a
@@ -665,7 +679,10 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
         val reading = SensorFeed.readingAt(raw.elapsedRealtimeNanos)
         val (gpsAltitude, altitudeMsl) = preferredAltitude(raw)
         val qualityRejection = qualityRejection(raw)
-        if (qualityRejection == null) calibrateBarometer(gpsAltitude)
+        // A pressure the sensor stopped sending a while ago is no reading of this fix's height: carried
+        // on, it would hold the walk level through whatever it climbed.
+        val freshPressure = abs(raw.elapsedRealtimeNanos - latestPressureAtNanos) <= PRESSURE_STALE_NANOS
+        if (qualityRejection == null && freshPressure) calibrateBarometer(gpsAltitude)
         // Dated in the order the fixes arrive, not the one the filter resolves them in: a rejected fix
         // is stored at once, while the one before it may still be held.
         val clock = routeFixClock(routeClock, raw.time, raw.elapsedRealtimeNanos).also { routeClock = it }
@@ -674,8 +691,8 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
             location = raw,
             timestamp = clock.timeMs,
             reading = reading,
-            pressureHpa = latestPressureHpa,
-            barometricAltitudeM = rawBarometricAltitudeM,
+            pressureHpa = latestPressureHpa?.takeIf { freshPressure },
+            barometricAltitudeM = rawBarometricAltitudeM?.takeIf { freshPressure },
             ambientTemperatureC = latestTemperatureC,
             gpsAltitudeM = gpsAltitude,
             altitudeMsl = altitudeMsl,
@@ -703,7 +720,7 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     private fun calibrateBarometer(gpsAltitudeM: Double?) {
         if (barometricOffsetM != null) return
         val rawAltitude = rawBarometricAltitudeM ?: return
-        val gpsAltitude = gpsAltitudeM ?: return
+        val gpsAltitude = gpsAltitudeM?.takeIf { it.isHeight() } ?: return
         barometricOffsetM = gpsAltitude.toFloat() - rawAltitude
         routeTally.dropElevation()
     }
@@ -845,9 +862,33 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
             route = trackId != null || restoring,
             locationPermission = hasLocationPermission(),
         )
+        // A route held with no `location` to record it by — refused on a restart from the background, or
+        // the permission gone — says so rather than "Recording": the tap opens the track screen, whose
+        // start claims the type again. Each mask tried is declared with its own title, so the one
+        // declared carries the right one and nothing posted after it can be overtaken by it.
+        val route = trackId != null || restoring
+        fun unlocatedWith(mask: Int) =
+            route && (mask and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION == 0 || !hasLocationPermission())
         // Nothing left to declare, or `location` refused: see [startForegroundDegrading].
-        inForeground = startForegroundDegrading(NotificationIds.STEPS, notification(), types, android14)
-        if (!inForeground) stopSelf()
+        val declared = startForegroundDegrading(NotificationIds.STEPS, types, android14) { mask ->
+            notification(unlocatedWith(mask))
+        }
+        inForeground = declared != null
+        if (declared == null) {
+            stopSelf()
+            return
+        }
+        val unlocated = unlocatedWith(declared)
+        if (unlocated != routeUnlocated) {
+            // Located again — the permission given back, or the type claimed from the app — the line
+            // starts afresh, the interruption no walk, and the fixes are asked for again: a restore
+            // without the permission never asked for them.
+            if (!unlocated && trackId != null) {
+                startSegment()
+                requestLocation()
+            }
+            routeUnlocated = unlocated
+        }
     }
 
     private fun removeLocationUpdates() {
@@ -895,7 +936,10 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
         val now = SystemClock.elapsedRealtime()
         if (now - lastNotifiedAt < NOTIFY_INTERVAL_MS) return
         lastNotifiedAt = now
-        notifications.notify(NotificationIds.STEPS, notification())
+        // Built and posted on the main thread, as [pushForeground] posts: one built on the writes
+        // thread a moment before a newer one there would otherwise be posted over it. Not for a
+        // service gone from the foreground meanwhile: the notification would outlive it.
+        mainExecutor.execute { if (inForeground) notifications.notify(NotificationIds.STEPS, notification()) }
     }
 
     // Only the widgets [kind] can have changed: asking every class on every round would ask most
@@ -927,10 +971,15 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
 
     // The distance in the profile's units, like the screen: a notification saying km over a card
     // saying mi would be the same number in two languages.
-    private fun notification(): Notification {
+    private fun notification(unlocated: Boolean = routeUnlocated): Notification {
         val distance = if (trackId != null) formatDistance(resources, routeTally.totals.meters, trackImperial) else null
-        return stepsNotification(dayTotal, distance, trackPaused)
+        return stepsNotification(dayTotal, distance, trackPaused, unlocated)
     }
+
+    // Whether the route held was last brought into the foreground without `location`: see [pushForeground].
+    // Read where the notification is built, on the writes thread as on the main one.
+    @Volatile
+    private var routeUnlocated = false
 
     companion object {
         const val ACTION_START_TRACK = "com.pwnall.health.START_TRACK"
@@ -957,6 +1006,9 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
          * against the accelerometer window they arrived with.
          */
         private const val BATCH_LATENCY_US = 2_000_000
+
+        /** Fifteen of the sensors' batches: a pressure older than this the sensor has stopped sending. */
+        private const val PRESSURE_STALE_NANOS = 30_000_000_000L
 
         private const val NOTIFY_INTERVAL_MS = 5_000L
 
@@ -1038,9 +1090,14 @@ private fun CoroutineScope.holdAwakeWhileTracing(power: PowerManager) {
  * closing a camera or a picker the app has open: the route goes without CLEAR_TOP, so it reaches a
  * MainActivity in front and leaves anything over one where it is.
  */
-private fun Context.stepsNotification(dayTotal: Long, distance: String?, paused: Boolean): Notification {
+private fun Context.stepsNotification(
+    dayTotal: Long,
+    distance: String?,
+    paused: Boolean,
+    unlocated: Boolean,
+): Notification {
     val steps = resources.getQuantityString(R.plurals.steps_today, dayTotal.toInt(), dayTotal)
-    val title = routeNotificationTitle(route = distance != null, paused = paused)
+    val title = routeNotificationTitle(route = distance != null, paused = paused, unlocated = unlocated)
     val open = PendingIntent.getActivity(
         this,
         if (title == null) 0 else ROUTE_NOTIFICATION_REQUEST,
@@ -1058,12 +1115,14 @@ private fun Context.stepsNotification(dayTotal: Long, distance: String?, paused:
 }
 
 /**
- * What the ongoing notification's title says of a route — that it is recording, or that it stands
- * paused, each with the distance so far — or null without one, when the title is the day's steps.
+ * What the ongoing notification's title says of a route — that it is recording, that it stands
+ * paused, or that it cannot record, the service holding no `location` to record it by ([unlocated]),
+ * each with the distance so far — or null without one, when the title is the day's steps.
  */
 @StringRes
-internal fun routeNotificationTitle(route: Boolean, paused: Boolean): Int? = when {
+internal fun routeNotificationTitle(route: Boolean, paused: Boolean, unlocated: Boolean = false): Int? = when {
     !route -> null
+    unlocated -> R.string.track_recording_interrupted
     paused -> R.string.track_recording_paused
     else -> R.string.recording_distance
 }
@@ -1208,7 +1267,8 @@ private fun temperatureJumped(current: Float?, previous: Float?): Boolean =
  * standing for `location`, and Android 14 answers the type with a SecurityException. Uncaught, that
  * would crash the process, which START_STICKY would restart into the same line until the system gave
  * up, and the pedometer would be dead for the day. Without the type the service is a pedometer; a route, if
- * there is one, waits for the app to be opened. False means nothing may be declared at all.
+ * there is one, waits for the app to be opened. The types declared, or null where nothing may be
+ * declared at all.
  *
  * Nor may anything be declared when the platform refuses the start itself: a service the app brings
  * into the foreground from the background, which a START_STICKY restart is not exempt from, gets a
@@ -1218,24 +1278,28 @@ private fun temperatureJumped(current: Float?, previous: Float?): Boolean =
  */
 private fun Service.startForegroundDegrading(
     id: Int,
-    notification: Notification,
     types: Int,
     android14: Boolean,
-): Boolean {
+    notification: (mask: Int) -> Notification,
+): Int? {
     // With neither permission on 14+ there is no type left to declare and startForeground would
     // throw, so there is nothing the service may legally do. On 33 an empty mask is correct for a
     // plain pedometer, which is why the check is version-gated rather than absolute.
-    if (android14 && types == 0) return false
+    if (android14 && types == 0) return null
     // True once declared, false when the start is refused, null when the types are.
     fun declare(mask: Int): Boolean? = try {
-        ServiceCompat.startForeground(this, id, notification, mask)
+        ServiceCompat.startForeground(this, id, notification(mask), mask)
         true
     } catch (_: SecurityException) {
         null
     } catch (_: IllegalStateException) {
         false
     }
-    return declare(types) ?: (pedometerFallback(types, android14)?.let(::declare) == true)
+    return when (declare(types)) {
+        true -> types
+        false -> null
+        null -> pedometerFallback(types, android14)?.takeIf { declare(it) == true }
+    }
 }
 
 /**

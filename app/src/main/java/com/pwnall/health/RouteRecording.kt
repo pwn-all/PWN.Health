@@ -77,6 +77,13 @@ internal data class RoutePosition(
     val elapsedRealtimeNanos: Long,
 )
 
+/** The barometer's heights, the receiver's over the sea, and the receiver's over the ellipsoid: three sources. */
+internal fun elevationSourceOf(barometric: Boolean, altitudeMsl: Boolean): Int = when {
+    barometric -> 0
+    altitudeMsl -> 1
+    else -> 2
+}
+
 /** What an accepted fix brings to [RouteTally.add] besides where it was. */
 internal data class TalliedFix(
     val position: RoutePosition,
@@ -92,7 +99,12 @@ internal data class TalliedFix(
     val elevationM: Double?,
     val barometric: Boolean,
     val verticalAccuracyM: Float?,
+    /** Whether a receiver's [elevationM] is over the sea, not the ellipsoid ([TrackPointEntity.altitudeMsl]). */
+    val altitudeMsl: Boolean = false,
 ) {
+    /** Which instrument, on which datum, [elevationM] came from: a change of it is no climb. */
+    val elevationSource: Int get() = elevationSourceOf(barometric, altitudeMsl)
+
     /** The fix as the route classifier sees it, with the pedometer beside the accelerometer. */
     fun observation(speedMps: Double, displacementM: Double) = RouteObservation(
         timestamp = position.timeMs,
@@ -160,8 +172,12 @@ internal class RouteTally {
     private var speedAnchor: RoutePosition? = null
     private var lastElevationM: Double? = null
 
+    // When the climb last saw a fix, height or none: a stop silent past [STOP_RESEED_GAP_MS] reseeds.
+    private var lastClimbAtMs: Long? = null
+
     /** The exponential mean the climb is measured from; see [smoothedElevationM]. */
     private var elevationMeanM: Double? = null
+    private var elevationSource: Int? = null
     private var lastMovement = RouteMovement.UNKNOWN
 
     /** Whether the line runs on from an earlier fix, or the next accepted one starts it afresh. */
@@ -243,24 +259,45 @@ internal class RouteTally {
         elevationM: Double?,
         movement: RouteMovement,
         anchors: RouteAnchors = RouteAnchors(position, position),
+        source: Int? = null,
     ) {
         last = position
         distanceAnchor = anchors.distance
         speedAnchor = anchors.speed
         lastElevationM = elevationM
         elevationMeanM = elevationM
+        lastClimbAtMs = position.timeMs
+        elevationSource = source
         lastMovement = movement
     }
 
     /** [booked] with the fix's climb or descent, booked only past the step its instrument earns. */
     private fun climbed(booked: RouteTotals, fix: TalliedFix, movement: RouteMovement): RouteTotals {
-        val elevation = smoothedElevationM(fix.elevationM, elevationMeanM)
+        val gapMs = fix.position.timeMs - (lastClimbAtMs ?: fix.position.timeMs)
+        lastClimbAtMs = fix.position.timeMs
+        // A fix with no height read says nothing of the climb, nor of which instrument reads it. Stood
+        // still without one, the height the stop began at is no baseline for after it: the weather
+        // moves it meanwhile.
+        if (fix.elevationM?.isFinite() != true) {
+            if (movement == RouteMovement.STOPPED) dropElevation()
+            return booked
+        }
+        // The barometer and the receiver are two instruments, and the receiver's heights are over the
+        // sea or over the ellipsoid: a change from one to another is no climb, and the elevation starts
+        // again from the new one.
+        if (elevationSource != null && elevationSource != fix.elevationSource) dropElevation()
+        elevationSource = fix.elevationSource
+        val previousMean = elevationMeanM
+        // A stop's reading after a long silence is where the stop now stands: the mean starts again from
+        // it rather than catching up on the walk after, and the baseline shifts with it below.
+        val reseed = movement == RouteMovement.STOPPED && gapMs > STOP_RESEED_GAP_MS
+        val elevation = if (reseed) fix.elevationM else smoothedElevationM(fix.elevationM, elevationMeanM)
         elevationMeanM = elevation
         val from = lastElevationM
         // Nothing until both ends exist.
         val delta = if (elevation != null && from != null) elevation - from else 0.0
         if (!climbCounts(delta, fix.barometric, fix.verticalAccuracyM, movement)) {
-            if (lastElevationM == null) lastElevationM = elevation
+            lastElevationM = heldBaseline(from, elevation, previousMean, movement)
             return booked
         }
         lastElevationM = elevation
@@ -270,6 +307,26 @@ internal class RouteTally {
             booked.copy(elevationLossM = booked.elevationLossM - delta)
         }
     }
+}
+
+/**
+ * The climb's baseline after a fix that booked nothing: the first height where there was none yet;
+ * stood still, moved by as much as the height moved, which is the weather's and not the walker's —
+ * as the map's own heights drop a stop's drift — so what was climbed before the stop and not yet
+ * booked is still to be booked, and the drift is not; else where it was.
+ */
+private fun heldBaseline(
+    baseline: Double?,
+    elevation: Double?,
+    previousMean: Double?,
+    movement: RouteMovement,
+): Double? = when {
+    baseline == null -> elevation
+
+    movement == RouteMovement.STOPPED && previousMean != null && elevation != null ->
+        baseline + (elevation - previousMean)
+
+    else -> baseline
 }
 
 /** [this] with [metres] credited to the route and to [movement]'s own total. */
@@ -299,3 +356,6 @@ private fun geometricSpeedMps(distanceM: Double, from: RoutePosition, to: RouteP
     val seconds = secondsBetween(from, to)
     return if (seconds > 0.0) distanceM / seconds else null
 }
+
+/** A silence within a stop past which its next reading starts the smoothed height afresh: a minute. */
+private const val STOP_RESEED_GAP_MS = 60_000L

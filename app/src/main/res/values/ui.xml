@@ -1069,6 +1069,8 @@
     <string name="about_use_natural_earth">The offline map under a route</string>
     <string name="about_use_geonames">The towns on the map</string>
     <string name="about_use_worldcover">The forests on the map</string>
+    <string name="about_use_hydrolakes">The lakes on the map</string>
+    <string name="about_use_sword">The rivers on the map</string>
     <string name="about_use_etopo">The hills and mountains on the map</string>
     <string name="about_use_usda">Per-100 g figures in the food catalogue</string>
     <string name="about_use_compendium">MET values behind the activity estimates</string>

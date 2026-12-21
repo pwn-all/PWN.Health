@@ -63,7 +63,7 @@ the row names them, and the section that explains it.
 | Floors climbed all day, gait-gated against lifts and weather drift | **Shipped**; JVM tests in `BarometerTest` | `Barometer.kt`, `MotionGate.kt` | §4.2 |
 | Air pressure against self-reported mood, over four months, through the same engine and gates as the other measured links | **Shipped**; JVM tests in `PressureMoodTest` | `Mood.kt`, `MoodScreen.kt`, `Insights.kt` | — |
 | Jump height from accelerometer flight time | **Shipped**; JVM tests in `RepCountingTest` | `RepCounting.kt` | — |
-| Offline map under the route, in dots and tilted — rivers, lakes, relief, forests, towns; turns with the compass; no tiles and no network | **Shipped** | `WorldMap.kt`, `MapDots.kt`, `Map3D.kt`, `assets/world.{map,relief,forest,towns}` (29.97 MB: Natural Earth 1:10m, ETOPO 2022, ESA WorldCover 2021, GeoNames) | §17 |
+| Offline map under the route, in dots and tilted — rivers, lakes, relief, forests, towns; turns with the compass; no tiles and no network | **Shipped** | `WorldMap.kt`, `MapDots.kt`, `Map3D.kt`, `assets/world.{map,relief,forest,towns}` (39.67 MB: Natural Earth 1:10m, HydroLAKES, SWORD, ETOPO 2022, ESA WorldCover 2021, GeoNames) | §17 |
 | Douglas–Peucker simplification (on export) | **Shipped** | `RouteSimplify.kt` | §4.3 |
 | Lab results — panels typed in or read off photographs and PDFs, units, reference ranges, charts | **Shipped** | `Labs.kt`, `LabsScreen.kt`, `LabImport.kt`, `LabDocumentReader.kt`, `LabSeriesChart.kt` | `docs/LAB_IMPORT.md` |
 | Report for a doctor — rendered to PDF, shared alone or in an archive with the original files | **Shipped** | `DoctorReport*.kt`, `Report*.kt` | `docs/medical-export/`, `docs/REPORT_COMPARISONS.md` |
@@ -105,10 +105,10 @@ permissions: ACTIVITY_RECOGNITION, ACCESS_FINE/COARSE_LOCATION,
              ACCESS_BACKGROUND_LOCATION (§7.1)
 the largest assets: chat/reader.onnx 66.4 MB, the four OCR models and their
              dictionaries in assets/ocr 39.0 MB, photo_v3.onnx 28.3 MB, the world
-             map's four files 29.97 MB. The OCR models are compressed in the
+             map's four files 39.67 MB. The OCR models are compressed in the
              APK; the rest are stored whole, so they can be mapped or seeked.
              AssetsBudgetTest holds the assets under 185 MB, WorldReliefTest the
-             map under 30 MB
+             map under 40 MB
 native code per ABI: libonnxruntime.so 14.1 MB on arm64 (9.0 MB on 32-bit),
              libsqlcipher.so about 2.0 MB (1.0 MB)
 JVM unit tests: app/src/test, run by testSideloadDebugUnitTest. The count
@@ -1032,9 +1032,11 @@ follows the route, refitting as fixes arrive; after one, the button in the corne
 back.
 
 **The ground is a lattice of dots, tilted, drawn on the GPU.** `GroundShading` in `MapDots.kt` is one
-AGSL `RuntimeShader` over the whole panel. For each pixel it casts the ray from the eye, marches it
-in eight steps between the highest and the lowest ground in view and refines the hit by a secant,
-so a hill hides what lies behind it. Where the ray lands it takes the nearest dot of a hexagonal
+AGSL `RuntimeShader` over the whole panel. For each pixel it casts the ray from the eye and marches
+it between the highest and the lowest ground in view, two steps a relief texel (8 to 16); over the
+walk's own grid it marches again, more finely, as far as the first march's bracket under the ground,
+and narrows the hit twice by false position, so a hill — or a hump the walk climbed — hides what
+lies behind it. Where the ray lands it takes the nearest dot of a hexagonal
 lattice fixed to the ground — a pan moves the dots with the land under them — and colours it by what
 the ground is there: forest green, water blue, a town grey-blue, ice and salt flats pale, and plain
 land in a tint that runs with height. Woods and glaciers take the relief's light and shade against
@@ -1046,7 +1048,10 @@ sorts the ground into a small texture once per region and lattice level (`classi
 1536 texels a side) and draws only the route, the rivers' rows of dots, the photographs and the
 phone's position over it; a pan, a pinch or a turn of the phone changes a few uniforms. `minSdk` is
 33, so `RuntimeShader` is always there; should a renderer refuse the shader, the flat map with filled
-pens draws instead.
+pens draws instead. A setting, **Solid map**, paints the ground whole instead of in dots: each place
+the colour its dots make together on the paper, blended over the four ground texels round it so a
+shore runs smooth, and the rivers as thin lines. The march, the relief and the walk's ground are the
+same.
 
 **The camera tilts and turns with the phone.** `TiltCamera` in `Map3D.kt` looks at the middle from
 twice the panel's longer side away, `MapTilt.pitch` above the horizon: 38° to begin with, 20° to 80°
@@ -1065,39 +1070,82 @@ in `RELIEF_LIGHT_STEP` steps of 30° so a phone swaying in the hand does not sha
 at every degree. A twist of two fingers turns the map whenever the compass is not turning it: once a
 drag has stilled it, and always on a phone without a compass. The relief
 is exaggerated until the highest span in view stands about an eighth of the view's width, eightfold
-at most, and the route stands on it at its own height — the barometer's where the phone has one, the
-receiver's otherwise, median-filtered — with its shadow on the ground and a stem down to it every so
-often.
+at most, and the route stands a few pixels over it, on a casing of the ground's own colour.
 
-Four assets hold the world, **29.97 MB** of the 30 MB the map may take, all stored uncompressed in
+**The walk is laid into the ground it climbed.** Its heights are the barometer's where the phone has
+one — the receiver's climb laid on where the barometer falls silent — and the receiver's otherwise,
+on one datum; median-filtered over about a minute, a part at a time between pauses. The weather moves
+a barometer by metres an hour, so a loop would stand at two heights where it meets itself: the drift
+is fitted by least squares over the places the walk passes twice at least three minutes apart
+(`routeDrift` in `RouteGround.kt`), on a clock that stops while the walker stands. The relief's
+minute-of-arc cells cannot hold the hump a path goes over, so `walkGround` lays the walk into the
+ground round it as two layers on one grid: what the relief gets wrong under the walk, and the walk's
+own climb, raised as the relief is. Each is spread coarse to fine — the median of the way at each
+scale, then spread over the ground as far as that scale reaches — so a hillside reaches out a
+kilometre and a hump stays within a hundred metres of the path, and nothing is added far from it. A
+fix thrown far off, or one the walker stood still at, weighs nothing. The relief's steps — 24 m on the
+minute, 6 to 48 m on the towns' finer cells — are smoothed within half each cell's own step
+(`unterraced`), so a plain reads as a slope, not terraces; every picture
+of a level takes the level's own texel rows, so the ground the walk is measured against and the
+ground on screen are one surface.
+
+Four assets hold the world, **39.67 MB** of the 40 MB the map may take, all stored uncompressed in
 the APK so their readers can seek:
 
-- `assets/world.map`, **4.6 MB**, from Natural Earth 1:10m — public domain, no attribution required.
+- `assets/world.map`, **10.8 MB**, from Natural Earth 1:10m — public domain, no attribution required —
+  but for its lakes and rivers, both CC BY 4.0 and credited on the About page. The lakes are
+  HydroLAKES v1.0's: 183,500 lakes of a square kilometre or more, against Natural Earth's few
+  thousand, reservoirs included and islands left dry, their shores within 300 m. The rivers are
+  SWORD v16's, the SWOT mission's river database, whose centrelines GRWL traced on Landsat: 151,500
+  reaches of 50 m wide or more, within 150 m of SWORD's line, against Natural Earth's generalised
+  1:10m rivers, which ran several hundred metres off and missed whole basins (the Mato Grosso's).
+  Natural Earth's streams for Europe and North America stay, less the stretches within 500 m of one
+  of SWORD's rivers: a fifth of their length was the river drawn a second time beside itself.
   Six layers, each with its own pen, in the order the file writes them: land, lakes, rivers,
   glaciers, salt flats and the streams Natural Earth adds for Europe and North America. Land, lakes,
   glaciers and salt are **filled**; rivers and streams are stroked as rows of dots. No roads, no
   country or region borders, no labels and no place names: at the zooms a walk is looked at they
   were lines nobody reads among the dots.
-- `assets/world.relief`, **17.5 MB**, the ground's height from NOAA's ETOPO 2022 (public domain) at
-  one minute of arc, about 1.8 km, with three coarser levels — see `tools/world-relief.py`.
-- `assets/world.forest`, **7.1 MB**: where trees cover at least half of a cell, counted on ESA
+- `assets/world.relief`, **21.8 MB**, the ground's height from NOAA's ETOPO 2022 (public domain) at
+  one minute of arc, about 1.8 km, read to 24 m, with three coarser levels, and over towns a fifth
+  level of ETOPO's own fifteen seconds, about 460 m: where people walk, a hill a street climbs, a
+  ravine or a river terrace is ground the minute's cells average away. That level holds only the
+  detail its cells add to the minute's as the phone blends them (`WorldRelief.coarseUnder`), in the
+  towns' cells and one round them, fading out over two more so its edge leaves no step: 6.9 MB over
+  2.66 million km². Its blocks of 8 cells are read to 6, 12, 24 or 48 m by how steep their ground
+  is. Against ETOPO's 15-second heights, 200 random town cells were off by 34 m RMS on the minute
+  and are off by 3.7 m; hilly towns by 15–61 m and now 3–10 m (La Paz, Genoa, Valparaíso,
+  Chongqing). Away from its detail the fifteen-second level is the minute's smoothed ground sampled
+  at its finer cells (`WorldRelief.refined`), and inside the detail's edge it gives way to the
+  detail's own cells over four cells, so a walk measured on the one and a screen painted on the other
+  stand on one ground: the walk and the screen read the same level wherever the texture allows. Every
+  level is coded with the forests' range coder (PWNREL2): a block's step, whether each cell is sea,
+  and residuals of the MED prediction with contexts — the minute at 24 m in 13.3 MB where deflated
+  varints took 15.4 — see `tools/world-relief.py`.
+- `assets/world.forest`, **4.5 MB**: where trees cover at least half of a cell, counted on ESA
   WorldCover 2021's ten-metre map (CC BY 4.0), in five levels down to half a minute of arc, about
   900 m in the middle latitudes — a wood a walk goes through. On the phone each texel weighs the
   four cells round it (`forestShare`), so a wood's edge runs between their middles instead of in
   steps along their sides. `tools/world-forest.py` reads
-  WorldCover's own overviews by HTTP range requests rather than its ten-metre tiles. The About page
-  credits WorldCover and ETOPO.
-- `assets/world.towns`, **786 kB**, built by `tools/world-towns.py`: 224,745 places from GeoNames
-  (CC BY 4.0, credited on the About page) — every one of five hundred people or more, and every
-  seat of an administration — each measured on what ESA WorldCover shows built up round it, from
-  its 75 m overview. A town is written as the middle of its built-up ground, the radius of a circle
-  as large, and, for 55,134 towns of 600 m or more that run at least 1.54 to one, the stretch and
-  turn of an ellipse of the same area. A blot several places share is divided among them as a
-  Voronoi diagram weighted by the radius their populations suggest (0.0014 × people^0.85 km²,
-  fitted to 1,906 towns and villages of Moravia and Lower Austria), and the measured area is held
-  to between a third of that and four times it. The places with no built-up ground near
-  them keep GeoNames' point and that area, as a circle. A town on this map is a blot of dots and
-  needs no outline.
+  WorldCover's own overviews by HTTP range requests rather than its ten-metre tiles. Its tiles are
+  coded as JBIG codes a page, by the binary range coder in `tools/range_coder.py` (read by
+  `RangeDecoder.kt`): a bit for whether a row repeats the one above, then each cell under the
+  context of the ten round it, with probabilities that learn tile by tile. Packed eight cells a
+  byte and deflated, as they were, they took 7.1 MB; a tile decodes in 0.7 ms on a desktop JVM.
+  The About page credits WorldCover and ETOPO.
+- `assets/world.towns`, **2.5 MB**, built by `tools/world-towns.py`: where the ground is built up,
+  a mask of cells of fifteen seconds of arc, about 460 m north to south, in the forests' format and
+  coding, and read by their code. A cell is town where a quarter of it is built up on ESA WorldCover's 75 m
+  overview; a patch of one or two such cells with no GeoNames place in it is dropped, which saves
+  most of a megabyte of farm sheds and quarry yards. The 225,940 places of GeoNames (CC BY 4.0,
+  credited on the About page) — every one of five hundred people or more, and every seat of an
+  administration — that have no town cell within reach are given a disc of the area their
+  population suggests (0.0014 × people^0.85 km², fitted to 1,906 towns and villages of Moravia and
+  Lower Austria): 68,724 of them, villages under trees and points set in fields. Every other
+  place's own cell is town, so a park or a river by a town hall leaves no hole. Two coarser levels,
+  a minute and four minutes of arc, each cell town where half of it is, serve the wider views. The
+  mask follows a city's own edge, Cairo's along the Nile, where the ellipse each place was before
+  could not.
 
 Greenland, Antarctica and everything south of 60° S are left out of all four, islets within 15 km of
 them included: nobody walks there with this app, and their ice would be a megabyte and a half of the map
@@ -1130,9 +1178,17 @@ neither. Leaving streets out is a product decision, not a technical one.
 `tools/world-map.py` builds the asset — run it only when the map should change; the result is
 committed. It simplifies with Douglas–Peucker into **five levels of detail** (0.6° down to 0.0002°,
 about 22 m, which is finer than Natural Earth's own accuracy), quantises each to its own grid, and
-writes zigzag varint deltas: 1.2 M points in 3.6 MB at the finest level, most coordinates one byte. Long lines
+writes zigzag varint deltas: 5.1 M points in 9.6 MB at the finest level, 3.0 M of them the lakes'
+and 1.3 M the rivers', which are written in steps of their own thousandth-of-a-degree grid, most
+coordinates one byte. A line starts from where the one before it ended, the rings of a filled layer
+come in Hilbert order so that step is short, and a ring is written open, since the reader closes it
+anyway. A ring Natural Earth gives twice — many islets are in its land and again in its minor
+islands — is written once, since two copies cancel under the even-odd fill. Long lines
 are cut into 128-point pieces so a bounding box can be small enough to cull against. Each level's
-body is written whole with an offset in the header, so the reader can take one and skip the rest.
+body is written with an offset in the header, so the reader can take one and skip the rest. The
+finest is cut into 2° tiles, each its own zlib stream behind an index, and every line in it is cut
+where it crosses from one tile into the next: 0.6 MB of index, stream headers and cut points, for a
+read of the few tiles under a view instead of the planet.
 
 **The camera is fenced to the route.** It zooms out to `MAP_FARTHEST_ZOOM` — 168 times the track
 screen's closest view, about 48 km across a phone in central Europe — and no further, and
@@ -1146,20 +1202,18 @@ it the camera sees almost a screen's height behind its middle, and from the box'
 be blank paper.
 
 `WorldMap.kt` reads the header once per process — a few dozen bytes — and then reads **one level,
-for one region**, straight off the asset stream with no copy of the body in between. The level is
-the one whose error hides under a pixel; the region is the view grown to at least
-`MAP_READ_METRES` (400 km) and clipped to the camera's limit. Lines are read into a scratch buffer
-and copied out only if their box touches the region, so the rest of the planet costs the time to
-step over its bytes and nothing else.
+for one region**. The level is the one whose error hides under a pixel; the region is the view
+grown by half of it all round and clipped to the camera's limit. A coarse level is walked straight
+off the asset stream: each line is read in the file's integers, and projected and copied out only
+if its box touches the region, so the rest of the planet costs the time to step over its bytes. The
+finest level, the one every view of a walk uses, reads only the tiles under the region and keeps the
+last 32 it decoded, so a pan reads only the tiles it brings in: a view of 48 km round Finland's
+lakes reads in about a millisecond on a desktop JVM, against 230 ms when the level was one body. A
+new read starts on a background thread, with the level in hand still drawing — so a boundary shows
+as detail arriving rather than as the map blinking out.
 
-Both numbers earn their size. Reading any region costs one pass over the level, so a region the
-size of the screen would mean a fresh pass every kilometre of panning; at 400 km the camera runs
-out of room to roam before it runs out of map, and in practice a walk reads each level once. A new
-read starts only when the zoom crosses a level boundary, on a background thread, with the level in
-hand still drawing — so a boundary shows as detail arriving rather than as the map blinking out.
-
-Nothing is retained after the screen closes: the decoded level lives in the composable's state and dies
-with it, and the process-wide part is the header. The map fails soft: if the asset is missing the
+Nothing but the header and the last tiles decoded is retained after the screen closes: the decoded
+level lives in the composable's state and dies with it. The map fails soft: if the asset is missing the
 route still draws.
 
 ### 18. Running it on an emulator

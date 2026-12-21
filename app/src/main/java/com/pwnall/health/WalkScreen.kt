@@ -90,6 +90,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -98,6 +100,13 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
+
+/** A walk's fixes as Room holds them, the [accepted] ones in time order, and those ones' [heights]. */
+private class WalkFixes(
+    val all: List<TrackPointEntity>,
+    val accepted: List<TrackPointEntity>,
+    val heights: List<Double?>,
+)
 
 /**
  * One walk from the history, opened out: the map over the whole panel, and over its foot a sheet —
@@ -119,10 +128,16 @@ internal fun WalkScreen(modifier: Modifier, profile: UserProfile, trackId: Long,
     val dao = remember { StepsDb.get(context).dao() }
     val track by remember(trackId) { dao.track(trackId) }.collectAsStateWithLifecycle(null)
     // Null until Room first answers, so the chart can wait for the fixes rather than say for a moment
-    // that the walk has too few of them.
-    val loaded by remember(trackId) { dao.trackPoints(trackId) }.collectAsStateWithLifecycle(null)
-    val allPoints = loaded.orEmpty()
-    val points = remember(allPoints) { allPoints.filter { it.accepted } }
+    // that the walk has too few of them. The accepted fixes' heights on one datum ([liftReadings]) come
+    // with them, worked out off the thread that draws: they walk the whole recording.
+    val loaded by remember(trackId) {
+        dao.trackPoints(trackId)
+            .map { all -> all.filter { it.accepted }.let { WalkFixes(all, it, liftReadings(it)) } }
+            .flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(null)
+    val allPoints = loaded?.all.orEmpty()
+    val points = loaded?.accepted.orEmpty()
+    val heights = loaded?.heights.orEmpty()
     val photos by remember(trackId) { dao.trackPhotos(trackId) }.collectAsStateWithLifecycle(emptyList())
 
     // A walk that is not there — gone before the page opened, or while it stood — closes the page,
@@ -144,7 +159,7 @@ internal fun WalkScreen(modifier: Modifier, profile: UserProfile, trackId: Long,
         camera.follow()
     }
     val kcal = remember(points, profile) {
-        walkCalories(points, profile.weightKg, profile.heightCm, profile.restingKcalPerHour())
+        walkCalories(points, profile.weightKg, profile.heightCm, profile.restingKcalPerHour(), heights)
     }
     val description = stringResource(
         R.string.track_map_route,
@@ -178,6 +193,7 @@ internal fun WalkScreen(modifier: Modifier, profile: UserProfile, trackId: Long,
                     track = track,
                     allPoints = allPoints,
                     points = points.takeIf { loaded != null },
+                    heights = heights,
                     photos = photos,
                     kcal = kcal,
                     imperial = profile.imperial,
@@ -214,11 +230,17 @@ internal fun WalkScreen(modifier: Modifier, profile: UserProfile, trackId: Long,
                 expanded = false,
                 onToggle = { fullScreen = true },
                 drawn = !fullScreen,
+                loading = loaded == null,
                 modifier = Modifier.fillMaxSize(),
                 // Level with the back disc, which stands under the handle row.
                 controlsInset = Modifier.padding(horizontal = 12.dp).padding(top = SHEET_HANDLE_ROW),
                 photos = photos,
                 fitBottomInset = covered,
+                // Read as the map draws: the sheet's expanded edge is laid out after this composes,
+                // and a sheet shorter than it was would bare a strip of unmarched paper for a frame.
+                coveredNow = {
+                    sheet.topOrNull()?.let { (scaffoldPx - it).coerceAtLeast(0f) } ?: with(density) { peek.toPx() }
+                },
             )
         }
         // Over everything else, so the sheet raised under it never hides the way out; first for a
@@ -239,6 +261,7 @@ internal fun WalkScreen(modifier: Modifier, profile: UserProfile, trackId: Long,
                         follow = true,
                         expanded = true,
                         onToggle = closeMap,
+                        loading = loaded == null,
                         controlsInset = Modifier.safeDrawingPadding().padding(12.dp),
                         modifier = Modifier.fillMaxSize(),
                         photos = photos,
@@ -283,6 +306,7 @@ private fun WalkSheet(
     track: TrackEntity?,
     allPoints: List<TrackPointEntity>,
     points: List<TrackPointEntity>?,
+    heights: List<Double?>,
     photos: List<TrackPhotoEntity>,
     kcal: Double,
     imperial: Boolean,
@@ -313,7 +337,7 @@ private fun WalkSheet(
             )
         }
         RouteLegend(mapStyle())
-        points?.let { WalkProfile(it, imperial, Modifier.fillMaxWidth()) }
+        points?.let { WalkProfile(it, imperial, Modifier.fillMaxWidth(), heights) }
         if (photos.isNotEmpty()) WalkPhotos(photos)
     }
 }

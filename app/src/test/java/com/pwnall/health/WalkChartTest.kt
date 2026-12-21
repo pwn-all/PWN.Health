@@ -337,4 +337,33 @@ class WalkChartTest {
 
         assertSeries(drawn(byTime), walkSeries(first + second, WalkMeasure.ELEVATION, imperial = false))
     }
+
+    /**
+     * A walk on level ground begun on fixes with no altitude, so the barometer stood on the standard
+     * atmosphere until the first satellite height pinned it 80 m higher: on one datum, as the map lays
+     * the walk, the chart opens level rather than with an 80 m cliff.
+     */
+    @Test
+    fun aBarometerPinnedLateIsNoCliffInTheChart() {
+        val pressure = 1_000f
+        val walk = (0..99L).map { second ->
+            val pin = if (second < 30) 0.0 else 80.0
+            fix(second * 2, metresNorth = second * 2.5, barometricM = (standardAltitude(pressure) + pin).toFloat())
+                .copy(pressureHpa = pressure)
+        }
+        val series = walkSeries(walk, WalkMeasure.ELEVATION, imperial = false)
+        assertTrue("from ${series.min()} to ${series.max()} m", series.max() - series.min() < 1.0)
+    }
+
+    /** Heights handed in for fixes out of time order are not paired with the sorted fixes: they are read again. */
+    @Test
+    fun heightsHandedInForFixesOutOfOrderAreReadAgain() {
+        val walk = (0..47L).map { fix(it * 2, metresNorth = it * 2.5, barometricM = (100 + it).toFloat()) }
+        val shuffled = walk.reversed()
+        val wrong = shuffled.map { 0.0 }
+        assertSeries(
+            walkSeries(walk, WalkMeasure.ELEVATION, imperial = false),
+            walkSeries(shuffled, WalkMeasure.ELEVATION, imperial = false, read = wrong),
+        )
+    }
 }

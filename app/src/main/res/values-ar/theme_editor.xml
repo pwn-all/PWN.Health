@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">درجة اللون السابقة</string>
     <string name="theme_more_saturation">زيادة التشبّع</string>
     <string name="theme_less_saturation">تقليل التشبّع</string>
+    <string name="map_solid_title">خريطة متصلة</string>
+    <string name="map_solid_body">تلوين أرض الخريطة بألوان متصلة بدلاً من النقاط.</string>
 </resources>

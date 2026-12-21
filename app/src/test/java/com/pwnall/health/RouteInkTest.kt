@@ -40,6 +40,36 @@ class RouteInkTest {
         }
     }
 
+    /**
+     * Each part of a walk between pauses is inked by what was told in it alone: a part told nothing
+     * is the unknown grey, not the movement of the part before or after the pause.
+     */
+    @Test
+    fun aPartToldNothingIsGreyWhicheverSideOfAPauseTheMovementIs() {
+        fun resumed(part: List<TrackPointEntity>) =
+            part.mapIndexed { index, fix -> if (index == 0) fix.copy(segmentStart = true) else fix }
+        val ridden = stretch(50, RouteMovement.UNKNOWN) + resumed(stretch(50, RouteMovement.VEHICLE, start = 50))
+        val first = ink(ridden)
+        assertInk(DAY_MAP.unknown, first.colors.first())
+        assertInk(DAY_MAP.vehicle, first.colors.last())
+        val walked = stretch(50, RouteMovement.WALKING) + resumed(stretch(50, RouteMovement.UNKNOWN, start = 50))
+        val second = ink(walked)
+        assertInk(DAY_MAP.walk, second.colors.first())
+        assertInk(DAY_MAP.unknown, second.colors.last())
+    }
+
+    /** A restored backup's fix at no place on Earth is left off the line, and the line drawn without it. */
+    @Test
+    fun aFixAtNoPlaceOnEarthIsLeftOffTheLine() {
+        val points = stretch(40, RouteMovement.WALKING).toMutableList()
+        points[10] = points[10].copy(lon = 1e308)
+        points[20] = points[20].copy(lat = Double.NaN)
+        val drawn = drawnRoute(points, DAY_MAP)
+        assertEquals(38, drawn.points.size)
+        assertTrue(drawn.route.all { it.isFinite() })
+        assertInk(DAY_MAP.walk, drawn.ink.colors.last())
+    }
+
     @Test
     fun aWalkBreakingIntoARunFadesFromOneToTheOtherAndNeverBack() {
         val points = stretch(100, RouteMovement.WALKING) + stretch(100, RouteMovement.RUNNING, start = 100)
@@ -85,6 +115,22 @@ class RouteInkTest {
                 }
             }
         }
+    }
+
+    /**
+     * After a pause the line starts afresh in the movement after it, even where the fix that starts
+     * it is one the classifier has not told yet: the walk before the pause does not bleed into it.
+     */
+    @Test
+    fun aPauseStartingOnAnUntoldFixStartsInTheMovementAfterIt() {
+        val after = stretch(3, RouteMovement.UNKNOWN, start = 100) + stretch(50, RouteMovement.RUNNING, start = 103)
+        val points = stretch(100, RouteMovement.WALKING) + after.mapIndexed { index, fix ->
+            if (index == 0) fix.copy(segmentStart = true) else fix
+        }
+        val ink = ink(points)
+        assertInk(DAY_MAP.run, ink.colors[100])
+        assertEquals(5f, ink.widths[100])
+        assertInk(DAY_MAP.walk, ink.colors[99])
     }
 
     @Test

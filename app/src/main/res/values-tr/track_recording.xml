@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="track_recording_paused">Kayıt duraklatıldı — %1$s</string>
+    <string name="track_recording_interrupted">Kayıt %1$s noktasında kesildi — devam etmek için dokunun</string>
     <string name="widget_track_paused">Duraklatıldı</string>
 </resources>

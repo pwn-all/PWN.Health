@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="track_recording_paused">Aufzeichnung pausiert – %1$s</string>
+    <string name="track_recording_interrupted">Aufzeichnung unterbrochen bei %1$s – zum Fortsetzen tippen</string>
     <string name="widget_track_paused">Pausiert</string>
 </resources>

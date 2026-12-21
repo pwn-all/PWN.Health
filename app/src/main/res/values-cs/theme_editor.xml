@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Předchozí odstín</string>
     <string name="theme_more_saturation">Zvýšit sytost</string>
     <string name="theme_less_saturation">Snížit sytost</string>
+    <string name="map_solid_title">Souvislá mapa</string>
+    <string name="map_solid_body">Kreslit terén mapy souvislými barvami místo teček.</string>
 </resources>

@@ -142,7 +142,7 @@ What the app ships besides its own code keeps its own licence:
 | PaddleOCR PP-OCR models | Apache-2.0 |
 | Chat reader: Microsoft Multilingual-MiniLM, XLM-R tokenizer | MIT |
 | Map: Natural Earth, ETOPO 2022 | Public domain |
-| Map: GeoNames, ESA WorldCover | CC BY 4.0 |
+| Map: GeoNames, ESA WorldCover, HydroLAKES, SWORD | CC BY 4.0 |
 | Food table: USDA FoodData Central | CC0 |
 | Lab units: UCUM | UCUM licence |
 | Places of care: official registers and open data | As named in `Facilities.kt` |

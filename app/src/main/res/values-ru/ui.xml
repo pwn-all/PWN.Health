@@ -935,6 +935,8 @@
     <string name="about_use_natural_earth">Офлайн-карта под маршрутом</string>
     <string name="about_use_geonames">Города на карте</string>
     <string name="about_use_worldcover">Леса на карте</string>
+    <string name="about_use_hydrolakes">Озёра на карте</string>
+    <string name="about_use_sword">Реки на карте</string>
     <string name="about_use_etopo">Холмы и горы на карте</string>
     <string name="about_use_usda">Значения на 100 г в каталоге продуктов</string>
     <string name="about_use_compendium">Значения MET, на которых стоят оценки активности</string>

@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Tonalità precedente</string>
     <string name="theme_more_saturation">Aumenta la saturazione</string>
     <string name="theme_less_saturation">Riduci la saturazione</string>
+    <string name="map_solid_title">Mappa continua</string>
+    <string name="map_solid_body">Dipingi il terreno della mappa a tinte piene invece che a punti.</string>
 </resources>

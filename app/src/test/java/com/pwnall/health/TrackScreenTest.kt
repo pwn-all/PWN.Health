@@ -166,12 +166,12 @@ class TrackScreenTest {
     @Test
     fun twoFingersDrawnSlowlyUpOrDownStillTipTheCamera() {
         val step = Offset(0.5f, -3f)
-        assertNull("one step alone says nothing", tipsCamera(step, 1f, slop))
+        assertNull("one step alone says nothing", tipsCamera(step, 1f, 0f, slop))
 
         var path = Offset.Zero
         val told = (1..40).firstNotNullOf {
             path += step
-            tipsCamera(path, 1f, slop)
+            tipsCamera(path, 1f, 0f, slop)
         }
 
         assertTrue(told)
@@ -182,14 +182,17 @@ class TrackScreenTest {
     @Test
     fun aMoveAcrossOrWithAPinchInItIsNotATip() {
         // Not steep enough: under twice as far down as across.
-        assertEquals(false, tipsCamera(Offset(10f, 15f), 1f, slop))
-        assertEquals(true, tipsCamera(Offset(5f, 15f), 1f, slop))
+        assertEquals(false, tipsCamera(Offset(10f, 15f), 1f, 0f, slop))
+        assertEquals(true, tipsCamera(Offset(5f, 15f), 1f, 0f, slop))
         // Straight down, but the fingers drew together or apart on the way.
-        assertEquals(false, tipsCamera(Offset(0f, 15f), 1.03f, slop))
-        assertEquals(false, tipsCamera(Offset(0f, 15f), 0.97f, slop))
-        assertEquals(true, tipsCamera(Offset(0f, 15f), 1.01f, slop))
-        // A pinch about a middle that has not moved is never told, and goes on pinching.
-        assertNull(tipsCamera(Offset(1f, 1f), 1.5f, slop))
+        assertEquals(false, tipsCamera(Offset(0f, 15f), 1.03f, 0f, slop))
+        assertEquals(false, tipsCamera(Offset(0f, 15f), 0.97f, 0f, slop))
+        assertEquals(true, tipsCamera(Offset(0f, 15f), 1.01f, 0f, slop))
+        // A pinch or a twist about a middle that has not moved is told at once, and pinches or twists.
+        assertEquals(false, tipsCamera(Offset(1f, 1f), 1.5f, 0f, slop))
+        assertEquals(false, tipsCamera(Offset(1f, 1f), 1f, -4f, slop))
+        // Fingers barely moved are not told, and move nothing yet.
+        assertNull(tipsCamera(Offset(1f, 1f), 1.01f, 1f, slop))
     }
 
     /**

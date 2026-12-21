@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Matiz anterior</string>
     <string name="theme_more_saturation">Aumentar a saturação</string>
     <string name="theme_less_saturation">Diminuir a saturação</string>
+    <string name="map_solid_title">Mapa contínuo</string>
+    <string name="map_solid_body">Pintar o terreno do mapa em cores contínuas em vez de pontos.</string>
 </resources>

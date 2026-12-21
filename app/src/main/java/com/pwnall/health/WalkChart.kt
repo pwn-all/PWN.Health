@@ -57,12 +57,17 @@ import kotlin.math.sign
  * that says so, so the page shows this once the fixes have loaded rather than while they load.
  */
 @Composable
-internal fun WalkProfile(points: List<TrackPointEntity>, imperial: Boolean, modifier: Modifier = Modifier) {
+internal fun WalkProfile(
+    points: List<TrackPointEntity>,
+    imperial: Boolean,
+    modifier: Modifier = Modifier,
+    heights: List<Double?>? = null,
+) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val measure = WalkMeasure.entries[selected]
     // Held against the fixes: the page recomposes for its photographs, its shares and its map long
     // after the route has stopped changing, and this walks the whole recording.
-    val series = remember(points, measure, imperial) { walkSeries(points, measure, imperial) }
+    val series = remember(points, measure, imperial, heights) { walkSeries(points, measure, imperial, heights) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PwnSegmentedControl(
             options = listOf(
@@ -292,14 +297,37 @@ internal enum class WalkMeasure { ELEVATION, SPEED }
  * instead, on a clock that stood still while the recording was paused ([withoutPauses]); along
  * either axis a pause takes no width at all.
  *
- * Elevation is the barometer's where the phone has one and the satellites' where it does not, as on
- * the recording screen: the barometer follows a few metres of climb that a GNSS altitude loses in its
- * own noise. Speed is the one each fix reported.
+ * Elevation is the barometer's where the phone has one and the satellites' where it does not, on one
+ * datum as the map lays the walk ([liftReadings]): the barometer pinned where the satellites first gave
+ * a height, the satellites joined to it where it is silent. The barometer follows a few metres of climb
+ * that a GNSS altitude loses in its own noise. Speed is the one each fix reported.
  */
-internal fun walkSeries(points: List<TrackPointEntity>, measure: WalkMeasure, imperial: Boolean): List<Double> {
-    val fixes = withoutPauses(points.filter { it.accepted }.sortedBy { it.timestamp })
+internal fun walkSeries(
+    points: List<TrackPointEntity>,
+    measure: WalkMeasure,
+    imperial: Boolean,
+    read: List<Double?>? = null,
+): List<Double> {
+    val filtered = points.filter { it.accepted }
+    val inOrder = (1 until filtered.size).all { filtered[it].timestamp >= filtered[it - 1].timestamp }
+    val accepted = if (inOrder) filtered else filtered.sortedBy { it.timestamp }
+    // Read on the fixes' own times: a pause's gap is what ends a join's stretch. [read] where the
+    // caller has them already, for these same fixes in this same order.
+    val heights = if (measure == WalkMeasure.ELEVATION) {
+        read?.takeIf { inOrder && it.size == accepted.size } ?: liftReadings(accepted)
+    } else {
+        null
+    }
+    val fixes = withoutPauses(accepted)
     val metres = groundCovered(fixes)
-    val read = fixes.indices.mapNotNull { index -> fixes[index].reading(measure, imperial)?.let { index to it } }
+    val read = fixes.indices.mapNotNull { index ->
+        val value = if (heights != null) {
+            heights[index]?.let { heightValue(it, imperial) }
+        } else {
+            fixes[index].speed(imperial)
+        }
+        value?.takeIf(Double::isFinite)?.let { index to it }
+    }
     if (read.size < 2) return emptyList()
     val first = read.first().first
     val byDistance = metres[read.last().first] - metres[first] >= WALK_PROFILE_LEAST_METRES
@@ -352,14 +380,13 @@ private fun groundCovered(fixes: List<TrackPointEntity>): List<Double> {
 /** Where the map draws this fix: the corrected position when there is one. */
 private val TrackPointEntity.drawnAt: GeoPoint get() = GeoPoint(correctedLat ?: lat, correctedLon ?: lon)
 
-/** This fix's [measure] in the profile's units, or null where the fix did not carry it. */
-private fun TrackPointEntity.reading(measure: WalkMeasure, imperial: Boolean): Double? = when (measure) {
-    WalkMeasure.ELEVATION -> (barometricAltitudeM?.toDouble() ?: altitudeM)?.let { heightValue(it, imperial) }
-
-    // Metres a second times the seconds in an hour is metres an hour, and kilometres or miles out of
-    // that is the question the distance figures already answer.
-    WalkMeasure.SPEED -> speedMps?.let { distanceValue(it * HOUR_SECONDS, imperial) }
-}?.takeIf(Double::isFinite)
+/**
+ * This fix's speed in the profile's units, or null where the fix did not carry one. Metres a second
+ * times the seconds in an hour is metres an hour, and kilometres or miles out of that is the question
+ * the distance figures already answer.
+ */
+private fun TrackPointEntity.speed(imperial: Boolean): Double? =
+    speedMps?.let { distanceValue(it * HOUR_SECONDS, imperial) }
 
 /**
  * [readings] — a position along the way and the figure read there — as [steps] figures at even

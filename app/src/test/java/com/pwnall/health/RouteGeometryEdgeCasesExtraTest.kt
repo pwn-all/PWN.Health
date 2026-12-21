@@ -397,6 +397,7 @@ class RouteGeometryEdgeCasesExtraTest {
         varint(levels, bytes)
         repeat(entries) {
             varint(100, bytes)
+            varint(0, bytes)
             repeat(8) { bytes.add(0) }
         }
         return bytes.toByteArray()
@@ -419,10 +420,10 @@ class RouteGeometryEdgeCasesExtraTest {
             parseWorldMap { ByteArrayInputStream(ByteArray(0)) }
         }
         assertThrows(EOFException::class.java) {
-            parseWorldMap { ByteArrayInputStream(header("PWNMAP3", levels = 1, entries = 0)) }
+            parseWorldMap { ByteArrayInputStream(header("PWNMAP4", levels = 1, entries = 0)) }
         }
         val truncated = assertThrows(EOFException::class.java) {
-            parseWorldMap { ByteArrayInputStream(header("PWNMAP3", levels = 2, entries = 1)) }
+            parseWorldMap { ByteArrayInputStream(header("PWNMAP4", levels = 2, entries = 1)) }
         }
         assertEquals("world map ended early", truncated.message)
     }

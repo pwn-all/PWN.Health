@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">पिछली रंगत</string>
     <string name="theme_more_saturation">संतृप्ति बढ़ाएँ</string>
     <string name="theme_less_saturation">संतृप्ति घटाएँ</string>
+    <string name="map_solid_title">ठोस नक्शा</string>
+    <string name="map_solid_body">नक्शे की ज़मीन को बिंदुओं के बजाय पूरे रंगों में दिखाएँ।</string>
 </resources>

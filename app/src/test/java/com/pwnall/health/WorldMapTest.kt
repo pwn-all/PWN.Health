@@ -36,25 +36,108 @@ class WorldMapTest {
     private fun fixture(fromLongitude: Int = 0): ByteArray {
         val body = mutableListOf<Byte>()
         varint(2, body) // layers
+        varint(1, body) // land: a step of one unit
         varint(1, body) // land lines
         varint(2, body) // points
         zigzag(fromLongitude, body)
         zigzag(0, body)
         zigzag(100, body) // +1 degree east
         zigzag(200, body) // +2 degrees north
-        varint(0, body) // region lines
+        varint(1, body) // lakes: a step of one unit
+        varint(0, body) // lake lines
         // Each level's body is its own zlib stream.
         val packed = ByteArrayOutputStream().also { out ->
             DeflaterOutputStream(out).use { it.write(body.toByteArray()) }
         }.toByteArray()
 
         val head = mutableListOf<Byte>()
-        "PWNMAP3".forEach { head.add(it.code.toByte()) }
+        "PWNMAP4".forEach { head.add(it.code.toByte()) }
         varint(1, head) // levels
         varint(100, head) // units per degree
+        varint(0, head) // not tiled
         int32(head.size + 8, head)
         int32(packed.size, head)
         return head.toByteArray() + packed
+    }
+
+    private fun deflated(bytes: List<Byte>): ByteArray =
+        ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(bytes.toByteArray()) } }
+            .toByteArray()
+
+    /** One tile's body: a land line through [points], from the tile's south-west [corner], and no lakes. */
+    private fun tile(corner: Pair<Int, Int>, points: List<Pair<Int, Int>>): ByteArray {
+        val body = mutableListOf<Byte>()
+        varint(2, body) // layers
+        varint(1, body) // land: a step of one unit
+        varint(1, body) // land lines
+        varint(points.size, body)
+        var (lon, lat) = corner
+        points.forEach { (x, y) ->
+            zigzag(x - lon, body)
+            zigzag(y - lat, body)
+            lon = x
+            lat = y
+        }
+        varint(1, body) // lakes: a step of one unit
+        varint(0, body) // lake lines
+        return deflated(body)
+    }
+
+    /**
+     * One level in tiles 90° a side, four across and two up, at ten units a degree: a land line along
+     * 1° N from 1° W to 1° E, cut at the meridian into the tile west of it and the tile east of it.
+     */
+    private fun tiledFixture(): ByteArray {
+        val west = tile(-900 to 0, listOf(-10 to 10, 0 to 10))
+        val east = tile(0 to 0, listOf(0 to 10, 10 to 10))
+        val index = mutableListOf<Byte>()
+        varint(2, index) // layers
+        for (row in 0 until 2) {
+            for (column in 0 until 4) {
+                val length = when {
+                    row == 1 && column == 1 -> west.size
+                    row == 1 && column == 2 -> east.size
+                    else -> 0
+                }
+                varint(length, index)
+            }
+        }
+        val packed = deflated(index)
+        val level = mutableListOf<Byte>()
+        varint(packed.size, level)
+        val body = level.toByteArray() + packed + west + east
+
+        val head = mutableListOf<Byte>()
+        "PWNMAP4".forEach { head.add(it.code.toByte()) }
+        varint(1, head) // levels
+        varint(10, head) // units per degree
+        varint(90, head) // tiles 90° a side
+        int32(head.size + 8, head)
+        int32(body.size, head)
+        return head.toByteArray() + body
+    }
+
+    @Test
+    fun aTiledLevelReadsOnlyTheTilesUnderTheRegion() {
+        val map = parseWorldMap(opener(tiledFixture()))
+        val y = mercatorY(1.0).toFloat()
+
+        val both = map.level(0, WHOLE_WORLD).layers[0]
+        assertEquals(2, both.size)
+        val east = map.level(0, Rect(mercatorX(0.5).toFloat(), y - 0.001f, mercatorX(2.0).toFloat(), y + 0.001f))
+        val line = east.layers[0].single()
+        // From the tile's corner, not from nothing: the piece east of the meridian starts on it.
+        assertEquals(mercatorX(0.0).toFloat(), line.points[0], 1e-7f)
+        assertEquals(y, line.points[1], 1e-7f)
+        assertEquals(mercatorX(1.0).toFloat(), line.points[2], 1e-7f)
+        assertEquals(0, east.layers[1].size)
+        // Across the cut, both pieces, meeting on the meridian.
+        val across = map.level(0, Rect(mercatorX(-0.5).toFloat(), y - 0.001f, mercatorX(0.5).toFloat(), y + 0.001f))
+        val (westPiece, eastPiece) = across.layers[0].sortedBy { it.minX }
+        assertEquals(westPiece.points[2], eastPiece.points[0], 0f)
+        // Nothing where no tile is.
+        val south = map.level(0, Rect(0.4f, 0.9f, 0.6f, 0.95f))
+        assertTrue(south.layers.all { it.isEmpty() })
     }
 
     @Test
@@ -92,6 +175,26 @@ class WorldMapTest {
         assertEquals(1.0, mercatorY(-MERCATOR_MAX_LAT), 1e-6)
         // The poles are past where the projection ends; they are pinned, not sent to infinity.
         assertEquals(0.0, mercatorY(90.0), 1e-6)
+    }
+
+    /** A view a hundred and ten of the finest tiles wide is read a level coarser; a walk's view is not. */
+    @Test
+    fun aViewPastTheTileBudgetIsReadCoarser() {
+        val file = sequenceOf("src/main/assets", "app/src/main/assets")
+            .map { File(it, WORLD_MAP_ASSET) }
+            .first(File::isFile)
+        val map = parseWorldMap(opener(file.readBytes()))
+        val finest = map.levelCount - 1
+        val wide = Rect(
+            mercatorX(13.709).toFloat(),
+            mercatorY(10.164).toFloat(),
+            mercatorX(30.291).toFloat(),
+            mercatorY(-8.19).toFloat(),
+        )
+        assertEquals(finest - 1, map.levelWithin(finest, wide))
+        val x = mercatorX(10.0).toFloat()
+        val y = mercatorY(47.0).toFloat()
+        assertEquals(finest, map.levelWithin(finest, Rect(x - 2e-3f, y - 2e-3f, x + 2e-3f, y + 2e-3f)))
     }
 
     /**

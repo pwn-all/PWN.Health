@@ -761,6 +761,16 @@ fun ProfileScreen(
 
                             ProfileSection.SETTINGS -> {
                                 ThemeSettingsSection()
+                                val themePreferences = LocalThemePreferences.current
+                                PwnCard(Modifier.fillMaxWidth()) {
+                                    PwnSwitchRow(
+                                        title = stringResource(R.string.map_solid_title),
+                                        body = stringResource(R.string.map_solid_body),
+                                        checked = themePreferences.solidMap,
+                                        onCheckedChange = themePreferences::saveSolidMap,
+                                        contentPadding = PaddingValues(16.dp),
+                                    )
+                                }
                                 Text(
                                     stringResource(R.string.measurement_system),
                                     style = MaterialTheme.typography.labelLarge,

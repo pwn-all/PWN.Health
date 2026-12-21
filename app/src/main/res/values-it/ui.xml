@@ -913,6 +913,8 @@
     <string name="about_use_natural_earth">La mappa offline sotto un percorso</string>
     <string name="about_use_geonames">Le città sulla mappa</string>
     <string name="about_use_worldcover">I boschi sulla mappa</string>
+    <string name="about_use_hydrolakes">I laghi sulla mappa</string>
+    <string name="about_use_sword">I fiumi sulla mappa</string>
     <string name="about_use_etopo">Le colline e le montagne sulla mappa</string>
     <string name="about_use_usda">I valori per 100 g nel catalogo alimenti</string>
     <string name="about_use_compendium">I valori MET alla base delle stime delle attività</string>

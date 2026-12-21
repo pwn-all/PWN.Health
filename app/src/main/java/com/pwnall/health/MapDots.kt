@@ -44,11 +44,24 @@ internal class GroundShading private constructor(private val shader: RuntimeShad
     private var boundGround: Bitmap? = null
     private var boundTints: Bitmap? = null
     private var boundHeights: Bitmap? = null
+    private var boundDetail: Bitmap? = null
+    private var boundClimb: Bitmap? = null
 
-    /** Paints the tilted ground over the whole canvas, as [camera] sees it. */
-    fun DrawScope.drawGround(ground: GroundImage, relief: ReliefImage?, camera: TiltCamera, style: MapDots) {
+    /**
+     * Paints the tilted ground over the whole canvas, as [camera] sees it: the relief's heights, and the
+     * walk laid into them as [heights] lays it, the ground the CPU stands the walk on. [solid] paints it
+     * whole, each place the colour its dots make together, rather than as dots on the paper.
+     */
+    fun DrawScope.drawGround(
+        ground: GroundImage,
+        relief: ReliefImage?,
+        heights: TiltGround,
+        camera: TiltCamera,
+        style: MapDots,
+        solid: Boolean = false,
+    ) {
         if (camera.zoom <= 0.0) return
-        bind(ground, relief)
+        bind(ground, relief, heights.walk)
         val spacingPx = DOT_SPACING.toPx()
         val level = dotLevel(camera.zoom, spacingPx)
         val unit = 2.0.pow(-level)
@@ -77,8 +90,16 @@ internal class GroundShading private constructor(private val shader: RuntimeShad
             ((camera.centerY - ground.top) / ground.texel).toFloat(),
             0f,
         )
-        val reach = minOf(ground.covers.width, ground.covers.height) / 2 * camera.zoom.toFloat()
+        val reach = fogReach(ground.covers, relief, camera)
         shader.setFloatUniform("fog", reach * FOG_FROM, reach)
+        shader.setFloatUniform("solid", if (solid) 1f else 0f)
+        bindHeights(relief, heights, camera)
+        style.bindTo(shader)
+        drawRect(brush, Offset.Zero, size)
+    }
+
+    /** Where the relief's heights and the walk's layers in [ground] lie under [camera], and how high they stand. */
+    private fun bindHeights(relief: ReliefImage?, ground: TiltGround, camera: TiltCamera) {
         if (relief != null) {
             shader.setFloatUniform(
                 "reliefMap",
@@ -87,18 +108,45 @@ internal class GroundShading private constructor(private val shader: RuntimeShad
                 ((camera.centerX - relief.left) / relief.texelX).toFloat(),
                 ((camera.centerY - relief.top) / relief.texelY).toFloat(),
             )
-            shader.setFloatUniform("heights", relief.heightLow, relief.heightSpan, camera.baseM, camera.metrePx)
+            // A relief all at one height is told as no span: the ground is then met without a march.
+            val span = if (relief.ground.flat) 0f else relief.heightSpan
+            shader.setFloatUniform("heights", relief.heightLow, span, camera.baseM, camera.metrePx)
         } else {
-            shader.setFloatUniform("heights", 0f, 1f, 0f, 0f)
+            // No relief is the sea's level, as TiltGround reads it.
+            shader.setFloatUniform("heights", 0f, 0f, camera.baseM, camera.metrePx)
         }
         shader.setFloatUniform("hasRelief", if (relief != null) 1f else 0f)
-        style.bindTo(shader)
-        drawRect(brush, Offset.Zero, size)
+        val walk = ground.walk
+        if (walk != null) {
+            // Both layers lie on one grid: one mapping reads either.
+            val offset = walk.offset.detail
+            val climb = walk.climb.detail
+            shader.setFloatUniform(
+                "detailMap",
+                (1.0 / (camera.zoom * offset.texel)).toFloat(),
+                (1.0 / (camera.zoom * offset.texel)).toFloat(),
+                ((camera.centerX - offset.left) / offset.texel).toFloat(),
+                ((camera.centerY - offset.top) / offset.texel).toFloat(),
+            )
+            shader.setFloatUniform(
+                "detailBox",
+                ((offset.left - camera.centerX) * camera.zoom).toFloat(),
+                ((offset.top - camera.centerY) * camera.zoom).toFloat(),
+                ((offset.left + offset.columns * offset.texel - camera.centerX) * camera.zoom).toFloat(),
+                ((offset.top + offset.rows * offset.texel - camera.centerY) * camera.zoom).toFloat(),
+            )
+            shader.setFloatUniform("detailRange", offset.low, offset.span, 1f, 1f)
+            shader.setFloatUniform("climbRange", climb.low, climb.span, ground.gain - 1, 0f)
+        } else {
+            shader.setFloatUniform("detailRange", 0f, 0f, 0f, 0f)
+            shader.setFloatUniform("climbRange", 0f, 0f, 0f, 0f)
+        }
     }
 
-    private fun bind(ground: GroundImage, relief: ReliefImage?) {
+    private fun bind(ground: GroundImage, relief: ReliefImage?, walk: WalkGround?) {
         if (boundGround !== ground.bitmap) {
-            shader.setInputShader("classes", texture(ground.bitmap, BitmapShader.FILTER_MODE_NEAREST))
+            // These channels hold class IDs, not colours: colour conversion would change their values.
+            shader.setInputBuffer("classes", texture(ground.bitmap, BitmapShader.FILTER_MODE_NEAREST))
             boundGround = ground.bitmap
         }
         val tints = relief?.bitmap ?: PLAIN
@@ -108,8 +156,18 @@ internal class GroundShading private constructor(private val shader: RuntimeShad
         }
         val heights = relief?.heights ?: PLAIN
         if (boundHeights !== heights) {
-            shader.setInputShader("relief", texture(heights, BitmapShader.FILTER_MODE_LINEAR))
+            shader.setInputBuffer("relief", texture(heights, BitmapShader.FILTER_MODE_LINEAR))
             boundHeights = heights
+        }
+        val detail = walk?.offset?.bitmap ?: PLAIN
+        if (boundDetail !== detail) {
+            shader.setInputBuffer("detail", texture(detail, BitmapShader.FILTER_MODE_LINEAR))
+            boundDetail = detail
+        }
+        val climb = walk?.climb?.bitmap ?: PLAIN
+        if (boundClimb !== climb) {
+            shader.setInputBuffer("climb", texture(climb, BitmapShader.FILTER_MODE_LINEAR))
+            boundClimb = climb
         }
     }
 
@@ -176,15 +234,14 @@ internal class DotSizes(val at: Float, val lumAt: Float, val gain: Float)
 /**
  * What lies under each dot of a part of the world, a texel per [texel] map units in both directions —
  * the map's own Mercator, so the land's outlines are drawn into it as they are — with its corner at
- * [left], [top]. Each texel's [Ground] is coded in its red channel for the GPU, and kept in [codes]
- * for the CPU, row by row.
+ * [left], [top]. Each texel's [Ground] is coded in its red channel for the GPU. The CPU's working
+ * codes live only while [classifyGround] builds the picture, not for the picture's lifetime.
  */
 internal class GroundImage(
     val bitmap: Bitmap,
     val left: Double,
     val top: Double,
     val texel: Double,
-    val codes: IntArray,
     /** The lattice level it was classified for: see [DotLattice.level]. */
     val level: Int,
 ) {
@@ -236,20 +293,23 @@ internal fun classifyGround(
     canvas.drawColor(Ground.WATER.argb)
     val painter = OutlinePainter(canvas, left, top, step)
     painter.fill(map.layers.getOrNull(LAND_LAYER), Ground.LAND)
-    painter.fill(map.layers.getOrNull(LAKE_LAYER), Ground.WATER)
+    // In the flat map's order: a lake over a salt flat or a glacier is water on both maps.
     painter.fill(map.layers.getOrNull(GLACIER_LAYER), Ground.ICE)
     painter.fill(map.layers.getOrNull(SALT_LAYER), Ground.SALT)
+    painter.fill(map.layers.getOrNull(LAKE_LAYER), Ground.WATER)
     val codes = IntArray(width * height)
     bitmap.getPixels(codes, 0, width, 0, 0, width, height)
     for (index in codes.indices) {
         codes[index] =
             (android.graphics.Color.red(codes[index]) + GROUND_CODE_STEP / 2) / GROUND_CODE_STEP
     }
-    val image = GroundImage(bitmap, left, top, step, codes, level)
-    forest?.let { markForest(image, it) }
-    towns?.let { markTowns(image, it) }
-    val colours = IntArray(codes.size) { Ground.entries[codes[it]].argb }
-    bitmap.setPixels(colours, 0, width, 0, 0, width, height)
+    val image = GroundImage(bitmap, left, top, step, level)
+    forest?.let { markForest(image, it, codes) }
+    towns?.let { markTowns(image, it, codes) }
+    // Classification is finished: the same working array now carries colours to the bitmap.
+    // At 1536 by 1536 this avoids another 9 MiB array, and none is retained by GroundImage.
+    for (index in codes.indices) codes[index] = Ground.entries[codes[index]].argb
+    bitmap.setPixels(codes, 0, width, 0, 0, width, height)
     return image
 }
 
@@ -264,13 +324,15 @@ private class OutlinePainter(
         isAntiAlias = false
         style = Paint.Style.FILL
     }
-    private val path = android.graphics.Path().apply { fillType = android.graphics.Path.FillType.EVEN_ODD }
+    private val path = android.graphics.Path()
     private val right = left + canvas.width * texel
     private val bottom = top + canvas.height * texel
 
     fun fill(lines: List<MapLine>?, ground: Ground) {
         if (lines.isNullOrEmpty()) return
         path.rewind()
+        // After the rewind, which puts the fill back to winding: a hole wound as its ring is would fill.
+        path.fillType = android.graphics.Path.FillType.EVEN_ODD
         lines.forEach { line ->
             val insideX = line.maxX >= left && line.minX <= right
             if (!insideX || line.maxY < top || line.minY > bottom) return@forEach
@@ -287,14 +349,30 @@ private class OutlinePainter(
 }
 
 /** The forests, read at the level a texel or two across, laid on the texels that are land. */
-private fun markForest(image: GroundImage, forest: WorldForest) {
+private fun markForest(image: GroundImage, forest: WorldForest, codes: IntArray) =
+    markCells(image, forest, codes, Ground.FOREST) { it == Ground.LAND.code }
+
+/** The towns, read as the forests are, laid on the texels that are land or forest. */
+private fun markTowns(image: GroundImage, towns: WorldTowns, codes: IntArray) =
+    markCells(image, towns, codes, Ground.TOWN) { it == Ground.LAND.code || it == Ground.FOREST.code }
+
+/** A mask of cells, read at the level a texel or two across, laid as [ground] on the texels [onto] takes. */
+private fun markCells(
+    image: GroundImage,
+    mask: WorldForest,
+    codes: IntArray,
+    ground: Ground,
+    onto: (Int) -> Boolean,
+) {
     val texelDegrees = image.texel * DEGREES_PER_TURN
-    val window = ForestWindow.of(image, forest, texelDegrees)
-    val cells = forest.cells(window.index, window.firstRow, window.rows, window.firstColumn, window.columns)
-    val cell = forest.levels[window.index].cellDegrees
+    // Too many cells even at the coarsest level — the whole world, seen before a walk is framed — and
+    // the mask is left out of this picture rather than read past the memory it may take.
+    val window = ForestWindow.of(image, mask, texelDegrees) ?: return
+    val cells = mask.cells(window.index, window.firstRow, window.rows, window.firstColumn, window.columns)
+    val cell = mask.levels[window.index].cellDegrees
     val west = image.left * DEGREES_PER_TURN - HALF_TURN
     // Where each texel lies in cells, counted from the middle of the window's first: a texel is
-    // forest where the four cells round it, weighed by how near each is, are at least half forest.
+    // marked where the four cells round it, weighed by how near each is, are at least half marked.
     // Taken from the nearest cell alone, a wood would be a block of half-kilometre steps across the view.
     val columnAt = DoubleArray(image.width) { tx ->
         (west + (tx + 0.5) * texelDegrees + HALF_TURN) / cell - window.firstColumn - 0.5
@@ -304,9 +382,8 @@ private fun markForest(image: GroundImage, forest: WorldForest) {
         val rowStart = ty * image.width
         for (tx in 0 until image.width) {
             val index = rowStart + tx
-            val onLand = image.codes[index] == Ground.LAND.code
-            if (onLand && forestShare(cells, window.rows, window.columns, rowAt, columnAt[tx]) >= 0.5) {
-                image.codes[index] = Ground.FOREST.code
+            if (onto(codes[index]) && forestShare(cells, window.rows, window.columns, rowAt, columnAt[tx]) >= 0.5) {
+                codes[index] = ground.code
             }
         }
     }
@@ -328,7 +405,7 @@ internal fun forestShare(cells: BooleanArray, rows: Int, columns: Int, row: Doub
 /** The cells of one forest level a ground picture needs: the finest whose window is not too large. */
 private class ForestWindow(val index: Int, val firstRow: Int, val rows: Int, val firstColumn: Int, val columns: Int) {
     companion object {
-        fun of(image: GroundImage, forest: WorldForest, texelDegrees: Double): ForestWindow {
+        fun of(image: GroundImage, forest: WorldForest, texelDegrees: Double): ForestWindow? {
             val north = latitudeAt(image.top)
             val south = latitudeAt(image.top + image.height * image.texel)
             val west = image.left * DEGREES_PER_TURN - HALF_TURN
@@ -339,7 +416,7 @@ private class ForestWindow(val index: Int, val firstRow: Int, val rows: Int, val
                 index--
                 window = windowAt(forest.levels[index], index, north, south, west, east)
             }
-            return window
+            return window.takeIf { it.rows.toLong() * it.columns <= MAX_FOREST_CELLS }
         }
 
         private fun windowAt(
@@ -351,43 +428,12 @@ private class ForestWindow(val index: Int, val firstRow: Int, val rows: Int, val
             east: Double,
         ): ForestWindow {
             val cell = level.cellDegrees
-            val firstRow = floor((NORTH_POLE - north) / cell).toInt().coerceIn(0, level.rows - 1)
-            val lastRow = floor((NORTH_POLE - south) / cell).toInt().coerceIn(0, level.rows - 1)
-            val firstColumn = floor((west + HALF_TURN) / cell).toInt()
-            val lastColumn = floor((east + HALF_TURN) / cell).toInt()
+            // A cell more on every side: a texel at the edge blends the cells round it, not the edge's twice.
+            val firstRow = (floor((NORTH_POLE - north) / cell).toInt() - 1).coerceIn(0, level.rows - 1)
+            val lastRow = (floor((NORTH_POLE - south) / cell).toInt() + 1).coerceIn(0, level.rows - 1)
+            val firstColumn = floor((west + HALF_TURN) / cell).toInt() - 1
+            val lastColumn = floor((east + HALF_TURN) / cell).toInt() + 1
             return ForestWindow(index, firstRow, lastRow - firstRow + 1, firstColumn, lastColumn - firstColumn + 1)
-        }
-    }
-}
-
-/** Each town's ground, laid on the texels inside it that are land or forest: never on water. */
-private fun markTowns(image: GroundImage, towns: WorldTowns) {
-    // Past the antimeridian, as the land is: see [turnsInto].
-    val turns = turnsInto(image.covers)
-    for (town in 0 until towns.size) {
-        for (turn in turns) markTown(image, towns, town, turn)
-    }
-}
-
-/** The land and forest texels on [town]'s ground made town, if any of it falls on [image] [turn] whole turns east. */
-private fun markTown(image: GroundImage, towns: WorldTowns, town: Int, turn: Int) {
-    val reach = towns.reach[town] / image.texel
-    val cx = (towns.x[town] + turn - image.left) / image.texel
-    val cy = (towns.y[town] - image.top) / image.texel
-    val insideX = cx + reach >= 0 && cx - reach <= image.width
-    if (!insideX || cy + reach < 0 || cy - reach > image.height) return
-    val fromX = floor(cx - reach).toInt().coerceAtLeast(0)
-    val toX = ceil(cx + reach).toInt().coerceAtMost(image.width - 1)
-    val fromY = floor(cy - reach).toInt().coerceAtLeast(0)
-    val toY = ceil(cy + reach).toInt().coerceAtMost(image.height - 1)
-    for (ty in fromY..toY) {
-        val dy = (ty + 0.5 - cy) * image.texel
-        for (tx in fromX..toX) {
-            val dx = (tx + 0.5 - cx) * image.texel
-            val index = ty * image.width + tx
-            val code = image.codes[index]
-            val onLand = code == Ground.LAND.code || code == Ground.FOREST.code
-            if (onLand && towns.covers(town, dx, dy)) image.codes[index] = Ground.TOWN.code
         }
     }
 }
@@ -461,8 +507,9 @@ private const val NORTH_POLE = 90.0
  * heading (look.xy, as sine and cosine) and down from the horizontal by the tilt's complement
  * (look.zw, the tilt's sine and cosine from straight down). A pixel's ray is walked in eight steps
  * across the heights the ground can have, and the first step below the ground is narrowed to where
- * it crossed by the two heights either side; that point's depth along the line of sight picks
- * the lattice's level, nudged up where the ground is seen at a grazing angle and the rows crowd.
+ * it crossed by false position, twice, then once more by the two heights either side; that point's
+ * depth along the line of sight picks the lattice's level, nudged up where the ground is seen at a
+ * grazing angle and the rows crowd.
  * Near the end of each level the finer lattice's own dots grow out of nothing between the coarser's,
  * so no second, paler lattice ever shows over the first. A dot is a disc lying on the ground — round
  * from above, an ellipse as the ground tips away — so it never reaches past its own cell of the
@@ -473,6 +520,8 @@ private const val GROUND_SHADER = """
 uniform shader classes;
 uniform shader tints;
 uniform shader relief;
+uniform shader detail;
+uniform shader climb;
 uniform float4 view;
 uniform float4 look;
 uniform float spacing;
@@ -481,8 +530,13 @@ uniform float2 anchor;
 uniform float4 groundMap;
 uniform float4 reliefMap;
 uniform float4 heights;
+uniform float4 detailMap;
+uniform float4 detailRange;
+uniform float4 climbRange;
+uniform float4 detailBox;
 uniform float2 fog;
 uniform float hasRelief;
+uniform float solid;
 layout(color) uniform half4 paper;
 layout(color) uniform half4 landFlat;
 layout(color) uniform half4 landInk;
@@ -499,13 +553,72 @@ uniform float sizeGain;
 float2 ahead() { return float2(look.x, -look.y); }
 float2 rightward() { return float2(look.y, look.x); }
 
+// Two bytes of height, high in red and low in green. Where a GPU reads the channels at half
+// precision, the high byte keeps about eleven bits: still a 2048th of the span, eight times one byte.
+float unpack(half4 c) {
+    return (float(c.r) * 65280.0 + float(c.g) * 255.0) / 65535.0;
+}
+
 float heightAt(float2 g) {
-    if (hasRelief < 0.5) {
-        return 0.0;
+    float metres = heights.x;
+    // A relief all at one height is that height: not read at every step of the march.
+    if (hasRelief > 0.5 && heights.y > 0.0) {
+        float2 t = float2(g.x * reliefMap.x + reliefMap.z, g.y * reliefMap.y + reliefMap.w);
+        metres = heights.x + unpack(relief.eval(t)) * heights.y;
     }
-    float2 t = float2(g.x * reliefMap.x + reliefMap.z, g.y * reliefMap.y + reliefMap.w);
-    float metres = heights.x + float(relief.eval(t).r) * heights.y;
+    // The walk's layers are nothing past their grid, as on the CPU: not read there at every step of the march.
+    if (detailRange.w > 0.5 && all(greaterThanEqual(g, detailBox.xy)) && all(lessThanEqual(g, detailBox.zw))) {
+        float2 d = float2(g.x * detailMap.x + detailMap.z, g.y * detailMap.y + detailMap.w);
+        metres += detailRange.x + unpack(detail.eval(d)) * detailRange.y;
+        if (climbRange.z != 0.0) {
+            metres += climbRange.z * (climbRange.x + unpack(climb.eval(d)) * climbRange.y);
+        }
+    }
     return (metres - heights.z) * heights.w;
+}
+
+float gapAt(float2 eye, float2 w, float eyeZ, float wz, float t) {
+    return eyeZ + t * wz - heightAt(eye + t * w);
+}
+
+// The first t from [from] to [to] where the ray meets the ground, marched in [steps] (48 at most) and
+// narrowed twice more by false position, and the end of that last bracket that is under the ground;
+// both -1 where it does not meet it.
+float2 crossing(float2 eye, float2 w, float eyeZ, float wz, float from, float to, float steps) {
+    float stride = (to - from) / steps;
+    float before = from;
+    float gapBefore = gapAt(eye, w, eyeZ, wz, from);
+    if (gapBefore <= 0.0) {
+        return float2(from);
+    }
+    for (int i = 1; i <= 48; i++) {
+        if (float(i) > steps) {
+            break;
+        }
+        float at = from + stride * float(i);
+        float gap = gapAt(eye, w, eyeZ, wz, at);
+        if (gap <= 0.0) {
+            float lo = before;
+            float gapLo = gapBefore;
+            float hi = at;
+            float gapHi = gap;
+            for (int k = 0; k < 2; k++) {
+                float mid = mix(lo, hi, gapLo / (gapLo - gapHi));
+                float gapMid = gapAt(eye, w, eyeZ, wz, mid);
+                if (gapMid > 0.0) {
+                    lo = mid;
+                    gapLo = gapMid;
+                } else {
+                    hi = mid;
+                    gapHi = gapMid;
+                }
+            }
+            return float2(mix(lo, hi, gapLo / (gapLo - gapHi)), hi);
+        }
+        before = at;
+        gapBefore = gap;
+    }
+    return float2(-1.0);
 }
 
 float4 nearestPoint(float2 q, float s) {
@@ -529,6 +642,16 @@ float4 nearestPoint(float2 q, float s) {
 half4 dotAt(float2 g) {
     float2 t = g * groundMap.x + groundMap.yz;
     float code = floor(float(classes.eval(t).r) * 255.0 / 40.0 + 0.5);
+    // Water, a town and a salt flat are one colour and one size each: told before the relief is read.
+    if (code > 0.5 && code < 1.5) {
+        return half4(waterDot.rgb, 0.40);
+    }
+    if (code > 2.5 && code < 3.5) {
+        return half4(townDot.rgb, 0.38);
+    }
+    if (code > 4.5) {
+        return half4(saltDot.rgb, 0.34);
+    }
     half4 tint = landFlat;
     if (hasRelief > 0.5) {
         tint = tints.eval(float2(g.x * reliefMap.x + reliefMap.z, g.y * reliefMap.y + reliefMap.w));
@@ -539,22 +662,32 @@ half4 dotAt(float2 g) {
     // own tint: in one colour, a forested mountain read as flat ground.
     float plain = dot(float3(landFlat.rgb), float3(0.299, 0.587, 0.114));
     half shade = half(clamp(lum / max(plain, 0.01), 0.6, 1.15));
-    if (code > 0.5 && code < 1.5) {
-        return half4(waterDot.rgb, 0.40);
-    }
     if (code > 1.5 && code < 2.5) {
         return half4(forestDot.rgb * shade, max(size, 0.34));
-    }
-    if (code > 2.5 && code < 3.5) {
-        return half4(townDot.rgb, 0.38);
     }
     if (code > 3.5 && code < 4.5) {
         return half4(iceDot.rgb * shade, max(size, 0.32));
     }
-    if (code > 4.5) {
-        return half4(saltDot.rgb, 0.34);
-    }
     return half4(mix(tint.rgb, landInk.rgb, half(landInkShare)), size);
+}
+
+// The ground's own colour at [g] on the solid map: each dot spread over the paper round it, as the eye
+// blends a lattice of them — a dot's share of its cell is π r² over the cell's √3/2 — and the four
+// ground texels round [g] blended, so a shore runs smooth rather than in steps.
+half3 fillAt(float2 g) {
+    half4 d = dotAt(g);
+    return mix(paper.rgb, d.rgb, half(min(3.6276 * float(d.a) * float(d.a), 1.0)));
+}
+
+half3 solidAt(float2 g) {
+    float2 t = g * groundMap.x + groundMap.yz - 0.5;
+    float2 c = floor(t);
+    float2 f = t - c;
+    float stride = 1.0 / groundMap.x;
+    float2 at = (c + 0.5 - groundMap.yz) * stride;
+    half3 north = mix(fillAt(at), fillAt(at + float2(stride, 0.0)), half(f.x));
+    half3 south = mix(fillAt(at + float2(0.0, stride)), fillAt(at + float2(stride, stride)), half(f.x));
+    return mix(north, south, half(f.y));
 }
 
 half4 main(float2 p) {
@@ -569,28 +702,49 @@ half4 main(float2 p) {
     float2 eye = -view.z * look.z * a;
     float eyeZ = view.z * look.w;
     float t = -eyeZ / wz;
-    if (hasRelief > 0.5 && heights.w > 0.0) {
+    if (((hasRelief > 0.5 && heights.y > 0.0) || detailRange.w > 0.5) && heights.w > 0.0) {
         // The ray meets the ground somewhere between where it sinks below the highest ground there
         // is and where it sinks below the lowest: walk that stretch and take the first crossing.
-        float zHigh = (heights.x + heights.y - heights.z) * heights.w;
-        float zLow = (heights.x - heights.z) * heights.w;
+        float top = heights.x + heights.y + detailRange.x + detailRange.y + climbRange.z * (climbRange.x + climbRange.y);
+        float bottom = heights.x + detailRange.x + climbRange.z * climbRange.x;
+        float zHigh = (top - heights.z) * heights.w;
+        float zLow = (bottom - heights.z) * heights.w;
         float from = max((zHigh - eyeZ) / wz, 0.0);
-        float stride = ((zLow - eyeZ) / wz - from) / 8.0;
-        float before = from;
-        float gapBefore = max(eyeZ + from * wz - heightAt(eye + from * wxy), 0.001);
-        t = from + stride * 8.0;
-        for (int i = 1; i <= 8; i++) {
-            float at = from + stride * float(i);
-            float gap = eyeZ + at * wz - heightAt(eye + at * wxy);
-            if (gap <= 0.0) {
-                t = mix(before, at, gapBefore / (gapBefore - gap));
-                break;
+        float to = max((zLow - eyeZ) / wz, from);
+        // Two steps a relief texel, 8 to 16: the relief is bilinear, so a hill is no narrower than a
+        // texel, and zoomed in, where a texel spans the screen, eight steps reach across it.
+        float texels = (to - from) * length(wxy) * reliefMap.x * hasRelief;
+        float2 hit = crossing(eye, wxy, eyeZ, wz, from, to, clamp(ceil(texels * 2.0), 8.0, 16.0));
+        float end = hit.x >= 0.0 ? hit.y : to;
+        t = hit.x >= 0.0 ? hit.x : to;
+        if (detailRange.w > 0.5) {
+            // A walk's hump can be narrower than a step of that march: over the walk's grid the ray is
+            // marched again up to where the first march was under the ground, a step every two of the grid's
+            // texels — its finest climb's width — and no more than 48 steps.
+            float2 w = float2(
+                abs(wxy.x) < 1e-6 ? (wxy.x < 0.0 ? -1e-6 : 1e-6) : wxy.x,
+                abs(wxy.y) < 1e-6 ? (wxy.y < 0.0 ? -1e-6 : 1e-6) : wxy.y);
+            float2 slabA = (detailBox.xy - eye) / w;
+            float2 slabB = (detailBox.zw - eye) / w;
+            float enter = max(max(min(slabA.x, slabB.x), min(slabA.y, slabB.y)), from);
+            float leave = min(min(max(slabA.x, slabB.x), max(slabA.y, slabB.y)), end);
+            if (enter < leave) {
+                float reach = (leave - enter) * length(wxy) * detailMap.x;
+                float2 finer = crossing(eye, wxy, eyeZ, wz, enter, leave, clamp(ceil(reach / 2.0), 4.0, 48.0));
+                // A crossing past the grid's edge is the one the first march's estimate fell short of; one
+                // at the edge itself means the ray was under the ground on entering, and is taken only
+                // where it is nearer than the estimate.
+                if (finer.x >= 0.0 && (finer.x > enter || finer.x < t)) {
+                    t = finer.x;
+                }
             }
-            before = at;
-            gapBefore = gap;
         }
     }
     float2 g = eye + t * wxy;
+    float haze = 1.0 - smoothstep(fog.x, fog.y, length(g));
+    if (solid > 0.5) {
+        return half4(mix(paper.rgb, solidAt(g), half(haze)), 1.0);
+    }
     float crowd = clamp(-wz / length(float3(wxy, wz)) / look.w, 0.2, 1.0);
     float level = clamp(log2(max(t / view.z, 0.05)) - levelShift - 0.75 * log2(crowd), -1.0, 4.0);
     float lower = floor(level);
@@ -598,7 +752,6 @@ half4 main(float2 p) {
     float coarse = spacing * exp2(lower + 1.0);
     float sized = mix(coarse, coarse * 0.5, fine);
     float pixel = t / view.z / sqrt(crowd);
-    float haze = 1.0 - smoothstep(fog.x, fog.y, length(g));
     float2 q = g - anchor;
     half3 colour = paper.rgb;
     if (fine > 0.001) {

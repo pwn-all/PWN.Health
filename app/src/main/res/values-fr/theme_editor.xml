@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Teinte précédente</string>
     <string name="theme_more_saturation">Augmenter la saturation</string>
     <string name="theme_less_saturation">Diminuer la saturation</string>
+    <string name="map_solid_title">Carte pleine</string>
+    <string name="map_solid_body">Peindre le terrain de la carte en aplats plutôt qu’en points.</string>
 </resources>

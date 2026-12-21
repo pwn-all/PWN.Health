@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Vorheriger Farbton</string>
     <string name="theme_more_saturation">Sättigung erhöhen</string>
     <string name="theme_less_saturation">Sättigung verringern</string>
+    <string name="map_solid_title">Durchgehende Karte</string>
+    <string name="map_solid_body">Das Gelände der Karte in Flächen statt in Punkten zeichnen.</string>
 </resources>

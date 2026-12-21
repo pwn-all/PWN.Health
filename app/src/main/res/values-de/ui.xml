@@ -898,6 +898,8 @@
     <string name="about_use_natural_earth">Die Offline-Karte unter einer Route</string>
     <string name="about_use_geonames">Die Städte auf der Karte</string>
     <string name="about_use_worldcover">Die Wälder auf der Karte</string>
+    <string name="about_use_hydrolakes">Die Seen auf der Karte</string>
+    <string name="about_use_sword">Die Flüsse auf der Karte</string>
     <string name="about_use_etopo">Die Hügel und Berge auf der Karte</string>
     <string name="about_use_usda">Die Werte pro 100 g im Lebensmittelkatalog</string>
     <string name="about_use_compendium">Die MET-Werte hinter den Aktivitätsschätzungen</string>

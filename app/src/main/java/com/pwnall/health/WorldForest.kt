@@ -5,14 +5,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
 import java.io.InputStream
-import java.util.zip.InflaterInputStream
 
 /**
  * Where the forests are: a cell is forest when trees cover at least half of it, counted on ESA
  * WorldCover 2021's ten-metre map of what covers the ground (CC BY 4.0). Built by
- * `tools/world-forest.py` into `assets/world.forest`, 7.1 MB: five levels from sixteen minutes of arc
+ * `tools/world-forest.py` into `assets/world.forest`, 4.5 MB: five levels from sixteen minutes of arc
  * a cell down to half a minute, about 900 m in the middle latitudes — a wood a walk goes through. As
  * the relief does, it is read a level and a region at a time — see [cells].
  */
@@ -51,45 +49,34 @@ class WorldForest(private val open: () -> InputStream, val levels: List<ForestLe
         val size = level.tileCells
         val out = BooleanArray(rowCount * columnCount)
         val column = IntArray(columnCount) { (firstColumn + it).mod(level.columns) }
+        // Each tile is copied over its own columns of the window only.
+        val byTile = windowColumnsByTile(column, size)
         readTiles(open, level, firstRow, rowCount, column) { bytes, ty, tx ->
-            val bits = decodeForestTile(bytes, size)
+            val bits = decodeCellTile(bytes, size)
             val rowFrom = maxOf(firstRow, ty * size)
             val rowTo = minOf(firstRow + rowCount, (ty + 1) * size)
+            val mine = byTile[tx] ?: return@readTiles
             for (row in rowFrom until rowTo) {
                 val source = (row - ty * size) * size - tx * size
                 val target = (row - firstRow) * columnCount
-                column.forEachIndexed { w, col ->
-                    if (col / size == tx) out[target + w] = bits[source + col]
-                }
+                mine.forEach { w -> out[target + w] = bits[source + column[w]] }
             }
         }
         return out
     }
 }
 
-/**
- * One tile's cells: [size] rows of [size] bits, eight cells a byte with the westernmost in the high
- * bit, as NumPy's packbits writes them.
- */
-internal fun decodeForestTile(bytes: ByteArray, size: Int): BooleanArray {
-    val packed = InflaterInputStream(ByteArrayInputStream(bytes)).use { it.readBytes() }
-    val rowBytes = (size + Byte.SIZE_BITS - 1) / Byte.SIZE_BITS
-    require(packed.size == rowBytes * size) { "a forest tile of ${packed.size} bytes, not ${rowBytes * size}" }
-    return BooleanArray(size * size) { index ->
-        val row = index / size
-        val col = index % size
-        val byte = packed[row * rowBytes + col / Byte.SIZE_BITS].toInt()
-        byte and (HIGH_BIT ushr (col % Byte.SIZE_BITS)) != 0
-    }
-}
-
-private const val HIGH_BIT = 0x80
-
 /** Reads the table of contents `tools/world-forest.py` writes; that file documents the format. */
-fun parseWorldForest(open: () -> InputStream): WorldForest {
+fun parseWorldForest(open: () -> InputStream): WorldForest = parseCellMask(open, FOREST_MAGIC)
+
+/**
+ * Reads a mask of cells in the format `tools/world-forest.py` writes, under [magic]: the forests' own,
+ * and the towns' (see [parseWorldTowns]), which are built-up cells where these are wooded ones.
+ */
+internal fun parseCellMask(open: () -> InputStream, magic: String): WorldForest {
     val levels = open().use { stream ->
         val reader = VarintReader(stream)
-        require(FOREST_MAGIC.all { reader.byte() == it.code }) { "not a world forest" }
+        require(magic.all { reader.byte() == it.code }) { "not a $magic file" }
         val headers = List(reader.next()) {
             val cellSeconds = reader.next()
             val tileCells = reader.next()
@@ -110,7 +97,7 @@ fun parseWorldForest(open: () -> InputStream): WorldForest {
     return WorldForest(open, levels)
 }
 
-private const val FOREST_MAGIC = "PWNFOR1"
+private const val FOREST_MAGIC = "PWNFOR2"
 private const val SECONDS_PER_DEGREE = 3_600.0
 private const val FULL_TURN_SECONDS = 360 * 3_600
 private const val HALF_TURN_SECONDS = 180 * 3_600

@@ -5,10 +5,10 @@ of what covers the ground.
 Where the forests are, for the dots the map is drawn in: a cell is forest when trees cover at least
 half of it — WorldCover's tree cover and mangroves, counted on its own ten-metre classes. Half a
 minute of arc a cell at the finest, about 900 m across in the middle latitudes: the size of a wood a
-walk goes through, and as fine as the map's 30 MB allow next to the relief. At that level a patch of
+walk goes through, and as fine as the map's 40 MB allow next to the relief. At that level a patch of
 forest under six cells, or a clearing under six cells inside one, is folded into what surrounds it:
 0.45% of the cells change, the specks a cell or two across that are as much the classifier's noise as
-woods, and the level goes from 8.6 MB to 6.3. The one-minute level is left out, as the relief leaves
+woods, and the level shrinks by a quarter. The one-minute level is left out, as the relief leaves
 out its two-minute one: the phone reads the half minute at those zooms.
 
 WorldCover is 2,651 GeoTIFFs of 36,000 × 36,000 pixels, about a hundred gigabytes. Each is a cloud
@@ -18,17 +18,18 @@ overview is read, a range of bytes at a time: a gigabyte or so instead of a hund
 the full map resampled by nearest neighbour, which keeps the classes as they are and the share of
 trees in a cell unbiased.
 
-Run it only when the forests should change; the asset it writes is committed. It needs NumPy and
-Pillow, and the Natural Earth countries tools/world-map.py fetches, to leave out Greenland and
+Run it only when the forests should change; the asset it writes is committed. It needs NumPy,
+Numba, SciPy and Pillow, and the Natural Earth countries tools/world-map.py fetches, to leave out Greenland and
 Antarctica as the map does. What it has read is kept in build/world-map-cache/worldcover, so a
 second run fetches nothing. The countries file is held to its SHA-256 in tools/world-inputs.sha256
 (tools/world_inputs.py); WorldCover, read a range of bytes at a time, is not.
 
+    python3 -m pip install --user numpy numba scipy pillow
     python3 tools/world-forest.py
 
 Format, varints LEB128:
 
-    "PWNFOR1"
+    "PWNFOR2"
     varint levelCount
     per level, coarse to fine: varint cellSeconds, varint tileCells, varint tilesX, varint tilesY,
                                tilesX * tilesY varint byte lengths, row by row from the north-west
@@ -36,8 +37,10 @@ Format, varints LEB128:
     the tiles' bytes, level by level in the same order
 
 A level's cells start at 180° W and 90° N and run east and south, cellSeconds of arc each. A tile is
-a zlib stream of tileCells rows of tileCells bits, a set bit a forest cell, eight cells a byte with
-the westernmost in the high bit — NumPy's packbits.
+tileCells rows of tileCells cells, a set cell a forest one, coded by tools/range_coder.py: each row
+a bit for whether it repeats the row above, then, if not, each cell under the context of the ten
+round it, as JBIG codes a page. Packed eight cells a byte and deflated, the tiles were half as large
+again.
 """
 
 import concurrent.futures
@@ -54,6 +57,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
+import range_coder
 import world_inputs
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -83,6 +87,9 @@ BAND_OVERLAP = 8
 TILE = 256
 # A cell is forest when at least this share of it is trees.
 FOREST_SHARE = 0.5
+# Shares are kept to a 65,535th, fine enough that a coarse level's average of them is the average of
+# the shares themselves: kept to a 250th, a cell just short of FOREST_SHARE could round up to it.
+SHARE_SCALE = 65535
 # Left out as the map leaves them out: Greenland and everything south of this.
 SOUTH_LIMIT = -60.0
 LEFT_OUT = ("GRL", "ATA")
@@ -165,7 +172,7 @@ def overview_of(url):
 
 def shares_of(name):
     """The share of trees in each of the tile's cells at the finest level, cached as it is read."""
-    path = TILES / (pathlib.Path(name).stem + ".npy")
+    path = TILES / (pathlib.Path(name).stem + ".shares.npy")
     if path.exists():
         return np.load(path)
     picture = overview_of(f"{BUCKET}/{name}")
@@ -174,10 +181,18 @@ def shares_of(name):
     flat = (index.astype(np.int64)[:, None] * cells + index.astype(np.int64)[None, :]).ravel()
     trees = np.bincount(flat, weights=np.isin(picture, TREES).ravel(), minlength=cells * cells)
     every = np.bincount(flat, minlength=cells * cells)
-    share = np.round(trees / np.maximum(every, 1) * 250).astype(np.uint8).reshape(cells, cells)
+    share = np.round(trees / np.maximum(every, 1) * SHARE_SCALE).astype(np.uint16).reshape(cells, cells)
     TILES.mkdir(parents=True, exist_ok=True)
     np.save(path, share)
     return share
+
+
+def forest_at(shares, factor):
+    """Which cells of a level `factor` finest cells across are forest: their shares averaged first."""
+    level = shares if factor == 1 else shares.reshape(
+        shares.shape[0] // factor, factor, shares.shape[1] // factor, factor
+    ).mean(axis=(1, 3))
+    return level >= FOREST_SHARE * SHARE_SCALE
 
 
 def left_out_mask(rows, columns):
@@ -241,7 +256,7 @@ def encode_level(forest):
             if not tile.any():
                 lengths.append(0)
                 continue
-            data = zlib.compress(np.packbits(tile, axis=1).tobytes(), 9)
+            data = range_coder.encode_cells(tile.astype(np.uint8)).tobytes()
             lengths.append(len(data))
             body += data
     return tiles_x, tiles_y, lengths, body
@@ -251,7 +266,7 @@ def main():
     names = tile_names()
     print(f"{len(names)} WorldCover tiles")
     cells = 3600 // FINEST
-    shares = np.zeros((180 * cells, 360 * cells), np.uint8)
+    shares = np.zeros((180 * cells, 360 * cells), np.uint16)
     done = 0
     with concurrent.futures.ThreadPoolExecutor(16) as pool:
         for name, share in zip(names, pool.map(shares_of, names)):
@@ -264,17 +279,13 @@ def main():
             if done % 200 == 0:
                 print(f"  {done} tiles read", flush=True)
     shares[left_out_mask(*shares.shape)] = 0
-    print(f"forest cells at {FINEST}\": {(shares >= FOREST_SHARE * 250).mean() * 100:.2f}% of the grid")
+    print(f"forest cells at {FINEST}\": {(shares >= FOREST_SHARE * SHARE_SCALE).mean() * 100:.2f}% of the grid")
 
     head = bytearray(b"PWNFOR1")
     varint(len(LEVELS), head)
     bodies = []
     for seconds in LEVELS:
-        factor = seconds // FINEST
-        level = shares if factor == 1 else shares.reshape(
-            shares.shape[0] // factor, factor, shares.shape[1] // factor, factor
-        ).mean(axis=(1, 3))
-        forest = level >= FOREST_SHARE * 250
+        forest = forest_at(shares, seconds // FINEST)
         if seconds == FINEST:
             forest = without_specks(forest)
         tiles_x, tiles_y, lengths, body = encode_level(forest)

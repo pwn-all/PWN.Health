@@ -93,15 +93,18 @@ internal fun withoutDeletedRoutes(tracks: List<TrackEntity>, tombstoned: Set<Str
  * the walker's height and weight, and the slope it went up or came down.
  *
  * - Walking on the level is Ludlow and Weyand's height–weight–speed equation (J Appl Physiol 2016):
- *   VO₂ = 3.85 + 5.97·v²/h ml/kg/min, v in m/s and h the height in metres. The same speed is cheaper
- *   on longer legs, and the cost climbs with the square of the pace.
- * - Running on the level is the ACSM running equation, VO₂ = 3.5 + 0.2·v ml/kg/min, v in m/min.
+ *   VO₂ = VO₂rest + 3.85 + 5.97·v²/h ml/kg/min, v in m/s and h the height in metres. The same speed is
+ *   cheaper on longer legs, and the cost climbs with the square of the pace. Its walking terms are
+ *   already the cost on top of rest.
+ * - Running on the level is the ACSM running equation, VO₂ = 3.5 + 0.2·v ml/kg/min, v in m/min: gross,
+ *   rest in its 3.5.
  * - The slope is added per metre: walking by the grade term of the Load Carriage Decision Aid
  *   (Looney et al., Med Sci Sports Exerc 2019), which charges a climb, gives some back on a gentle
  *   descent and charges a steep one again; running by Minetti's cost on a gradient (J Appl Physiol
  *   2002) less his cost on the level.
- * - The person's own rest, [restingKcalPerHour], comes back out of every second, as
- *   [netActivityCalories] takes it out of a workout: the day's resting figure already holds it.
+ * - The person's own rest, [restingKcalPerHour], comes back out of every second run, as
+ *   [netActivityCalories] takes it out of a workout: the day's resting figure already holds it. A
+ *   walk's cost has none in it to take out.
  *
  * The slope is read over [SLOPE_WINDOW_M] of ground at a time, and on past it until the rise clears
  * the instrument's own step ([elevationStepThresholdM]), from the smoothed altitude the climb is
@@ -118,16 +121,25 @@ internal fun walkCalories(
     weightKg: Double,
     heightCm: Int,
     restingKcalPerHour: Double,
+    heights: List<Double?> = liftReadings(points),
 ): Double {
     if (weightKg <= 0.0) return 0.0
     val heightM = if (heightCm > 0) heightCm / CM_PER_M else DEFAULT_HEIGHT_M
     val cost = WalkCost(weightKg, heightM, max(0.0, restingKcalPerHour) / SECONDS_PER_HOUR)
+    // The [heights] on one datum, as the map lays the walk: a barometer not yet pinned is no climb.
     points.forEachIndexed { index, point ->
         // The stretch before a pause ends at the height it stood at; see [WalkCost.climbTo].
         val joins = joinsPrevious(points, index)
         if (index > 0 && !joins) cost.close(points[index - 1])
-        cost.climbTo(point, joins)
-        if (joins) cost.stride(points[index - 1], point)
+        val onFoot = point.movementType == RouteMovement.WALKING.name ||
+            point.movementType == RouteMovement.RUNNING.name
+        if (joins && !onFoot) {
+            // Closed on the last fix on foot, before an off-foot height can move it: see [WalkCost.offFoot].
+            cost.offFoot(points[index - 1])
+        } else {
+            cost.climbTo(heights[index], joins)
+            if (joins) cost.stride(points[index - 1], point)
+        }
     }
     points.lastOrNull()?.let(cost::close)
     return cost.total
@@ -147,26 +159,36 @@ private class WalkCost(private val weightKg: Double, private val heightM: Double
     private var ran = 0.0
 
     /**
-     * The smoothed altitude at [point]. After a pause it starts afresh rather than [joins] the mean:
-     * the walker may come back at any height, and a mean catching up would be charged as a climb.
+     * The smoothed altitude at a fix that read [altitude]. After a pause it starts afresh rather than
+     * [joins] the mean: the walker may come back at any height, and a mean catching up would be charged
+     * as a climb.
      */
-    fun climbTo(point: TrackPointEntity, joins: Boolean) {
-        val altitude = point.barometricAltitudeM?.toDouble() ?: point.altitudeM
+    fun climbTo(altitude: Double?, joins: Boolean) {
         elevation = smoothedElevationM(altitude, elevation.takeIf { joins })
-        if (!joins) from = elevation
+        // A stretch with no height yet rises from its first one, not from nothing.
+        if (!joins || from == null) from = elevation
     }
 
-    /** The stride from [before] into [point] on the level; anything but a walk or a run ends the stretch. */
+    /**
+     * A fix off foot — a ride, a stop, movement not yet told apart: the stretch ends at [lastOnFoot],
+     * and the off-foot height is not the walker's climb — a ride's, a stop's drift, or none where the
+     * datum left the readings out — so the slope starts again from the next height on foot.
+     */
+    fun offFoot(lastOnFoot: TrackPointEntity) {
+        close(lastOnFoot)
+        elevation = null
+        from = null
+    }
+
+    /** The stride from [before] into [point], a walk or a run, on the level. */
     fun stride(before: TrackPointEntity, point: TrackPointEntity) {
         val running = point.movementType == RouteMovement.RUNNING.name
-        if (!running && point.movementType != RouteMovement.WALKING.name) {
-            close(point)
-            return
-        }
         val seconds = max(0L, point.timestamp - before.timestamp) / MILLIS_PER_SECOND
         val speed = max(0.0, point.speedMps?.toDouble() ?: 0.0)
         val vo2 = if (running) runningVo2(speed) else walkingVo2(min(speed, MAX_WALKING_MPS), heightM)
-        level += (vo2 * weightKg * KCAL_PER_ML_O2 / SECONDS_PER_MINUTE - restPerSecond) * seconds
+        // The running equation is gross; the walking one is already on top of rest.
+        val rest = if (running) restPerSecond else 0.0
+        level += (vo2 * weightKg * KCAL_PER_ML_O2 / SECONDS_PER_MINUTE - rest) * seconds
         if (running) ran += speed * seconds else walked += speed * seconds
         // A rise still under the instrument's step reads on over the next metres rather than being
         // dropped: a steady 2 % never clears a barometer's 1.5 m in fifty, and a hill of it would
@@ -198,7 +220,10 @@ private class WalkCost(private val weightKg: Double, private val heightM: Double
         elevationStepThresholdM(point.barometricAltitudeM != null, point.verticalAccuracyM)
 }
 
-/** Ludlow and Weyand's height–weight–speed equation: gross ml of oxygen per kg a minute, on the level. */
+/**
+ * Ludlow and Weyand's height–weight–speed equation less its resting term: the ml of oxygen per kg a
+ * minute walking costs on top of rest, on the level.
+ */
 private fun walkingVo2(speedMps: Double, heightM: Double): Double = 3.85 + 5.97 * speedMps * speedMps / heightM
 
 /** The ACSM running equation, gross ml of oxygen per kg a minute on the level; v × 60 is metres a minute. */

@@ -974,6 +974,8 @@
     <string name="about_use_natural_earth">الخريطة دون اتصال تحت المسار</string>
     <string name="about_use_geonames">المدن على الخريطة</string>
     <string name="about_use_worldcover">الغابات على الخريطة</string>
+    <string name="about_use_hydrolakes">البحيرات على الخريطة</string>
+    <string name="about_use_sword">الأنهار على الخريطة</string>
     <string name="about_use_etopo">التلال والجبال على الخريطة</string>
     <string name="about_use_usda">قيم كل 100 غ في كتالوج الأطعمة</string>
     <string name="about_use_compendium">قيم MET التي تستند إليها تقديرات النشاط</string>

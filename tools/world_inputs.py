@@ -7,11 +7,11 @@ run. A name it does not have is added, and the new line is committed with the as
 newer file on purpose — GeoNames republishes cities500.zip under the same name — delete its line
 and the cached copy.
 
-Natural Earth's eleven lines are the files that build the committed world.map byte for byte.
-ETOPO's file and cities500.zip have no line yet. The copies the committed world.relief and
-world.towns were made from were not hashed when they were read, and a line written from a later
-download would name a file nothing here was built from: each gets its line from the cache of the
-machine that built the asset, while that still holds it, or from the run that next rebuilds it.
+Natural Earth's eleven lines, HydroLAKES' and SWORD's are the files that build the committed
+world.map byte for byte; of Natural Earth's, the three lake files no longer go into the map, only into
+world.relief, and its rivers file goes into nothing.
+cities500.zip's line is the copy the committed world.towns was built from, and ETOPO's minute and its
+157 tiles of 15 seconds are the files the committed world.relief was built from.
 WorldCover is not in the list: its tiles are read a range of bytes at a time, never whole.
 """
 import hashlib

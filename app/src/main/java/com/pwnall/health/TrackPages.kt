@@ -76,6 +76,7 @@ internal fun TrackInfoPage(
     points: List<TrackPointEntity>,
     rejected: List<TrackPointEntity>,
     kcal: Double,
+    altitudes: Triple<Double, Double, Double>?,
     imperial: Boolean,
     onBack: () -> Unit,
     onSaved: (String) -> Unit,
@@ -85,7 +86,9 @@ internal fun TrackInfoPage(
         PwnTopBar(stringResource(R.string.track_info_title), onBack)
         PageColumn {
             GpsSection(signal, waiting = state == RecordState.RECORDING && points.isEmpty(), imperial)
-            route?.let { RouteFigures(it, state, allPoints, points, rejected, kcal, imperial, onSaved, onFailed) }
+            route?.let {
+                RouteFigures(it, state, allPoints, points, rejected, kcal, altitudes, imperial, onSaved, onFailed)
+            }
         }
     }
 }
@@ -204,6 +207,7 @@ private fun RouteFigures(
     points: List<TrackPointEntity>,
     rejected: List<TrackPointEntity>,
     kcal: Double,
+    altitudes: Triple<Double, Double, Double>?,
     imperial: Boolean,
     onSaved: (String) -> Unit,
     onFailed: (String) -> Unit,
@@ -220,7 +224,7 @@ private fun RouteFigures(
     RouteTiles(route, points, standing, kcal, imperial)
     RouteLegend(mapStyle())
     Spacer(Modifier.height(16.dp))
-    RouteTelemetry(allPoints, points, rejected, standing, imperial)
+    RouteTelemetry(allPoints, points, rejected, altitudes, standing, imperial)
     Spacer(Modifier.height(16.dp))
     val splitMetres = if (imperial) METRES_IN_A_MILE else METRES_IN_A_KILOMETRE
     SplitsTable(remember(points, splitMetres) { routeSplits(points, splitMetres) }, imperial)
@@ -325,8 +329,9 @@ private fun RouteTiles(
 }
 
 /**
- * The fixes and the sensors behind the line. The altitudes are the last, lowest and highest of the
- * fixes that carried one at all; held against the fixes, as the tiles' counts are. The movement is
+ * The fixes and the sensors behind the line. The [altitude]s are the last, lowest and highest of the
+ * fixes that carried one at all, on one datum as the map lays the walk ([liftReadings]), worked out
+ * where the fixes are read ([routeFixes]), not on the thread that draws. The movement is
  * the last fix's, as the current speed is, and says [standing] instead for the same reason.
  */
 @Composable
@@ -334,13 +339,10 @@ private fun RouteTelemetry(
     allPoints: List<TrackPointEntity>,
     points: List<TrackPointEntity>,
     rejected: List<TrackPointEntity>,
+    altitude: Triple<Double, Double, Double>?,
     standing: Int?,
     imperial: Boolean,
 ) {
-    val altitude = remember(points) {
-        val values = points.mapNotNull { it.barometricAltitudeM?.toDouble() ?: it.altitudeM }
-        if (values.isEmpty()) null else Triple(values.last(), values.min(), values.max())
-    }
     val spikes = remember(points) { points.count(TrackPointEntity::environmentSpike) }
     val current = points.lastOrNull()
     val unavailable = stringResource(R.string.track_sensor_unavailable)

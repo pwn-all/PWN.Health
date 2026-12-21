@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">前の色相</string>
     <string name="theme_more_saturation">彩度を上げる</string>
     <string name="theme_less_saturation">彩度を下げる</string>
+    <string name="map_solid_title">塗りつぶし地図</string>
+    <string name="map_solid_body">地図の地面をドットではなく塗りつぶしで表示します。</string>
 </resources>

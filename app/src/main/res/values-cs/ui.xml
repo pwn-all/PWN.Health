@@ -939,6 +939,8 @@
     <string name="about_use_natural_earth">Offline mapa pod trasou</string>
     <string name="about_use_geonames">Města na mapě</string>
     <string name="about_use_worldcover">Lesy na mapě</string>
+    <string name="about_use_hydrolakes">Jezera na mapě</string>
+    <string name="about_use_sword">Řeky na mapě</string>
     <string name="about_use_etopo">Kopce a hory na mapě</string>
     <string name="about_use_usda">Hodnoty na 100 g v katalogu potravin</string>
     <string name="about_use_compendium">Hodnoty MET, ze kterých vycházejí odhady aktivit</string>

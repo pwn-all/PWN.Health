@@ -2,107 +2,74 @@ package com.pwnall.health
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
 import java.io.InputStream
-import java.util.zip.InflaterInputStream
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.math.floor
 
 /**
- * Where the towns are: the middle of the ground built up round every place GeoNames counts five
- * hundred people in, a circle as large as that ground, and an ellipse of the same area where the
- * ground runs one way, written by `tools/world-towns.py` into `assets/world.towns`. A town on the
- * dotted map is a blot of dots, and a blot needs no outline: the outlines would be a megabyte, and
- * nobody walking out of one looks at its edge on this map.
+ * Where the ground is built up: a cell of fifteen seconds of arc, about 460 m north to south, is town
+ * where a quarter of it is built up on ESA WorldCover 2021's ten-metre map (CC BY 4.0), and a place
+ * GeoNames counts (CC BY 4.0) with nothing built near it is given a disc of the area its people
+ * suggest. Written by `tools/world-towns.py` into `assets/world.towns` in the forests' format, with
+ * two coarser levels for the wider views, and read as the forests are: a level and a region at a time.
  */
 const val WORLD_TOWNS_ASSET = "world.towns"
 
-/**
- * Every town, projected once: middles in Mercator units, as the map's own lines are, and [reach], the
- * long half axis of its ellipse, in the same units — for a round town, its radius. The reach is turned
- * from metres here rather than per frame: the map walks every town each frame it draws them, and the
- * latitude a Mercator stretch needs costs an arctangent a town. [shape] is the file's byte, 0 for a
- * round town: the stretch in its high four bits, the turn in its low four.
- */
-class WorldTowns(val x: FloatArray, val y: FloatArray, val reach: FloatArray, val shape: ByteArray) {
-    val size: Int get() = x.size
+/** The towns are a mask of cells as the forests are, and read by the same code. */
+typealias WorldTowns = WorldForest
 
-    /** The short half axis over the long one: 1 for a round town. */
-    fun narrowness(town: Int): Float = TOWN_NARROWNESS[(shape[town].toInt() and BYTE) ushr TURN_BITS]
+/** Reads the table of contents `tools/world-towns.py` writes. */
+fun parseWorldTowns(open: () -> InputStream): WorldTowns = parseCellMask(open, TOWNS_MAGIC)
 
-    /** The long axis's angle from east toward south, in degrees: south lies down on the map. */
-    fun turnDegrees(town: Int): Float = (shape[town].toInt() and TURN_MASK) * TOWN_TURN_DEGREES
-
-    /** Whether the point [dx], [dy] map units from [town]'s middle lies on its ground. */
-    fun covers(town: Int, dx: Double, dy: Double): Boolean {
-        val long = reach[town].toDouble()
-        val code = shape[town].toInt() and BYTE
-        if (code == 0) return dx * dx + dy * dy <= long * long
-        val short = long * TOWN_NARROWNESS[code ushr TURN_BITS]
-        val turn = code and TURN_MASK
-        val along = (dx * TOWN_TURN_COS[turn] + dy * TOWN_TURN_SIN[turn]) / long
-        val across = (dy * TOWN_TURN_COS[turn] - dx * TOWN_TURN_SIN[turn]) / short
-        return along * along + across * across <= 1.0
-    }
-}
+private const val TOWNS_MAGIC = "PWNTOWN4"
 
 /**
- * Reads the format `tools/world-towns.py` documents. The file is small enough to take whole, which
- * spares the header reader's look-ahead from eating into the stream the inflater wants.
+ * The town cells of one level over a window of rows and columns, for the flat map to draw. Columns
+ * run on round the antimeridian in either direction, as an unwrapped route does; [covers] is the part
+ * of the map, in map units, the window was read for.
  */
-fun parseWorldTowns(bytes: ByteArray): WorldTowns {
-    val header = VarintReader(ByteArrayInputStream(bytes))
-    require(TOWNS_MAGIC.all { header.byte() == it.code }) { "not a list of towns" }
-    val count = header.next()
-    val bodyAt = header.position.toInt()
-    val x = FloatArray(count)
-    val y = FloatArray(count)
-    val reach = FloatArray(count)
-    val shape = ByteArray(count)
-    // Closed once read, or its inflater's native zlib memory waits on the finaliser.
-    InflaterInputStream(ByteArrayInputStream(bytes, bodyAt, bytes.size - bodyAt)).use { inflated ->
-        val body = VarintReader(inflated)
-        var lon = 0
-        var lat = 0
-        for (index in 0 until count) {
-            lon += body.signed()
-            lat += body.signed()
-            x[index] = mercatorX(lon.toDouble() / TOWN_PLACES).toFloat()
-            y[index] = mercatorY(lat.toDouble() / TOWN_PLACES).toFloat()
-            val radius = body.next()
-            val code = if (radius and 1 == 1) body.byte() else 0
-            shape[index] = code.toByte()
-            // The file gives the radius of a circle of the town's area; an ellipse that large reaches
-            // further along its long axis by the square root of its stretch.
-            val stretch = 1.0 / TOWN_NARROWNESS[code ushr TURN_BITS]
-            val metres = (radius ushr 1) * TOWN_RADIUS_UNIT_M * sqrt(stretch)
-            reach[index] = mapUnitsFor(metres, y[index].toDouble()).toFloat()
-        }
-    }
-    return WorldTowns(x, y, reach, shape)
+class TownPatch(
+    val level: Int,
+    val cellDegrees: Double,
+    val firstRow: Int,
+    val rows: Int,
+    val firstColumn: Int,
+    val columns: Int,
+    val cells: BooleanArray,
+    val covers: Rect,
+)
+
+/** The level whose cells are at least two pixels of [degreesPerPixel] across, or the coarsest. */
+fun WorldTowns.levelForPixels(degreesPerPixel: Double): Int =
+    levels.indices.lastOrNull { levels[it].cellDegrees >= 2 * degreesPerPixel } ?: 0
+
+/** The town cells of level [index] under [region], in map units. Blocking — never on the main thread. */
+fun WorldTowns.patch(index: Int, region: Rect): TownPatch {
+    require(!region.isEmpty) { "an empty region has no town cells" }
+    val cell = levels[index].cellDegrees
+    val north = latitudeAt(region.top.toDouble())
+    val south = latitudeAt(region.bottom.toDouble())
+    val firstRow = floor((NORTH_POLE - north) / cell).toInt().coerceIn(0, levels[index].rows - 1)
+    val lastRow = floor((NORTH_POLE - south) / cell).toInt().coerceIn(0, levels[index].rows - 1)
+    val firstColumn = floor((region.left * FULL_TURN) / cell).toInt()
+    val lastColumn = floor((region.right * FULL_TURN) / cell).toInt()
+    val rows = lastRow - firstRow + 1
+    val columns = lastColumn - firstColumn + 1
+    require(rows.toLong() * columns <= MAX_PATCH_CELLS) { "a town patch of $rows × $columns cells" }
+    val cells = cells(index, firstRow, rows, firstColumn, columns)
+    return TownPatch(index, cell, firstRow, rows, firstColumn, columns, cells, region)
 }
 
-private const val TOWNS_MAGIC = "PWNTOWN2"
+private const val NORTH_POLE = 90.0
 
-/** A town's middle is written in thousandths of a degree, its radius in steps of this many metres. */
-private const val TOWN_PLACES = 1_000.0
-private const val TOWN_RADIUS_UNIT_M = 50.0
+/** The most cells a patch is read in: a few views' worth at any level; more is a view not yet laid out. */
+private const val MAX_PATCH_CELLS = 16_000_000L
+private const val FULL_TURN = 360.0
 
-/** A step of stretch is the fourth root of two; sixteen turns share half a circle. */
-private const val TURN_BITS = 4
-private const val TURN_MASK = 15
-private const val BYTE = 0xFF
-private const val TOWN_TURN_DEGREES = 180f / 16
-private val TOWN_NARROWNESS = FloatArray(16) { 2f.pow(-it / 4f) }
-private val TOWN_TURN_COS = DoubleArray(16) { cos(Math.toRadians(it * TOWN_TURN_DEGREES.toDouble())) }
-private val TOWN_TURN_SIN = DoubleArray(16) { sin(Math.toRadians(it * TOWN_TURN_DEGREES.toDouble())) }
-
-/** One list for the process, as the map's own table of contents — see [rememberWorldMap]. */
+/** One table of contents for the process, as the map's own — see [rememberWorldMap]. */
 private var parsedWorldTowns: WorldTowns? = null
 
 /** Null until the asset is read, or for good if it cannot be: the map then simply has no towns. */
@@ -112,9 +79,7 @@ fun rememberWorldTowns(): WorldTowns? {
     return produceState(parsedWorldTowns) {
         if (value == null) {
             value = withContext(Dispatchers.IO) {
-                runCatching {
-                    assets.open(WORLD_TOWNS_ASSET).use(InputStream::readBytes).let(::parseWorldTowns)
-                }.getOrNull()
+                runCatching { parseWorldTowns { assets.open(WORLD_TOWNS_ASSET) } }.getOrNull()
             }?.also { parsedWorldTowns = it }
         }
     }.value

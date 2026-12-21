@@ -874,6 +874,8 @@
     <string name="about_use_natural_earth">ルートの下に敷くオフライン地図</string>
     <string name="about_use_geonames">地図上の町</string>
     <string name="about_use_worldcover">地図上の森林</string>
+    <string name="about_use_hydrolakes">地図上の湖</string>
+    <string name="about_use_sword">地図上の川</string>
     <string name="about_use_etopo">地図上の丘と山</string>
     <string name="about_use_usda">食品カタログの 100 g あたりの数値</string>
     <string name="about_use_compendium">運動の推定に使う MET 値</string>

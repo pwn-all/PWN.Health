@@ -2,6 +2,54 @@
 
 Newest first. Each entry says what changed and, where the change is not self-evident, why.
 
+## 2.0.4
+
+### Map
+
+- **One place, one height.** A barometer drifts with the weather, so a walk that came back to a spot
+  drew it at two heights. The drift is now fitted over the places a walk passes twice and taken out;
+  a stop, a pause, a silent barometer or a receiver on another datum no longer bends the climb.
+- **The tilted map's ground follows the walk's own climb.** The relief's 1.8 km cells cannot hold
+  the hump a path goes over: the walk is laid into the ground round it, a hillside reaching out and a
+  hump staying by the path, and the walk's climb is raised as the relief is. A fix thrown far off
+  after a signal loss, or the receiver wandering while the walker stands, lays nothing.
+- **Plains are slopes, not 24 m terraces**, and the walk's ground and the screen's are one surface.
+- **Solid map.** A setting paints the ground in whole colours instead of dots.
+- **More of the world in the same 40 MB.** Lakes come from HydroLAKES — every lake of a square
+  kilometre or more, 183,500 of them, where Natural Earth had a few thousand — and rivers from SWORD
+  v16, traced on satellite images: major rivers lie on the map's line far more often (within 300 m:
+  0.23 → 0.62) and whole basins Natural Earth missed are there. Towns are drawn from where the ground
+  is built up, cell by cell, instead of one ellipse a place: a city follows its own edge. Islets
+  Natural Earth listed twice no longer vanish under the even-odd fill.
+- **The ground in towns is the town's own.** Over every town the relief has ETOPO's 15-second cells,
+  about 460 m, on top of the minute's: the hill a street climbs, a ravine, a river's terrace. Against
+  ETOPO's own heights, town ground was off by 34 m RMS and is off by under 4; hilly towns by 15–61 m
+  and now 3–10 m. The relief is coded with the same range coder as the forests, which pays for it.
+- **Forests and towns a third smaller.** Their cells are coded as JBIG codes a page, by an adaptive
+  range coder, and read back cell for cell as before: 7.1 → 4.5 MB and 4.0 → 2.5 MB.
+- **The map reads only what is in view.** The finest level is cut into tiles: a walk's view reads in
+  about a millisecond on a desktop instead of a quarter of a second.
+- **Steadier drawing.** The ray march finds narrow hills and humps; rivers are not cut and laid for
+  a continent the view does not reach; the tilted line reaches the foot of the screen instead of
+  stopping where it passes behind the eye; a pause is never inked or climbed across; a fix at no
+  place on Earth is left off; a second pair of fingers is read afresh.
+
+### Walks
+
+- **Walking energy is no longer counted short.** Ludlow and Weyand's walking equation already gives
+  the cost on top of rest, and the person's rest was taken out of it a second time: an hour at
+  5 km/h for an 80 kg walker of 1.80 m read 172 kcal and is 246. Running is unchanged.
+- **The chart, the telemetry and the calories read the heights the map lays.** A barometer not yet
+  pinned to the first satellite height no longer opens the chart with a cliff, a ride's climb is no
+  slope of the walk before or after it, and the heights are worked out off the thread that draws.
+- **Recording.** A first fix from Wi-Fi tens of metres off no longer keeps a walk out of the record;
+  a reflection walking beside the walker stays out. A route the phone cannot locate says "Recording
+  interrupted" instead of "Recording", and starts a fresh line when location comes back. A stop's
+  barometer drift is no climb, before or after it, and a Stop pressed while a recording is being
+  picked up again stays a Stop.
+- **Lighter drawing.** The walk page no longer works out the ground under its sheet, and a few
+  per-fix and per-frame steps are done once: the same pixels and numbers, with less work.
+
 ## 2.0.3
 
 ### Health Connect & Sync

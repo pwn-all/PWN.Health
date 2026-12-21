@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="track_recording_paused">التسجيل متوقف مؤقتًا — %1$s</string>
+    <string name="track_recording_interrupted">توقف التسجيل عند %1$s — اضغط للمتابعة</string>
     <string name="widget_track_paused">متوقف مؤقتًا</string>
 </resources>

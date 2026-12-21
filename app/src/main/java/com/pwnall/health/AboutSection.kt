@@ -90,6 +90,23 @@ internal val THIRD_PARTY = listOf(
         "CC BY 4.0",
         R.string.about_use_worldcover,
     ),
+    // CC BY asks to be named wherever the work is shown, and HydroLAKES asks for its paper to be cited.
+    ThirdParty(
+        "HydroLAKES v1.0, www.hydrosheds.org — Messager, M.L., Lehner, B., Grill, G., Nedeva, I., " +
+            "Schmitt, O. (2016): Estimating the volume and age of water stored in global lakes using a " +
+            "geo-statistical approach. Nature Communications 7: 13603",
+        "CC BY 4.0",
+        R.string.about_use_hydrolakes,
+    ),
+    // The same for SWORD, whose authors ask for their paper to be cited.
+    ThirdParty(
+        "SWOT River Database (SWORD) v16, doi:10.5281/zenodo.10013982 — Altenau, E.H., Pavelsky, T.M., " +
+            "Durand, M.T., Yang, X., Frasson, R.P.d.M., Bendezu, L. (2021): The Surface Water and Ocean " +
+            "Topography (SWOT) Mission River Database (SWORD): A global river network for satellite data " +
+            "products. Water Resources Research 57: e2021WR030054",
+        "CC BY 4.0",
+        R.string.about_use_sword,
+    ),
     ThirdParty(
         "ETOPO 2022, NOAA National Centers for Environmental Information",
         "Public domain",

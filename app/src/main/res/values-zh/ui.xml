@@ -873,6 +873,8 @@
     <string name="about_use_natural_earth">路线下方的离线地图</string>
     <string name="about_use_geonames">地图上的城镇</string>
     <string name="about_use_worldcover">地图上的森林</string>
+    <string name="about_use_hydrolakes">地图上的湖泊</string>
+    <string name="about_use_sword">地图上的河流</string>
     <string name="about_use_etopo">地图上的丘陵和山脉</string>
     <string name="about_use_usda">食物目录中每 100 克的数值</string>
     <string name="about_use_compendium">活动估算所依据的 MET 值</string>

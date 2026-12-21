@@ -49,7 +49,10 @@ internal fun rememberPhoneFix(listening: Boolean): PhoneFix? {
             fix = null
             return@LifecycleStartEffect onStopOrDispose { }
         }
-        val listener = LocationListenerCompat { fix = it.toPhoneFix() }
+        // A position that is not a number would be framed, rounded and projected as one.
+        val listener = LocationListenerCompat {
+            if (it.latitude.isFinite() && it.longitude.isFinite()) fix = it.toPhoneFix()
+        }
         val provider = if (LocationManager.FUSED_PROVIDER in manager.allProviders) {
             LocationManager.FUSED_PROVIDER
         } else {

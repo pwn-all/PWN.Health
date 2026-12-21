@@ -873,6 +873,8 @@
     <string name="about_use_natural_earth">Peta luring di bawah rute</string>
     <string name="about_use_geonames">Kota di peta</string>
     <string name="about_use_worldcover">Hutan di peta</string>
+    <string name="about_use_hydrolakes">Danau di peta</string>
+    <string name="about_use_sword">Sungai di peta</string>
     <string name="about_use_etopo">Bukit dan gunung di peta</string>
     <string name="about_use_usda">Angka per 100 g dalam katalog makanan</string>
     <string name="about_use_compendium">Nilai MET di balik perkiraan aktivitas</string>

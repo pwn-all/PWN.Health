@@ -894,6 +894,8 @@
     <string name="about_use_natural_earth">रूट के नीचे का ऑफ़लाइन मानचित्र</string>
     <string name="about_use_geonames">मानचित्र पर शहर</string>
     <string name="about_use_worldcover">मानचित्र पर जंगल</string>
+    <string name="about_use_hydrolakes">मानचित्र पर झीलें</string>
+    <string name="about_use_sword">मानचित्र पर नदियाँ</string>
     <string name="about_use_etopo">मानचित्र पर पहाड़ियाँ और पहाड़</string>
     <string name="about_use_usda">खाने के कैटलॉग में प्रति 100 ग्राम के आँकड़े</string>
     <string name="about_use_compendium">गतिविधि के अनुमानों के पीछे के MET मान</string>

@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Önceki ton</string>
     <string name="theme_more_saturation">Doygunluğu artır</string>
     <string name="theme_less_saturation">Doygunluğu azalt</string>
+    <string name="map_solid_title">Düz renkli harita</string>
+    <string name="map_solid_body">Harita zeminini noktalar yerine düz renklerle çiz.</string>
 </resources>

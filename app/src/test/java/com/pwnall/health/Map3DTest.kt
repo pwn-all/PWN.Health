@@ -1,5 +1,6 @@
 package com.pwnall.health
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,6 +10,219 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 class Map3DTest {
+    private val camera = TiltCamera(0.5, 0.5, 1e6, 0f, 45f, Size(1000f, 2000f), 1f, 0f)
+
+    /**
+     * A walk's segment running from the middle back past the eye is cut where it is last in front of
+     * it, at the near plane, below the foot of the screen — not dropped, which would leave the line
+     * stopping short of the screen's edge.
+     */
+    @Test
+    fun aSegmentRunningBehindTheEyeIsCutAtTheNearPlane() {
+        val middle = FloatArray(3)
+        assertTrue(camera.project(0.5, 0.5, 0f, middle))
+        val behind = FloatArray(3)
+        assertTrue(!camera.project(0.5, 0.51, 0f, behind))
+        val cut = FloatArray(3)
+        assertTrue(camera.lastInFront(0.5, 0.5, 0f, 0.5, 0.51, 0f, cut))
+        assertTrue("nearness ${cut[2]}", cut[2] > 6.5f && cut[2] <= 1 / 0.15f)
+        assertTrue("below the foot of the screen at ${cut[1]}", cut[1] > 2000f)
+        assertEquals(middle[0], cut[0], 1e-3f)
+        // Wholly behind: nothing.
+        assertTrue(!camera.lastInFront(0.5, 0.51, 0f, 0.5, 0.52, 0f, cut))
+    }
+
+    /**
+     * Over ground that climbs toward the eye the camera is stood higher than its middle, until the eye
+     * is a fifth of its height clear of the ground under it; over flat ground it stands on the middle.
+     */
+    @Test
+    fun theEyeStandsClearOfAHillBehindTheMiddle() {
+        val cell = 1.0 / 60
+        val heights = FloatArray(200 * 200) { (it / 200 * 30).toFloat() }
+        val ground = TiltGround(ReliefFrame(ReliefCells(heights, 200, 200, 2_650, 11_300, cell)), null, 1f)
+        val x = mercatorX(10.0)
+        val y = mercatorY(45.0)
+        val size = Size(1000f, 2000f)
+        val probe = TiltCamera(x, y, 1e6, 0f, 30f, size, 1f, 0f)
+        // The eye some 20 km south of the middle and 300 m above it.
+        val zoom = probe.distance * probe.sinTilt / (20.0 / 28_337.0)
+        val metrePx = probe.distance * probe.cosTilt / 300f
+        val stood = TiltCamera(x, y, zoom, 0f, 30f, size, metrePx, 0f).standingOn(ground)
+        val middle = ground.heightAt(x, y)
+        assertTrue("stood at ${stood.baseM} over a middle at $middle", stood.baseM > middle + 1f)
+        val clear = stood.baseM + stood.eyeM - ground.heightAt(stood.eyeX, stood.eyeY)
+        assertEquals(0.2f * stood.eyeM, clear, 0.01f * stood.eyeM)
+
+        val flat =
+            TiltGround(
+                ReliefFrame(
+                    ReliefCells(
+                        FloatArray(200 * 200) {
+                            500f
+                        },
+                        200,
+                        200,
+                        2_650,
+                        11_300,
+                        cell,
+                    ),
+                ),
+                null,
+                1f,
+            )
+        assertEquals(500f, TiltCamera(x, y, zoom, 0f, 30f, size, metrePx, 0f).standingOn(flat).baseM, 1e-3f)
+    }
+
+    /**
+     * Flat ground in view raised eightfold, a hill under the eye behind it: raised that much, the hill
+     * would stand the camera up and the middle off the foot of the screen. The relief is raised only
+     * as far as keeps the middle where it is.
+     */
+    @Test
+    fun aHillBehindTheEyeKeepsTheMiddleOnScreen() {
+        val cell = 1.0 / 60
+        val firstRow = 2_650
+        val heights = FloatArray(200 * 200) { if (it / 200 > 60) 400f else 0f }
+        val frame = ReliefFrame(ReliefCells(heights, 200, 200, firstRow, 11_300, cell))
+        val ground = TiltGround(frame, null, 1f)
+        val x = mercatorX(10.0)
+        val y = mercatorY(90 - (firstRow + 30) * cell)
+        val size = Size(1000f, 2000f)
+        val zoom = 1e6
+        val truePx = (mapUnitsFor(1.0, y) * zoom).toFloat()
+        val raised = TiltCamera(x, y, zoom, 0f, 38f, size, truePx * 8, 0f)
+        assertTrue("the eye stands over the hill", ground.heightAt(raised.eyeX, raised.eyeY) > 300f)
+        val kept = raised.clearOfEye(ground::heightAt).standingOn(ground)
+        assertEquals(ground.heightAt(x, y), kept.baseM, 1e-3f)
+        val middle = FloatArray(3)
+        assertTrue(kept.project(x, y, ground.heightAt(x, y), middle))
+        assertTrue("the middle at ${middle[1]}", middle[1] in 0f..2000f)
+    }
+
+    /** A plain round 45° N, 10° E, cells of 1′, with a ridge of [ridge] metres [rowsNorth] cells north. */
+    private fun plainWithRidge(rowsNorth: Int, ridge: Float): ReliefFrame {
+        val cell = 1.0 / 60
+        val heights = FloatArray(41 * 41) { if (it / 41 == 20 - rowsNorth) 100f + ridge else 100f }
+        return ReliefFrame(ReliefCells(heights, 41, 41, (45 * 60) - 20, (190 * 60) - 20, cell))
+    }
+
+    /** A view some 2 km across round 45° N, 10° E, on a tall screen. */
+    private fun plainView(size: Size): MapCamera {
+        val x = mercatorX(10.0)
+        val y = mercatorY(45.0)
+        val half = (1_000 * mapUnitsFor(1.0, y)).toFloat()
+        val box = Rect(x.toFloat() - half, y.toFloat() - half, x.toFloat() + half, y.toFloat() + half)
+        return MapCamera().apply { fitTo(box, size) }
+    }
+
+    /**
+     * Looking low across a plain at a ridge 192 m high some 5.6 km ahead, in sight near the top of the
+     * screen: the ridge counts in the relief in view, and the plain is not raised eightfold under it.
+     */
+    @Test
+    fun aRidgeAheadInSightHoldsTheRaisingDown() {
+        val size = Size(1080f, 2400f)
+        val camera = plainView(size)
+        val truePx = (mapUnitsFor(1.0, camera.centerY) * camera.pixelsPerUnit).toFloat()
+        val low = MapTilt().apply { pitch = 20f }
+        val view = tiltCamera(camera, low, size, plainWithRidge(3, 192f))
+        assertTrue("raised ${view.metrePx / truePx}×", view.metrePx / truePx < 3f)
+        val flat = tiltCamera(camera, low, size, plainWithRidge(3, 0f))
+        assertTrue("a plain raised ${flat.metrePx / truePx}×", flat.metrePx / truePx > 4f)
+    }
+
+    /** Looking straight down, a ridge 5.6 km off is out of sight: the plain in view is raised as a plain. */
+    @Test
+    fun aRidgeOutOfSightLeavesThePlainRaised() {
+        val size = Size(1080f, 2400f)
+        val camera = plainView(size)
+        val truePx = (mapUnitsFor(1.0, camera.centerY) * camera.pixelsPerUnit).toFloat()
+        val down = MapTilt().apply { pitch = MAX_PITCH }
+        val view = tiltCamera(camera, down, size, plainWithRidge(3, 192f))
+        assertTrue("raised ${view.metrePx / truePx}×", view.metrePx / truePx > 4f)
+    }
+
+    /**
+     * A walk climbing 120 m over a kilometre on a plain: raised eightfold with the plain, its ends would
+     * stand off the screen. Its climb counts with the relief in view, so the ground is raised but little.
+     */
+    @Test
+    fun aWalksOwnClimbHoldsTheRaisingDown() {
+        val size = Size(1000f, 2000f)
+        val camera = MapCamera().apply { fitTo(Rect(0.53f, 0.36f, 0.53003f, 0.36003f), size) }
+        val truePx = (mapUnitsFor(1.0, camera.centerY) * camera.pixelsPerUnit).toFloat()
+        val flat = tiltCamera(camera, MapTilt(), size, null)
+        val climbed = tiltCamera(camera, MapTilt(), size, null, climbM = 120f)
+        assertTrue("a plain raised ${flat.metrePx / truePx}×", flat.metrePx / truePx > 4f)
+        assertTrue("the climb raised ${climbed.metrePx / truePx}×", climbed.metrePx / truePx < 1.5f)
+    }
+
+    /** A walk two views off is past a fog of one view: not one of its fixes need be projected. */
+    @Test
+    fun aWalkPastTheFogIsSeenAsWhole() {
+        val size = Size(1000f, 2000f)
+        val camera = MapCamera().apply { fitTo(Rect(0.53f, 0.36f, 0.53003f, 0.36003f), size) }
+        val view = tiltCamera(camera, MapTilt(), size, null)
+        val viewUnits = (size.height / camera.pixelsPerUnit).toFloat()
+        val far = Rect(0.53f + 2 * viewUnits, 0.36f, 0.53f + 2.1f * viewUnits, 0.36003f)
+        assertTrue(view.beyondFog(far, size.height))
+        assertTrue(!view.beyondFog(Rect(0.53f, 0.36f, 0.53003f, 0.36003f), size.height))
+        assertTrue(!view.beyondFog(far, Float.POSITIVE_INFINITY))
+    }
+
+    /**
+     * A mountainside behind: hundreds of metres higher under the eye than at the middle, more than the
+     * eye stands at the ground's own scale. The frame's camera looks down more steeply, as far as it must.
+     */
+    @Test
+    fun aMountainsideBehindTipsTheCameraDown() {
+        val cell = 1.0 / 60
+        val firstRow = 2_650
+        // A slope of 28° rising south of the middle, toward the eye.
+        val heights = FloatArray(200 * 200) { (it / 200 - 29).coerceAtLeast(0) * 1_000f }
+        val ground = TiltGround(ReliefFrame(ReliefCells(heights, 200, 200, firstRow, 11_300, cell)), null, 1f)
+        val x = mercatorX(10.0)
+        val y = mercatorY(90 - (firstRow + 30) * cell)
+        val zoom = 1e8
+        val truePx = (mapUnitsFor(1.0, y) * zoom).toFloat()
+        val camera = TiltCamera(x, y, zoom, 0f, 20f, Size(1080f, 2400f), truePx, 0f)
+        assertTrue("the rise behind is too much at 20°", !camera.clears(ground))
+        var view = camera
+        while (view.pitch < MAX_PITCH && !view.clears(ground)) view = view.tipped(view.pitch + 5f)
+        assertTrue("clear at ${view.pitch}°", view.clears(ground))
+    }
+
+    /** A river's segment crossing the view is cut where it meets the fog, not dropped with its ends. */
+    @Test
+    fun aSegmentIsCutAtTheFog() {
+        val span = DoubleArray(2)
+        // 4000 px long through the middle, fog at 1000 px: the middle half of it.
+        assertTrue(camera.withinFog(0.498, 0.5, 0.502, 0.5, 1000f, span))
+        assertEquals(0.25, span[0], 1e-9)
+        assertEquals(0.75, span[1], 1e-9)
+        assertTrue(camera.withinFog(0.4999, 0.5, 0.5001, 0.5, 1000f, span))
+        assertEquals(0.0, span[0], 0.0)
+        assertEquals(1.0, span[1], 0.0)
+        // Passing 1500 px north of the middle: nowhere within the fog.
+        assertTrue(!camera.withinFog(0.498, 0.4985, 0.502, 0.4985, 1000f, span))
+        assertTrue(!camera.withinFog(0.503, 0.5, 0.504, 0.5, 1000f, span))
+    }
+
+    /** The fog closes at the picture's nearest edge to the middle, not half its width from its own middle. */
+    @Test
+    fun theFogClosesAtTheNearestEdge() {
+        val picture = androidx.compose.ui.geometry.Rect(0.497f, 0.495f, 0.501f, 0.505f)
+        assertEquals(1000f, picture.reachFrom(camera), 1f)
+    }
+
+    /** The walk's size is its width or height, the larger, however it runs. */
+    @Test
+    fun aRoutesExtentIsItsLargerSide() {
+        assertEquals(0.0, routeExtent(DoubleArray(0)), 0.0)
+        assertEquals(0.3, routeExtent(doubleArrayOf(0.1, 0.2, 0.4, 0.25, 0.2, 0.1)), 1e-12)
+    }
+
     /**
      * 45 m of climb over a 1.85 km walk, drawn only at the ×1.68 the hills in the relief round the
      * view call for, would be a pair of pixels high. In a 3 km view the walk's climb is raised ×8 in all, and
@@ -153,9 +367,12 @@ class Map3DTest {
         assertEquals(30f, bearingGap(100f, 70f), 1e-4f)
     }
 
+    // Each fix two seconds after the last, as a walk records them: fixes of one moment are one reading.
+    private var clock = 0L
+
     private fun fix(barometer: Float?, gps: Double? = 180.0) = TrackPointEntity(
         trackId = 1,
-        timestamp = 0,
+        timestamp = 2_000 * clock++,
         lat = 48.83,
         lon = 16.49,
         altitudeM = gps,
@@ -194,6 +411,27 @@ class Map3DTest {
         assertTrue("the walk ended ${lift.last()} up", lift.last() in 2.5f..5f)
     }
 
+    /** Across a pause the heights are two places: the smoothing does not ramp the one into the other. */
+    @Test
+    fun aPauseIsNotSmoothedIntoAClimb() {
+        val points = List(40) { fix(180f) } + List(40) { index -> fix(200f).copy(segmentStart = index == 0) }
+        val lift = routeLift(points)
+        assertEquals(0f, lift[39], 1e-4f)
+        assertEquals(20f, lift[40], 1e-4f)
+    }
+
+    /** The eye stands behind the middle, the way the camera looks from, and over it by the line of sight. */
+    @Test
+    fun theEyeStandsBehindTheMiddle() {
+        val north = TiltCamera(0.5, 0.5, 1e6, 0f, 30f, Size(1000f, 2000f), 2f, 0f)
+        assertEquals(0.5, north.eyeX, 1e-12)
+        assertEquals(0.5 + north.distance * north.sinTilt / 1e6, north.eyeY, 1e-12)
+        assertEquals(north.distance * 0.5f / 2f, north.eyeM, 1e-2f)
+        val east = TiltCamera(0.5, 0.5, 1e6, 90f, 30f, Size(1000f, 2000f), 2f, 0f)
+        assertTrue(east.eyeX < 0.5)
+        assertEquals(0.5, east.eyeY, 1e-9)
+    }
+
     @Test
     fun aWalkWithABarometerIgnoresTheReceiversHeights() {
         val points = List(40) { fix(barometer = 300f, gps = 150.0 + it * 5) }
@@ -210,30 +448,5 @@ class Map3DTest {
     fun aRunningMedianDropsALoneOutlier() {
         val values = listOf(1.0, 1.0, 9.0, 1.0, 1.0)
         assertEquals(listOf(1.0, 1.0, 1.0, 1.0, 1.0), runningMedian(values, 3))
-    }
-
-    /**
-     * From the side the wall's pieces stand hundreds of pixels tall side by side, and where neighbours
-     * only touch, Skia rasterises each as a span of its own, some 43 ms of CPU a frame for the wall
-     * alone. So each piece reaches a twentieth of a pixel into the next.
-     */
-    @Test
-    fun eachPieceOfTheWallReachesIntoTheNext() {
-        // Three fixes going east 4 px apart, the line standing 300 px over its shadow.
-        val shadow = floatArrayOf(100f, 500f, 104f, 500f, 108f, 500f)
-        val air = floatArrayOf(100f, 200f, 104f, 200f, 108f, 200f)
-        val xs = FloatArray(4)
-        val ys = FloatArray(4)
-        wallPiece(air, shadow, 1, xs, ys)
-        val shadowEnd = xs[1]
-        val lineEnd = xs[2]
-        wallPiece(air, shadow, 2, xs, ys)
-        assertEquals(WALL_OVERLAP_PX, shadowEnd - xs[0], 1e-4f)
-        assertEquals(WALL_OVERLAP_PX, lineEnd - xs[3], 1e-4f)
-        assertEquals(500f, ys[1], 0f)
-        // A stop, two fixes on one point, leaves its piece where it is.
-        wallPiece(floatArrayOf(100f, 200f, 100f, 200f), floatArrayOf(100f, 500f, 100f, 500f), 1, xs, ys)
-        assertEquals(100f, xs[1], 0f)
-        assertEquals(100f, xs[2], 0f)
     }
 }

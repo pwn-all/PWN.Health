@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">이전 색조</string>
     <string name="theme_more_saturation">채도 높이기</string>
     <string name="theme_less_saturation">채도 낮추기</string>
+    <string name="map_solid_title">채워진 지도</string>
+    <string name="map_solid_body">지도의 지면을 점 대신 면 색으로 표시합니다.</string>
 </resources>

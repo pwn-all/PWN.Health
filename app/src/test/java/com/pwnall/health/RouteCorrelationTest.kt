@@ -312,6 +312,93 @@ class RouteCorrelationTest {
     }
 
     /**
+     * The first fix is Wi-Fi's, forty metres east of the door; the satellites then put the walker at the
+     * door, and they set off north at a stroll, 2.4 m a fix — across the jump, under the progress a held
+     * fix must show, and slower from the anchor than a stale one asks. The cluster walking on is a
+     * walker: the anchor is given up once it is stale by count and time, and the walk is recorded.
+     */
+    @Test
+    fun `a walk setting off across a first fix from wifi is recorded once the anchor is stale`() {
+        val metresPerDegree = 111_195.0
+        val metresPerDegreeEast = metresPerDegree * Math.cos(Math.toRadians(25.0))
+        val filter = RouteCorrelationFilter()
+        filter.offer(cityFix(1, 0.0, 25.0, 55.0 + 40.0 / metresPerDegreeEast, accuracyM = 20.0))
+
+        val resolved = (0 until 100).flatMap { step ->
+            val lat = 25.0 + 2.4 * step / metresPerDegree
+            filter.offer(cityFix(2L + step, 2.0 + 2.0 * step, lat, 55.0, accuracyM = 5.0, reportedSpeedMps = 1.2))
+        }
+
+        val accepted = resolved.filter(RouteFixResolution::accepted)
+        assertEquals(RouteFixReason.REANCHORED, accepted.firstOrNull()?.reason)
+        assertTrue("first accepted ${accepted.firstOrNull()?.fix?.token}", accepted.first().fix.token <= 35L)
+        assertTrue("${accepted.size} accepted", accepted.size >= 60)
+    }
+
+    /**
+     * The same blurred first fix, then a cluster drifting north while the phone's sensors say it stands
+     * still and the satellites read no speed: a drift is no walker, and the anchor is not given up for it.
+     */
+    @Test
+    fun `a cluster drifting while the phone stands still is no walker`() {
+        val metresPerDegree = 111_195.0
+        val metresPerDegreeEast = metresPerDegree * Math.cos(Math.toRadians(25.0))
+        val filter = RouteCorrelationFilter()
+        filter.offer(cityFix(1, 0.0, 25.0, 55.0 + 40.0 / metresPerDegreeEast, accuracyM = 20.0))
+
+        val resolved = (0 until 60).flatMap { step ->
+            val lat = 25.0 + 1.2 * step / metresPerDegree
+            val still = cityFix(2L + step, 2.0 + 2.0 * step, lat, 55.0, accuracyM = 5.0, reportedSpeedMps = 0.0)
+            filter.offer(still.copy(motion = Motion.STILL))
+        }
+
+        assertTrue(resolved.none(RouteFixResolution::accepted))
+    }
+
+    /**
+     * The blurred first fix again, and a cluster drifting north with no word from the phone's sensors
+     * but the satellites reading no speed: no walker either.
+     */
+    @Test
+    fun `a cluster drifting with no gait and no speed is no walker`() {
+        val metresPerDegree = 111_195.0
+        val metresPerDegreeEast = metresPerDegree * Math.cos(Math.toRadians(25.0))
+        val filter = RouteCorrelationFilter()
+        filter.offer(cityFix(1, 0.0, 25.0, 55.0 + 40.0 / metresPerDegreeEast, accuracyM = 20.0))
+
+        val resolved = (0 until 60).flatMap { step ->
+            val lat = 25.0 + 1.2 * step / metresPerDegree
+            val unknown = cityFix(2L + step, 2.0 + 2.0 * step, lat, 55.0, accuracyM = 5.0, reportedSpeedMps = 0.0)
+            filter.offer(unknown.copy(motion = Motion.UNKNOWN))
+        }
+
+        assertTrue(resolved.none(RouteFixResolution::accepted))
+    }
+
+    /**
+     * The anchor is a sharp fix at the door; then a reflection puts the walker forty metres east and
+     * walks beside them north at a stroll for a minute and more. Walking on is no proof against a sharp
+     * anchor: the reflection stays out of the route.
+     */
+    @Test
+    fun `a reflection walking beside the walker stays out against a sharp anchor`() {
+        val metresPerDegree = 111_195.0
+        val metresPerDegreeEast = metresPerDegree * Math.cos(Math.toRadians(25.0))
+        val filter = RouteCorrelationFilter()
+        filter.offer(cityFix(1, 0.0, 25.0, 55.0, accuracyM = 5.0, reportedSpeedMps = 1.2))
+
+        val resolved = (0 until 40).flatMap { step ->
+            val lat = 25.0 + 2.4 * step / metresPerDegree
+            val east = 55.0 + 40.0 / metresPerDegreeEast
+            // One fix of the reflection reads sharper than the rest: no measure of the cluster.
+            val accuracy = if (step == 29) 2.4 else 5.0
+            filter.offer(cityFix(2L + step, 2.0 + 2.0 * step, lat, east, accuracyM = accuracy, reportedSpeedMps = 1.2))
+        }
+
+        assertTrue(resolved.none(RouteFixResolution::accepted))
+    }
+
+    /**
      * Fifteen refusals alone are not a stale anchor: at a fix a second they take a quarter of a
      * minute, and noise can argue with a walk for that long. Here the fixes land 2.5 km away with no
      * gap before them, and the anchor stands until it is a minute old.

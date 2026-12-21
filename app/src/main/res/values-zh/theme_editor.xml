@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">上一个色相</string>
     <string name="theme_more_saturation">提高饱和度</string>
     <string name="theme_less_saturation">降低饱和度</string>
+    <string name="map_solid_title">连续地图</string>
+    <string name="map_solid_body">用连续色块而不是圆点绘制地图地面。</string>
 </resources>

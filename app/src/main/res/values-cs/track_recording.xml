@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="track_recording_paused">Záznam pozastaven – %1$s</string>
+    <string name="track_recording_interrupted">Záznam přerušen u %1$s – klepnutím pokračujte</string>
     <string name="widget_track_paused">Pozastaveno</string>
 </resources>

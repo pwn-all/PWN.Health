@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Предыдущий оттенок</string>
     <string name="theme_more_saturation">Увеличить насыщенность</string>
     <string name="theme_less_saturation">Уменьшить насыщенность</string>
+    <string name="map_solid_title">Сплошная карта</string>
+    <string name="map_solid_body">Рисовать местность на карте сплошным цветом, а не точками.</string>
 </resources>

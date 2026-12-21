@@ -35,4 +35,6 @@
     <string name="theme_previous_hue">Rona sebelumnya</string>
     <string name="theme_more_saturation">Tambah saturasi</string>
     <string name="theme_less_saturation">Kurangi saturasi</string>
+    <string name="map_solid_title">Peta utuh</string>
+    <string name="map_solid_body">Warnai permukaan peta dengan warna utuh, bukan titik-titik.</string>
 </resources>
