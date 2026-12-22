@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">Noté au cours des dernières 24 heures</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Demandez dès maintenant un avis médical à une ligne d’aide médicale urgente, même si vous allez bien. Si l’on vous dit d’aller aux urgences, ne prenez pas le volant : demandez à quelqu’un de vous y conduire, ou appelez les services d’urgence. Emportez la boîte ou la notice, ainsi que tous les autres médicaments que vous prenez.</string>
+    <string name="med_chat_take_packet">Emportez la boîte ou la notice, ainsi que tous les autres médicaments que vous prenez.</string>
     <string name="med_chat_ask_signs_tca">Avez-vous en ce moment l’un de ces signes : des battements de cœur rapides ou irréguliers, une crise convulsive, une forte somnolence ou une perte de connaissance, des difficultés à respirer, ou une confusion soudaine ?</string>
     <string name="med_chat_ask_signs_opioid">Avez-vous en ce moment l’un de ces signes : des difficultés à respirer ou une respiration courte et superficielle, une crise convulsive, ou une somnolence telle qu’il est difficile de ne pas s’endormir ?</string>
     <string name="med_chat_ask_signs_any">Avez-vous en ce moment l’un de ces signes : des difficultés à respirer ou une respiration courte et superficielle ; une crise convulsive ; une forte somnolence ou une perte de connaissance ; des battements de cœur rapides ou irréguliers ; une confusion soudaine ?</string>

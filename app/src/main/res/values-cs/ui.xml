@@ -864,7 +864,7 @@
     <string name="profile_with_steps">s kroky</string>
     <string name="profile_energy_guide">Orientační energie</string>
     <string name="profile_energy_value">%1$.0f kcal / den</string>
-    <string name="profile_energy_note">Klidová energie (Mifflin–St Jeor) × 1,2 za sedavý den, posunutá podle zvoleného režimu; kroky a tréninky se připisují navíc, jak přibývají. Jde o odhad.</string>
+    <string name="profile_energy_note">Klidová energie (Mifflin–St Jeor; do 18 let Schofield) × 1,2 za sedavý den, posunutá podle zvoleného režimu; kroky a tréninky se připisují navíc, jak přibývají. Jde o odhad.</string>
     <string name="profile_settings">Nastavení</string>
     <string name="profile_step_goal">Cíl kroků</string>
     <string name="profile_auto_sleep_title">Odhadovat spánek z používání telefonu</string>
@@ -956,7 +956,7 @@
     <string name="about_use_chat_training">Texty, z nichž se čtečka chatu učila; žádný z nich není součástí aplikace</string>
     <string name="about_use_photo_training">Fotografie, z nichž se učil model rozpoznávání jídla; žádná z nich není součástí aplikace</string>
     <string name="profile_calorie_method">Jak se odhadují kalorie</string>
-    <string name="profile_calorie_method_body">Aktivita: (MET − 1) × klidová energie za hodinu × hodiny, s hodnotami MET z Adult Compendium 2024 — jeden MET je klidová energie, která se počítá zvlášť. Klidová energie: Mifflin–St Jeor z hmotnosti, výšky, věku a pohlaví. Odhady nenahrazují lékařská měření.</string>
+    <string name="profile_calorie_method_body">Aktivita: (MET − 1) × klidová energie za hodinu × hodiny, s hodnotami MET z Adult Compendium 2024 — jeden MET je klidová energie, která se počítá zvlášť. Klidová energie: Mifflin–St Jeor (do 18 let Schofield) z hmotnosti, výšky, věku a pohlaví. Odhady nenahrazují lékařská měření.</string>
     <string name="bmi_no_data">Bez dat</string>
     <string name="bmi_under">Pod pásmem</string>
     <string name="bmi_normal">V normě</string>
@@ -1376,6 +1376,7 @@
     <string name="vitals_no_verdict_site">Zobrazeno bez hodnocení: prahy pro horečku a podchlazení nejsou pro toto místo měření stanoveny.</string>
     <string name="vitals_no_verdict_age">Zobrazeno bez hodnocení: toto rozmezí je publikováno pro dospělé a pod 18 let se neuplatňuje.</string>
     <string name="vitals_no_verdict_birthdate">Zobrazeno bez hodnocení: toto rozmezí je publikováno pro dospělé a datum narození není uvedeno.</string>
+    <string name="vitals_no_verdict_pregnancy">Zobrazeno bez hodnocení: toto rozmezí se v těhotenství neuplatňuje.</string>
     <string name="vitals_site_measured_at">Místo měření: %1$s</string>
     <string name="vitals_site_armpit">Podpaží</string>
     <string name="vitals_site_body">Tělo (obecně)</string>
@@ -1653,10 +1654,10 @@
     <string name="caffeine_espresso">Espresso</string>
     <string name="caffeine_coffee">Káva</string>
     <string name="advice_energy_lose_title">Deficit se neprojevuje</string>
-    <string name="advice_energy_lose_body">Za %1$s se zapsaným jídlem jste po započtení pohybu měli v průměru %2$s kcal denně proti cíli pro hubnutí %3$s. Hubnutí vyžaduje, aby toto číslo bylo pod cílem.</string>
+    <string name="advice_energy_lose_body">Za %1$s se zapsaným jídlem jste po započtení pohybu měli v průměru %2$s kcal denně proti cíli pro hubnutí %3$s. Hmotnost klesá, jen dokud je toto číslo nižší než výdej za den bez pohybu, asi %4$s.</string>
     <string name="advice_energy_gain_title">Přebytek se neprojevuje</string>
-    <string name="advice_energy_gain_body">Za %1$s se zapsaným jídlem jste po započtení pohybu měli v průměru %2$s kcal denně proti cíli pro nabírání %3$s. Nabírání hmotnosti vyžaduje, aby toto číslo bylo nad cílem.</string>
-    <string name="advice_source_energy">Mifflin–St Jeor a vaše vlastní záznamy</string>
+    <string name="advice_energy_gain_body">Za %1$s se zapsaným jídlem jste po započtení pohybu měli v průměru %2$s kcal denně proti cíli pro nabírání %3$s. Hmotnost roste, jen dokud je toto číslo vyšší než výdej za den bez pohybu, asi %4$s.</string>
+    <string name="advice_source_energy">Mifflin–St Jeor (do 18 let Schofield) a vaše vlastní záznamy</string>
     <string name="goal_energy">Režim</string>
     <string name="goal_maintain">Jen sledování</string>
     <string name="goal_lose">Hubnutí</string>
@@ -1788,7 +1789,6 @@
     <string name="direct_bluetooth_heart_rate">Hrudní pás</string>
     <string name="direct_bluetooth_rr">Poslední interval RR</string>
     <string name="body_fat_title">Tělesný tuk</string>
-    <string name="body_fat_value">%1$s %% · %2$s kg</string>
     <string name="body_fat_note">Odhad z měření impedance na váze. Mění se s hydratací a denní dobou – čtěte trend, ne jedno číslo.</string>
     <string name="cycle_nudge_open">Zaznamenaná menstruace je stále otevřená</string>
     <string name="cycle_nudge_late">Žádná nová menstruace zaznamenána od %1$s</string>
@@ -2030,7 +2030,7 @@
     <string name="insight_sleep_title">Spánek a další den</string>
     <string name="insight_sleep_body">Ve dnech po noci, kdy jste spali déle než obvykle (%1$s), jste svou náladu ohodnotili %2$s z 5. Ve dnech po kratší noci (%3$s), %4$s. Po očištění o den v týdnu a pozvolné změny rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
     <string name="insight_intimacy_title">Intimita a další den</string>
-    <string name="insight_intimacy_body">Ve dnech po zapsané intimitě (%1$s) jste svou náladu ohodnotili %2$s z 5. Ve dnech po dni bez ní (%3$s), %4$s. Po očištění o den v týdnu a pozvolné změny rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
+    <string name="insight_intimacy_body">Ve dnech po zapsané intimitě (%1$s) jste svou náladu ohodnotili %2$s z 5. Ve dnech po dni bez takového záznamu (%3$s), %4$s. Po očištění o den v týdnu a pozvolné změny rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
     <string name="insight_sugar_title">Sladké jídlo a jak jste se cítili</string>
     <string name="insight_sugar_body">Ve dnech, kdy jste snědli víc cukru než obvykle (%1$s), jste svou náladu ohodnotili %2$s z 5. Ve dnech, kdy jste ho snědli míň (%3$s), %4$s. Po očištění o den v týdnu a pozvolné změny rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
     <string name="insight_direction_followed_sleep">V deníkových studiích se objevilo stejné pořadí, a to silněji než opačné.</string>
@@ -2100,6 +2100,7 @@
 
     <string name="advice_mood_title">Náročné období</string>
     <string name="advice_mood_body">Nízká nálada %1$d dní z posledních %2$s. Spánek, denní světlo, pohyb i společnost tímto ukazatelem hýbou a několik pomalých nádechů s ním pohne hned teď – dechové cvičení trvá dvě minuty. Buďte na sebe tak laskaví, jako byste byli k příteli, který má za sebou stejné dva týdny.</string>
+    <string name="advice_mood_low_body">Nízká nálada %1$d dní z posledních %2$s. Tak těžké dva týdny stojí za rozhovor s lékařem nebo s někým, komu důvěřujete. Pokud můžete být v ohrožení, ihned volejte záchrannou službu.</string>
 
     <string name="advice_cycle_long_title">Cykly delší než referenční rozmezí</string>
     <string name="advice_cycle_long_body">Zaznamenáno %1$s, medián %2$s. Publikovaná referenční rozmezí uvádějí většinu cyklů ve vašem věku v rozmezí %3$s dnů. Cyklus se člověk od člověka liší, ale tohle je ten typ vzorce, o kterém lékaři rádi vědí – stojí za zmínku při příští návštěvě.</string>
@@ -2550,7 +2551,7 @@
     <string name="measurement_hrv_title">Variabilita srdečního rytmu</string>
     <string name="measurement_girth_untouched">Nezměřeno</string>
     <string name="measurement_tip_girth">Měřte na holé kůži, při výdechu, s páskou vodorovně: pas uprostřed mezi posledním žebrem a horním okrajem pánve, boky v nejširším místě.</string>
-    <string name="vitals_source_waist">WHO 2008: riziko je zvýšené od 94 cm u mužů a 80 cm u žen, výrazně zvýšené od 102 a 88 cm. Čísla pocházejí od dospělých Evropanů.</string>
+    <string name="vitals_source_waist">WHO 2008: riziko je zvýšené od 94 cm u mužů a 80 cm u žen, výrazně zvýšené nad 102 a 88 cm. Čísla pocházejí od dospělých Evropanů.</string>
     <string name="direct_bluetooth_hrv">Variabilita (RMSSD)</string>
     <string name="history_title">Zdravotní historie</string>
     <string name="history_card_body">Diagnózy, operace, očkování — na co se lékař ptá dřív, než cokoli předepíše.</string>
@@ -2979,12 +2980,12 @@
     <string name="report_work_weeks_55">Týdny s 55 h a více</string>
     <string name="report_work_weeks_no_day_off">Týdny s prací ve všech 7 dnech</string>
     <string name="report_work_not_shown">Nezobrazeno: %1$s (potřeba %2$d)</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Týden se započítá, když alespoň %1$d z jeho 7 dnů obsahuje něco zadaného ručně nebo záznam práce</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Týden se započítá, když alespoň %1$d z jeho 7 dnů obsahuje něco zadaného ručně nebo záznam práce a žádný záznam v něm neukončil sám časovač</string>
     <string name="report_work_longest_day">Nejdelší den</string>
     <string name="report_work_long_days">Dlouhé dny</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">od %1$d h, vlastní nastavení osoby</string>
-    <string name="report_work_evenings">Práce po 20:00</string>
-    <string name="report_work_days_off">Obvyklé volné dny s prací</string>
+    <string name="report_work_evenings">Alespoň 15 min práce po 20:00</string>
+    <string name="report_work_days_off">Obvyklé volné dny s prací, ze všech od začátku měření</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">%1$d min a více v den, který osoba nastavila jako obvykle volný</string>
     <string name="report_work_run">Nejdelší nepřerušená řada dnů s prací</string>
     <string name="report_work_at_least">nejméně %1$s</string>
@@ -2995,7 +2996,7 @@
     <string name="report_work_typed_note">v hodinách započteny; z úseků bez pauzy vynechány, protože je nikdo neměřil</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">Záznamy, které časovač sám ukončil po %1$d h, bez nastaveného konce</string>
     <string name="report_work_capped_note">jejich dny jsou vynechány ze všech údajů výše</string>
-    <string name="report_caveat_work">Jen čas změřený časovačem práce nebo zadaný dodatečně: od „Spustit“ do „Zastavit“, bez stisknutých pauz, rozdělený o půlnoci. Den bez záznamu práce je volným dnem jen tehdy, když v něm bylo ručně zadáno něco jiného; jinak se vynechává. Hodiny neukazují, jak náročná se práce zdála. 48 a 55 h jsou pásma, se kterými počítá výzkum pracovní doby, ne limity, které by aplikace uplatňovala.</string>
+    <string name="report_caveat_work">Jen čas změřený časovačem práce nebo zadaný dodatečně: od „Spustit“ do „Zastavit“, bez stisknutých pauz, rozdělený o půlnoci. Den bez záznamu práce je volným dnem jen tehdy, když v něm bylo ručně zadáno něco jiného; jinak se vynechává. Probíhající den se vynechává a obvyklé volné dny se počítají, ať v nich bylo něco zadáno, nebo ne. Hodiny neukazují, jak náročná se práce zdála. 48 a 55 h jsou pásma, se kterými počítá výzkum pracovní doby, ne limity, které by aplikace uplatňovala.</string>
     <string name="report_chart_hours">hodin</string>
     <string name="report_chart_work_weeks">Čisté hodiny každého započteného týdne</string>
     <string name="report_chart_work_days">Čisté hodiny každého dne s prací</string>
@@ -3065,25 +3066,25 @@
     <string name="insight_no_clear">Zatím žádný jasný rozdíl</string>
     <string name="insight_notable">Jasný rozdíl podle vlastního pravidla aplikace</string>
     <string name="insight_notable_same_days">Jasný rozdíl ve stejných dnech podle vlastního pravidla aplikace</string>
-    <string name="insight_notable_days_after">Jasný rozdíl v následujících dnech podle vlastního pravidla aplikace, v opačném směru žádný</string>
+    <string name="insight_notable_days_after">Jasný rozdíl v následujících dnech podle vlastního pravidla aplikace, v opačném směru žádný jasný</string>
     <string name="insight_notable_no_order">Jasný rozdíl podle vlastního pravidla aplikace, ale bez pořadí, které by záznam dokázal ukázat: v opačném směru se ukázal také</string>
     <string name="insight_notable_reverse_unchecked">Jasný rozdíl podle vlastního pravidla aplikace, zatím bez pořadí, které by záznam dokázal ukázat: pro opačný směr je zatím příliš málo údajů k ověření</string>
     <string name="insight_not_enough">Zatím málo dní: %1$d a %2$d (potřeba %3$d v každé skupině)</string>
     <string name="insight_not_enough_mornings">Zatím málo rán: %1$d a %2$d (potřeba %3$d v každé skupině)</string>
     <string name="insight_not_enough_starts">Zatím málo začátků bolesti: začátky %1$d, ostatní dny %2$d (potřeba %3$d v každé skupině)</string>
     <plurals name="insight_rule_shares">
-        <item quantity="one">Vlastní pravidlo aplikace: alespoň %1$d den v každé skupině, rozdíl %2$d procentních bodů a více, 95procentní interval, který nezahrnuje nulu, a obě poloviny období ukazují stejným směrem.</item>
-        <item quantity="few">Vlastní pravidlo aplikace: alespoň %1$d dny v každé skupině, rozdíl %2$d procentních bodů a více, 95procentní interval, který nezahrnuje nulu, a obě poloviny období ukazují stejným směrem.</item>
-        <item quantity="many">Vlastní pravidlo aplikace: alespoň %1$d dne v každé skupině, rozdíl %2$d procentních bodů a více, 95procentní interval, který nezahrnuje nulu, a obě poloviny období ukazují stejným směrem.</item>
-        <item quantity="other">Vlastní pravidlo aplikace: alespoň %1$d dní v každé skupině, rozdíl %2$d procentních bodů a více, 95procentní interval, který nezahrnuje nulu, a obě poloviny období ukazují stejným směrem.</item>
+        <item quantity="one">Vlastní pravidlo aplikace: alespoň %1$d den v každé skupině, rozdíl %2$d procentních bodů a více, 99procentní interval, který nezahrnuje nulu, a obě poloviny období ukazují stejným směrem.</item>
+        <item quantity="few">Vlastní pravidlo aplikace: alespoň %1$d dny v každé skupině, rozdíl %2$d procentních bodů a více, 99procentní interval, který nezahrnuje nulu, a obě poloviny období ukazují stejným směrem.</item>
+        <item quantity="many">Vlastní pravidlo aplikace: alespoň %1$d dne v každé skupině, rozdíl %2$d procentních bodů a více, 99procentní interval, který nezahrnuje nulu, a obě poloviny období ukazují stejným směrem.</item>
+        <item quantity="other">Vlastní pravidlo aplikace: alespoň %1$d dní v každé skupině, rozdíl %2$d procentních bodů a více, 99procentní interval, který nezahrnuje nulu, a obě poloviny období ukazují stejným směrem.</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="one">Vlastní pravidlo aplikace: alespoň %1$d den v každé skupině; rozdíl půl bodu nálady, 30 minut a zároveň 8 procent spánku, nebo %2$d procentních bodů u podílu dní; 95procentní interval, který nezahrnuje nulu; a obě poloviny období ukazují stejným směrem.</item>
-        <item quantity="few">Vlastní pravidlo aplikace: alespoň %1$d dny v každé skupině; rozdíl půl bodu nálady, 30 minut a zároveň 8 procent spánku, nebo %2$d procentních bodů u podílu dní; 95procentní interval, který nezahrnuje nulu; a obě poloviny období ukazují stejným směrem.</item>
-        <item quantity="many">Vlastní pravidlo aplikace: alespoň %1$d dne v každé skupině; rozdíl půl bodu nálady, 30 minut a zároveň 8 procent spánku, nebo %2$d procentních bodů u podílu dní; 95procentní interval, který nezahrnuje nulu; a obě poloviny období ukazují stejným směrem.</item>
-        <item quantity="other">Vlastní pravidlo aplikace: alespoň %1$d dní v každé skupině; rozdíl půl bodu nálady, 30 minut a zároveň 8 procent spánku, nebo %2$d procentních bodů u podílu dní; 95procentní interval, který nezahrnuje nulu; a obě poloviny období ukazují stejným směrem.</item>
+        <item quantity="one">Vlastní pravidlo aplikace: alespoň %1$d den v každé skupině; rozdíl půl bodu nálady, 30 minut a zároveň 8 procent spánku, nebo %2$d procentních bodů u podílu dní; 99procentní interval, který nezahrnuje nulu; a obě poloviny období ukazují stejným směrem.</item>
+        <item quantity="few">Vlastní pravidlo aplikace: alespoň %1$d dny v každé skupině; rozdíl půl bodu nálady, 30 minut a zároveň 8 procent spánku, nebo %2$d procentních bodů u podílu dní; 99procentní interval, který nezahrnuje nulu; a obě poloviny období ukazují stejným směrem.</item>
+        <item quantity="many">Vlastní pravidlo aplikace: alespoň %1$d dne v každé skupině; rozdíl půl bodu nálady, 30 minut a zároveň 8 procent spánku, nebo %2$d procentních bodů u podílu dní; 99procentní interval, který nezahrnuje nulu; a obě poloviny období ukazují stejným směrem.</item>
+        <item quantity="other">Vlastní pravidlo aplikace: alespoň %1$d dní v každé skupině; rozdíl půl bodu nálady, 30 minut a zároveň 8 procent spánku, nebo %2$d procentních bodů u podílu dní; 99procentní interval, který nezahrnuje nulu; a obě poloviny období ukazují stejným směrem.</item>
     </plurals>
-    <string name="insight_rule_drinks">U večerů s alkoholem se počítá i rozdíl 10 g alkoholu denně.</string>
+    <string name="insight_rule_drinks">U dnů s alkoholem se počítá i rozdíl 10 g alkoholu denně.</string>
     <string name="insight_disclaimer">Korelace, ne příčina: věci zapsané vedle sebe mohou mít společné důvody, které tato aplikace nikdy neměřila.</string>
     <string name="insight_count_of">%1$d z %2$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -3147,7 +3148,7 @@
     <string name="insight_work_weeks_need">Zatím nezobrazeno: započtené týdny %1$d (potřeba %2$d)</string>
     <string name="insight_work_weeks_median">Váš medián: %1$s týdně · nejkratší %2$s, nejdelší %3$s</string>
     <string name="insight_work_weeks_bands">Týdny s %1$d h a více: %2$d z %5$d · s %3$d h a více: %4$d z %5$d</string>
-    <string name="insight_work_weeks_note">Jen započtené týdny: od pondělí do neděle, přičemž 5 ze 7 dnů má záznam práce nebo cokoli zapsaného ručně. Počítá se jen změřený čas a probíhající týden čeká, až skončí.</string>
+    <string name="insight_work_weeks_note">Jen započtené týdny: celé týdny, v nichž 5 ze 7 dnů má záznam práce nebo cokoli zapsaného ručně a žádný záznam nemusel časovač zastavit sám. Počítá se jen změřený čas a probíhající týden čeká, až skončí.</string>
     <string name="insight_work_weeks_median_line">Přerušovaná čára je váš vlastní medián.</string>
     <string name="insight_work_weeks_research">Pásmo 55 hodin týdně používají WHO a ILO pro dlouhou pracovní dobu; v roce 2016 do něj spadalo 488 milionů lidí, 8,9 procenta světové populace.</string>
     <string name="insight_work_recall_research">Na otázku po svém obvyklém týdnu lidé uváděli o 5 až 12 procent více hodin, než ukazovaly jejich deníky času, a rozdíl rostl s uváděným počtem hodin. Časovač zaznamenává práci průběžně; záznamy zadané dodatečně jsou označeny.</string>
@@ -3161,12 +3162,13 @@
     <string name="insight_work_rest_research">Ve 22 studiích pracovníků na směny provázel odstup 11 hodin nebo méně mezi dvěma směnami kratší spánek a větší ospalost; zjištění o dlouhodobějším zdraví nebyla průkazná. Pravidla EU o pracovní době stanoví 11 po sobě jdoucích hodin denního odpočinku.</string>
     <string name="insight_work_long_title">Dlouhé pracovní dny a co je provázelo</string>
     <string name="insight_work_long_counts">Dlouhé pracovní dny (%1$s a více): %2$d · ostatní pracovní dny: %3$d · volné dny: %4$d</string>
+    <string name="insight_work_long_next">Následující den a noc se porovnávají, jen když je i ten den pracovní. Hodiny po půlnoci patří ke dni, na který připadají, takže směna přes půlnoc je málokdy jedním dlouhým dnem. Večer začíná u všech porovnávaných dnů hodinou, kdy práce obvykle končí v dlouhý den, nikdy však dřív, než skončí práce toho dne. Z několika odpovědí na otázku o napětí v jednom dni se počítá poslední.</string>
     <string name="insight_work_long_none">Za posledních 13 týdnů zatím nejsou změřeny žádné pracovní dny.</string>
     <string name="insight_work_mood_evening">Nálada týž večer po skončení práce</string>
     <string name="insight_work_mood_next">Nálada následující den</string>
     <string name="insight_work_wound_up">Napjatě nebo neklidně</string>
     <string name="insight_work_sleep_next">Spánek následující noc</string>
-    <string name="insight_work_drinks">Večery s alkoholem, ve dnech s ručně zadanými záznamy</string>
+    <string name="insight_work_drinks">Dny s alkoholem, ze dnů s ručně zadanými záznamy</string>
     <string name="insight_work_grams">Alkohol za den, průměr: dlouhé pracovní dny %1$s · ostatní pracovní dny %2$s</string>
     <string name="insight_work_research">V šesti studiích, které opakovaně měřily tytéž lidi, byla variabilita u jednoho člověka dvakrát až čtyřikrát větší než napříč skupinou. Výzkum pracovní doby popisuje skupiny pracovníků, ne tento deník.</string>
     <string name="insight_morning_title">Rána</string>

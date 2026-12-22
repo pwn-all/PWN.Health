@@ -268,12 +268,6 @@ private fun ColumnScope.DoctorReportBody(
     val medications by remember(dao) { dao.medications() }.collectAsStateWithLifecycle(null)
     val visits by remember(dao) { dao.appointments() }.collectAsStateWithLifecycle(null)
     val history by remember(dao) { dao.medicalHistory() }.collectAsStateWithLifecycle(null)
-    // The usual days off and the long-day line the work section counts by, as the Work screen set them —
-    // those two and nothing else of the timer: a Pause on the widget or its flash word would otherwise
-    // build the whole sheet again. Null until they are read, so the sheet is not built on defaults first.
-    val workSettings by remember(context) {
-        WorkClock.flow(context).map { it.daysOff to it.longDayMinutes }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(null)
     var specialty by rememberSaveable(stateSaver = SPECIALTY_SAVER) { mutableStateOf<DoctorSpecialty?>(null) }
     var country by rememberSaveable(stateSaver = COUNTRY_SAVER) {
         mutableStateOf(CountryProfileRegistry.international)
@@ -286,6 +280,14 @@ private fun ColumnScope.DoctorReportBody(
     // Today as [rememberToday] gives it: the gate is asked about the day it is, and the window below
     // ends on it, on a page left open over midnight too.
     val today = rememberToday()
+    // The usual days off and the long-day line the work section counts by, as the Work screen set them, and the
+    // days whose work is not over, today among them — those and nothing else of the timer: a Pause on the widget
+    // or its flash word would otherwise build the whole sheet again. Null until they are read, so the sheet is
+    // not built on defaults first.
+    val workSettings by remember(context, today) {
+        WorkClock.flow(context).map { Triple(it.daysOff, it.longDayMinutes, it.session.openDays(it.zone) + today) }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(null)
     val offered = remember(profile.sex, profile.birthDate, today) { reportPartsFor(profile, today) }
     var chosen by rememberSaveable(stateSaver = PARTS_SAVER) { mutableStateOf(openingParts(offered)) }
     var sexualDetail by rememberSaveable { mutableStateOf(SexualDetail.SUMMARY.name) }
@@ -652,15 +654,15 @@ internal fun reportSources(
     medications: List<Medication>?,
     visits: List<Appointment>?,
     history: List<MedicalHistoryRow>?,
-    work: Pair<Set<DayOfWeek>, Int>?,
+    work: Triple<Set<DayOfWeek>, Int, Set<LocalDate>>?,
 ): ReportSources? {
     val entries = journal ?: return null
     val stepDays = days ?: return null
     val courses = medications ?: return null
     val seen = visits ?: return null
     val written = history ?: return null
-    val (daysOff, longDayMinutes) = work ?: return null
-    return ReportSources(profile, entries, stepDays, courses, seen, written, daysOff, longDayMinutes)
+    val (daysOff, longDayMinutes, unfinished) = work ?: return null
+    return ReportSources(profile, entries, stepDays, courses, seen, written, daysOff, longDayMinutes, unfinished)
 }
 
 /**

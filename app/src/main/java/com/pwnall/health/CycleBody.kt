@@ -17,7 +17,9 @@ private val HORMONAL_METHODS = setOf(
 private val MONTHLY_METHODS = setOf("COMBINED_PILL", "PATCH", "RING")
 
 private const val PREGNANT = "PREGNANT"
-private val PREGNANCY_HOLDS = setOf(PREGNANT, "BREASTFEEDING")
+private const val BREASTFEEDING = "BREASTFEEDING"
+private val PREGNANCY_HOLDS = setOf(PREGNANT, BREASTFEEDING)
+private const val PREGNANCY_WEEKS_MAX = 44L
 
 /**
  * What the medical history says of a cycle that the dates of its periods cannot: [pregnant] now, and the stretches,
@@ -32,7 +34,14 @@ data class CycleBody(
     /** The day after the last stretch that is over: the cycles begun before it are not hers to predict from. */
     val ownFrom: LocalDate? = null,
     private val stretches: List<ClosedRange<LocalDate>> = emptyList(),
+    private val pregnancies: List<ClosedRange<LocalDate>> = emptyList(),
+    private val nursing: List<ClosedRange<LocalDate>> = emptyList(),
 ) {
+    fun pregnantOn(day: LocalDate): Boolean = pregnancies.any { day in it }
+
+    /** Whether a pregnancy or breastfeeding on [day] changes what a body needs and what it may be given. */
+    fun nourishesTwoOn(day: LocalDate): Boolean = pregnantOn(day) || nursing.any { day in it }
+
     /** Whether the cycle from [start] to [next] was her own from end to end. */
     fun ownCycle(start: LocalDate, next: LocalDate): Boolean =
         stretches.none { start <= it.endInclusive && next > it.start }
@@ -58,6 +67,16 @@ internal fun cycleBody(history: List<MedicalHistoryRow>, today: LocalDate): Cycl
         ownFrom = (if (held) unforetold else stretches)
             .map { it.endInclusive }.filter { it < today }.maxOrNull()?.plusDays(1),
         stretches = stretches,
+        // One nobody has ended lasts no longer than one can: the birth is not always written down, and her weight,
+        // pressure and vitamins would be read by a pregnancy for years.
+        pregnancies = pregnancies.map { spell ->
+            if (spell.start == LocalDate.MIN) {
+                spell
+            } else {
+                spell.start..minOf(spell.endInclusive, spell.start.plusWeeks(PREGNANCY_WEEKS_MAX))
+            }
+        },
+        nursing = history.stretchesOf(HistoryKind.PREGNANCY, setOf(BREASTFEEDING)),
     )
 }
 

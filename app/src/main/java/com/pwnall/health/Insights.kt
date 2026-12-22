@@ -146,6 +146,8 @@ data class InsightLink(
     val coverage: Double,
     val effectiveN: Int,
     val confidence: InsightConfidence,
+    /** Whether the exposure was more than one thing over the paired days: a drink never logged is a nought on each. */
+    val exposureVaries: Boolean = true,
 )
 
 /**
@@ -346,14 +348,23 @@ private const val TERCILE_SHARE = 1.0 / 3.0
  *
  * Terciles rather than a median split because the middle of somebody's own range is the part that
  * says least, and rather than the extremes because a tenth of a hundred days is ten days.
+ *
+ * Where one value fills the middle and both cuts fall on it — eight hours on most nights — the days that hold
+ * it are neither high nor low, and only the ones past it are counted: cut by the third, the "longer" nights
+ * would be eight-hour nights, and so would the "shorter" ones. A value that is itself one end of the range,
+ * a nought on most days, is that end's group.
  */
 fun terciles(pairs: List<Pair<Double, Double>>): Pair<List<Double>, List<Double>>? {
     if (pairs.size < 6) return null
     val sorted = pairs.sortedBy { it.first }
     val cut = (sorted.size * TERCILE_SHARE).toInt().coerceAtLeast(1)
-    val low = sorted.take(cut).map { it.second }
-    val high = sorted.takeLast(cut).map { it.second }
-    return if (low.isEmpty() || high.isEmpty()) null else high to low
+    val low = sorted[cut - 1].first
+    val high = sorted[sorted.size - cut].first
+    if (low < high) return sorted.takeLast(cut).map { it.second } to sorted.take(cut).map { it.second }
+    val above = sorted.filter { if (high == sorted.last().first) it.first == high else it.first > high }
+    val below = sorted.filter { if (low == sorted.first().first) it.first == low else it.first < low }
+    if (above.isEmpty() || below.isEmpty() || sorted.first().first == sorted.last().first) return null
+    return above.map { it.second } to below.map { it.second }
 }
 
 /**
@@ -483,13 +494,14 @@ fun insightLink(
     val pairs = rows.map { it.first to it.second }
     val coverage = if (windowDays <= 0) 0.0 else pairs.size.toDouble() / windowDays
     val effective = effectiveN(pairs.map { it.first }, pairs.map { it.second })
-    val thin = InsightLink(lag, null, null, pairs.size, coverage, effective, InsightConfidence.NOT_ENOUGH)
+    val levels = pairs.map { it.first }.distinct()
+    val varies = levels.size > 1
+    val thin = InsightLink(lag, null, null, pairs.size, coverage, effective, InsightConfidence.NOT_ENOUGH, varies)
     if (!enoughToMeasure(pairs, coverage, effective, gates)) return thin
 
     // An exposure that never moved has no high days and no low ones: thirds cut from it would set
     // the start of the window against its end and call the gap the exposure's.
-    val levels = pairs.map { it.first }.distinct()
-    if (levels.size < 2) return thin
+    if (!varies) return thin
     val yes = levels.max().takeIf { levels.size == 2 }
     val (high, low) = highAndLow(pairs, yes) ?: return thin
     if (high.size < gates.minGroupDays || low.size < gates.minGroupDays) return thin
@@ -536,33 +548,45 @@ fun insightSeed(exposure: String, outcome: String, until: LocalDate): Long =
 
 /**
  * Newcombe's hybrid score interval for the difference between two independent proportions,
- * [x2]/[n2] − [x1]/[n1], at 95%: method 10 of Newcombe 1998 (Stat Med 17:873), which combines the
+ * [x2]/[n2] − [x1]/[n1], at the quantile [z]: method 10 of Newcombe 1998 (Stat Med 17:873), which combines the
  * two Wilson score intervals and keeps its coverage on the small counts a diary gives.
  *
  * The one implementation: the sheet's two-stretch figures and the day comparisons below both ask it.
  */
-internal fun newcombeInterval(x1: Int, n1: Int, x2: Int, n2: Int): ClosedFloatingPointRange<Double> {
+internal fun newcombeInterval(
+    x1: Int,
+    n1: Int,
+    x2: Int,
+    n2: Int,
+    z: Double = Z_95,
+): ClosedFloatingPointRange<Double> {
     val p1 = x1.toDouble() / n1
     val p2 = x2.toDouble() / n2
-    val (l1, u1) = wilson(x1, n1)
-    val (l2, u2) = wilson(x2, n2)
+    val (l1, u1) = wilson(x1, n1, z)
+    val (l2, u2) = wilson(x2, n2, z)
     val difference = p2 - p1
     val below = sqrt((p2 - l2) * (p2 - l2) + (u1 - p1) * (u1 - p1))
     val above = sqrt((u2 - p2) * (u2 - p2) + (p1 - l1) * (p1 - l1))
     return (difference - below)..(difference + above)
 }
 
-/** The Wilson score interval for [x] of [n] at 95%. */
-private fun wilson(x: Int, n: Int): Pair<Double, Double> {
+/** The Wilson score interval for [x] of [n] at the quantile [z]. */
+private fun wilson(x: Int, n: Int, z: Double): Pair<Double, Double> {
     val p = x.toDouble() / n
-    val z2 = Z_95 * Z_95
+    val z2 = z * z
     val centre = (p + z2 / (2 * n)) / (1 + z2 / n)
-    val half = Z_95 * sqrt(p * (1 - p) / n + z2 / (4.0 * n * n)) / (1 + z2 / n)
+    val half = z * sqrt(p * (1 - p) / n + z2 / (4.0 * n * n)) / (1 + z2 / n)
     return (centre - half) to (centre + half)
 }
 
 /** The two-sided 95% normal quantile. */
 private const val Z_95 = 1.959964
+
+/**
+ * And the 99% one, which the cards' comparisons are held to: they are drawn by the dozen over one diary, and at
+ * one in twenty some pair of them would be told apart in most diaries by nothing but chance.
+ */
+private const val Z_99 = 2.575829
 
 // Two groups of days set side by side — long work days against the others, tense days against calm
 // ones, mornings after a long night against those after a short one — and the gates between the
@@ -617,7 +641,7 @@ sealed interface DayContrast {
 
 /**
  * The share of [exposed] days with the outcome against the share of [other] days with it: the
- * counts always, and [interval] — Newcombe's 95% for exposed minus other — once both reach the floor.
+ * counts always, and [interval] — Newcombe's 99% for exposed minus other — once both reach the floor.
  */
 data class DayShareContrast(
     val exposed: DayShare,
@@ -628,7 +652,7 @@ data class DayShareContrast(
 ) : DayContrast
 
 /**
- * A number's mean on [exposed] days against its mean on [other] days, and [interval] — Welch's 95%
+ * A number's mean on [exposed] days against its mean on [other] days, and [interval] — Welch's 99%
  * for exposed minus other — once both reach the floor.
  */
 data class DayMeanContrast(
@@ -673,7 +697,7 @@ fun dayShareContrast(
     if (a.of < minDays || b.of < minDays) {
         return DayShareContrast(a, b, null, minDays, ContrastVerdict.NOT_ENOUGH_DAYS)
     }
-    val interval = newcombeInterval(b.days, b.of, a.days, a.of)
+    val interval = newcombeInterval(b.days, b.of, a.days, a.of, Z_99)
     // Cross-multiplied, so a gap of exactly fifteen points is not lost to a division.
     val gap = a.days.toLong() * b.of - b.days.toLong() * a.of
     val wide = abs(gap.toDouble()) >= minPoints * a.of * b.of - CONTRAST_SLACK
@@ -766,7 +790,7 @@ private fun <V> halvesAgree(
 }
 
 /**
- * Welch's 95% interval for the difference of two means, [a] minus [b], each over two values or more:
+ * Welch's 99% interval for the difference of two means, [a] minus [b], each over two values or more:
  * unequal variances allowed, since long days and short ones need not vary alike. Two groups that do
  * not vary at all give the difference itself.
  */
@@ -780,21 +804,23 @@ internal fun welchInterval(a: Collection<Double>, b: Collection<Double>): Closed
     if (error == 0.0) return difference..difference
     val freedom = (errorA + errorB) * (errorA + errorB) /
         (errorA * errorA / (a.size - 1) + errorB * errorB / (b.size - 1))
-    val reach = studentT975(freedom) * error
+    val reach = studentT995(freedom) * error
     return (difference - reach)..(difference + reach)
 }
 
 /**
- * The 97.5th percentile of Student's t with [freedom] degrees of freedom, by the Cornish–Fisher
- * expansion around the normal quantile, three terms: within 0.0005 of the tables from eight degrees
+ * The 99.5th percentile of Student's t with [freedom] degrees of freedom, by the Cornish–Fisher
+ * expansion around the normal quantile, four terms: within 0.0005 of the tables from nine degrees
  * of freedom up, and nine is as low as the ten-day floor lets Welch's go. Slightly narrow below that.
  */
-internal fun studentT975(freedom: Double): Double {
-    val z = Z_95
+internal fun studentT995(freedom: Double): Double {
+    val z = Z_99
     val z3 = z * z * z
     val z5 = z3 * z * z
     val z7 = z5 * z * z
+    val z9 = z7 * z * z
     return z + (z3 + z) / (4 * freedom) +
         (5 * z5 + 16 * z3 + 3 * z) / (96 * freedom * freedom) +
-        (3 * z7 + 19 * z5 + 17 * z3 - 15 * z) / (384 * freedom * freedom * freedom)
+        (3 * z7 + 19 * z5 + 17 * z3 - 15 * z) / (384 * freedom * freedom * freedom) +
+        (79 * z9 + 776 * z7 + 1482 * z5 - 1920 * z3 - 945 * z) / (92_160 * freedom * freedom * freedom * freedom)
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">Doporučení NHS</string>
+    <string name="advice_loose_run_body">%1$s za %2$s, každý z těchto dnů. Více než týden už patří k lékaři: zavolejte hned. Zatím pijte víc než obvykle, nejlépe s rehydratačním roztokem.</string>
+    <string name="advice_blood_stool_title">Krev ve stolici</string>
+    <string name="advice_blood_stool_body">Zapsáno %1$s za %2$s. Nechte to vyšetřit lékařem, i kdyby to bylo jen jednou. Při průjmu nebo černé dehtovité stolici vyhledejte lékařskou pomoc ještě dnes. Je-li krve hodně nebo krvácení neustává, volejte záchrannou službu.</string>
+    <string name="advice_blood_urine_title">Krev v moči</string>
+    <string name="advice_blood_urine_body">Zapsáno %1$s za %2$s. Pokud nejde o menstruaci, požádejte o naléhavý termín u lékaře, i kdyby to bylo jen jednou a nic nebolelo.</string>
+    <string name="vitals_act_pressure">Pět minut klidně seďte a změřte znovu. Je-li tlak stále tak vysoký, promluvte si dnes s lékařem. Při bolesti na hrudi, dušnosti, zmatenosti, poruše zraku či řeči nebo silné bolesti hlavy volejte hned záchrannou službu.</string>
+    <string name="vitals_act_pressure_pregnancy">S tak vysokým tlakem v těhotenství je třeba se ozvat ještě dnes, i když se cítíte dobře: zavolejte hned do porodnice nebo lékaři. Při silné bolesti hlavy, poruše zraku, bolesti pod žebry nebo dušnosti volejte záchrannou službu.</string>
+    <string name="vitals_act_oxygen">Zahřejte si ruku, seďte v klidu a změřte znovu. Zůstane-li hodnota pod 90, vyhledejte lékařskou pomoc hned; při dušnosti, zmatenosti nebo namodralých rtech volejte záchrannou službu. Pokud vám lékař určil nižší hodnotu, řiďte se jí.</string>
+    <string name="mood_low_talk">Pokud jsou dny stále tak těžké, promluvte si s lékařem nebo s někým, komu důvěřujete. Pokud byste mohli být v nebezpečí, volejte hned tísňovou linku.</string>
+    <string name="mood_widget_next">Další zápis v %1$s</string>
+    <string name="goal_on_hold">Zatím pozastaveno: tento režim neplatí v těhotenství, při kojení ani při už nízké hmotnosti. Cíl je stejný jako v režimu „Jen sledování“; vaše volba zůstává uložená.</string>
+    <string name="screen_time_since">Od %1$s</string>
+    <string name="screen_time_category_since">%1$s: %2$s, v průměru %3$s denně (bez dneška)</string>
+</resources>

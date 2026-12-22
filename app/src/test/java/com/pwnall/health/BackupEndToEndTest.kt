@@ -695,6 +695,65 @@ class BackupEndToEndTest {
         assertEquals(2, target.dao().allJournal().count { it.kind == KIND_WATER })
     }
 
+    /** A chat gone on with after a first backup: the second one's row takes the first one's place, not beside it. */
+    @Test
+    fun aChatGoneOnWithBringsItsNewerRow() = runBlocking {
+        suspend fun file(severity: SymptomSeverity, revision: Int): JournalEntry {
+            val report = SymptomReport(Symptom.DIZZINESS, severity = severity, chat = SymptomChat())
+            val row = entry(KIND_SYMPTOM, "Dizziness", AT, encodeSymptomPayload(report, "K"))
+            val link = FiledLink(KIND_SYMPTOM, at = AT, title = "Dizziness", wsig = rowSig(row))
+            val log = ChatLog(threads = listOf(ChatThread(0, report, filed = listOf(link))), next = 1, rev = revision)
+            val dao = source.dao()
+            dao.allJournal().forEach { dao.deleteJournalEntry(it.id) }
+            val _ = dao.saveJournalEntry(row)
+            dao.saveChats(listOf(ChatRow("K", DAY, AT, AT + revision, encodeChatLog(log, pending = false))))
+            return row
+        }
+        val first = file(SymptomSeverity.MILD, 1)
+        val older = exported()
+        target.restore(older, TARGET)
+        val second = file(SymptomSeverity.SEVERE, 2)
+        assertNotEquals(rowSig(first), rowSig(second))
+
+        target.restore(exported(), TARGET)
+        assertEquals(listOf(rowSig(second)), target.dao().allJournal().map(::rowSig))
+        // The older file again changes nothing.
+        target.restore(older, TARGET)
+        assertEquals(listOf(rowSig(second)), target.dao().allJournal().map(::rowSig))
+    }
+
+    /** A mood told by its dial, and what it was about after a first backup: one mood, the fuller one. */
+    @Test
+    fun aMoodToldFurtherAfterABackupIsOneMood() = runBlocking {
+        suspend fun file(payload: String, revision: Int): JournalEntry {
+            val row = entry(KIND_MOOD, "Mood", AT, payload).copy(moodScore = 3)
+            val link = FiledLink(KIND_MOOD, at = AT, title = "Mood", wsig = rowSig(row))
+            val thread = ChatThread(0, SymptomReport(Symptom.MOOD, chat = SymptomChat()), filed = listOf(link))
+            val dao = source.dao()
+            dao.allJournal().forEach { dao.deleteJournalEntry(it.id) }
+            val _ = dao.saveJournalEntry(row)
+            val log = ChatLog(threads = listOf(thread), next = 1, rev = revision)
+            dao.saveChats(listOf(ChatRow("K", DAY, AT, AT + revision, encodeChatLog(log, pending = false))))
+            return row
+        }
+        val _ = file("""{"kind":"MOMENT"}""", 1)
+        val older = exported()
+        target.restore(older, TARGET)
+        val second = file("""{"kind":"MOMENT","labels":["SAD"]}""", 2)
+        val newer = exported()
+
+        target.restore(newer, TARGET)
+        assertEquals(listOf(rowSig(second)), target.dao().allJournal().map(::rowSig))
+        target.restore(older, TARGET)
+        assertEquals(listOf(rowSig(second)), target.dao().allJournal().map(::rowSig))
+
+        // Edited on its page since, it is the person's own, and no file writes over it.
+        val mine = target.dao().allJournal().single()
+        val _ = target.dao().saveJournalEntry(mine.copy(moodScore = 5))
+        target.restore(newer, TARGET)
+        assertEquals(5, target.dao().allJournal().single { it.id == mine.id }.moodScore)
+    }
+
     /**
      * A course and a chat deleted on this phone, then an older backup that still holds them
      * restored: neither comes back, and on another phone the file's tombstones keep them out too.

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">NHS rehberleri</string>
+    <string name="advice_loose_run_body">%2$s içinde %1$s, bu günlerin her birinde. Bir haftadan uzun sürmesi hekim gerektirir: şimdi arayın. O zamana kadar her zamankinden çok, tercihen rehidrasyon tuzlarıyla sıvı için.</string>
+    <string name="advice_blood_stool_title">Dışkıda kan</string>
+    <string name="advice_blood_stool_body">%2$s içinde %1$s not edildi. Yalnızca bir kez olsa bile bir hekime gösterin. İshal ya da katran gibi siyah dışkı varsa bugün tıbbi yardım alın. Kan çoksa veya durmuyorsa acil servisi arayın.</string>
+    <string name="advice_blood_urine_title">İdrarda kan</string>
+    <string name="advice_blood_urine_body">%2$s içinde %1$s not edildi. Adetten gelmiyorsa, yalnızca bir kez olsa ve hiçbir yeriniz ağrımasa bile hekimden acil randevu isteyin.</string>
+    <string name="vitals_act_pressure">Beş dakika sakince oturup yeniden ölçün. Hâlâ bu kadar yüksekse bugün bir hekimle konuşun. Göğüs ağrısı, nefes darlığı, bilinç bulanıklığı, görme ya da konuşma güçlüğü veya şiddetli baş ağrısı varsa hemen acil servisi arayın.</string>
+    <string name="vitals_act_pressure_pregnancy">Gebelikte bu kadar yüksek tansiyon, kendinizi iyi hissetseniz bile bugün değerlendirilmelidir: şimdi doğum servisinizi ya da hekiminizi arayın. Şiddetli baş ağrısı, görme güçlüğü, kaburga altında ağrı veya nefes darlığı varsa acil servisi arayın.</string>
+    <string name="vitals_act_oxygen">Elinizi ısıtın, kıpırdamadan oturun ve yeniden ölçün. 90’ın altında kalıyorsa şimdi tıbbi yardım alın; nefes darlığı, bilinç bulanıklığı ya da dudaklarda morarma varsa acil servisi arayın. Hekiminiz size daha düşük bir değer verdiyse ona uyun.</string>
+    <string name="mood_low_talk">Günler böyle zor geçmeyi sürdürürse bir hekimle ya da güvendiğiniz biriyle konuşun. Güvende olmayabileceğinizi düşünüyorsanız hemen acil yardımı arayın.</string>
+    <string name="mood_widget_next">Sonraki kayıt: %1$s</string>
+    <string name="goal_on_hold">Şimdilik beklemede: bu mod gebelikte, emzirirken ve kilo zaten düşükken uygulanmaz. Hedef, “Yalnızca takip” modundaki hedeftir; seçiminiz saklanır.</string>
+    <string name="screen_time_since">%1$s tarihinden beri</string>
+    <string name="screen_time_category_since">%1$s: %2$s, günde ortalama %3$s (bugün hariç)</string>
+</resources>

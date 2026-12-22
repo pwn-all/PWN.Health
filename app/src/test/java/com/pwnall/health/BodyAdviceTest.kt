@@ -410,4 +410,54 @@ class BodyAdviceTest {
         assertEquals(2, window.soloActs)
         assertEquals(3, window.ejaculations)
     }
+
+    private fun noted(kind: String, day: LocalDate, vararg notes: BathroomNote) = entry(kind, day).copy(
+        measurementPayloadJson = notes.joinToString(",", """{"$CYCLE_NOTES_KEY":[""", "]}") { "\"${it.name}\"" },
+    )
+
+    /** Blood does not wait for a second time, and is not talked over by a count. */
+    @Test
+    fun bloodIsPutToAClinicianTheFirstTime() {
+        val stool = bowelAdvice(listOf(noted(KIND_STOOL, today.minusDays(12), BathroomNote.BLOOD)), today)!!
+        assertEquals("bowel-blood", stool.id)
+        assertEquals(AdviceLevel.CLINICIAN, stool.level)
+        assertEquals(R.string.advice_blood_stool_body, stool.bodyRes)
+        assertEquals(listOf(Counted(1, R.plurals.count_times), Counted(30, R.plurals.count_days)), stool.args)
+
+        val urine = hydrationAdvice(listOf(noted(KIND_URINATION, today, BathroomNote.BLOOD)), today, false)!!
+        assertEquals("urine-blood", urine.id)
+        assertEquals(AdviceTopic.HYDRATION, urine.topic)
+        assertEquals(
+            "its own sentence: once and without pain is reason enough",
+            R.string.advice_blood_urine_body,
+            urine.bodyRes,
+        )
+
+        assertNull(bowelAdvice(listOf(noted(KIND_STOOL, today.minusDays(30), BathroomNote.BLOOD)), today))
+        assertNull(hydrationAdvice(listOf(noted(KIND_URINATION, today, BathroomNote.BURNING)), today, false))
+    }
+
+    /** Eight days in a row is past the week the guidance gives it, whether or not today has one yet. */
+    @Test
+    fun looseStoolsForMoreThanAWeekAreAClinicians() {
+        fun run(days: IntRange) = days.map { entry(KIND_STOOL, today.minusDays(it.toLong()), StoolKind.LOOSE.name) }
+
+        assertEquals("bowel-loose-run", bowelAdvice(run(0..7), today)?.id)
+        // The run that is spoken of is the run that is counted, on the morning after it too.
+        val yesterdays = bowelAdvice(run(1..8), today)!!
+        assertEquals("bowel-loose-run", yesterdays.id)
+        assertEquals(R.string.advice_loose_run_body, yesterdays.bodyRes)
+        assertEquals(listOf(Counted(8, R.plurals.count_times), Counted(8, R.plurals.count_days)), yesterdays.args)
+        assertEquals(AdviceLevel.CLINICIAN, bowelAdvice(run(0..7), today)?.level)
+        assertEquals("bowel-loose", bowelAdvice(run(0..6), today)?.id)
+        assertEquals("bowel-loose", bowelAdvice(run(0..3) + run(5..9), today)?.id)
+    }
+
+    /** Loose for four weeks and every day of the last eight: the more pressing of the two is what is said. */
+    @Test
+    fun aRunOfLooseDaysGoesBeforeTheFourWeeks() {
+        val weeks = (0 until 4).flatMap { back -> (0 until 3).map { back * 7 + it } } + (0..7)
+        val journal = weeks.distinct().map { entry(KIND_STOOL, today.minusDays(it.toLong()), StoolKind.LOOSE.name) }
+        assertEquals("bowel-loose-run", bowelAdvice(journal, today)?.id)
+    }
 }

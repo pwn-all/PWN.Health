@@ -47,7 +47,7 @@
     <string name="burn_total_note">Attività e consumo a riposo stimato per la parte di giornata trascorsa.</string>
     <string name="burn_daily_estimate">A riposo in 24 ore: ≈ %1$s kcal</string>
     <string name="burn_explanation_title">Come calcoliamo il consumo a riposo</string>
-    <string name="burn_explanation_body">La stima giornaliera usa la formula Mifflin–St Jeor e i dati del profilo: peso, altezza, età e sesso. È l’energia che serve a riposo, senza camminate né allenamenti.\n\nConsumo a riposo finora = stima giornaliera × minuti dalla mezzanotte ÷ 1.440. Nel totale di oggi entra solo questa parte trascorsa; l’attività si aggiunge a parte. La previsione per l’intera giornata non viene sommata di nuovo. Il consumo reale può essere diverso.</string>
+    <string name="burn_explanation_body">La stima giornaliera usa la formula Mifflin–St Jeor, sotto i 18 anni quella di Schofield, e i dati del profilo: peso, altezza, età e sesso. È l’energia che serve a riposo, senza camminate né allenamenti.\n\nConsumo a riposo finora = stima giornaliera × parte trascorsa della giornata. Nel totale di oggi entra solo questa parte trascorsa; l’attività si aggiunge a parte. La previsione per l’intera giornata non viene sommata di nuovo. Il consumo reale può essere diverso.</string>
     <string name="home_good_morning">Buongiorno</string>
     <string name="home_good_afternoon">Buon pomeriggio</string>
     <string name="home_good_evening">Buonasera</string>

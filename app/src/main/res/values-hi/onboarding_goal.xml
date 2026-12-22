@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">रोज़ का क़दम लक्ष्य</string>
     <string name="onboarding_ready_resting">आराम की ऊर्जा</string>
     <string name="onboarding_ready_kcal_day">रोज़ %1$s kcal</string>
-    <string name="onboarding_ready_local">आपके जवाबों से इसी फ़ोन पर निकाला गया: आराम की ऊर्जा Mifflin–St Jeor से, BMI WHO के वयस्क दायरों से। कुछ भी कहीं नहीं भेजा गया।</string>
+    <string name="onboarding_ready_local">आपके जवाबों से इसी फ़ोन पर निकाला गया: आराम की ऊर्जा Mifflin–St Jeor से (18 से कम उम्र में Schofield से), BMI WHO के वयस्क दायरों से। कुछ भी कहीं नहीं भेजा गया।</string>
 </resources>

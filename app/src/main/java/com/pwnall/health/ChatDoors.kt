@@ -42,7 +42,8 @@ internal interface ChatDbPort {
 
 /** What a door did with a write: the row's id, or the page's own refusal and what stood in the way. */
 internal sealed interface DoorResult {
-    data class Written(val id: Long) : DoorResult
+    /** [overruled]: the day's "no pain" this pain took away, for an Undo to write back. */
+    data class Written(val id: Long, val overruled: JournalEntry? = null) : DoorResult
 
     data class Refused(val blockingAt: Long?, val blockingScore: Int?) : DoorResult
 }
@@ -108,14 +109,14 @@ internal class ChatDoors(val port: ChatDbPort) {
      */
     suspend fun freeMoment(kind: String, wanted: Long, backDated: Boolean, named: Set<Long> = emptySet()): Long {
         val start = if (backDated) wanted + 1 else wanted
-        return (0..FREE_MOMENT_STEPS).map { start + it }
+        return (start..start + FREE_MOMENT_STEPS)
             .firstOrNull { it !in named && port.journalAt(kind, it).isEmpty() }
             ?: error("no free moment of $kind within $FREE_MOMENT_STEPS ms of $start")
     }
 
     /** [wanted], or the first millisecond after it at which no course was written down. */
     suspend fun freeCourseMoment(wanted: Long): Long =
-        (0..FREE_MOMENT_STEPS).map { wanted + it }.firstOrNull { port.medicationsCreatedAt(it).isEmpty() }
+        (wanted..wanted + FREE_MOMENT_STEPS).firstOrNull { port.medicationsCreatedAt(it).isEmpty() }
             ?: error("no free course moment within $FREE_MOMENT_STEPS ms of $wanted")
 
     /**
@@ -130,9 +131,9 @@ internal class ChatDoors(val port: ChatDbPort) {
         // them, and two answers that disagree are never left standing side by side.
         JournalDoor.PAIN -> {
             val id = writeRow(row)
-            noPainRowsOverruled(decodePainPayload(row.measurementPayloadJson), port.journalOnNow(row.day))
-                .forEach { delete(it) }
-            DoorResult.Written(id)
+            val none = noPainRowsOverruled(decodePainPayload(row.measurementPayloadJson), port.journalOnNow(row.day))
+            none.forEach { delete(it) }
+            DoorResult.Written(id, none.lastOrNull())
         }
 
         JournalDoor.MOOD -> {

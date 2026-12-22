@@ -136,6 +136,92 @@ Newest first. Each entry says what changed and, where the change is not self-evi
 - **Restore** names the periods it left out because they overlap those already here.
 - **Doctor's sheet.** Sexual desire is printed only when the sexual health part is chosen, and the question says so.
 
+### Symptom chat
+
+- **Emergencies and thoughts of suicide.** Many more ordinary ways of saying them are understood in all 16
+  languages, and misspelled ones too, and bring the chat's own question first. A throat that swells or
+  tightens and someone who cannot be woken are asked about; heatstroke asks its own signs.
+- **Asked again.** A danger answered "no" and then written about is asked again, the first answer kept in
+  view. Too many pills taken on purpose get one instruction, not two.
+- **Doses.** "I haven't taken my pill" is no dose taken, and of two medicines each goes by its own word. A
+  dose is dated by its own sentence, not by a headache that began yesterday, and today and yesterday can both
+  be chosen. "1 in the morning and 1 in the evening" is a plan of tablets, not one o'clock.
+- **Amounts.** Another amount than the course's is asked about, shown on the mark and counted for what it holds.
+  Parts of a tablet and decimals are read whole, and an amount that can be read two ways is asked about. A dose
+  of an unknown amount makes the report say "at least".
+- **Last night.** A dose taken "last night" is dated yesterday in all 16 languages.
+- **Course times.** Fewer times than doses a day are no longer accepted.
+- **Same as before.** A trouble that goes on keeps the day it began from chat to chat.
+- **Notes.** A record made from a message holds that record's own words, nothing said between them.
+- **Answers.** Yes and no typed in any of the app's languages answer a question.
+- **Undo and restore.** Undoing a pain brings back the day's "no pain" entry, and restoring a newer backup
+  replaces a chat's older entry, dose or course instead of adding a second.
+- **Speed.** A long chat is drawn again about four times faster.
+- **Records.** A dose moved to another day, and a course renamed, keep their marks in step.
+
+### Work tracking
+
+- **Start by location.** Usual hours earlier than seven open the checks in time for the shift, and a wake the
+  app has not seen no longer holds them past the usual start. A night shift is followed past midnight and
+  into a day off. A day of checks that could not tell ends at the last of them, not at the last sure one.
+  With location switched off, the page says so and offers the setting. A Stop past midnight is not followed
+  by a new start until a check has found the person away.
+- **The timer.** A pause as long as a night ends the session it belongs to, without a tap. The Stop on an old
+  notification no longer ends the session started since, and Undo does not put one back over hours typed in
+  meanwhile. The widget's time moves on while a session runs.
+- **A session's page.** Another day keeps the pauses, each at its hour. What was not touched is saved as it
+  was, seconds and a repeated hour at the change of clocks included. A past day of the calendar opens the
+  form on that day.
+- **Time zones.** Work is counted on the day and by the clock it was done, after a flight too.
+- **Weeks and days.** A week with a session the timer had to stop by itself is not counted, and the days of
+  such a session stay out of the counts. Work after 20:00 counts from a quarter of an hour. Quiet days off
+  count beside the worked ones.
+- **Long days** are compared by the last mood of the evening, one evening for every kind of day, and by the
+  next day and night only where that day is a work day too. A nap is no night. Each mean says how many days
+  are behind it.
+- **Restore** leaves out a session that overlaps the one on the clock, and a backup holds the one just stopped.
+
+### Calendar, entries and widgets
+
+- **Calendar.** A page left open overnight stands on the new day. A workout is deleted with all its rows or
+  not at all. A form opened by a chat over another form of an earlier day no longer takes that form's day.
+- **Back from a chat's page** returns to the record the chat was opened from, whichever page it was.
+- **Entries.** The whole history of a measurement opens under its form. A glass from a file keeps its own
+  figure, and a row from a file keeps its source, when saved again. A night edited after a flight keeps its
+  hours. A tea and a matcha logged one after the other are two drinks.
+- **Widgets.** They are redrawn when the clock or the time zone is changed, the level with a day's first
+  opening, and the energy with a new weight. The weight widget keeps the last weighing, however old. The cycle
+  widget stays off the lock screen.
+- **Profile and setup.** The goal wheel goes by 250 steps. A profile that could not be saved says so. The last
+  page of the setup scrolls in large type, and the wheels fit it.
+
+### Advice, vitals and the profile
+
+- **Pregnancy and breastfeeding.** The medical history's answer is taken into account: the weight goal rests,
+  blood pressure is read by a pregnancy's own grades, waist, body fat and body mass index carry no verdict, the
+  vitamin table shows no daily figures, and caffeine's day is 200 mg. A pregnancy nobody marked as ended
+  stops counting after 44 weeks.
+- **Symptoms.** Blood noted at a bathroom visit and loose stools for more than a week are put to a doctor, each
+  with how soon. A low week and a fortnight of very low mood are answered with whom to talk to.
+- **Energy.** Losing weight is not coached under a body mass index of 18.5. A small deficit is no longer called
+  none. Resting energy under eighteen goes by the children's equation. A past day is counted at the weight, the
+  height and the age of that day, in the app and in Health Connect. The advice names what a day without
+  movement burns. A workout or a walk opened again keeps what it cost.
+- **Vitals.** A very high pressure or a very low oxygen of the last week says what to do about it. A night's low
+  resting pulse is not marked as below the usual. Temperatures in Fahrenheit are read out as they were taken.
+- **Patterns.** Days that hold the same value are in neither group. Days with an incomplete record are left out,
+  and a nap is not counted into the night before it. A difference is told only where chance alone would give it
+  once in a hundred. Hiding patterns hides their cards.
+- **Vitamins.** A few logged days no longer stand for the month. A dose that has come due is counted on return.
+  An upper level passed is named with the amount counted against it.
+- **Allergy panels.** A component's number, "Ara h 2", is not taken for its result.
+- **Screen time.** Days Android's log no longer holds are left out of the week. A reminder that cannot be shown
+  says so.
+- **Breathing, devices, plans.** A practice survives a rotation of the phone. Weight and height are read one
+  without the other's permission. A training plan goes to Health Connect with its rests. Behind the app's lock
+  the reminder of a planned workout does not name it.
+- **Meals.** Turning a meal's figures from the portion to 100 g and back leaves them as they were typed.
+
 ### Build
 
 - **F-Droid.** The app can be built for F-Droid from source, with a store listing in English, Russian

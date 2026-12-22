@@ -1,6 +1,7 @@
 package com.pwnall.health
 
 import androidx.room.Room
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -10,6 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
@@ -50,7 +52,7 @@ class DayEnergyExportTest {
             val inEffect = stored.copy(weightKg = 100.0)
 
             val byDay = dailyTotalEnergyRecords(
-                db,
+                db.dao().allDays().associate { it.day to it.steps },
                 // A workout of a day the counter kept nothing of: its row is the day's own reason to be exported.
                 listOf(
                     JournalEntry(
@@ -62,15 +64,23 @@ class DayEnergyExportTest {
                         durationMinutes = 60.0,
                     ),
                 ),
-                inEffect,
+                BodyOverTime(stored, db.dao().bodyMeasurements().first()),
                 Instant.parse("2026-08-04T12:00:00Z"),
                 zone,
                 version = 1L,
             ).associate { it.startTime.atZone(zone).toLocalDate().toString() to it.energy.inKilocalories }
 
-            assertEquals(restingCaloriesPerDay(stored, 2026), byDay.getValue("2026-08-01"), 0.001)
-            assertEquals(restingCaloriesPerDay(inEffect, 2026), byDay.getValue("2026-08-03"), 0.001)
-            assertTrue(byDay.getValue("2026-08-02") > restingCaloriesPerDay(inEffect, 2026))
+            assertEquals(
+                restingCaloriesPerDay(stored, LocalDate.parse("2026-08-01")),
+                byDay.getValue("2026-08-01"),
+                0.001,
+            )
+            assertEquals(
+                restingCaloriesPerDay(inEffect, LocalDate.parse("2026-08-03")),
+                byDay.getValue("2026-08-03"),
+                0.001,
+            )
+            assertTrue(byDay.getValue("2026-08-02") > restingCaloriesPerDay(inEffect, LocalDate.parse("2026-08-02")))
         } finally {
             db.close()
         }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">NHS 지침</string>
+    <string name="advice_loose_run_body">%2$s 동안 %1$s, 그 모든 날에 있었습니다. 일주일 넘게 이어지면 진료가 필요합니다. 지금 전화하세요. 그때까지는 평소보다 많이, 되도록 경구 수액으로 수분을 섭취하세요.</string>
+    <string name="advice_blood_stool_title">대변에 피</string>
+    <string name="advice_blood_stool_body">%2$s 동안 %1$s 기록되었습니다. 한 번뿐이었더라도 진료를 받으세요. 설사가 있거나 변이 타르처럼 검으면 오늘 안에 진료를 받으세요. 피가 많거나 멈추지 않으면 응급 전화를 거세요.</string>
+    <string name="advice_blood_urine_title">소변에 피</string>
+    <string name="advice_blood_urine_body">%2$s 동안 %1$s 기록되었습니다. 생리 때문이 아니라면 한 번뿐이고 아프지 않더라도 서둘러 진료를 예약하세요.</string>
+    <string name="vitals_act_pressure">5분간 조용히 앉아 있다가 다시 재세요. 여전히 이만큼 높으면 오늘 의사와 상의하세요. 가슴 통증, 호흡 곤란, 혼란, 보거나 말하기 어려움, 심한 두통이 있으면 지금 바로 응급 서비스에 전화하세요.</string>
+    <string name="vitals_act_pressure_pregnancy">임신 중 이렇게 높은 혈압은 몸 상태가 좋더라도 오늘 진료를 받아야 합니다. 지금 산부인과나 의사에게 전화하세요. 심한 두통, 시야 이상, 갈비뼈 아래 통증, 호흡 곤란이 있으면 응급 서비스에 전화하세요.</string>
+    <string name="vitals_act_oxygen">손을 따뜻하게 하고 가만히 앉아 다시 재세요. 계속 90 미만이면 지금 진료를 받으세요. 숨이 차거나 혼란스럽거나 입술이 파래 보이면 응급 서비스에 전화하세요. 의사가 더 낮은 목표를 정해 주었다면 그 값을 따르세요.</string>
+    <string name="mood_low_talk">이렇게 힘든 날이 계속되면 의사나 믿을 수 있는 사람과 이야기하세요. 안전하지 않을 수 있다면 지금 바로 응급 서비스에 전화하세요.</string>
+    <string name="mood_widget_next">다음 기록 %1$s</string>
+    <string name="goal_on_hold">지금은 보류 중: 이 모드는 임신 중, 수유 중이거나 체중이 이미 낮을 때는 적용되지 않습니다. 목표는 ‘기록만 하기’의 것이며, 선택은 저장되어 있습니다.</string>
+    <string name="screen_time_since">%1$s부터</string>
+    <string name="screen_time_category_since">%1$s: %2$s, 하루 평균 %3$s (오늘 제외)</string>
+</resources>

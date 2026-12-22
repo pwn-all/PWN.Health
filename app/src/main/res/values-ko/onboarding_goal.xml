@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">하루 걸음 목표</string>
     <string name="onboarding_ready_resting">안정 시 에너지</string>
     <string name="onboarding_ready_kcal_day">하루 %1$s kcal</string>
-    <string name="onboarding_ready_local">답변을 바탕으로 이 휴대전화에서 계산했습니다. 안정 시 에너지는 Mifflin–St Jeor 공식, BMI는 WHO 성인 구간을 따릅니다. 어디로도 보내지 않았습니다.</string>
+    <string name="onboarding_ready_local">답변을 바탕으로 이 휴대전화에서 계산했습니다. 안정 시 에너지는 Mifflin–St Jeor 공식(18세 미만은 Schofield 공식), BMI는 WHO 성인 구간을 따릅니다. 어디로도 보내지 않았습니다.</string>
 </resources>

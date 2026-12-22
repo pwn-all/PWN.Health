@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -91,7 +92,14 @@ internal fun VitaminsScreen(modifier: Modifier, profile: UserProfile, onBack: ()
     // Emptied first, whatever changed: produceState keeps its last value across new keys, so a
     // switch to the quarter would go on showing the month's figures under the quarter's name until
     // the new table is ready.
-    val table by produceState<NutrientTable?>(null, journal, medications, profile, from, today) {
+    val body = LocalCycleBody.current
+    // Coming back to the page counts it again: a dose falls due by the clock, and no row changes when it does.
+    var shownAt by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        shownAt++
+        onPauseOrDispose {}
+    }
+    val table by produceState<NutrientTable?>(null, journal, medications, profile, from, today, body, shownAt) {
         value = null
         val entries = journal?.takeIf { it.first == from }?.second ?: return@produceState
         value = withContext(Dispatchers.Default) {
@@ -107,6 +115,7 @@ internal fun VitaminsScreen(modifier: Modifier, profile: UserProfile, onBack: ()
                 ZoneId.systemDefault(),
                 includeFood = true,
                 includeSupplements = true,
+                body = body,
             )
         }
     }
@@ -235,7 +244,7 @@ private fun NutrientLine(row: NutrientRow, foodIncluded: Boolean) {
         row.supplements?.let { window ->
             NutrientSource(
                 stringResource(R.string.nutrient_from_supplements),
-                window.markedText(row.nutrient).resolve(resources),
+                window.markedText(row.nutrient, above = row.levelMarkedPast).resolve(resources),
                 window.markedNote().resolve(resources),
             )
         }

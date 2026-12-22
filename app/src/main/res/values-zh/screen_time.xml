@@ -10,7 +10,7 @@
     <string name="screen_time_longest">最长连续使用：%1$s</string>
     <string name="screen_time_over">超过 %1$s</string>
     <string name="screen_time_week">最近 7 天</string>
-    <string name="screen_time_week_average">每日平均：%1$s</string>
+    <string name="screen_time_week_average">每日平均：%1$s（不含今天）</string>
     <string name="screen_time_eyes_switch">提醒眼睛疲劳</string>
     <string name="screen_time_eyes_switch_body">长时间不间断刷信息流之后</string>
     <string name="screen_time_brain_switch">提醒大脑负担</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">即时通讯</string>
     <string name="screen_time_games_title">游戏</string>
     <string name="screen_time_category_longest">最长时长：%1$s</string>
-    <string name="screen_time_category_week">最近 7 天：%1$s，平均每天 %2$s</string>
+    <string name="screen_time_category_week">最近 7 天：%1$s，平均每天 %2$s（不含今天）</string>
     <string name="screen_time_tracked_note">仅计时，不提醒。</string>
     <string name="screen_time_none_today">今天未打开</string>
 </resources>

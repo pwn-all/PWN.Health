@@ -67,6 +67,12 @@ class ChatChoiceWordsTest {
         assertEquals(SymptomOption.NO, binary.answerIn("NO."))
         assertEquals(SymptomOption.YES, binary.answerIn("да"))
         assertEquals(SymptomOption.YES, binary.answerIn("yes!"))
+        listOf("sí", "Ja", "はい。", "네", "TAK", "evet", "是的", "نعم", "हाँ", "sì", "oui", "sim", "iya", "ano").forEach {
+            assertEquals(it, SymptomOption.YES, binary.answerIn(it))
+        }
+        listOf("ne", "Nein!", "いいえ", "아니요", "nie", "hayır", "没有", "لا", "नहीं", "non", "não", "tidak").forEach {
+            assertEquals(it, SymptomOption.NO, binary.answerIn(it))
+        }
 
         val signs = chatTurn(feverQuestion(), setting).reply as ChatReply.Choose
         assertEquals(SymptomOption.NONE, signs.answerIn("none of these"))
@@ -74,12 +80,33 @@ class ChatChoiceWordsTest {
         assertNull(ChatLog().typedChoiceLast("no", setting))
         assertNull(feverQuestion().endedByPerson().typedChoiceLast("no", setting))
 
+        listOf("नहीं।", "नहीं॥").forEach { assertEquals(it, SymptomOption.NO, binary.answerIn(it)) }
+        assertEquals(SymptomOption.YES, binary.answerIn("हाँ।"))
+    }
+
+    /** "Can you keep yourself safe?" and "more than it says?" have no button "yes" or "no", and are answered so. */
+    @Test
+    fun aPlainYesOrNoAnswersTheQuestionsOfSafetyToo() {
         val crisis = ChatReply.Choose(
             SymptomStep.CRISIS_NOW,
             listOf(SymptomOption.NO_SUCH_THOUGHTS, SymptomOption.SAFE_NOW, SymptomOption.CRISIS_UNSAFE),
         )
-        assertNull(crisis.answerIn("no"))
-        assertNull(crisis.answerIn("yes"))
+        listOf("no", "Нет.", "nein", "não").forEach {
+            assertEquals(it, SymptomOption.CRISIS_UNSAFE, crisis.answerIn(it))
+        }
+        listOf("yes", "да", "sí").forEach { assertEquals(it, SymptomOption.SAFE_NOW, crisis.answerIn(it)) }
+        listOf("none of these", "ничего из этого", "没有", "有", "maybe").forEach {
+            assertNull(it, crisis.answerIn(it))
+        }
+        val asked = ChatLog().wrote("I want to die").settle(setting)
+        val unsafe = requireNotNull(asked.typedChoiceLast("no", setting)).threads.single().report
+        assertEquals(SymptomUrgency.EMERGENCY, chatUrgency(unsafe))
+
+        MAX_STEPS.forEach { step ->
+            val more = ChatReply.Choose(step, listOf(SymptomOption.NO, SymptomOption.MORE_THAN_IT_SAYS))
+            assertEquals(SymptomOption.MORE_THAN_IT_SAYS, more.answerIn("yes"))
+            assertEquals(SymptomOption.NO, more.answerIn("no"))
+        }
     }
 
     @Test

@@ -164,10 +164,7 @@ internal data class FeedSession(
     val endAt: Long,
     val activeMs: Long,
     val byApp: Map<TrackedApp, Long>,
-) {
-    /** The app the sitting was mostly spent in, for the reminder's sentence. */
-    val mainApp: TrackedApp get() = byApp.maxBy { it.value }.key
-}
+)
 
 /** A look away shorter than this — a reply in a messenger, the shade pulled down — is not a rest. */
 internal const val FEED_GAP_MS = 2L * 60 * 1_000
@@ -176,11 +173,9 @@ internal const val FEED_GAP_MS = 2L * 60 * 1_000
 internal const val FEED_ONGOING_MS = 5L * 60 * 1_000
 
 // The events that start and end a foreground stretch. ACTIVITY_RESUMED is MOVE_TO_FOREGROUND's
-// newer name and ACTIVITY_PAUSED MOVE_TO_BACKGROUND's; they share their numbers.
-private val ENDING_EVENTS = setOf(
-    UsageEvents.Event.ACTIVITY_PAUSED,
-    UsageEvents.Event.ACTIVITY_STOPPED,
-)
+// newer name and ACTIVITY_PAUSED MOVE_TO_BACKGROUND's; they share their numbers. ACTIVITY_STOPPED is not
+// read: it comes after its own activity's pause, which has ended the stretch already, and after the next
+// one's resume, whose name may be the same — a reply opened from a post — and which it would cut short.
 private val SCREEN_GONE_EVENTS = setOf(
     UsageEvents.Event.SCREEN_NON_INTERACTIVE,
     UsageEvents.Event.KEYGUARD_SHOWN,
@@ -188,7 +183,8 @@ private val SCREEN_GONE_EVENTS = setOf(
 )
 
 /** Every event [SpanReader] reads; the rest of a week's log is left where it lies. */
-private val SPAN_EVENTS = ENDING_EVENTS + SCREEN_GONE_EVENTS + UsageEvents.Event.ACTIVITY_RESUMED
+private val SPAN_EVENTS =
+    SCREEN_GONE_EVENTS + UsageEvents.Event.ACTIVITY_RESUMED + UsageEvents.Event.ACTIVITY_PAUSED
 
 /**
  * The tracked apps' foreground spans in [events], clipped to [from]..[now]. A span runs from its app's
@@ -225,10 +221,9 @@ private class SpanReader(private val from: Long, private val now: Long) {
                 open = app?.let { OpenSpan(it, event.className, event.at) }
             }
 
-            // Only the activity in front ends the span by pausing or stopping. The platform reports
-            // an activity's stop after the next one's resume, so the one just left must not cut the
-            // new one short: Instagram's feed stopping behind its story viewer is not Instagram going.
-            in ENDING_EVENTS -> if (current?.inFront(app, event.className) == true) close(event.at)
+            // Only the activity in front ends the span by pausing.
+            UsageEvents.Event.ACTIVITY_PAUSED ->
+                if (current?.inFront(app, event.className) == true) close(event.at)
 
             in SCREEN_GONE_EVENTS -> close(event.at)
         }
@@ -328,6 +323,23 @@ internal fun feedDays(
 }
 
 /**
+ * [days] without those the log does not hold whole, as far back as [logFrom], its first event: Android keeps it for
+ * a few days, and a day it has let go of — or a log that could not be read, which has no first event — is not a day
+ * of nothing open. Today is read for what it is so far.
+ */
+internal fun daysOnLog(days: List<FeedDay>, logFrom: Long?, zone: ZoneId): List<FeedDay> = when (logFrom) {
+    null -> emptyList()
+
+    else -> days.filter {
+        it === days.last() || it.day.atStartOfDay(zone).toInstant().toEpochMilli() >= logFrom
+    }
+}
+
+/** A day's mean of [figure] over the days that are over: today's is still being written. */
+internal fun List<FeedDay>.dailyMean(figure: (FeedDay) -> Long): Long =
+    dropLast(1).ifEmpty { this }.let { days -> days.sumOf(figure) / days.size }
+
+/**
  * Where the log is read from for days that begin with [first]: the midnight before, so the evening
  * that led into the first day is read whole.
  *
@@ -421,6 +433,9 @@ internal fun screenTimeDue(
     return ScreenTimeDue(eyes = eyes, eyesLevel = if (eyes != null) eyesLevel else 0, brainLevel = brain)
 }
 
+/** The days the screen reads, today among them; the log may hold fewer. */
+internal const val FEED_DAYS = 7
+
 internal object ScreenTime {
     private const val WORK_NAME = "screen_time"
     internal const val CHANNEL = "screen_time"
@@ -496,9 +511,9 @@ internal object ScreenTime {
 
     /**
      * The last [days] days of the tracked apps, oldest first, today last. Empty without Usage access.
-     * Android keeps the event log about a week, so older days come back as zero.
+     * Android keeps the event log about a week, so older days are left out ([daysOnLog]).
      */
-    suspend fun read(context: Context, days: Int = 7, now: Long = System.currentTimeMillis()): List<FeedDay> =
+    suspend fun read(context: Context, days: Int = FEED_DAYS, now: Long = System.currentTimeMillis()): List<FeedDay> =
         reading(context, days, now)?.days.orEmpty()
 
     /**
@@ -516,7 +531,8 @@ internal object ScreenTime {
             val usage = app.getSystemService(UsageStatsManager::class.java)
             val events = runCatching { usage.feedEvents(logStart, now) }.getOrDefault(emptyList())
             val spans = foregroundSpans(events, logStart, now)
-            ScreenTimeReading(feedDays(spans, first, days, zone, now), latestFeedSitting(spans))
+            val read = daysOnLog(feedDays(spans, first, days, zone, now), events.firstOrNull()?.at, zone)
+            ScreenTimeReading(read, latestFeedSitting(spans))
         }
 
     /**
@@ -545,17 +561,20 @@ internal object ScreenTime {
         NotificationManager.IMPORTANCE_DEFAULT,
     )
 
+    /** Whether a reminder would show: the permission, the app's notifications and the channel all on. */
+    fun canPost(context: Context): Boolean {
+        val app = context.applicationContext
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(channel(app))
+        return app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
+            manager.areNotificationsEnabled() &&
+            manager.getNotificationChannel(CHANNEL).importance != NotificationManager.IMPORTANCE_NONE
+    }
+
     /** Reports whether the notification was handed over, which a denied permission is not. */
-    // One guard per reason the notification cannot be shown.
     fun post(context: Context, id: Int, title: String, body: String): Boolean {
         val app = context.applicationContext
-        if (app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            return false
-        }
-        val manager = app.getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return false
-        manager.createNotificationChannel(channel(app))
-        if (manager.getNotificationChannel(CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) return false
+        if (!canPost(app)) return false
         val notification = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_steps)
             .setContentTitle(title)
@@ -606,12 +625,16 @@ internal class ScreenTimeWorker(context: Context, params: WorkerParameters) : Co
         return Result.success()
     }
 
-    /** The 20-20-20 rule, naming the app the sitting was mostly in. True when the notice went out. */
+    /** The 20-20-20 rule, naming the one app the sitting was in, or the feeds. True when the notice went out. */
     private fun remindEyes(session: FeedSession): Boolean = ScreenTime.post(
         applicationContext,
         NotificationIds.FEED_EYES,
         resources.getString(R.string.screen_time_eyes_title),
-        resources.getString(R.string.screen_time_eyes_body, session.mainApp.label, minutesOf(session.activeMs)),
+        resources.getString(
+            R.string.screen_time_eyes_body,
+            session.byApp.keys.singleOrNull()?.label ?: resources.getString(R.string.screen_time_feeds_title),
+            minutesOf(session.activeMs),
+        ),
     )
 
     /** Put the phone down for ten minutes, with the day's total. True when the notice went out. */

@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">In den letzten 24 Stunden eingetragen</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Bitte holen Sie jetzt Rat beim ärztlichen Bereitschaftsdienst ein, auch wenn Sie sich gut fühlen. Wenn Ihnen geraten wird, in eine Notaufnahme zu gehen, fahren Sie nicht selbst: Bitten Sie jemanden, Sie hinzubringen, oder rufen Sie den Notruf. Nehmen Sie die Packung oder die Packungsbeilage mit, dazu alle anderen Medikamente, die Sie nehmen.</string>
+    <string name="med_chat_take_packet">Nehmen Sie die Packung oder die Packungsbeilage mit, dazu alle anderen Medikamente, die Sie nehmen.</string>
     <string name="med_chat_ask_signs_tca">Haben Sie jetzt etwas hiervon: schnellen oder unregelmäßigen Herzschlag, einen Krampfanfall, starke Schläfrigkeit oder Ohnmacht, Schwierigkeiten beim Atmen oder plötzliche Verwirrtheit?</string>
     <string name="med_chat_ask_signs_opioid">Haben Sie jetzt etwas hiervon: Schwierigkeiten beim Atmen oder kurze, flache Atmung, einen Krampfanfall oder so starke Schläfrigkeit, dass es schwerfällt, wach zu bleiben?</string>
     <string name="med_chat_ask_signs_any">Haben Sie jetzt etwas hiervon: Schwierigkeiten beim Atmen oder kurze, flache Atmung; einen Krampfanfall; starke Schläfrigkeit oder Ohnmacht; schnellen oder unregelmäßigen Herzschlag; plötzliche Verwirrtheit?</string>

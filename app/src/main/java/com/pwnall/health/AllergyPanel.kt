@@ -55,7 +55,7 @@ internal fun readAllergyPanel(page: List<TextBox>): List<AllergenResult> {
 private fun allergenRow(row: List<TextBox>): AllergenResult? {
     val at = row.indexOfFirst { allergenCode(it.text.trim().substringBefore(' ')) != null }
     if (at < 0) return null
-    val cells = withFigureApart(withNameBesideCode(withSigns(row.drop(at).map { it.text.trim() })))
+    val cells = withFigureApart(withComponentNumber(withNameBesideCode(withSigns(row.drop(at).map { it.text.trim() }))))
     val head = cells.first()
     val code = allergenCode(head.substringBefore(' ')) ?: return null
     // Nor is it the result of a name whose own box ends in a figure that would not read, "Peanut 2.40*".
@@ -71,10 +71,14 @@ private fun allergenRow(row: List<TextBox>): AllergenResult? {
     // the reference.
     val figure = rest.firstOrNull { igeFigure(it) != null || UNREAD_FIGURE.containsMatchIn(it) }
         ?.let(::igeFigure) ?: return null
-    val printedClass = rest.firstOrNull { it.length == 1 && it[0] in '0'..'6' }?.toInt()
-    val (kuL, sign) = figure
-    val below = sign.startsWith("<") || sign == "≤"
-    val above = sign.startsWith(">") || sign == "≥"
+    val digits = rest.filter { it.length == 1 && it[0] in '0'..'6' }.map(String::toInt)
+    // The class after it, where one is printed, has to be that result's: "2 | <0.10 | 0" is a "<0.10" of class 0.
+    val whole = digits.firstOrNull()
+        ?.takeIf { it > 0 && figure.underFirstClass() && digits.drop(1).all(igeClassOf(it.toDouble(), false)::equals) }
+    val (kuL, sign) = if (whole == null) figure else whole.toDouble() to ""
+    val printedClass = digits.lastOrNull().takeIf { whole == null }
+    val below = sign in BELOW_SIGNS
+    val above = sign in ABOVE_SIGNS
     return AllergenResult(
         code,
         name.replace(SPACES, " "),
@@ -85,12 +89,25 @@ private fun allergenRow(row: List<TextBox>): AllergenResult? {
     )
 }
 
+/**
+ * Whether the figure is a "<0.35". No class above nought is printed beside one, so in "2 | <0.35", under a heading
+ * that holds the unit, the 2 is the result and this its reference.
+ */
+private fun Pair<Double, String>.underFirstClass(): Boolean = second.startsWith("<") && first <= CLASS_FLOORS.first()
+
 /** The code and the name after it as one box, whether they were read as one or as two. */
 private fun withNameBesideCode(cells: List<String>): List<String> {
     val name = cells.getOrNull(1)
     val named = ' ' !in cells.first() && name != null && name.any(Char::isLetter) &&
         igeFigure(name) == null && !UNREAD_FIGURE.containsMatchIn(name)
     return if (named) listOf("${cells.first()} $name") + cells.drop(2) else cells
+}
+
+/** A component's number read into a box of its own, put back after its name: "Ara h" and "2" are "Ara h 2". */
+private fun withComponentNumber(cells: List<String>): List<String> {
+    val number = cells.getOrNull(1)?.takeIf(COMPONENT_NUMBER::matches)
+    val named = number != null && COMPONENT_NAME.containsMatchIn(cells.first())
+    return if (named) listOf("${cells.first()} $number") + cells.drop(2) else cells
 }
 
 /** "f13 Peanut 2.40 kU/L" read as one box, taken apart: its figure is the result, not the "<0.35" of the next. */
@@ -161,9 +178,18 @@ private val NAMED_FIGURE = Regex(
         """[0-9]+(?:$SPACE?[.,][0-9]{1,3}(?:$IGE_UNIT)?|$IGE_UNIT))""",
     RegexOption.IGNORE_CASE,
 )
+
+/**
+ * An allergen's WHO/IUIS name before its number: three or four letters of the genus, one or two of the species,
+ * and an r or an n in front of a recombinant or a native one.
+ */
+private val COMPONENT_NAME = Regex("$SPACE[rn]?[A-Z][a-z]{2,3}$SPACE[a-z]{1,2}$")
+private val COMPONENT_NUMBER = Regex("[0-9]{1,2}[a-z]?")
 private val GAPPED_POINT = Regex("""([0-9])$SPACE+\.""")
 private val SPACES = Regex("""$SPACE+""")
 private const val UNIT_GROUP = 3
+private val BELOW_SIGNS = setOf("<", "<=", "≤")
+private val ABOVE_SIGNS = setOf(">", ">=", "≥")
 private const val MAX_CLASS = 6.0
 
 /** A box that opens as a figure does, its nought read as a letter or not, and holds more than a class's one digit. */

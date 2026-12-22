@@ -148,7 +148,6 @@ class WorkPlaceTest {
         assertEquals(mon(7), window.open)
         assertEquals(mon(7), window.lookFrom)
         assertEquals(mon(21), window.close)
-        assertEquals(at(monday.plusDays(1), 0), window.dayEnd)
     }
 
     /**
@@ -161,7 +160,6 @@ class WorkPlaceTest {
             val window = workCheckWindow(day, zone, emptySet(), null, null, wakeReadable = false)!!
             assertEquals(at(day, 7), window.open)
             assertEquals(at(day, 21), window.close)
-            assertEquals(at(day.plusDays(1), 0), window.dayEnd)
             assertEquals(at(day, 6), morningWake(recorded = null, phone = at(day, 4, 30), day, zone, hours = null))
         }
     }
@@ -200,11 +198,20 @@ class WorkPlaceTest {
         assertEquals(mon(19), early.close)
         val late = workCheckWindow(monday, zone, weekend, hours, mon(9, 30), wakeReadable = true)!!
         assertEquals(mon(9, 30), late.open)
-        // Not yet seen awake: the look for the wake starts with the hours, the checks at ten at the latest.
+        // Not yet seen awake: the look for the wake starts with the hours, the checks at the usual start.
         val unseen = workCheckWindow(monday, zone, weekend, hours, null, wakeReadable = true)!!
         assertEquals(mon(8), unseen.lookFrom)
-        assertEquals(mon(10), unseen.open)
-        // No way to see the wake: the hours open it, from seven at the earliest.
+        assertEquals(mon(9), unseen.open)
+        val lateShift = workCheckWindow(
+            monday,
+            zone,
+            weekend,
+            UsualHours(14 * 60, 22 * 60),
+            null,
+            wakeReadable = true,
+        )!!
+        assertEquals(mon(13), lateShift.open)
+        // No way to see the wake: the hours open it.
         val blind = workCheckWindow(monday, zone, weekend, hours, null, wakeReadable = false)!!
         assertEquals(mon(8), blind.open)
         assertEquals(mon(8), blind.lookFrom)
@@ -219,12 +226,39 @@ class WorkPlaceTest {
     }
 
     @Test
-    fun aSessionTheAppStartedIsFollowedPastTheCloseUntilMidnight() {
+    fun aSessionTheAppStartedIsFollowedPastTheCloseAndPastMidnight() {
         val window = workCheckWindow(monday, zone, weekend, null, null, wakeReadable = false)!!
-        assertFalse(window.covers(mon(6, 59), ownRunning = false))
-        assertTrue(window.covers(mon(7), ownRunning = false))
-        assertFalse(window.covers(mon(21, 10), ownRunning = false))
-        assertTrue(window.covers(mon(23, 50), ownRunning = true))
+        assertFalse(workCheckDue(window, mon(6, 59), ownRunning = false))
+        assertTrue(workCheckDue(window, mon(7), ownRunning = false))
+        assertFalse(workCheckDue(window, mon(21, 10), ownRunning = false))
+        assertTrue(workCheckDue(window, mon(23, 50), ownRunning = true))
+        // Friday's night shift ends on Saturday, a day with no window at all.
+        assertTrue(workCheckDue(null, at(monday.plusDays(5), 6), ownRunning = true))
+        assertFalse(workCheckDue(null, at(monday.plusDays(5), 6), ownRunning = false))
+    }
+
+    /** Usual hours earlier than the default morning open the window: a shift from six is not started at seven. */
+    @Test
+    fun anEarlyShiftOpensTheWindowBeforeTheDefaultMorning() {
+        val early = UsualHours(startMinute = 6 * 60, endMinute = 14 * 60)
+        assertEquals(mon(5), workCheckWindow(monday, zone, weekend, early, null, wakeReadable = false)!!.open)
+        // A wake that can be seen is looked for from the same hour, and waited for until the usual start.
+        val readable = workCheckWindow(monday, zone, weekend, early, null, wakeReadable = true)!!
+        assertEquals(mon(5) to mon(6), readable.lookFrom to readable.open)
+        val night = workCheckWindow(monday, zone, weekend, UsualHours(4 * 60, 12 * 60), null, wakeReadable = true)!!
+        assertEquals(mon(3) to mon(4), night.lookFrom to night.open)
+        // Slept in: the wake that was seen still holds the checks back.
+        assertEquals(mon(8), workCheckWindow(monday, zone, weekend, early, mon(8), wakeReadable = true)!!.open)
+    }
+
+    /** Tomorrow's window, booked tonight, knows today's session: the third early shift opens the fourth day. */
+    @Test
+    fun tomorrowsWindowCountsTodaysSession() {
+        val shifts = (0L..2L).map { session(monday.plusDays(it), 6 to 0, 14 to 0) }
+        val wednesday = monday.plusDays(2)
+        val windowOn = workCheckWindows(shifts, wednesday, zone, weekend, null, null, wakeReadable = false)
+        assertEquals(at(wednesday, 7), windowOn(wednesday)!!.open)
+        assertEquals(at(wednesday.plusDays(1), 5), windowOn(wednesday.plusDays(1))!!.open)
     }
 
     // --- the next alarm ---
@@ -234,30 +268,30 @@ class WorkPlaceTest {
 
     @Test
     fun beforeTheWindowTheAlarmIsSetForItsStart() {
-        assertEquals(mon(7), nextWorkCheckAt(mon(3), zone, plain, ownRunning = false, watching = true, lastLookAt = 0L))
+        assertEquals(mon(7), nextWorkCheckAt(mon(3), zone, plain, ownRunning = false, looks = true, lastLookAt = 0L))
     }
 
     @Test
     fun insideTheWindowTheRoundIsTenMinutesFromTheLastLook() {
         assertEquals(
             mon(9, 10),
-            nextWorkCheckAt(mon(9), zone, plain, ownRunning = false, watching = true, lastLookAt = mon(9)),
+            nextWorkCheckAt(mon(9), zone, plain, ownRunning = false, looks = true, lastLookAt = mon(9)),
         )
         // Opening the Work screen three minutes after a look does not add a check.
         assertEquals(
             mon(9, 10),
-            nextWorkCheckAt(mon(9, 3), zone, plain, ownRunning = false, watching = true, lastLookAt = mon(9)),
+            nextWorkCheckAt(mon(9, 3), zone, plain, ownRunning = false, looks = true, lastLookAt = mon(9)),
         )
         // Long after the last look, now.
         assertEquals(
             mon(12),
-            nextWorkCheckAt(mon(12), zone, plain, ownRunning = false, watching = true, lastLookAt = mon(9)),
+            nextWorkCheckAt(mon(12), zone, plain, ownRunning = false, looks = true, lastLookAt = mon(9)),
         )
         // A last look ahead of the clock — it was set back since — is a look made now, not a round
         // that stands still until the clock has caught up.
         assertEquals(
             mon(9, 10),
-            nextWorkCheckAt(mon(9), zone, plain, ownRunning = false, watching = true, lastLookAt = mon(9, 55)),
+            nextWorkCheckAt(mon(9), zone, plain, ownRunning = false, looks = true, lastLookAt = mon(9, 55)),
         )
     }
 
@@ -273,37 +307,50 @@ class WorkPlaceTest {
     fun afterTheWindowOrOnADayTakenOverTheAlarmGoesToTheNextWorkingDay() {
         assertEquals(
             at(monday.plusDays(1), 7),
-            nextWorkCheckAt(mon(21, 5), zone, plain, ownRunning = false, watching = true, lastLookAt = mon(21)),
+            nextWorkCheckAt(mon(21, 5), zone, plain, ownRunning = false, looks = true, lastLookAt = mon(21)),
         )
         assertEquals(
             at(monday.plusDays(1), 7),
-            nextWorkCheckAt(mon(10), zone, plain, ownRunning = false, watching = false, lastLookAt = mon(9, 55)),
+            nextWorkCheckAt(mon(10), zone, plain, ownRunning = false, looks = false, lastLookAt = mon(9, 55)),
         )
         // Friday evening: Saturday and Sunday are days off, so Monday.
         val friday = monday.plusDays(4)
         assertEquals(
             at(monday.plusDays(7), 7),
-            nextWorkCheckAt(at(friday, 22), zone, plain, ownRunning = false, watching = true, lastLookAt = 0L),
+            nextWorkCheckAt(at(friday, 22), zone, plain, ownRunning = false, looks = true, lastLookAt = 0L),
         )
+    }
+
+    /** What takes the day's looks away is the person's hold on it; a session that is not the app's does not. */
+    @Test
+    fun aDayIsLookedAtUnlessThePersonTookItOver() {
+        assertTrue(WorkAutoMemory().looksOn(monday, zone))
+        val quiet = quietMemory(mon(8), zone)
+        assertFalse(quiet.looksOn(monday, zone))
+        assertTrue(quiet.looksOn(monday.plusDays(1), zone))
+        assertTrue(WorkAutoMemory(ownStart = mon(22)).looksOn(monday.plusDays(1), zone))
     }
 
     @Test
     fun aSessionTheAppStartedKeepsTheRoundGoingAfterTheClose() {
         assertEquals(
             mon(22, 10),
-            nextWorkCheckAt(mon(22), zone, plain, ownRunning = true, watching = true, lastLookAt = mon(22)),
+            nextWorkCheckAt(mon(22), zone, plain, ownRunning = true, looks = true, lastLookAt = mon(22)),
         )
+        // Past midnight too, and on a day off: a night shift is left in the morning.
         assertEquals(
-            at(monday.plusDays(1), 7),
-            nextWorkCheckAt(mon(23, 55), zone, plain, ownRunning = true, watching = true, lastLookAt = mon(23, 55)),
+            at(monday.plusDays(1), 0, 5),
+            nextWorkCheckAt(mon(23, 55), zone, plain, ownRunning = true, looks = true, lastLookAt = mon(23, 55)),
         )
+        val saturday = at(monday.plusDays(5), 3)
+        assertEquals(saturday + 10 * minute, nextWorkCheckAt(saturday, zone, plain, true, true, lastLookAt = saturday))
     }
 
     @Test
     fun aWeekOfDaysOffSetsNoAlarm() {
         val never: (LocalDate) -> WorkCheckWindow? =
             { day -> workCheckWindow(day, zone, DayOfWeek.entries.toSet(), null, null, false) }
-        assertNull(nextWorkCheckAt(mon(9), zone, never, ownRunning = false, watching = true, lastLookAt = 0L))
+        assertNull(nextWorkCheckAt(mon(9), zone, never, ownRunning = false, looks = true, lastLookAt = 0L))
     }
 
     // --- arriving and leaving ---
@@ -328,7 +375,7 @@ class WorkPlaceTest {
 
     @Test
     fun aDayThePersonTookOverStartsNothingButTheNextDayDoes() {
-        val quiet = quietMemory(monday)
+        val quiet = quietMemory(mon(8), zone)
         assertEquals(WorkAutoAct.None, decideWorkCheck(quiet, idle, PlaceReading.INSIDE, mon(9), monday, zone).act)
         val tuesday = monday.plusDays(1)
         assertEquals(
@@ -350,15 +397,33 @@ class WorkPlaceTest {
     }
 
     @Test
-    fun awayTwiceInARowStopsAtTheLastCheckInsideAndAnUnsureOneDoesNotBreakTheRun() {
+    fun aDayOfUnsureChecksIndoorsEndsAtTheLastOfThemAndNotInTheCarPark() {
+        val start = mon(8, 50)
+        var memory = WorkAutoMemory(ownStart = start, lastInside = start)
+        listOf(mon(9), mon(12), mon(17, 20), mon(17, 30)).forEach { now ->
+            memory = decideWorkCheck(memory, running(start), PlaceReading.UNSURE, now, monday, zone).memory
+        }
+        memory = decideWorkCheck(memory, running(start), PlaceReading.AWAY, mon(17, 40), monday, zone).memory
+        val stop = decideWorkCheck(memory, running(start), PlaceReading.AWAY, mon(17, 50), monday, zone)
+        assertEquals(WorkAutoAct.Stop(mon(17, 30)), stop.act)
+    }
+
+    @Test
+    fun awayTwiceInARowStopsAtTheLastCheckInsideAndAnUnsureOneStartsTheCountAgain() {
         val start = mon(8, 50)
         var memory = WorkAutoMemory(ownStart = start, lastInside = mon(17, 30))
         memory = decideWorkCheck(memory, running(start), PlaceReading.AWAY, mon(17, 40), monday, zone).memory
         memory = decideWorkCheck(memory, running(start), PlaceReading.UNSURE, mon(17, 50), monday, zone).memory
-        val stop = decideWorkCheck(memory, running(start), PlaceReading.AWAY, mon(18), monday, zone)
-        assertEquals(WorkAutoAct.Stop(mon(17, 30)), stop.act)
+        val once = decideWorkCheck(memory, running(start), PlaceReading.AWAY, mon(18), monday, zone)
+        assertEquals(WorkAutoAct.None, once.act)
+        val stop = decideWorkCheck(once.memory, running(start), PlaceReading.AWAY, mon(18, 10), monday, zone)
+        // The unsure check may have been at the desk, and the time up to it is kept.
+        assertEquals(WorkAutoAct.Stop(mon(17, 50)), stop.act)
         // Not a day taken over: coming back later starts a new session. The stop is remembered for its Undo.
-        assertEquals(WorkAutoMemory(stoppedStart = start, stoppedAt = mon(18)), stop.memory)
+        assertEquals(
+            WorkAutoMemory(lastInside = mon(17, 50), stoppedStart = start, stoppedAt = mon(18, 10)),
+            stop.memory,
+        )
         assertEquals(
             WorkAutoAct.Start,
             decideWorkCheck(stop.memory, idle, PlaceReading.INSIDE, mon(19), monday, zone).act,
@@ -380,7 +445,53 @@ class WorkPlaceTest {
         // Stopped at the cap, or by a tap the check never saw: the timer is idle, the memory still says ours.
         val outcome = decideWorkCheck(memory, idle, PlaceReading.INSIDE, mon(9, 10), monday, zone)
         assertEquals(WorkAutoAct.None, outcome.act)
-        assertEquals(quietMemory(monday, mon(9, 10)), outcome.memory)
+        assertEquals(quietMemory(mon(8, 50), zone), outcome.memory)
+        // Capped after midnight: the day it began on is the person's, and the new one still starts.
+        val tuesday = monday.plusDays(1)
+        val night = WorkAutoMemory(ownStart = mon(22), lastInside = at(tuesday, 5))
+        val capped = decideWorkCheck(night, idle, PlaceReading.INSIDE, at(tuesday, 21), tuesday, zone)
+        assertEquals(WorkAutoAct.Start, capped.act)
+    }
+
+    /**
+     * Killed after the memory and before the timer, a start or a stop did not happen, and the next check makes
+     * it: the day is not handed over, nor the session left with nobody to end it.
+     */
+    @Test
+    fun aStartOrAStopCutShortIsMadeByTheNextCheck() {
+        val start = mon(8, 50)
+        val before = WorkSession(changedAt = mon(7))
+        val arrived = decideWorkCheck(WorkAutoMemory(), before, PlaceReading.INSIDE, start, monday, zone).memory
+        val again = decideWorkCheck(arrived, before, PlaceReading.INSIDE, mon(9), monday, zone)
+        assertEquals(WorkAutoAct.Start, again.act)
+        assertEquals(WorkAutoMemory(ownStart = mon(9), lastInside = mon(9)), again.memory)
+
+        val once = WorkAutoMemory(ownStart = start, lastInside = mon(17), awayChecks = 1)
+        val left = decideWorkCheck(once, running(start), PlaceReading.AWAY, mon(17, 20), monday, zone).memory
+        val stop = decideWorkCheck(left, running(start), PlaceReading.AWAY, mon(17, 30), monday, zone)
+        assertEquals(WorkAutoAct.Stop(mon(17)), stop.act)
+        val back = decideWorkCheck(left, running(start), PlaceReading.INSIDE, mon(17, 30), monday, zone)
+        assertEquals(WorkAutoMemory(ownStart = start, lastInside = mon(17, 30)), back.memory)
+        // Back on the clock by an Undo since, the session is the person's, and no check ends it.
+        val undone = running(start).copy(changedAt = mon(17, 25))
+        assertEquals(left, decideWorkCheck(left, undone, PlaceReading.AWAY, mon(17, 30), monday, zone).memory)
+    }
+
+    /**
+     * Stopped by hand at ten past seven after a night shift, and still there: nothing starts, however unsure the
+     * checks after that. Once one has found them away the day is watched as ever, and the evening shift starts.
+     */
+    @Test
+    fun aStopPastMidnightStartsNothingUntilTheyHaveLeft() {
+        val tuesday = monday.plusDays(1)
+        var memory = quietMemory(mon(23), zone).copy(leaveFirst = true)
+        fun check(reading: PlaceReading, now: Long): WorkAutoAct =
+            decideWorkCheck(memory, idle, reading, now, tuesday, zone).also { memory = it.memory }.act
+        listOf(PlaceReading.INSIDE, PlaceReading.UNSURE, PlaceReading.INSIDE).forEachIndexed { index, reading ->
+            assertEquals(WorkAutoAct.None, check(reading, at(tuesday, 7, 20 + 10 * index)))
+        }
+        assertEquals(WorkAutoAct.None, check(PlaceReading.AWAY, at(tuesday, 8)))
+        assertEquals(WorkAutoAct.Start, check(PlaceReading.INSIDE, at(tuesday, 21, 50)))
     }
 
     /** A whole Monday, check by check: at home, on the way, at work, a walk to lunch, home again. */
@@ -401,6 +512,7 @@ class WorkPlaceTest {
             mon(17, 10) to north(900.0),
             mon(17, 20) to null,
             mon(17, 30) to north(3_000.0),
+            mon(17, 40) to north(5_000.0),
         )
         day.forEach { (now, fix) ->
             val outcome = decideWorkCheck(memory, timer, placeReading(office, fix), now, monday, zone)
@@ -412,7 +524,7 @@ class WorkPlaceTest {
             }
             if (outcome.act != WorkAutoAct.None) acts += now to outcome.act
         }
-        assertEquals(listOf(mon(8, 20) to WorkAutoAct.Start, mon(17, 30) to WorkAutoAct.Stop(mon(17, 0))), acts)
+        assertEquals(listOf(mon(8, 20) to WorkAutoAct.Start, mon(17, 40) to WorkAutoAct.Stop(mon(17, 20))), acts)
         assertEquals(WorkState.IDLE, timer.state)
     }
 
@@ -431,8 +543,8 @@ class WorkPlaceTest {
         // Used at 23:00, glanced at at 04:30, asleep until seven: the phone alone says 04:30.
         assertEquals(mon(6), morningWake(recorded = null, phone = mon(4, 30), monday, zone, hours = null))
         val window = workCheckWindow(monday, zone, weekend, null, mon(6), wakeReadable = true)!!
-        assertFalse(window.covers(mon(5), ownRunning = false))
-        assertTrue(window.covers(mon(6), ownRunning = false))
+        assertFalse(window.covers(mon(5)))
+        assertTrue(window.covers(mon(6)))
     }
 
     @Test
@@ -467,9 +579,10 @@ class WorkPlaceTest {
         val start = mon(8)
         // Paused at 12:00 and resumed: any tap leaves the memory quiet, and the session theirs.
         val resumed = running(start).pause(mon(12)).session.resume(mon(12, 30)).session
-        assertFalse(undoStartAccepted(quietMemory(monday), resumed, start, mon(17), zone))
+        assertFalse(undoStartAccepted(quietMemory(mon(12), zone), resumed, start, mon(17), zone))
         // Still paused.
-        assertFalse(undoStartAccepted(quietMemory(monday), running(start).pause(mon(12)).session, start, mon(17), zone))
+        val paused = running(start).pause(mon(12)).session
+        assertFalse(undoStartAccepted(quietMemory(mon(12), zone), paused, start, mon(17), zone))
         // Another session on the clock, or the next day.
         val own = WorkAutoMemory(ownStart = start, lastInside = start)
         assertFalse(undoStartAccepted(own, running(mon(9)), start, mon(9, 5), zone))
@@ -498,7 +611,7 @@ class WorkPlaceTest {
         // A session started since, by the app or the person.
         assertFalse(undoStopAccepted(stopped, running(mon(18)), start, mon(18, 5), zone))
         // A tap of the person's since: the memory is quiet.
-        assertFalse(undoStopAccepted(quietMemory(monday), idle, start, mon(18), zone))
+        assertFalse(undoStopAccepted(quietMemory(mon(17, 55), zone), idle, start, mon(18), zone))
         // A notice for a session the app did not stop last.
         assertFalse(undoStopAccepted(stopped, idle, mon(7), mon(18), zone))
         // A clock put back before the stop.

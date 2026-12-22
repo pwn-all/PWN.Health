@@ -169,6 +169,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
@@ -476,7 +477,9 @@ fun EntryEditorScreen(
     var loadedId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val todayDate = rememberToday()
-    val sleepZone = ZoneId.systemDefault()
+    // The zone a night's hours were read off the row in: another one by the time of the Save, after a flight,
+    // would move a night whose dial nobody touched.
+    val sleepZone = ZoneId.of(rememberSaveable(entryId) { ZoneId.systemDefault().id })
     val sleepEndDay = original?.sleepEndAt?.let { Instant.ofEpochMilli(it).atZone(sleepZone).toLocalDate() }
         ?: initialDay?.toLocalDateOrNull()
         ?: todayDate
@@ -494,9 +497,10 @@ fun EntryEditorScreen(
             load = seed.prefillQuantity("LOAD", "mass")?.let { it / 1000 * loadUnitFactor }?.asTypedInput().orEmpty()
         }
         if (seed.type == ChatJournalType.SLEEP_LOG) {
+            val (start, end) = seed.prefillNight(sleepEndMinute)
             val night = chatNightSelection(
-                start = seed.prefillClock("START_TIME"),
-                end = seed.prefillClock("END_TIME"),
+                start = start,
+                end = end,
                 // As Save reads the box under it, so the dial opens on a night Save will take.
                 minutes = chatSleepDuration.number().toInt(),
                 opensAt = sleepStartMinute to sleepEndMinute,
@@ -582,9 +586,8 @@ fun EntryEditorScreen(
         measuredHeightCm = entry.measurementHeightCm ?: profile.heightCm
         measuredHeartRateBpm = entry.measurementHeartRateBpm ?: 72
         if (entry.sleepStartAt != null && entry.sleepEndAt != null) {
-            val zone = ZoneId.systemDefault()
-            val start = Instant.ofEpochMilli(entry.sleepStartAt).atZone(zone)
-            val end = Instant.ofEpochMilli(entry.sleepEndAt).atZone(zone)
+            val start = Instant.ofEpochMilli(entry.sleepStartAt).atZone(sleepZone)
+            val end = Instant.ofEpochMilli(entry.sleepEndAt).atZone(sleepZone)
             sleepStartMinute = start.hour * 60 + start.minute
             sleepEndMinute = end.hour * 60 + end.minute
             sleepStartLaterOffset = start.isLaterOffsetAtOverlap()
@@ -611,8 +614,17 @@ fun EntryEditorScreen(
     // save such a session keeps the code, name, MET and energy it arrived with, until the exercise
     // picker is used to name a catalogue one — see [workoutRow].
     val specTitle = stringResource(spec.titleRes)
-    val budgetYear = todayDate.year
-    val dailyBudgetKcal = remember(profile, budgetYear) { energyBudget(profile, budgetYear).targetKcal }
+    // Home's own target for the day, what its movement has paid for included.
+    val dailyBudgetKcal by remember(profile, todayDate, kind) {
+        // Of a meal's form alone: every step moves it, and the other forms would be drawn again for nothing.
+        if (kind == KIND_EAT) {
+            combine(dao.journalOn(todayDate.toString()), dao.day(todayDate.toString())) { journal, walked ->
+                energyDay(profile, journal, walked?.steps ?: 0L, todayDate).limitKcal
+            }
+        } else {
+            flowOf(energyBudget(profile, todayDate).targetKcal)
+        }
+    }.collectAsStateWithLifecycle(energyBudget(profile, todayDate).targetKcal)
     val manualFood = FoodState(
         title = title,
         subtitle = subtitle,
@@ -651,10 +663,15 @@ fun EntryEditorScreen(
         cholesterol = next.extra[ExtraNutrient.CHOLESTEROL].orEmpty()
         foodCaffeine = next.extra[ExtraNutrient.CAFFEINE].orEmpty()
     }
+    // The body the workout was done in and its age that day, as the journal prices it from then on.
+    val doneAt = original?.occurredAt
+        ?: initialDay?.toLocalDateOrNull()?.atTime(LocalTime.MAX)?.atZone(sleepZone)?.toInstant()?.toEpochMilli()
+    val doer = rememberBodyAt(profile, doneAt)
+    val restingRate = doneAt?.let(doer::restingKcalPerHourAt) ?: doer.restingKcalPerHour()
     val workoutCalories = original?.takeIf { it.activityCode == activityCode }?.statedEnergy(duration.number())
         ?: netActivityCalories(
-            loadedMet(spec.code, spec.met, profile.weightKg, load.number() / loadUnitFactor),
-            profile.restingKcalPerHour(),
+            loadedMet(spec.code, spec.met, doer.weightKg, load.number() / loadUnitFactor),
+            restingRate,
             duration.number(),
         )
 
@@ -904,7 +921,7 @@ fun EntryEditorScreen(
             load = load,
             loadUnitFactor = loadUnitFactor,
             workoutCalories = workoutCalories,
-            restingKcalPerHour = profile.restingKcalPerHour(),
+            restingKcalPerHour = restingRate,
             workoutSetsJson = workoutSetsJson,
             machineKcal = machineKcal,
             machinePayload = machinePayload,
@@ -929,6 +946,7 @@ fun EntryEditorScreen(
             previous = previous,
             recordingDay = moment.toLocalDate(),
             now = moment.toLocalTime(),
+            zone = if (kind == KIND_MEASUREMENT && measurementMode == "SLEEP") sleepZone else ZoneId.systemDefault(),
         )
         // A glass of plain water picked among the foods is a glass of water, or the day's litres would miss it.
         // One with something typed into it — caffeine, sugar — stays the meal that can hold it.
@@ -941,8 +959,8 @@ fun EntryEditorScreen(
                 spec = spec,
                 partner = partnerSpec,
                 loadUnitFactor = loadUnitFactor,
-                bodyKg = profile.weightKg,
-                restingKcalPerHour = profile.restingKcalPerHour(),
+                bodyKg = doer.weightKg,
+                restingKcalPerHour = restingRate,
                 titleOf = { resources.getString(it.titleRes) },
             )
         } else if (waterMl != null) {
@@ -1205,6 +1223,7 @@ fun EntryEditorScreen(
                     onEditSelected = { foodStep = FoodStep.EDIT },
                     onClearSelected = {
                         onFood(food.cleared())
+                        note = ""
                         foodCatalogId = null
                         foodPicked = null
                     },
@@ -1380,7 +1399,7 @@ fun EntryEditorScreen(
                 spec = spec,
                 partner = partnerSpec,
                 calories = machineKcal
-                    ?.let { netConsoleCalories(it, profile.restingKcalPerHour(), duration.number()) }
+                    ?.let { netConsoleCalories(it, restingRate, duration.number()) }
                     ?: decodeSetsFromJson(workoutSetsJson, loadUnitFactor)
                         // A file's session is timed as a whole, its sets not.
                         .takeIf {
@@ -1389,8 +1408,8 @@ fun EntryEditorScreen(
                         ?.entries?.sumOf { (exercise, completed) ->
                             val whole = completed.aggregate()
                             netActivityCalories(
-                                loadedMet(exercise.code, exercise.met, profile.weightKg, whole.load / loadUnitFactor),
-                                profile.restingKcalPerHour(),
+                                loadedMet(exercise.code, exercise.met, doer.weightKg, whole.load / loadUnitFactor),
+                                restingRate,
                                 whole.durationMinutes,
                             )
                         } ?: workoutCalories,
@@ -1478,6 +1497,7 @@ fun EntryEditorScreen(
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             )
         }
+        OtherDayNote(initialDay)
         Spacer(Modifier.height(18.dp))
         if (kind.isEmpty()) {
             Text(
@@ -1982,10 +2002,20 @@ fun EntryEditorScreen(
                 }
                 Spacer(Modifier.height(14.dp))
                 // What was recorded before is the context that makes today's number mean something.
-                val history by remember(measurementMode) {
-                    dao.recentMeasurements(measurementMode, MEASUREMENT_HISTORY_LIMIT)
+                var wholeHistory by rememberSaveable(measurementMode) { mutableStateOf(false) }
+                val history by remember(measurementMode, wholeHistory) {
+                    dao.recentMeasurements(
+                        measurementMode,
+                        if (wholeHistory) MEASUREMENT_HISTORY_ALL else MEASUREMENT_HISTORY_LIMIT,
+                    )
                 }.collectAsStateWithLifecycle(emptyList())
-                MeasurementHistoryCard(history, measurementMode, profile.imperial) { onSaved() }
+                MeasurementHistoryCard(
+                    history,
+                    measurementMode,
+                    profile.imperial,
+                    onAll = { wholeHistory = true }
+                        .takeIf { !wholeHistory && history.size == MEASUREMENT_HISTORY_LIMIT },
+                )
                 Spacer(Modifier.height(12.dp))
                 MeasurementTipCard(measurementMode)
             }
@@ -2525,9 +2555,15 @@ private fun EditorForm.mealRow(carried: JournalEntry, previous: JournalEntry?) =
     },
 )
 
-/** What the workout cost on top of rest: by the console where one spoke, else the estimate, or a file's figure. */
-private fun EditorForm.energy(): Double =
-    machineKcal?.let { netConsoleCalories(it, restingKcalPerHour, duration.number()) } ?: workoutCalories
+/**
+ * What the workout cost on top of rest: by the console where one spoke, else the estimate, or a file's figure. A
+ * console's count left as it was over the same minutes keeps what it came to.
+ */
+private fun EditorForm.energy(previous: JournalEntry?): Double {
+    val console = machineKcal ?: return workoutCalories
+    val untouched = previous?.takeIf { it.consoleKcal() == console && it.durationMinutes == minutes(it) }
+    return untouched?.calories ?: netConsoleCalories(console, restingKcalPerHour, duration.number())
+}
 
 /** Its minutes, as exact as they were where the box still shows them: two decimals of a minute are not its seconds. */
 private fun EditorForm.minutes(previous: JournalEntry?): Double =
@@ -2586,7 +2622,7 @@ private fun EditorForm.workoutRow(carried: JournalEntry, previous: JournalEntry?
             title = brought?.title ?: specTitle,
             // A console measured the work; the MET table estimates a population's average for the
             // exercise. Where the machine spoke, its figure is the one about this ride.
-            calories = energy(),
+            calories = energy(previous),
             met = if (brought == null) spec.met else brought.met,
             // A session's own sets count whatever the exercise is timed by — a plank held for three
             // sets is three sets too — and so do the ones typed for a workout that is over.
@@ -2809,8 +2845,7 @@ internal fun measurementTabsOffered(entryId: Long?): Boolean = entryId == null
  */
 internal fun editedMeasurementSource(previous: String?, kind: String, selected: String): String? = when {
     kind == KIND_MEASUREMENT -> if (previous == "PHONE_USAGE_ESTIMATE") "MANUAL" else selected
-    previous == "HEALTH_CONNECT" -> previous
-    else -> null
+    else -> previous?.takeIf { it != "MANUAL" }
 }
 
 internal fun sleepDurationMinutes(startMinute: Int, endMinute: Int): Int =
@@ -2983,6 +3018,9 @@ internal const val NOTE_MAX_CHARS = 120
 
 /** How many past readings the history card shows before deferring to the calendar. */
 private const val MEASUREMENT_HISTORY_LIMIT = 3
+
+// shortcut: the last hundred, drawn at once under the form; the calendar holds the rest.
+private const val MEASUREMENT_HISTORY_ALL = 100
 
 /** The five things this editor records, in the order the tab strip shows them. */
 private val MEASUREMENT_TABS = listOf(
@@ -3167,7 +3205,8 @@ internal fun MeasurementHistoryCard(
     entries: List<JournalEntry>,
     mode: String,
     imperial: Boolean,
-    onAll: () -> Unit,
+    /** Shows them all, in this same card; null where there are no more to show. */
+    onAll: (() -> Unit)?,
 ) {
     PwnCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
@@ -3182,15 +3221,17 @@ internal fun MeasurementHistoryCard(
                 // Material components. 14dp above and below makes the box 48dp without moving the
                 // words, the clip keeps the ripple to a pill, and the role is what a bare Text
                 // never announces.
-                Text(
-                    stringResource(R.string.measurement_history_all),
-                    color = PwnAccentInk,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(PwnCorners.medium))
-                        .clickable(role = Role.Button, onClick = onAll)
-                        .padding(horizontal = 12.dp, vertical = 14.dp),
-                )
+                if (onAll != null) {
+                    Text(
+                        stringResource(R.string.measurement_history_all),
+                        color = PwnAccentInk,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(PwnCorners.medium))
+                            .clickable(role = Role.Button, onClick = onAll)
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(4.dp))
             if (entries.isEmpty()) {
@@ -4681,12 +4722,8 @@ internal data class FoodState(
         }
     val per100Calories: Double get() = per100FromPortion(portionCalories, servingG)
 
-    val energyShareOfDay: Float
-        get() = if (dailyBudgetKcal <= 0.0) {
-            0f
-        } else {
-            (portionCalories / dailyBudgetKcal).toFloat().coerceIn(0f, 1f)
-        }
+    /** The portion over the day's target: past the whole of it for a meal past it, which only the bar cannot draw. */
+    val energyShareOfDay: Double get() = if (dailyBudgetKcal <= 0.0) 0.0 else portionCalories / dailyBudgetKcal
 
     /** The same food at another weight: read per 100 g first, or the figures would stay the old portion's. */
     fun atServing(grams: Double): FoodState =
@@ -4702,7 +4739,8 @@ internal data class FoodState(
     /**
      * Switching the basis re-expresses what is on screen; it does not reinterpret it. Typing 14.1 g
      * of protein per 100 g and then tapping "for the portion" must leave the food unchanged and show
-     * 31.0 — not silently decide the packet meant 14.1 g in the whole 220 g.
+     * 31.02 — not silently decide the packet meant 14.1 g in the whole 220 g. To the two decimals a box holds,
+     * or a trip there and back would make 0.3 g of 0.4.
      */
     fun withBasis(next: MealBasis): FoodState {
         if (next == basis) return this
@@ -4712,7 +4750,7 @@ internal data class FoodState(
         fun reExpress(typed: String): String {
             if (typed.isEmpty()) return typed
             val value = if (next.per100) per100Of(typed) else portionOf(typed)
-            return value.asGramText()
+            return value.asTypedInput().ifEmpty { "0" }
         }
         return copy(
             basis = next,
@@ -6067,7 +6105,7 @@ private fun EnergyRow(state: FoodState) {
         // much of the day's energy target the portion is — so it is named rather than silenced.
         // With no target there is nothing to be a share of, and it says nothing at all.
         NutrientBar(
-            progress = { state.energyShareOfDay },
+            progress = { state.energyShareOfDay.toFloat().coerceIn(0f, 1f) },
             modifier = if (state.dailyBudgetKcal > 0.0) {
                 Modifier.semantics {
                     contentDescription = shareName

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">NHS 指南</string>
+    <string name="advice_loose_run_body">%2$s 内 %1$s，每一天都有。超过一周就需要看医生：现在就打电话。在此之前要比平时多喝水，最好用口服补液盐。</string>
+    <string name="advice_blood_stool_title">大便带血</string>
+    <string name="advice_blood_stool_body">%2$s 内记录了 %1$s。哪怕只有一次，也请让医生检查。如果伴有腹泻，或大便黑如柏油，请今天就就医。如果出血很多或止不住，请立即拨打急救电话。</string>
+    <string name="advice_blood_urine_title">尿中带血</string>
+    <string name="advice_blood_urine_body">%2$s 内记录了 %1$s。如果不是来自月经，哪怕只有一次、也不疼，也请尽快预约医生。</string>
+    <string name="vitals_act_pressure">安静坐五分钟后再测一次。如果仍然这么高，今天就咨询医生。如有胸痛、气短、意识模糊、视物或说话困难，或剧烈头痛，请立即拨打急救电话。</string>
+    <string name="vitals_act_pressure_pregnancy">孕期血压这么高，即使感觉良好，今天也必须就诊：现在就给产科或医生打电话。如有剧烈头痛、视物困难、肋下疼痛或气短，请拨打急救电话。</string>
+    <string name="vitals_act_oxygen">把手焐热，静坐后再测一次。如果仍低于 90，请立即就医；如果气短、意识模糊或嘴唇发青，请拨打急救电话。如果医生给你定过更低的目标值，以那个为准。</string>
+    <string name="mood_low_talk">如果日子一直这么难熬，请和医生或你信任的人谈谈。如果你可能有危险，请立即拨打急救电话。</string>
+    <string name="mood_widget_next">下次记录：%1$s</string>
+    <string name="goal_on_hold">目前暂停：孕期、哺乳期或体重已经偏低时，不使用这个模式。目标按“只做记录”计算，你的选择会保留。</string>
+    <string name="screen_time_since">自 %1$s 起</string>
+    <string name="screen_time_category_since">%1$s：%2$s，平均每天 %3$s（不含今天）</string>
+</resources>

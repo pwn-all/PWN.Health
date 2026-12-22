@@ -65,8 +65,10 @@ fun ScreenTimeScreen(modifier: Modifier, onBack: () -> Unit, onBreathing: () -> 
     // the page is such a return too, so nothing is read before that first bump: read at once as
     // well, the week's log would be read twice, the first reading dropped as the bump came after it.
     var reads by remember { mutableIntStateOf(0) }
+    var canPost by remember { mutableStateOf(ScreenTime.canPost(context)) }
     LifecycleResumeEffect(Unit) {
         access = hasUsageStatsAccess(context)
+        canPost = ScreenTime.canPost(context)
         reads++
         onPauseOrDispose { }
     }
@@ -77,7 +79,10 @@ fun ScreenTimeScreen(modifier: Modifier, onBack: () -> Unit, onBreathing: () -> 
     val usageAccess = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         access = hasUsageStatsAccess(context)
     }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        canPost = ScreenTime.canPost(context)
+    }
+    val notificationSettings = rememberNotificationSettings { canPost = ScreenTime.canPost(context) }
     fun change(next: ScreenTimeSettings) {
         val turnedOn = next.anyOn && !settings.anyOn
         settings = next
@@ -109,7 +114,12 @@ fun ScreenTimeScreen(modifier: Modifier, onBack: () -> Unit, onBreathing: () -> 
                         }
                     }
                 }
-                RemindersCard(settings, enabled = access, onChange = ::change)
+                RemindersCard(
+                    settings,
+                    enabled = access,
+                    allowNotices = notificationSettings.takeUnless { canPost },
+                    onChange = ::change,
+                )
                 TipsCard(onBreathing)
                 Spacer(Modifier.height(24.dp))
             }
@@ -203,11 +213,11 @@ private fun OverLine(minutes: Int) {
 @Composable
 private fun WeekCard(days: List<FeedDay>) {
     val most = days.maxOf(FeedDay::totalMs).coerceAtLeast(1L)
-    val average = days.sumOf(FeedDay::totalMs) / days.size
+    val average = days.dailyMean(FeedDay::totalMs)
     val locale = LocalLocale.current.platformLocale
     PwnCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CardTitle(stringResource(R.string.screen_time_week))
+            CardTitle(sinceText(days) ?: stringResource(R.string.screen_time_week))
             days.forEach { day ->
                 AppRow(
                     day.day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
@@ -216,13 +226,24 @@ private fun WeekCard(days: List<FeedDay>) {
                     PwnBlue,
                 )
             }
-            Text(
-                stringResource(R.string.screen_time_week_average, minutesText(average)),
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-            )
+            if (days.size > 1) {
+                Text(
+                    stringResource(R.string.screen_time_week_average, minutesText(average)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PwnMuted,
+                )
+            }
         }
     }
+}
+
+/** "Since 21 Dec", where Android's log no longer holds the whole week; null where it does. */
+@Composable
+private fun sinceText(days: List<FeedDay>): String? {
+    val locale = LocalLocale.current.platformLocale
+    val pattern = remember(locale) { localizedDatePattern(locale, "dMMM", "d MMM") }
+    return days.first().day.format(pattern).takeIf { days.size < FEED_DAYS }
+        ?.let { stringResource(R.string.screen_time_since, it) }
 }
 
 /**
@@ -250,11 +271,16 @@ private fun TrackedCard(days: List<FeedDay>, kind: AppKind) {
                     color = PwnMuted,
                 )
             }
-            Text(
-                stringResource(R.string.screen_time_category_week, minutesText(week), minutesText(week / days.size)),
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-            )
+            if (days.size > 1) {
+                val mean = minutesText(days.dailyMean { it.msOf(kind) })
+                Text(
+                    sinceText(days)
+                        ?.let { stringResource(R.string.screen_time_category_since, it, minutesText(week), mean) }
+                        ?: stringResource(R.string.screen_time_category_week, minutesText(week), mean),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PwnMuted,
+                )
+            }
             Text(
                 stringResource(R.string.screen_time_tracked_note),
                 style = MaterialTheme.typography.bodySmall,
@@ -275,7 +301,8 @@ private fun UsedApps(today: FeedDay, kind: AppKind, share: (Long) -> Float) {
         .filter { (app, ms) -> app.kind == kind && ms >= SHOWN_FROM_MS }
         .toList()
         .sortedByDescending { it.second }
-    if (used.isEmpty()) {
+    // Two apps of half a minute each are a minute on the card and no row: not listed, but opened.
+    if (today.msOf(kind) == 0L) {
         Text(
             stringResource(R.string.screen_time_none_today),
             style = MaterialTheme.typography.bodyMedium,
@@ -310,15 +337,25 @@ private fun AppRow(name: String, value: String, share: Float, color: Color) {
     }
 }
 
+/**
+ * The two reminders. [enabled] is Usage access: without it neither can be switched on, and one already on can still
+ * be switched off. [allowNotices] is the way to Android's notification settings, where those are what keeps a
+ * reminder from showing.
+ */
 @Composable
-private fun RemindersCard(settings: ScreenTimeSettings, enabled: Boolean, onChange: (ScreenTimeSettings) -> Unit) {
+private fun RemindersCard(
+    settings: ScreenTimeSettings,
+    enabled: Boolean,
+    allowNotices: (() -> Unit)?,
+    onChange: (ScreenTimeSettings) -> Unit,
+) {
     PwnCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {
             PwnSwitchRow(
                 title = stringResource(R.string.screen_time_eyes_switch),
                 body = stringResource(R.string.screen_time_eyes_switch_body),
                 checked = settings.eyesOn,
-                enabled = enabled,
+                enabled = enabled || settings.eyesOn,
                 onCheckedChange = { onChange(settings.copy(eyesOn = it)) },
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             )
@@ -331,13 +368,25 @@ private fun RemindersCard(settings: ScreenTimeSettings, enabled: Boolean, onChan
                 title = stringResource(R.string.screen_time_brain_switch),
                 body = stringResource(R.string.screen_time_brain_switch_body),
                 checked = settings.brainOn,
-                enabled = enabled,
+                enabled = enabled || settings.brainOn,
                 onCheckedChange = { onChange(settings.copy(brainOn = it)) },
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             )
             if (settings.brainOn) {
                 MinuteChoices(BRAIN_MINUTE_CHOICES, settings.brainMinutes, enabled) {
                     onChange(settings.copy(brainMinutes = it))
+                }
+            }
+            if (settings.anyOn && allowNotices != null) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(
+                        stringResource(R.string.med_chat_ask_remind_notify),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PwnMuted,
+                    )
+                    OutlinedButton(allowNotices, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.med_chat_notify_allow))
+                    }
                 }
             }
         }

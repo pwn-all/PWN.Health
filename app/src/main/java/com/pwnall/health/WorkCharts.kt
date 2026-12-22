@@ -42,8 +42,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.temporal.WeekFields
-import kotlin.math.abs
 import kotlin.math.max
 
 // The Work charts: hours a week as bars, and what was recorded beside them in the same weeks as smooth
@@ -59,14 +59,21 @@ import kotlin.math.max
 /**
  * The page under the Work screen's top bar. [daysOff] and [longDayMinutes] are the person's two
  * settings, read through at once; [alcohol] is whether the profile is offered the alcohol diary at
- * all: the drinks are not set beside work for anyone the app does not ask about drinks.
+ * all: the drinks are not set beside work for anyone the app does not ask about drinks. [unfinished] are the
+ * days of the session on the clock, yesterday too for one begun before midnight.
  *
  * The page scrolls itself and centres its empty line in whatever height it is given, so [modifier]
  * must hand it the bounded room under the top bar — the screen body's `weight(1f)` — and never a
  * scrolling column.
  */
 @Composable
-internal fun WorkChartsPage(modifier: Modifier, daysOff: Set<DayOfWeek>, longDayMinutes: Int, alcohol: Boolean) {
+internal fun WorkChartsPage(
+    modifier: Modifier,
+    daysOff: Set<DayOfWeek>,
+    longDayMinutes: Int,
+    alcohol: Boolean,
+    unfinished: Set<LocalDate>,
+) {
     val app = LocalContext.current.applicationContext
     val db = remember(app) { StepsDb.get(app) }
     val today = rememberToday()
@@ -76,10 +83,19 @@ internal fun WorkChartsPage(modifier: Modifier, daysOff: Set<DayOfWeek>, longDay
     val journal by remember(today) {
         db.dao().journalBetween(today.minusDays(WORK_JOURNAL_DAYS - 1).toString(), today.toString())
     }.collectAsStateWithLifecycle<List<JournalEntry>?>(null)
-    val data by produceState<WorkChartsData?>(null, journal, daysOff, longDayMinutes, today, alcohol, firstDayOfWeek) {
+    val data by produceState<WorkChartsData?>(
+        null,
+        journal,
+        daysOff,
+        longDayMinutes,
+        today,
+        alcohol,
+        firstDayOfWeek,
+        unfinished,
+    ) {
         val rows = journal ?: return@produceState
         value = withContext(Dispatchers.Default) {
-            workChartsData(rows, today, zone, daysOff, longDayMinutes, alcohol, firstDayOfWeek)
+            workChartsData(rows, today, zone, daysOff, longDayMinutes, alcohol, firstDayOfWeek, unfinished)
         }
     }
     val shown = data
@@ -161,9 +177,10 @@ private fun HoursChartCard(data: WorkChartsData) {
             data.pairs.forEachIndexed { index, pair ->
                 val rise = reveal[index].value
                 if (rise <= 0f) return@forEachIndexed
-                val offsets = pair.line.fromAverage
-                val swing = max(offsets.maxOf { abs(it ?: 0.0) }, pair.outcome.minSwing)
-                val ys = offsets.map { it?.let { off -> middle - (off / swing).toFloat() * reach * rise } }
+                val swing = max(pair.line.swing, pair.outcome.minSwing)
+                val ys = pair.line.fromAverage.map {
+                    it?.let { off -> middle - (off / swing).toFloat() * reach * rise }
+                }
                 drawSmoothWeekLine(plot, ys, colours[index].copy(alpha = rise), halo.copy(alpha = rise))
             }
         }

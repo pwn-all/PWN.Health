@@ -251,7 +251,10 @@ fun insightReport(
     return InsightReport(
         windowDays = INSIGHT_WINDOW_DAYS,
         tested = asked.size + COMPARISONS_ELSEWHERE,
-        bestPairedDays = measured.maxOfOrNull { (_, forward) -> forward.pairedDays } ?: 0,
+        // A drink never logged is a nought on every day, which is no day with "both written down"; nor is one whose
+        // only drink has no mood after it.
+        bestPairedDays = measured.map { (_, forward) -> forward }.filter(InsightLink::exposureVaries)
+            .maxOfOrNull(InsightLink::pairedDays) ?: 0,
         findings = findings,
     )
 }

@@ -105,7 +105,8 @@ internal fun ChatLog.markOf(card: BotPiece.Journal): CardMark? =
  * its identity ("C<the course's moment>", or "X…:<name>" for a dose outside the schedule; doseIdentity
  * in ChatDose.kt), for a new course's mark of today the slot itself ("540", "WAKE") — and [course]
  * its course's moment. [made] is false when the chat changed a record that was already there, which
- * [prior] then puts back. [err]: building it threw at the last act, and the next one tries again.
+ * [prior] then puts back; of a pain the chat made, [prior] is the day's "no pain" it took away. [err]:
+ * building it threw at the last act, and the next one tries again.
  */
 data class FiledLink(
     val kind: String,
@@ -408,7 +409,8 @@ internal fun ChatLog.messageCount(): Int = threads.sumOf { messagesOf(it.report.
 
 /**
  * [read] kept with the message at [place] — sent a moment ago, its reading done —
- * while it is still [text] with no reading of its own: nothing else of the log changes. Null
+ * while it is still [text] with no reading of its own: nothing else of the log changes, but a flag asks
+ * again what was answered "no" before the message ([reopenedByRead]). Null
  * when there is no such message, as when a rewind took its thread away.
  */
 internal fun ChatLog.readMessage(place: MessagePlace, text: String, read: ChatRead): ChatLog? {
@@ -421,7 +423,7 @@ internal fun ChatLog.readMessage(place: MessagePlace, text: String, read: ChatRe
     if (thread == null || at == null || message == null) return null
     val chat = checkNotNull(thread.report.chat)
     val kept = turns.toMutableList().apply { this[at] = message.copy(read = read) }
-    val report = thread.report.copy(chat = chat.copy(turns = kept))
+    val report = thread.report.copy(chat = chat.copy(turns = kept)).reopenedByRead(read, at, place.ordinal)
     return copy(threads = threads.toMutableList().apply { this[index] = thread.copy(report = report) })
 }
 

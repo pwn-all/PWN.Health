@@ -398,7 +398,7 @@ class SymptomWordsTest {
             "the pain is not responding to painkillers",
         ).forEach { assertTrue(it, emergencyIn(it).isEmpty()) }
         assertEquals(listOf(EmergencyWords.STROKE), emergencyIn("I think I'm having a stroke"))
-        assertEquals(listOf(EmergencyWords.STROKE), emergencyIn("heat stroke after the run"))
+        assertEquals(listOf(EmergencyWords.HEAT), emergencyIn("heat stroke after the run"))
         // A count of ten or more is a rower's; two strokes had are a person's.
         assertEquals(listOf(EmergencyWords.STROKE), emergencyIn("he has had 2 strokes"))
         assertEquals(listOf(EmergencyWords.UNRESPONSIVE), emergencyIn("he is not responding"))
@@ -413,8 +413,10 @@ class SymptomWordsTest {
         assertEquals(listOf(EmergencyWords.STROKE), emergencyIn("he's back. Stroke symptoms"))
         assertEquals(listOf(EmergencyWords.UNRESPONSIVE), emergencyIn("мама не реагирует на касания"))
         EMERGENCY_NOT.forEach { phrase ->
-            assertEquals(phrase, phrase, normalisedWords(phrase).trim())
+            // One that ends in a space has its last word whole: «о чем-то», never «отчетливо».
+            assertEquals(phrase, phrase.trimEnd(), normalisedWords(phrase).trim())
             assertTrue(phrase, emergencyKeysIn("a $phrase b").isEmpty())
         }
+        assertEquals(listOf(EmergencyWords.STROKE), emergencyIn("не могу говорить отчетливо"))
     }
 }

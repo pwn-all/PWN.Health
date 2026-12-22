@@ -26,6 +26,13 @@ class WidgetRedrawTest {
         assertEquals(listOf("TrackWidget"), redrawn(WIDGETS_OF_ROUTE))
     }
 
+    /** A day's first opening moves the year's level alone, and a new weight the day's energy too. */
+    @Test
+    fun aDayOpenedRedrawsTheLevelAndAWeightTheEnergy() {
+        assertEquals(listOf("LevelWidget"), redrawn(WIDGETS_OF_LEVEL))
+        assertTrue(redrawn(KIND_MEASUREMENT).containsAll(listOf("WeightWidget", "EnergyWidget")))
+    }
+
     /** Neither name is a journal kind, and a kind no widget shows redraws none. */
     @Test
     fun theTwoAreNotTakenForJournalKinds() {
@@ -113,5 +120,11 @@ class WidgetRedrawTest {
 
         assertTrue(asked.toString(), asked.isNotEmpty())
         assertTrue(asked.toString(), asked.all { "WIDGETS_OF_" in it || it.endsWith(", kind") })
+    }
+
+    /** A pregnancy or a method written into the history moves the next period and the day's energy. */
+    @Test
+    fun theHistoryRedrawsTheCycleAndTheEnergy() {
+        assertEquals(listOf("CycleWidget", "EnergyWidget"), redrawn(WIDGETS_OF_HISTORY))
     }
 }

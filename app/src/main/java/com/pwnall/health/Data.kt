@@ -844,7 +844,7 @@ data class TrackPhotoEntity(
 @Dao
 interface StepsDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun recordAppOpen(row: AppOpenDay)
+    suspend fun recordAppOpen(row: AppOpenDay): Long
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun restoreAppOpenDays(rows: List<AppOpenDay>)
@@ -1027,7 +1027,7 @@ interface StepsDao {
         SELECT * FROM journal
         WHERE kind = 'MEASUREMENT'
           AND (
-            (:mode = 'WEIGHT' AND measurementWeightKg IS NOT NULL)
+            (:mode IN ('WEIGHT', 'BOTH') AND measurementWeightKg IS NOT NULL)
             OR (:mode = 'HEIGHT' AND measurementHeightCm IS NOT NULL)
             OR (:mode = 'HEART_RATE' AND measurementHeartRateBpm IS NOT NULL)
             OR (:mode = 'SLEEP' AND sleepStartAt IS NOT NULL AND sleepEndAt IS NOT NULL)
@@ -1040,6 +1040,20 @@ interface StepsDao {
         """,
     )
     fun recentMeasurements(mode: String, limit: Int): Flow<List<JournalEntry>>
+
+    /**
+     * The body fat a scale last read, from whichever day, with the weight it was read at: the row's own, or, where
+     * Health Connect brought the two apart, that day's weighing nearest to it. No kilograms of fat are
+     * worked out from another day's.
+     */
+    @Query(
+        "SELECT f.bodyFatPercent AS percent, COALESCE(f.measurementWeightKg, w.measurementWeightKg) AS weightKg " +
+            "FROM journal f LEFT JOIN journal w ON w.kind = 'MEASUREMENT' AND w.day = f.day " +
+            "AND w.measurementWeightKg BETWEEN $MIN_PLAUSIBLE_KG AND $MAX_PLAUSIBLE_KG " +
+            "WHERE f.bodyFatPercent IS NOT NULL " +
+            "ORDER BY f.occurredAt DESC, f.id DESC, ABS(w.occurredAt - f.occurredAt) LIMIT 1",
+    )
+    fun latestBodyFat(): Flow<BodyFatReading?>
 
     @Query("SELECT * FROM journal WHERE day BETWEEN :from AND :to ORDER BY occurredAt DESC")
     fun journalBetween(from: String, to: String): Flow<List<JournalEntry>>
@@ -1119,13 +1133,14 @@ interface StepsDao {
 
     /**
      * The tail of the timeline a change can still reach, in the order the recalculation walks it:
-     * the weighings [recalculatedActivityTimeline] carries forward and the activities it costs. Every
+     * the weighings and heights [recalculatedActivityTimeline] carries forward and the activities it costs. Every
      * other kind passes through it untouched, and with a history imported they are most of what a
      * full pass would read into memory — the meals, the drinks, the nights, the readings of a watch.
      */
     @Query(
         "SELECT * FROM journal WHERE occurredAt >= :occurredAt AND (kind = 'ACTIVITY' OR " +
-            "(kind = 'MEASUREMENT' AND measurementWeightKg BETWEEN $MIN_PLAUSIBLE_KG AND $MAX_PLAUSIBLE_KG)) " +
+            "(kind = 'MEASUREMENT' AND (measurementHeightCm IS NOT NULL OR " +
+            "measurementWeightKg BETWEEN $MIN_PLAUSIBLE_KG AND $MAX_PLAUSIBLE_KG))) " +
             "ORDER BY occurredAt, id",
     )
     suspend fun activityTimelineSince(occurredAt: Long): List<JournalEntry>
@@ -1143,6 +1158,21 @@ interface StepsDao {
     )
     suspend fun weightInEffectBefore(occurredAt: Long): Double?
 
+    /** The height in force just before [occurredAt], for the reason [weightInEffectBefore] is asked. */
+    @Query(
+        "SELECT measurementHeightCm FROM journal WHERE kind = 'MEASUREMENT' AND measurementHeightCm IS NOT NULL " +
+            "AND occurredAt < :occurredAt ORDER BY occurredAt DESC, id DESC LIMIT 1",
+    )
+    suspend fun heightInEffectBefore(occurredAt: Long): Int?
+
+    /** Every weighing and height on file, oldest first, for [BodyOverTime]. */
+    @Query(
+        "SELECT occurredAt, measurementWeightKg AS weightKg, measurementHeightCm AS heightCm FROM journal " +
+            "WHERE kind = 'MEASUREMENT' AND (measurementHeightCm IS NOT NULL OR measurementWeightKg IS NOT NULL) " +
+            "ORDER BY occurredAt, id",
+    )
+    fun bodyMeasurements(): Flow<List<BodyMeasurement>>
+
     @Query("SELECT * FROM journal WHERE id = :id")
     suspend fun journalEntry(id: Long): JournalEntry?
 
@@ -1157,15 +1187,23 @@ interface StepsDao {
     suspend fun journalRows(ids: Collection<Long>): List<JournalEntry>
 
     /**
-     * The identical portion today nearest [nowMs], so a bounced tap can be told from a second glass.
+     * The identical portion today nearest [nowMs], so a bounced tap can be told from a second glass: of the
+     * same drink where [subtitle] names it, since a tea and a matcha hold the same milligrams.
      * Nearest rather than newest: after a clock set back, the newest is one stamped ahead of now, and
      * it would hide the tap that just landed.
      */
     @Query(
         "SELECT occurredAt FROM journal WHERE kind = :kind AND day = :day " +
-            "AND servingG = :servingG ORDER BY ABS(occurredAt - :nowMs) LIMIT 1",
+            "AND servingG = :servingG AND (:subtitle IS NULL OR subtitle = :subtitle) " +
+            "ORDER BY ABS(occurredAt - :nowMs) LIMIT 1",
     )
-    suspend fun lastPortionAtMs(kind: String, day: String, servingG: Double, nowMs: Long): Long?
+    suspend fun lastPortionAtMs(
+        kind: String,
+        day: String,
+        servingG: Double,
+        nowMs: Long,
+        subtitle: String? = null,
+    ): Long?
 
     @Query("SELECT MAX(occurredAt) FROM journal WHERE kind = :kind AND day = :day")
     suspend fun lastEntryAtMs(kind: String, day: String): Long?
@@ -3121,12 +3159,18 @@ suspend fun StepsDb.stepLedger(): StepLedger {
  *
  * Not cancellable once begun. Most callers launch it in a page's own scope, and a back press before
  * the transaction returns must not drop a reading the screen has already confirmed; the tap landed,
- * so the row lands, and only what the page would have done afterwards is let go.
+ * so the row lands, and only what the page would have done afterwards is let go. [zone] is the clock the
+ * row's moment was read on: the phone's, unless the caller knows it was another's ([filedOffsetSeconds]).
  */
-suspend fun StepsDb.saveJournalEvent(entry: JournalEntry): Long = withContext(NonCancellable) {
-    val id = withTransaction { writeJournalEvent(entry).also { dropCopiesOf(listOf(entry).filter(::isNewWorkout)) } }
+suspend fun StepsDb.saveJournalEvent(
+    entry: JournalEntry,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Long = withContext(NonCancellable) {
+    val id =
+        withTransaction { writeJournalEvent(entry, zone).also { dropCopiesOf(listOf(entry).filter(::isNewWorkout)) } }
     if (entry.movesMedicineAlarms()) refreshMedicineAfterWrite()
     refreshWidgetsAfterWrite(entry.kind)
+    if (entry.kind == KIND_WORK) bookWorkChecksAfterWrite()
     id
 }
 
@@ -3164,6 +3208,18 @@ internal suspend fun StepsDb.refreshMedicineAfterWrite() {
 }
 
 /**
+ * The workplace checks booked again after a session is written or deleted, or a backup merged: the usual hours are
+ * read from the sessions, and the alarm standing was set by them as they were. Failing here is not the write
+ * failing, as in [refreshMedicineAfterWrite].
+ */
+internal suspend fun StepsDb.bookWorkChecksAfterWrite() {
+    if (inTransaction()) return
+    val app = reminderApp?.takeIf(WorkPlaceStore::enabled) ?: return
+    runCatching { WorkPlaceChecks.reschedule(app) }
+        .onFailure { if (it is CancellationException) throw it else Log.w("StepsDb", "the workplace check failed", it) }
+}
+
+/**
  * Rows of one act, written as one: all of them land, or none does.
  *
  * A superset saved as two writes in a row would leave, after a crash between them, one exercise in the
@@ -3183,19 +3239,25 @@ suspend fun StepsDb.saveJournalEvents(rows: List<JournalEntry>) {
  * The write on its own. The one-tap guards below call this rather than [saveJournalEvent]: their
  * own transaction already encloses it, and the widgets are redrawn once it has committed.
  */
-private suspend fun StepsDb.writeJournalEvent(entry: JournalEntry): Long = withTransaction {
-    val (id, moved) = writeRow(entry)
+private suspend fun StepsDb.writeJournalEvent(
+    entry: JournalEntry,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Long = withTransaction {
+    val (id, moved) = writeRow(entry, zone)
     if (moved != null) recalculateActivityCalories(dao(), moved)
     id
 }
 
 /** The row's id, and the moment from which the activities are to be priced again, null where it moves none. */
-private suspend fun StepsDb.writeRow(entry: JournalEntry): Pair<Long, Long?> = withTransaction {
+private suspend fun StepsDb.writeRow(
+    entry: JournalEntry,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Pair<Long, Long?> = withTransaction {
     val dao = dao()
     val previous = if (entry.id == 0L) null else dao.journalEntry(entry.id)
     // A row saved under an id it already had is a row a person changed: the Health Connect import
     // leaves such a row alone rather than refreshing it from its source's record.
-    val filed = entry.copy(zoneOffsetSeconds = filedOffsetSeconds(previous, entry, ZoneId.systemDefault()))
+    val filed = entry.copy(zoneOffsetSeconds = filedOffsetSeconds(previous, entry, zone))
     val id = dao.saveJournalEntry(if (previous == null) filed else filed.copy(editedAt = System.currentTimeMillis()))
     // A period's day marked again is not the one deleted: the day's tombstone goes with the marking,
     // or every restore and every sync would take the new mark back out ([periodTombstoneKey]).
@@ -3390,7 +3452,9 @@ private suspend fun StepsDb.writeUnlessBounced(entry: JournalEntry, lastAtMs: su
  * twice rather than a cup.
  */
 suspend fun StepsDb.logCaffeine(entry: JournalEntry): Boolean {
-    val logged = writeUnlessBounced(entry) { lastPortionAtMs(entry.kind, entry.day, entry.servingG, entry.occurredAt) }
+    val logged = writeUnlessBounced(entry) {
+        lastPortionAtMs(entry.kind, entry.day, entry.servingG, entry.occurredAt, entry.subtitle)
+    }
     if (logged) {
         if (entry.movesMedicineAlarms()) refreshMedicineAfterWrite()
         cupRedrawKinds(entry).forEach { refreshWidgetsAfterWrite(it) }
@@ -4111,35 +4175,45 @@ internal fun withoutDeletedHistory(rows: List<MedicalHistoryRow>, tombstoned: Se
  * editor delete one row, and an end left alone would be a stray day of bleeding the record held
  * against every period filed around it. Typed, because it does that by calling itself.
  */
-suspend fun StepsDb.deleteJournalEvent(id: Long): Unit = withContext(NonCancellable) {
+suspend fun StepsDb.deleteJournalEvent(id: Long): Unit = deleteJournalEvents(listOf(id))
+
+/** The rows of a workout's session go all together or not at all: some of them alone are half a workout. */
+suspend fun StepsDb.deleteJournalEvents(ids: List<Long>): Unit = withContext(NonCancellable) {
     val removed = withTransaction {
-        val dao = dao()
-        val row = dao.journalEntry(id)
-        row?.takeIf { it.kind == KIND_CYCLE }
-            ?.let { periodEndsDeletedWith(it, dao.cycleMarksNow()) }
-            ?.forEach { deleteJournalEvent(it.id) }
-        dao.deleteJournalEntry(id)
-        // Health Connect keeps its copy of the row after the row is gone. Without a tombstone the
-        // next sync reads that copy back as history to restore, and the deletion undoes itself.
-        val deletedAt = System.currentTimeMillis()
-        val keys = journalTombstoneKeys(id, row?.healthConnectRecordKey) + listOfNotNull(
-            row?.let { periodTombstoneKey(it.kind, it.day) },
-            row?.foreignFactTombstoneKey(),
-            row?.foreignSessionTombstoneKey(),
-        ) + row?.deviceReadingTombstoneKeys().orEmpty()
-        keys.forEach { dao.saveTombstone(JournalTombstone(it, deletedAt)) }
+        val rows = ids.map { removeJournalRow(it) }
         // A row that could not be read is treated as one that mattered: recalculating costs time,
         // and leaving a stale estimate behind costs a wrong figure.
-        if (row == null || row.movesActivityTimeline()) {
-            recalculateActivityCalories(dao, row?.occurredAt ?: Long.MIN_VALUE)
-        }
-        row
+        rows.filter { it == null || it.movesActivityTimeline() }.minOfOrNull { it?.occurredAt ?: Long.MIN_VALUE }
+            ?.let { recalculateActivityCalories(dao(), it) }
+        rows.filterNotNull()
     }
     refreshMedicineAfterWrite()
     refreshWidgetsAfterWrite()
+    if (removed.any { it.kind == KIND_WORK }) bookWorkChecksAfterWrite()
     // A lab sheet's files go with it: the photograph the lab camera took for it, and the read grant
     // of a file picked from another app — each once no other row names it.
-    if (removed?.kind == KIND_LABS) releaseAttachmentsAfterWrite(attachmentUris(removed.labAttachments()))
+    removed.filter { it.kind == KIND_LABS }
+        .forEach { releaseAttachmentsAfterWrite(attachmentUris(it.labAttachments())) }
+}
+
+/** [deleteJournalEvent]'s part inside the transaction, for one row; the row as it was, or null where it was gone. */
+private suspend fun StepsDb.removeJournalRow(id: Long): JournalEntry? {
+    val dao = dao()
+    val row = dao.journalEntry(id)
+    row?.takeIf { it.kind == KIND_CYCLE }
+        ?.let { periodEndsDeletedWith(it, dao.cycleMarksNow()) }
+        ?.forEach { val _ = removeJournalRow(it.id) }
+    dao.deleteJournalEntry(id)
+    // Health Connect keeps its copy of the row after the row is gone. Without a tombstone the
+    // next sync reads that copy back as history to restore, and the deletion undoes itself.
+    val deletedAt = System.currentTimeMillis()
+    val keys = journalTombstoneKeys(id, row?.healthConnectRecordKey) + listOfNotNull(
+        row?.let { periodTombstoneKey(it.kind, it.day) },
+        row?.foreignFactTombstoneKey(),
+        row?.foreignSessionTombstoneKey(),
+    ) + row?.deviceReadingTombstoneKeys().orEmpty()
+    keys.forEach { dao.saveTombstone(JournalTombstone(it, deletedAt)) }
+    return row
 }
 
 /**
@@ -4167,27 +4241,40 @@ internal suspend fun StepsDb.refreshAfterRecalculation() {
 
 /**
  * Whether a written or deleted row can change what [recalculatedActivityTimeline] produces: only a
- * weight measurement moves the timeline — one carrying a weight it takes — and only an activity
+ * weighing it takes or a height moves the timeline, and only an activity
  * reads it. A glass of water, a mood, a marked dose, a pulse or a night written back in time
  * cannot, so none of them pays for a pass over the journal.
  */
 private fun JournalEntry.movesActivityTimeline(): Boolean =
-    kind == KIND_ACTIVITY || (kind == KIND_MEASUREMENT && measurementWeightKg?.let { it in PLAUSIBLE_KG } == true)
+    kind == KIND_ACTIVITY || (
+        kind == KIND_MEASUREMENT &&
+            (measurementHeightCm != null || measurementWeightKg?.let { it in PLAUSIBLE_KG } == true)
+        )
+
+/** The stored profile in the weight and height that were in force just before [occurredAt]. */
+internal suspend fun StepsDao.profileAt(occurredAt: Long): UserProfile? = profileNow()?.let { stored ->
+    stored.copy(
+        weightKg = weightInEffectBefore(occurredAt) ?: stored.weightKg,
+        heightCm = heightInEffectBefore(occurredAt) ?: stored.heightCm,
+    )
+}
 
 /**
- * Recalculates the activities at or after [since], starting from the weight in force just before
+ * Recalculates the activities at or after [since], starting from the weight and height in force just before
  * it. Rows earlier than that cannot have changed, so the whole journal does not have to be read
  * and compared on every write.
  */
 private suspend fun recalculateActivityCalories(dao: StepsDao, since: Long) {
-    val profile = dao.profileNow() ?: return
-    val baselineWeightKg = dao.weightInEffectBefore(since) ?: profile.weightKg
+    val baseline = dao.profileAt(since) ?: return
     val original = dao.activityTimelineSince(since)
-    val changed = recalculatedActivityTimeline(original, baselineWeightKg, profile)
+    val changed = recalculatedActivityTimeline(original, baseline)
         .zip(original)
         .mapNotNull { (updated, old) -> updated.takeIf { it != old } }
     if (changed.isNotEmpty()) dao.saveJournalEntries(changed)
 }
+
+/** A body fat reading and the weight it was taken at, as [StepsDao.latestBodyFat] returns them. */
+data class BodyFatReading(val percent: Double, val weightKg: Double?)
 
 /** One accepted fix's speed, as [StepsDao.trackSpeedSamples] returns it. */
 data class TrackSpeedSample(val timestamp: Long, val speedMps: Float)

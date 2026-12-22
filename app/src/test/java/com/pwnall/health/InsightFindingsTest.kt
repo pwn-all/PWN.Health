@@ -200,4 +200,24 @@ class InsightFindingsTest {
         val drunk = exposureSeries(rows, active) { it.healthConnectRecordKey != null }
         assertEquals(mapOf(today.minusDays(3) to 0.0, today.minusDays(2) to 1.0), drunk.byDay)
     }
+
+    /** Four months of moods and nothing else are a counter at nought, not "no clear pattern stood out". */
+    @Test
+    fun moodsAloneAreNothingCompared() {
+        assertEquals(0, insightReport(emptyList(), moods(), profile, today).bestPairedDays)
+    }
+
+    /** A drink on one day whose morning has no mood is, for the days that are paired, never a drink at all. */
+    @Test
+    fun anExposureThatNeverVariesOnThePairedDaysIsNotCounted() {
+        val drink = JournalEntry(
+            day = today.toString(),
+            occurredAt = 0L,
+            kind = KIND_ALCOHOL,
+            title = "Beer",
+            calories = 0.0,
+            servingG = AlcoholDrink.BEER.ethanolG,
+        )
+        assertEquals(0, insightReport(emptyList(), moods() + drink, profile, today).bestPairedDays)
+    }
 }

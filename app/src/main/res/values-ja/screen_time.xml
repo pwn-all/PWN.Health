@@ -10,7 +10,7 @@
     <string name="screen_time_longest">休憩なしの最長利用: %1$s</string>
     <string name="screen_time_over">%1$sを超過</string>
     <string name="screen_time_week">過去 7 日間</string>
-    <string name="screen_time_week_average">1 日の平均: %1$s</string>
+    <string name="screen_time_week_average">1 日の平均: %1$s（今日を除く）</string>
     <string name="screen_time_eyes_switch">目の疲れをお知らせ</string>
     <string name="screen_time_eyes_switch_body">休憩なしにフィードを長く見た後</string>
     <string name="screen_time_brain_switch">頭の負担を警告</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">メッセージ</string>
     <string name="screen_time_games_title">ゲーム</string>
     <string name="screen_time_category_longest">最長の利用: %1$s</string>
-    <string name="screen_time_category_week">過去 7 日間: %1$s、1 日平均 %2$s</string>
+    <string name="screen_time_category_week">過去 7 日間: %1$s、1 日平均 %2$s（今日を除く）</string>
     <string name="screen_time_tracked_note">記録のみ、通知なし。</string>
     <string name="screen_time_none_today">今日は未使用</string>
 </resources>

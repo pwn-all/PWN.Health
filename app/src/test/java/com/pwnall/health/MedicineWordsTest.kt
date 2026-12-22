@@ -220,6 +220,12 @@ class MedicineWordsTest {
         assertFalse(overdoseIn("took 2 sertraline tablets", listOf(course("Sertraline", dose = "1 tablet"))))
         assertFalse(overdoseIn("took 2 co-codamol tablets", listOf(course("Co-codamol", dose = "1 tablet"))))
         assertFalse(overdoseIn("took 2 tablets of paracetamol", mine))
+        // A part of a tablet is a part on either side.
+        assertFalse(overdoseIn("I took 1/2 tablet of amitriptyline", mine))
+        assertTrue(overdoseIn("I took 1 1/2 tablets of amitriptyline", mine))
+        val half = listOf(course("Amitriptyline", dose = "1/2 tablet"))
+        assertTrue(overdoseIn("I took 1 tablet of amitriptyline", half))
+        assertFalse(overdoseIn("I took half a tablet of amitriptyline", half))
     }
 
     /**
@@ -281,8 +287,7 @@ class MedicineWordsTest {
     }
 
     @Test
-    fun timesAndDosesAreProposedAsWritten() {
-        assertEquals(listOf(8 * 60 + 30, 20 * 60), clockMinutesIn("at 8:30 and 20.00, 2.50 mg"))
+    fun dosesAreProposedAsWritten() {
         assertEquals(listOf("50 mg", "0,5 г", "1 таблетка"), doseTextsIn("50 mg утром, 0,5 г вечером и 1 таблетка"))
         assertEquals("парацетамол", cleanName("  парацетамол "))
         assertEquals("парацетамол", cleanName("выпил слишком много парацетамол"))

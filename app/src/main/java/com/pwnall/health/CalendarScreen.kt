@@ -68,13 +68,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 import java.time.format.TextStyle
 import kotlin.math.roundToLong
 
@@ -93,16 +96,20 @@ fun CalendarScreen(
     val db = remember { StepsDb.get(context) }
     val dao = remember { db.dao() }
     val today = rememberToday()
-    val initialDate = remember(initialDay) { (initialDay?.let(LocalDate::parse) ?: today).coerceAtMost(today) }
-    var monthText by rememberSaveable { mutableStateOf(YearMonth.from(initialDate).toString()) }
-    var selectedText by rememberSaveable { mutableStateOf(initialDate.toString()) }
+    // Null until a day or a month is chosen: a page left open overnight then stands on the new day.
+    var monthText by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedText by rememberSaveable { mutableStateOf(initialDay) }
     var viewMode by rememberSaveable { mutableIntStateOf(0) }
     var expandedMonth by rememberSaveable { mutableStateOf(false) }
     var chartMode by rememberSaveable { mutableIntStateOf(0) }
     var filterName by rememberSaveable { mutableStateOf(CalendarFilter.ALL.name) }
     val filter = CalendarFilter.entries.firstOrNull { it.name == filterName } ?: CalendarFilter.ALL
-    val month = YearMonth.parse(monthText).coerceAtMost(YearMonth.from(today))
-    val selected = LocalDate.parse(selectedText).coerceAtMost(today)
+    val selected = (selectedText?.let(LocalDate::parse) ?: today).coerceAtMost(today)
+    val month = (monthText?.let(YearMonth::parse) ?: YearMonth.from(selected)).coerceAtMost(YearMonth.from(today))
+    fun choose(day: LocalDate, shown: YearMonth) {
+        selectedText = day.toString().takeIf { day != today }
+        monthText = shown.toString().takeIf { day != today }
+    }
     // Every tab but the grid asks the by-month/by-year question, so every tab but the grid answers
     // it with its range: a vitals card headed with a year and fed one month of readings would be a
     // heading that lies about the numbers under it.
@@ -126,6 +133,13 @@ fun CalendarScreen(
     var deleteEntries by remember { mutableStateOf(emptyList<JournalEntry>()) }
     var deleteVisit by remember { mutableStateOf<Appointment?>(null) }
 
+    // A day gone by cost what it cost the body of that day, not the one weighed since.
+    val bodies by remember {
+        combine(dao.profile(), dao.bodyMeasurements(), ::Pair).distinctUntilChanged()
+            .map { (kept, measured) -> BodyOverTime(kept ?: profile, measured) }
+            .flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(BodyOverTime(profile))
+
     val byDay = remember(days) { days.associateBy { it.day } }
     val entriesByDay = remember(journal) { journal.groupBy(JournalEntry::day) }
     Column(
@@ -143,12 +157,11 @@ fun CalendarScreen(
             onMove = { delta ->
                 val next = (if (yearly) month.plusYears(delta.toLong()) else month.plusMonths(delta.toLong()))
                     .coerceAtMost(YearMonth.from(today))
-                monthText = next.toString()
-                selectedText = calendarMovedSelection(selected, next, today).toString()
+                choose(calendarMovedSelection(selected, next, today), next)
             },
             onSelect = {
                 if (!it.isAfter(today)) {
-                    selectedText = it.toString()
+                    choose(it, month)
                     expandedMonth = false
                 }
             },
@@ -178,11 +191,10 @@ fun CalendarScreen(
                         journal.filter { filter == CalendarFilter.ALL || calendarEntryFilter(it) == filter }
                             .groupBy(JournalEntry::day)
                     }
-                    val visitsByDay = remember(appointments, filter) {
+                    val zone = rememberZone()
+                    val visitsByDay = remember(appointments, filter, zone) {
                         if (filter == CalendarFilter.ALL || filter == CalendarFilter.VISITS) {
-                            appointments.groupBy {
-                                Instant.ofEpochMilli(it.atMs).atZone(ZoneId.systemDefault()).toLocalDate()
-                            }
+                            appointments.groupBy { Instant.ofEpochMilli(it.atMs).atZone(zone).toLocalDate() }
                         } else {
                             emptyMap()
                         }
@@ -235,7 +247,7 @@ fun CalendarScreen(
                         )
                         DailySummary(
                             steps = byDay[selected.toString()]?.steps ?: 0,
-                            calories = burnedOn(selected.toString(), byDay, entriesByDay, profile),
+                            calories = burnedOn(selected, byDay, entriesByDay, bodies),
                             // A session's exercises are one workout.
                             workouts = selectedEntries.workoutCount(),
                             foodCalories = eatenOn(selected.toString(), entriesByDay),
@@ -255,8 +267,8 @@ fun CalendarScreen(
                     )
                     when {
                         viewMode == 2 -> VitalSection(journal, profile)
-                        chartMode == 0 -> MonthCharts(month, byDay, entriesByDay, profile)
-                        else -> YearCharts(month.year, byDay, entriesByDay, profile)
+                        chartMode == 0 -> MonthCharts(month, byDay, entriesByDay, bodies)
+                        else -> YearCharts(month.year, byDay, entriesByDay, bodies)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -292,7 +304,7 @@ fun CalendarScreen(
                     // owed and withdraws nothing.
                     scope.launch {
                         withContext(NonCancellable) {
-                            ids.forEach { db.deleteJournalEvent(it) }
+                            db.deleteJournalEvents(ids)
                             writeLocalHealthIfAvailable(context, db)
                         }
                     }
@@ -419,14 +431,16 @@ private fun DailyValue(readout: DayReadout, modifier: Modifier = Modifier) {
  * where that overlap is settled.
  */
 private fun burnedOn(
-    day: String,
+    day: LocalDate,
     byDay: Map<String, DaySteps>,
     entriesByDay: Map<String, List<JournalEntry>>,
-    profile: UserProfile,
-): Double = movedCalories(
-    entriesByDay[day].orEmpty().filter { it.kind == KIND_ACTIVITY },
-    stepCalories(byDay[day]?.steps ?: 0, profile.weightKg, profile.heightCm),
-)
+    bodies: BodyOverTime,
+): Double {
+    val key = day.toString()
+    val steps = byDay[key]?.steps ?: 0
+    val walked = if (steps > 0) bodies.on(day).let { stepCalories(steps, it.weightKg, it.heightCm) } else 0.0
+    return movedCalories(entriesByDay[key].orEmpty().filter { it.kind == KIND_ACTIVITY }, walked)
+}
 
 /** What the day's food came to, which is a plain sum: two meals are two meals. */
 private fun eatenOn(day: String, entriesByDay: Map<String, List<JournalEntry>>): Double =
@@ -443,7 +457,7 @@ private fun MonthCharts(
     month: YearMonth,
     byDay: Map<String, DaySteps>,
     entriesByDay: Map<String, List<JournalEntry>>,
-    profile: UserProfile,
+    bodies: BodyOverTime,
 ) {
     val keys = month.dayKeys()
     // Every day is named, because the whole plot is what a screen reader is read. The axis under
@@ -451,7 +465,7 @@ private fun MonthCharts(
     // grey band rather than an axis, and nobody counts bars to find the 17th.
     val slots = (1..month.lengthOfMonth()).map { it.toString() }
     val labels = slots.mapIndexed { index, day -> day.takeIf { index == 0 || (index + 1) % 5 == 0 } }
-    val burned = keys.map { burnedOn(it, byDay, entriesByDay, profile) }
+    val burned = (1..month.lengthOfMonth()).map { burnedOn(month.atDay(it), byDay, entriesByDay, bodies) }
     val food = keys.map { eatenOn(it, entriesByDay) }
     StepsBarChart(
         title = stringResource(R.string.calendar_steps_chart),
@@ -484,14 +498,16 @@ private fun YearCharts(
     year: Int,
     byDay: Map<String, DaySteps>,
     entriesByDay: Map<String, List<JournalEntry>>,
-    profile: UserProfile,
+    bodies: BodyOverTime,
 ) {
     val locale = LocalLocale.current.platformLocale
     val today = rememberToday()
     val months = (1..MONTHS_IN_YEAR).map { YearMonth.of(year, it) }
     val labels = months.map { it.month.getDisplayName(TextStyle.SHORT_STANDALONE, locale) }
     val elapsed = calendarElapsedDays(months, today)
-    val burned = months.map { m -> m.dayKeys().sumOf { burnedOn(it, byDay, entriesByDay, profile) } }
+    val burned = months.map { m ->
+        (1..m.lengthOfMonth()).sumOf { burnedOn(m.atDay(it), byDay, entriesByDay, bodies) }
+    }
     val food = months.map { m -> m.dayKeys().sumOf { eatenOn(it, entriesByDay) } }
     val lived = elapsed.sum().coerceAtLeast(1)
     StepsBarChart(
@@ -904,8 +920,9 @@ internal fun chartGridlines(peak: Double): List<Double> {
  */
 @Composable
 private fun VitalSection(journal: List<JournalEntry>, profile: UserProfile) {
-    val read by produceState<Map<Vital, List<VitalReading>>?>(null, journal, profile) {
-        value = withContext(Dispatchers.Default) { vitalHistory(journal, profile) }
+    val body = LocalCycleBody.current
+    val read by produceState<Map<Vital, List<VitalReading>>?>(null, journal, profile, body) {
+        value = withContext(Dispatchers.Default) { vitalHistory(journal, profile, body) }
     }
     val history = read ?: return
     if (history.isNotEmpty()) {

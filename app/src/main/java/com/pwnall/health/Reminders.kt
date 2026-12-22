@@ -312,7 +312,8 @@ internal class ReminderWorker(context: Context, params: WorkerParameters) :
 
     /**
      * The morning of a day a template was planned for: one notification naming the day's workouts,
-     * in the first run after the quiet hours. Marked only once delivered, as a visit is.
+     * in the first run after the quiet hours. Marked only once delivered, as a visit is. Behind the app's
+     * own lock it names none of them: a template's name is the person's own words.
      */
     private suspend fun remindAboutPlan(db: StepsDb, today: String, now: LocalTime): Boolean {
         val names = plannedToRemind(
@@ -325,7 +326,8 @@ internal class ReminderWorker(context: Context, params: WorkerParameters) :
         val delivered = post(
             id = NotificationIds.PLANNED_WORKOUT,
             title = applicationContext.getString(R.string.routines_reminder_title),
-            body = names.joinToString(applicationContext.getString(R.string.list_comma)),
+            body = names.joinToString(applicationContext.getString(R.string.list_comma))
+                .takeUnless { AppLock.enabled(applicationContext) }.orEmpty(),
         )
         if (delivered) mark(PLAN_KEY, today)
         return delivered

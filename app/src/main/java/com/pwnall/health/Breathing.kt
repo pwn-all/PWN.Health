@@ -139,7 +139,8 @@ fun breathCue(soundOn: Boolean, toneAudible: Boolean): BreathCue = when {
 
 data class BreathingStats(
     val sessions: Int,
-    val cycles: Int,
+    /** Null where none of the sessions says how many it had, as one from another app does not. */
+    val cycles: Int?,
     val minutes: Double,
 )
 
@@ -147,7 +148,7 @@ fun breathingStats(entries: List<JournalEntry>): BreathingStats {
     val sessions = entries.filter { it.kind == KIND_BREATHING }
     return BreathingStats(
         sessions = sessions.size,
-        cycles = sessions.sumOf { it.breathCycles ?: 0 },
+        cycles = sessions.mapNotNull { it.breathCycles }.takeIf { it.isNotEmpty() || sessions.isEmpty() }?.sum(),
         minutes = sessions.sumOf { it.durationMinutes ?: 0.0 },
     )
 }

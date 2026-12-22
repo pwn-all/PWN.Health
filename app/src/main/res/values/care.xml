@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">NHS guidance</string>
+    <string name="advice_loose_run_body">%1$s in %2$s, on every one of those days. More than a week of this needs a doctor: call one now. Until then drink more than usual, best with rehydration salts.</string>
+    <string name="advice_blood_stool_title">Blood in the stool</string>
+    <string name="advice_blood_stool_body">Noted %1$s in %2$s. Have a doctor look into it, even if it was only once. With diarrhoea or black, tar-like stool, get medical help today. If there is a lot of blood or it does not stop, call emergency services.</string>
+    <string name="advice_blood_urine_title">Blood in the urine</string>
+    <string name="advice_blood_urine_body">Noted %1$s in %2$s. Unless it came from a period, ask for an urgent doctor’s appointment, even if it was only once and nothing hurts.</string>
+    <string name="vitals_act_pressure">Sit quietly for five minutes and measure again. If it is still this high, talk to a doctor today. With chest pain, breathlessness, confusion, trouble seeing or speaking, or a severe headache, call emergency services now.</string>
+    <string name="vitals_act_pressure_pregnancy">A pressure this high in pregnancy has to be seen about today, even if you feel well: call your maternity unit or doctor now. With a severe headache, trouble seeing, pain under the ribs or breathlessness, call emergency services.</string>
+    <string name="vitals_act_oxygen">Warm your hand, sit still and measure again. If it stays under 90, get medical help now; call emergency services if you are short of breath, confused, or your lips look blue. If a doctor gave you a lower target of your own, go by that.</string>
+    <string name="mood_low_talk">If days keep feeling this low, talk it over with a doctor or somebody you trust. If you might not be safe, call emergency services now.</string>
+    <string name="mood_widget_next">Next entry at %1$s</string>
+    <string name="goal_on_hold">On hold for now: this mode is not applied in pregnancy, while breastfeeding, or when the weight is already low. The target is the one for “Just tracking”; your choice is kept.</string>
+    <string name="screen_time_since">Since %1$s</string>
+    <string name="screen_time_category_since">%1$s: %2$s, %3$s a day on average (today not counted)</string>
+</resources>

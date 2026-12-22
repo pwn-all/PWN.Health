@@ -38,7 +38,7 @@ class RoutineTest {
         val outcomes = listOf(plannedOutcome(press.copy(durationMinutes = 20.0)), plannedOutcome(vest))
 
         val rows = sessionRows(NamedResources(), profile, outcomes, LocalDate.of(2026, 11, 14), 1_794_000_000_000L)
-        val typed = recalculatedActivityTimeline(rows, baselineWeightKg = profile.weightKg, profile = profile)
+        val typed = recalculatedActivityTimeline(rows, profile)
 
         assertEquals(listOf("BENCH_PRESS", "PUSHUPS"), rows.map { it.activityCode })
         assertEquals(20.0, rows.first().durationMinutes ?: 0.0, 1e-9)
@@ -739,7 +739,7 @@ class RoutineTest {
         assertFalse(taken(console.copy(totalEnergyKcal = 0)).hasMachineEnergy())
         val estimated = taken(console.copy(totalEnergyKcal = null))
         assertFalse(estimated.hasMachineEnergy())
-        val heavier = recalculatedActivityTimeline(listOf(estimated), baselineWeightKg = 95.0, profile = profile)
+        val heavier = recalculatedActivityTimeline(listOf(estimated), profile.copy(weightKg = 95.0))
         assertTrue(heavier.single().calories > estimated.calories)
     }
 
@@ -752,7 +752,7 @@ class RoutineTest {
     fun aConsolesOwnEnergyOutlastsTheRecalculationItsSaveSetsOff() {
         val run = taken(console)
 
-        val recalculated = recalculatedActivityTimeline(listOf(run), baselineWeightKg = 80.0, profile = profile)
+        val recalculated = recalculatedActivityTimeline(listOf(run), profile.copy(weightKg = 80.0))
 
         assertEquals(CONSOLE_NET_KCAL, recalculated.single().calories, 1e-9)
     }

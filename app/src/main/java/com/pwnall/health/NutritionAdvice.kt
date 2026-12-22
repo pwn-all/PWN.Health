@@ -19,9 +19,10 @@ internal fun dailyNutritionAdvice(
     profile: UserProfile,
     now: LocalDateTime,
     movedKcal: Double = 0.0,
+    body: CycleBody = CycleBody(),
 ): List<Advice> {
     val today = now.toLocalDate()
-    val budget = energyBudget(profile, today.year)
+    val budget = energyBudget(profile, today)
     val target = dailyFoodTarget(budget.targetKcal, movedKcal)
     val food = journal.filter { it.day == today.toString() && it.kind == KIND_EAT }
     val eaten = food.sumOf { it.calories }
@@ -32,12 +33,14 @@ internal fun dailyNutritionAdvice(
         return emptyList()
     }
     val snapshot = NutritionSnapshot(
-        goal = coachedEnergyGoal(profile, today.year),
+        goal = coachedEnergyGoal(profile, today),
         hour = now.hour,
         target = target,
         eaten = eaten,
         budget = budget,
         food = food,
+        // Growing, carrying or feeding a child costs more than the sedentary adult's day this is counted from.
+        needsMore = !energyGoalOffered(profile.birthDate, today) || body.nourishesTwoOn(today),
     )
     return listOfNotNull(intakeAdvice(snapshot), compositionAdvice(snapshot))
 }
@@ -49,6 +52,7 @@ private data class NutritionSnapshot(
     val eaten: Double,
     val budget: EnergyBudget,
     val food: List<JournalEntry>,
+    val needsMore: Boolean,
 ) {
     val share: Double get() = eaten / target
     val percent: String get() = (share * 100.0).roundToInt().toLong().formatted()
@@ -87,7 +91,7 @@ private fun excessIntakeAdvice(day: NutritionSnapshot): Advice? = when {
         AdviceLevel.ATTENTION,
     )
 
-    day.goal == "MAINTAIN" && day.share >= 1.2 -> nutritionAdvice(
+    day.goal == "MAINTAIN" && !day.needsMore && day.share >= 1.2 -> nutritionAdvice(
         "tracking-over",
         R.string.nutrition_tracking_over_title,
         R.string.nutrition_tracking_over_body,

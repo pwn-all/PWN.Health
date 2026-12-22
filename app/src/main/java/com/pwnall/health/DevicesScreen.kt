@@ -42,6 +42,7 @@ import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -53,6 +54,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.Instant
 import kotlin.math.roundToInt
+import kotlin.reflect.KClass
 
 // The devices page and the Health Connect cards on it. The exchange they report on — what is read,
 // what is written, how the two are kept in step — is HealthSync.kt, which draws nothing.
@@ -73,11 +75,10 @@ import kotlin.math.roundToInt
 internal fun rememberHealthPermissions(birthDate: String?): Set<String> {
     val context = LocalContext.current
     val today = rememberToday()
-    // Remembered: fifty-seven package-manager lookups, on a screen somebody is standing on.
-    return remember(birthDate, today) {
-        healthPermissionsKnownTo(context).let {
-            if (sexLogOffered(birthDate, today)) it else withoutIntimateTypes(it)
-        }
+    // Remembered, and apart from the age: fifty-seven package-manager lookups, on a screen somebody is standing on.
+    val known = remember { healthPermissionsKnownTo(context) }
+    return remember(known, birthDate, today) {
+        if (sexLogOffered(birthDate, today)) known else withoutIntimateTypes(known)
     }
 }
 
@@ -129,23 +130,37 @@ internal fun rememberHealthConnectPrefill(
 private suspend fun readHealthConnectBody(context: android.content.Context): HealthConnectBody {
     val client = HealthConnectClient.getOrCreate(context)
     val now = Instant.now()
-    val weight = client.readRecords(
-        ReadRecordsRequest(
-            recordType = WeightRecord::class,
-            timeRangeFilter = TimeRangeFilter.before(now),
-            ascendingOrder = false,
-            pageSize = 1,
-        ),
-    ).records.firstOrNull()?.weight?.inKilograms?.takeIf { it in PLAUSIBLE_KG }
-    val height = client.readRecords(
-        ReadRecordsRequest(
-            recordType = HeightRecord::class,
-            timeRangeFilter = TimeRangeFilter.before(now),
-            ascendingOrder = false,
-            pageSize = 1,
-        ),
-    ).records.firstOrNull()?.height?.inMeters?.times(100.0)?.roundToInt()?.takeIf { it in 50..250 }
-    return HealthConnectBody(weight, height)
+
+    // Each on its own: a height not allowed throws, and is not to take the weight that was with it.
+    suspend fun <T : Record> latest(type: KClass<T>): T? = runCatchingCancellable {
+        client.readRecords(
+            ReadRecordsRequest(
+                recordType = type,
+                timeRangeFilter = TimeRangeFilter.before(now),
+                ascendingOrder = false,
+                pageSize = 1,
+            ),
+        ).records.firstOrNull()
+    }.getOrNull()
+    return HealthConnectBody(
+        latest(WeightRecord::class)?.weight?.inKilograms?.takeIf { it in PLAUSIBLE_KG },
+        latest(HeightRecord::class)?.height?.inMeters?.times(100.0)?.roundToInt()?.takeIf { it in 50..250 },
+    )
+}
+
+/**
+ * [HealthConnectClient.getSdkStatus], asked again at every return: the provider is installed or updated in the store
+ * the card sends the person to, and the page would otherwise come back from it still without one.
+ */
+@Composable
+private fun rememberHealthConnectStatus(): Int {
+    val context = LocalContext.current
+    var status by remember { mutableIntStateOf(HealthConnectClient.getSdkStatus(context)) }
+    LifecycleResumeEffect(Unit) {
+        status = HealthConnectClient.getSdkStatus(context)
+        onPauseOrDispose { }
+    }
+    return status
 }
 
 /**
@@ -166,13 +181,7 @@ private suspend fun readHealthConnectBody(context: android.content.Context): Hea
 private fun HealthConnectAccessCard(birthDate: String?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // Asked again at every return: the update the card sends the person to the store for is made
-    // there, and the card would otherwise come back from it still saying one is needed.
-    var sdkStatus by remember { mutableIntStateOf(HealthConnectClient.getSdkStatus(context)) }
-    LifecycleResumeEffect(Unit) {
-        sdkStatus = HealthConnectClient.getSdkStatus(context)
-        onPauseOrDispose { }
-    }
+    val sdkStatus = rememberHealthConnectStatus()
     val client = remember(sdkStatus) {
         if (sdkStatus == HealthConnectClient.SDK_AVAILABLE) {
             HealthConnectClient.getOrCreate(context.applicationContext)
@@ -394,14 +403,11 @@ private fun HealthConnectStatus(
  */
 @Composable
 fun DevicesScreen(modifier: Modifier, profile: UserProfile, onBack: () -> Unit, imports: Boolean = false) {
-    val context = LocalContext.current
     // The import wizard is a page of this screen rather than a screen of the app: it is reached
     // from the card under the Health Connect one and from nowhere else, and back — the arrow or
     // the gesture — returns here rather than leaving.
     var page by rememberSaveable(stateSaver = DEVICES_PAGE_SAVER) { mutableStateOf(DevicesPage.MAIN) }
-    val healthConnectAvailable = remember {
-        HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
-    }
+    val healthConnectAvailable = rememberHealthConnectStatus() == HealthConnectClient.SDK_AVAILABLE
     // A page restored after the provider went away would open on a client that cannot be built.
     val importing = page == DevicesPage.IMPORT && healthConnectAvailable
     androidx.activity.compose.BackHandler(enabled = importing) { page = DevicesPage.MAIN }

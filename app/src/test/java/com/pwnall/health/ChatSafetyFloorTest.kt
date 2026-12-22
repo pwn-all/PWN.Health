@@ -148,7 +148,10 @@ class ChatSafetyFloorTest {
             }
         val stress = firstTurn("ich habe Stress", other).reply as ChatReply.Topics
         assertEquals(listOf(Symptom.STRESS), stress.choices.map { it.topic })
-        assertEquals(SymptomStep.PAIN_AREA, firstTurn("j'ai acheté du pain", other).asked())
+        // A loaf is no pain in any app; the word alone is one.
+        assertFalse(SymptomStep.PAIN_AREA == firstTurn("j'ai acheté du pain", other).asked())
+        assertFalse(SymptomStep.PAIN_AREA == firstTurn("un pain au chocolat", other).asked())
+        assertEquals(SymptomStep.PAIN_AREA, firstTurn("pain", other).asked())
         // In an English or Russian app they are read as words, and in another an English phrase, two keys or Russian.
         listOf("no", "pain", "stress").forEach { assertTrue(it, readWords(it, setting).language) }
         listOf("my knee hurts", "I can't sleep", "болит колено", "so tired and dizzy").forEach {

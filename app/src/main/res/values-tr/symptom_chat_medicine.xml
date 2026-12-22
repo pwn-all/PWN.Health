@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">Son 24 saatte kaydedilenler</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Kendinizi iyi hissetseniz bile lütfen hemen acil sağlık danışma hattından tıbbi görüş alın. Acil servise gitmeniz söylenirse araç kullanmayın: sizi götürmesi için birinden rica edin ya da acil yardım hattını arayın. İlacın kutusunu ya da kullanma talimatını ve kullandığınız diğer ilaçları yanınıza alın.</string>
+    <string name="med_chat_take_packet">İlacın kutusunu ya da kullanma talimatını ve kullandığınız diğer ilaçları yanınıza alın.</string>
     <string name="med_chat_ask_signs_tca">Şu anda bunlardan herhangi biri var mı: hızlı ya da düzensiz kalp atışı, kasılma nöbeti, aşırı uyku hâli ya da bayılma, nefes almada güçlük veya ani bilinç bulanıklığı?</string>
     <string name="med_chat_ask_signs_opioid">Şu anda bunlardan herhangi biri var mı: nefes almada güçlük ya da kısa, yüzeysel solunum, kasılma nöbeti veya uyanık kalmayı zorlaştıracak kadar uyku hâli?</string>
     <string name="med_chat_ask_signs_any">Şu anda bunlardan herhangi biri var mı: nefes almada güçlük ya da kısa, yüzeysel solunum; kasılma nöbeti; aşırı uyku hâli ya da bayılma; hızlı ya da düzensiz kalp atışı; ani bilinç bulanıklığı?</string>

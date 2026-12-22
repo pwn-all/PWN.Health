@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /**
  * The readings this app already stores, read back the way the screen will read them.
@@ -846,7 +847,10 @@ class VitalsTest {
     fun theWaistIsGradedAgainstTheBandForThatBody() {
         assertEquals(LabStatus.NORMAL, statusOf(Vital.WAIST, 93.0))
         assertEquals(LabStatus.ABOVE, statusOf(Vital.WAIST, 94.0))
-        assertEquals(LabStatus.FAR_ABOVE, statusOf(Vital.WAIST, 102.0))
+        // Above 102 cm and 88 cm, so a tape's 40 inches, kept as 102, are not yet it.
+        assertEquals(LabStatus.ABOVE, statusOf(Vital.WAIST, 102.0))
+        assertEquals(LabStatus.FAR_ABOVE, statusOf(Vital.WAIST, 103.0))
+        assertEquals(LabStatus.FAR_ABOVE, statusOf(Vital.WAIST, 89.0, sex = "FEMALE"))
         assertEquals(LabStatus.NORMAL, statusOf(Vital.WAIST, 79.0, sex = "FEMALE"))
         assertEquals(LabStatus.ABOVE, statusOf(Vital.WAIST, 80.0, sex = "FEMALE"))
         // An adult band over a child is withheld, like every other adult band here.
@@ -875,7 +879,9 @@ class VitalsTest {
 
         assertEquals(listOf(52.0), resting.map(VitalReading::value))
         assertEquals(listOf(96.0), pulse.map(VitalReading::value))
-        assertEquals(LabStatus.BELOW, resting.single().status)
+        // A night's 52 is not below anything: the 60 the pulse opens at is of an adult awake.
+        assertEquals(LabStatus.NORMAL, resting.single().status)
+        assertEquals(LabStatus.ABOVE, statusOf(Vital.RESTING_HEART_RATE, 101.0))
         assertNull(statusOf(Vital.RESTING_HEART_RATE, 52.0, ageYears = 15))
     }
 
@@ -925,8 +931,9 @@ class VitalsTest {
             reading(Vital.RESTING_HEART_RATE, 57.0, "2026-10-06"),
             reading(Vital.RESTING_HEART_RATE, 60.0, "2026-10-10"),
         )
-        // 50, 51, 52, 53, 55, 57: the middle pair is 52 and 53.
-        assertEquals(52.5, vitalBaseline(six)!!.median, 1e-9)
+        // 50, 51, 52, 53, 55, 57: the middle pair is 52 and 53, shown as 53, and 60 is 7 over what is shown.
+        assertEquals(53.0, vitalBaseline(six)!!.median, 1e-9)
+        assertEquals(7.0, vitalBaseline(six)!!.delta, 1e-9)
         assertNull(vitalBaseline(emptyList()))
     }
 

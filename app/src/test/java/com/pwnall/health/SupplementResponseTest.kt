@@ -385,4 +385,21 @@ class SupplementResponseTest {
 
         assertTrue(responses(course(start = today.plusDays(3)), twoVitaminDPanels()).isEmpty())
     }
+
+    /** A week of vitamin D is a week of it in a result drawn two months later: nothing is compared. */
+    @Test
+    fun aCourseThatEndedTooEarlyIsNotComparedByALateResult() {
+        val start = LocalDate.of(2026, 5, 1)
+        val journal = listOf(
+            panel(start.minusDays(5), mapOf(LabMarker.VITAMIN_D to 40.0), id = 1),
+            panel(start.plusDays(60), mapOf(LabMarker.VITAMIN_D to 42.0), id = 2),
+        )
+        val short = responses(course(start = start, end = start.plusDays(6)), journal).single()
+        assertEquals(ResponseState.TOO_EARLY, short.state)
+        assertTrue(ResponseFlag.COURSE_ENDED_BEFORE_DRAW in short.flags)
+
+        // The first day and the last are both days it was taken: the first to the fifty-sixth.
+        val whole = responses(course(start = start, end = start.plusDays(55)), journal).single()
+        assertEquals(ResponseState.COMPARED, whole.state)
+    }
 }

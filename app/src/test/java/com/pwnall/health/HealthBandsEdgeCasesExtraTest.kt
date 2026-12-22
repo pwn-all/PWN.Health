@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlin.math.pow
@@ -18,6 +19,9 @@ import kotlin.math.pow
  * The overflow of [HealthBandsEdgeCasesTest], which holds the bands themselves.
  */
 class HealthBandsEdgeCasesExtraTest {
+    /** Every birthday of the year is past on it, so an age is the difference of the years. */
+    private val endOf2026 = LocalDate.of(2026, 12, 31)
+
     /** Eighty kilos at 180 cm, born in 1996 — thirty years old in the 2026 every test below uses. */
     private val male = UserProfile(
         sex = "MALE",
@@ -93,16 +97,16 @@ class HealthBandsEdgeCasesExtraTest {
     @Test
     fun aProfileWithNoBirthDateIsNotReadAsTwoThousandYearsOld() {
         val unknown = male.copy(birthDate = "")
-        val oldest = restingCaloriesPerDay(male.copy(birthDate = "1906-06-15"), currentYear = 2026)
-        val newborn = restingCaloriesPerDay(male.copy(birthDate = "2026-06-15"), currentYear = 2026)
+        val oldest = restingCaloriesPerDay(male.copy(birthDate = "1906-06-15"), endOf2026)
+        val newborn = restingCaloriesPerDay(male.copy(birthDate = "2026-06-15"), endOf2026)
 
-        val resting = restingCaloriesPerDay(unknown, currentYear = 2026)
+        val resting = restingCaloriesPerDay(unknown, endOf2026)
         assertTrue(
             "resting energy was $resting, outside the $oldest..$newborn any age can give",
             resting in oldest..newborn,
         )
 
-        val budget = energyBudget(unknown, currentYear = 2026)
+        val budget = energyBudget(unknown, endOf2026)
         assertTrue("the day's food budget was ${budget.targetKcal} kcal", budget.targetKcal >= 1_200.0)
         assertTrue("fat ${budget.fatG} g and carbs ${budget.carbsG} g", budget.fatG > 0.0 && budget.carbsG > 0.0)
     }
@@ -120,7 +124,7 @@ class HealthBandsEdgeCasesExtraTest {
         // Sedentary maintenance is 1.2 × Mifflin, which at 180 cm and thirty is 12 × kg + 1,176 kcal.
         fun losingMan(weightKg: Double) = energyBudget(
             male.copy(weightKg = weightKg, energyGoal = "LOSE"),
-            currentYear = 2026,
+            endOf2026,
         ).targetKcal
 
         assertEquals("maintenance 1992, deficit 1492", 1_500.0, losingMan(68.0), 0.001)
@@ -130,7 +134,7 @@ class HealthBandsEdgeCasesExtraTest {
         // Her floor is 1,200, and at 160 cm and forty her maintenance is 12 × kg + 766.8 kcal.
         val woman = male.copy(sex = "FEMALE", heightCm = 160, birthDate = "1986-06-15", energyGoal = "LOSE")
         fun losingWoman(weightKg: Double) =
-            energyBudget(woman.copy(weightKg = weightKg), currentYear = 2026).targetKcal
+            energyBudget(woman.copy(weightKg = weightKg), endOf2026).targetKcal
 
         assertEquals("maintenance 1692, deficit 1192", 1_200.0, losingWoman(77.1), 0.001)
         assertEquals("maintenance 1704, deficit 1204", 1_204.0, losingWoman(78.1), 0.001)
@@ -192,7 +196,7 @@ class HealthBandsEdgeCasesExtraTest {
         )
 
         fun rebuiltWalk(entries: List<JournalEntry>) =
-            recalculatedActivityTimeline(entries, baselineWeightKg = 80.0, profile = male)
+            recalculatedActivityTimeline(entries, male.copy(weightKg = 80.0))
                 .first { it.kind == "ACTIVITY" }
                 .calories
 

@@ -64,8 +64,10 @@
     <string name="symptom_ask_chest_now">Is the pain there now, and not going away?</string>
     <string name="symptom_ask_palp_now">Is it happening now, and not stopping?</string>
     <string name="symptom_ask_breath_now">Is it very hard to breathe right now, so that you are gasping, choking or cannot get words out?</string>
-    <string name="symptom_ask_stroke">Now or in the last 24 hours, has a face drooped on one side, an arm gone weak or numb, or speech become slurred or muddled, even if it has stopped?</string>
+    <string name="symptom_ask_stroke">Now or in the last 24 hours, has one side of a face drooped, has the face, an arm or one side of the body suddenly gone weak or numb, or has speech become slurred or muddled, even if it has stopped?</string>
     <string name="symptom_ask_unresponsive">Is someone unconscious, not responding or not breathing right now?</string>
+    <string name="symptom_ask_swelling">Is there sudden swelling or tightness of the lips, mouth, throat or tongue right now, or is it a struggle to swallow or breathe?</string>
+    <string name="symptom_ask_heat">Is there any of this now: a very high temperature, confusion or poor coordination, a seizure, passing out, hot skin that is not sweating, a fast heartbeat, fast breathing or shortness of breath, or feeling no better after 30 minutes of cooling down?</string>
     <string name="symptom_ask_about">What is it mostly about?</string>
     <string name="symptom_ask_how_long">How long have you been feeling like this?</string>
     <string name="symptom_ask_mind_often">How much of the time do you feel this way?</string>
@@ -164,6 +166,8 @@
     <string name="symptom_source_heart_attack" translatable="false">NHS, “Heart attack”.</string>
     <string name="symptom_source_fever_999" translatable="false">NHS, “Meningitis” and “Sepsis”.</string>
     <string name="symptom_source_stroke" translatable="false">NHS, “Stroke”.</string>
+    <string name="symptom_source_swelling" translatable="false">NHS, “Anaphylaxis”.</string>
+    <string name="symptom_source_heat" translatable="false">NHS, “Heat exhaustion and heatstroke”.</string>
     <string name="symptom_source_call_999" translatable="false">NHS, “When to call 999”.</string>
     <string name="symptom_source_other" translatable="false">NHS, “Shortness of breath” and “Stroke”.</string>
     <string name="symptom_source_worry" translatable="false">NHS, “Anxiety, fear and panic”, “Generalised anxiety disorder in adults”, “Shortness of breath” and “Heart palpitations”.</string>

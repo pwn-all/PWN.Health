@@ -10,7 +10,7 @@
     <string name="screen_time_longest">Nejdelší sezení bez přestávky: %1$s</string>
     <string name="screen_time_over">Více než %1$s</string>
     <string name="screen_time_week">Posledních 7 dní</string>
-    <string name="screen_time_week_average">Průměr za den: %1$s</string>
+    <string name="screen_time_week_average">Průměr za den: %1$s (bez dneška)</string>
     <string name="screen_time_eyes_switch">Připomínat únavu očí</string>
     <string name="screen_time_eyes_switch_body">Po dlouhém procházení bez přestávky</string>
     <string name="screen_time_brain_switch">Upozorňovat na zátěž hlavy</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">Komunikátory</string>
     <string name="screen_time_games_title">Hry</string>
     <string name="screen_time_category_longest">Nejdelší sezení: %1$s</string>
-    <string name="screen_time_category_week">Posledních 7 dní: %1$s, v průměru %2$s denně</string>
+    <string name="screen_time_category_week">Posledních 7 dní: %1$s, v průměru %2$s denně (bez dneška)</string>
     <string name="screen_time_tracked_note">Jen počítání, bez připomínek.</string>
     <string name="screen_time_none_today">Dnes neotevřeny</string>
 </resources>

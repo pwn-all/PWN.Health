@@ -996,7 +996,7 @@
     <string name="profile_with_steps">with steps</string>
     <string name="profile_energy_guide">Energy guide</string>
     <string name="profile_energy_value">%1$.0f kcal / day</string>
-    <string name="profile_energy_note">Resting energy (Mifflin–St Jeor) × 1.2 for a sedentary day, shifted by the goal; steps and workouts are credited on top as they happen. This is an estimate.</string>
+    <string name="profile_energy_note">Resting energy (Mifflin–St Jeor; under 18, Schofield) × 1.2 for a sedentary day, shifted by the goal; steps and workouts are credited on top as they happen. This is an estimate.</string>
     <string name="profile_settings">Settings</string>
     <string name="profile_step_goal">Step goal</string>
     <string name="profile_auto_sleep_title">Estimate sleep from phone use</string>
@@ -1086,7 +1086,7 @@
     <string name="about_use_chat_training">The texts the chat’s reader learned from; none of them ships with the app</string>
     <string name="about_use_photo_training">The photographs the food photo model learned from; none of them ships with the app</string>
     <string name="profile_calorie_method">How calories are estimated</string>
-    <string name="profile_calorie_method_body">Activity: (MET − 1) × resting energy an hour × hours, with MET values from the 2024 Adult Compendium — one MET is resting energy, which is counted separately. Resting energy: Mifflin–St Jeor, from weight, height, age and sex. Estimates do not replace medical measurements.</string>
+    <string name="profile_calorie_method_body">Activity: (MET − 1) × resting energy an hour × hours, with MET values from the 2024 Adult Compendium — one MET is resting energy, which is counted separately. Resting energy: Mifflin–St Jeor (Schofield under 18), from weight, height, age and sex. Estimates do not replace medical measurements.</string>
     <string name="bmi_no_data">No data</string>
     <string name="bmi_under">Below range</string>
     <string name="bmi_normal">Normal range</string>
@@ -1553,6 +1553,7 @@
     <string name="vitals_no_verdict_site">Shown without a verdict: the fever and hypothermia thresholds are not written for this site.</string>
     <string name="vitals_no_verdict_age">Shown without a verdict: this range is published for adults and is not applied under 18.</string>
     <string name="vitals_no_verdict_birthdate">Shown without a verdict: this range is published for adults, and your date of birth is not on file.</string>
+    <string name="vitals_no_verdict_pregnancy">Shown without a verdict: this range is not applied in pregnancy.</string>
     <string name="vitals_site_measured_at">Measured at: %1$s</string>
     <string name="vitals_site_armpit">Armpit</string>
     <string name="vitals_site_body">Body (general)</string>
@@ -1822,10 +1823,10 @@
     <string name="caffeine_espresso">Espresso</string>
     <string name="caffeine_coffee">Coffee</string>
     <string name="advice_energy_lose_title">The deficit is not showing</string>
-    <string name="advice_energy_lose_body">Over %1$s with food logged you averaged %2$s kcal a day after movement, against a weight-loss target of %3$s. Losing weight needs that number below the target.</string>
+    <string name="advice_energy_lose_body">Over %1$s with food logged you averaged %2$s kcal a day after movement, against a weight-loss target of %3$s. Weight comes down only while that number is under what a day without movement burns, about %4$s.</string>
     <string name="advice_energy_gain_title">The surplus is not showing</string>
-    <string name="advice_energy_gain_body">Over %1$s with food logged you averaged %2$s kcal a day after movement, against a weight-gain target of %3$s. Gaining weight needs that number above the target.</string>
-    <string name="advice_source_energy">Mifflin–St Jeor and your own records</string>
+    <string name="advice_energy_gain_body">Over %1$s with food logged you averaged %2$s kcal a day after movement, against a weight-gain target of %3$s. Weight goes up only while that number is over what a day without movement burns, about %4$s.</string>
+    <string name="advice_source_energy">Mifflin–St Jeor or, under 18, Schofield; and your own records</string>
     <string name="goal_energy">Mode</string>
     <string name="goal_maintain">Just tracking</string>
     <string name="goal_lose">Lose weight</string>
@@ -1960,7 +1961,6 @@
     <string name="direct_bluetooth_heart_rate">Heart rate strap</string>
     <string name="direct_bluetooth_rr">Last RR interval</string>
     <string name="body_fat_title">Body fat</string>
-    <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">Estimated from the scale’s impedance reading. It moves with hydration and time of day — read the trend, not the number.</string>
     <string name="cycle_nudge_open">The period you logged is still open</string>
     <string name="cycle_nudge_late">No new period logged since %1$s</string>
@@ -2205,7 +2205,7 @@
     <string name="insight_sleep_title">Sleep and the day after</string>
     <string name="insight_sleep_body">On the %1$s after you slept longer than usual, you rated your mood %2$s out of 5. On the %3$s after a shorter night, %4$s. With weekdays and slow drift evened out, a difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
     <string name="insight_intimacy_title">Intimacy and the day after</string>
-    <string name="insight_intimacy_body">On the %1$s after you logged intimacy, you rated your mood %2$s out of 5. On the %3$s after a day without, %4$s. With weekdays and slow drift evened out, a difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
+    <string name="insight_intimacy_body">On the %1$s after you logged intimacy, you rated your mood %2$s out of 5. On the %3$s after a day with none logged, %4$s. With weekdays and slow drift evened out, a difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
     <string name="insight_sugar_title">Sweet things and how you felt</string>
     <string name="insight_sugar_body">On the %1$s you ate more sugar than usual, you rated your mood %2$s out of 5. On the %3$s you ate less, %4$s. With weekdays and slow drift evened out, a difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
     <string name="insight_direction_followed_sleep">In diary studies the same order appeared, and more strongly than the other way round.</string>
@@ -2244,6 +2244,7 @@
 
     <string name="advice_mood_title">A heavy stretch</string>
     <string name="advice_mood_body">Low mood on %1$d of the last %2$s. Sleep, daylight, movement and company all move this needle, and a few slow breaths move it right now — the breathing practice takes two minutes. Be as kind to yourself as you would be to a friend having the same fortnight.</string>
+    <string name="advice_mood_low_body">Low mood on %1$d of the last %2$s. A fortnight this low is worth talking over with a doctor, or with somebody you trust. If you might not be safe, call emergency services now.</string>
 
     <string name="advice_cycle_long_title">Longer cycles than the reference range</string>
     <string name="advice_cycle_long_body">%1$s recorded, with a median of %2$s. Published reference ranges put most cycles at your age at %3$s days. Cycles differ from person to person, but this is the kind of pattern clinicians like to know about — worth a mention at your next visit.</string>
@@ -2622,7 +2623,7 @@
     <string name="measurement_hrv_title">Heart rate variability</string>
     <string name="measurement_girth_untouched">Not measured</string>
     <string name="measurement_tip_girth">Measure on bare skin, breathing out, with the tape level: the waist at the midpoint between the lowest rib and the top of the hip bone, the hips at the widest point.</string>
-    <string name="vitals_source_waist">WHO 2008: risk is raised from 94 cm in men and 80 cm in women, and substantially raised from 102 cm and 88 cm. The figures come from European adults.</string>
+    <string name="vitals_source_waist">WHO 2008: risk is raised from 94 cm in men and 80 cm in women, and substantially raised above 102 cm and 88 cm. The figures come from European adults.</string>
     <string name="direct_bluetooth_hrv">Variability (RMSSD)</string>
 
     <!-- Medical history: the five answers a patient summary asks for that no measurement gives. -->
@@ -3051,12 +3052,12 @@
     <string name="report_work_weeks_no_day_off">Weeks with work on all 7 days</string>
     <!-- “Not shown: 2 counted weeks (needs 4)”. -->
     <string name="report_work_not_shown">Not shown: %1$s (needs %2$d)</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">A week is counted when at least %1$d of its 7 days were entered by hand or had a session</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">A week is counted when at least %1$d of its 7 days were entered by hand or had a session, and none of its sessions was stopped by the timer itself</string>
     <string name="report_work_longest_day">Longest day</string>
     <string name="report_work_long_days">Long days</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">from %1$d h, the person’s own setting</string>
-    <string name="report_work_evenings">Work after 20:00</string>
-    <string name="report_work_days_off">Usual days off with work</string>
+    <string name="report_work_evenings">15 min or more of work after 20:00</string>
+    <string name="report_work_days_off">Usual days off with work, of all since tracking began</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">%1$d min or more on a day the person set as usually free</string>
     <string name="report_work_run">Longest run of days with work</string>
     <string name="report_work_at_least">at least %1$s</string>
@@ -3067,7 +3068,7 @@
     <string name="report_work_typed_note">in the hours; left out of the stretches, which nobody timed</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">Sessions the timer ended itself at %1$d h, end not set</string>
     <string name="report_work_capped_note">their days are left out of every figure above</string>
-    <string name="report_caveat_work">Only time tracked with the work timer or typed in afterwards: from Start to Stop, less the pauses pressed, split at midnight. A day without a session is a day off only when something else was entered by hand that day; otherwise it is left out. Hours are not how heavy the work felt. 48 and 55 h are the bands research on working hours counts in, not limits the app applies.</string>
+    <string name="report_caveat_work">Only time tracked with the work timer or typed in afterwards: from Start to Stop, less the pauses pressed, split at midnight. A day without a session is a day off only when something else was entered by hand that day; otherwise it is left out. The day in progress is left out, and usual days off are counted whether anything was entered or not. Hours are not how heavy the work felt. 48 and 55 h are the bands research on working hours counts in, not limits the app applies.</string>
     <!-- Filled into “%1$s a week” and “%1$s a day”: “hours a week”. -->
     <string name="report_chart_hours">hours</string>
     <string name="report_chart_work_weeks">Net hours of each counted week</string>
@@ -3150,7 +3151,7 @@
     <string name="insight_no_clear">No clear difference yet</string>
     <string name="insight_notable">A clear difference, by the app’s own rule</string>
     <string name="insight_notable_same_days">A clear difference on the same days, by the app’s own rule</string>
-    <string name="insight_notable_days_after">A clear difference on the days after, by the app’s own rule, and none the other way round</string>
+    <string name="insight_notable_days_after">A clear difference on the days after, by the app’s own rule, and no clear one the other way round</string>
     <string name="insight_notable_no_order">A clear difference by the app’s own rule, in no order the record can show: the other way round showed it too</string>
     <string name="insight_notable_reverse_unchecked">A clear difference by the app’s own rule, in no order the record can show yet: the other way round has too few to check</string>
     <!-- "Not enough days yet: 4 and 31 (needs 10 each)": the two groups' days, then the floor. -->
@@ -3159,14 +3160,14 @@
     <!-- "Not enough starts yet: 3 starts and 64 other days (needs 10 each)": a group of pain starts against the other days answered. -->
     <string name="insight_not_enough_starts" tools:ignore="PluralsCandidate">Not enough starts yet: %1$d starts and %2$d other days (needs %3$d each)</string>
     <plurals name="insight_rule_shares">
-        <item quantity="one">The app’s own rule: at least %1$d day a group, %2$d points apart or more, a 95 per cent interval that leaves out nought, and both halves of the stretch pointing the same way.</item>
-        <item quantity="other">The app’s own rule: at least %1$d days a group, %2$d points apart or more, a 95 per cent interval that leaves out nought, and both halves of the stretch pointing the same way.</item>
+        <item quantity="one">The app’s own rule: at least %1$d day a group, %2$d points apart or more, a 99 per cent interval that leaves out nought, and both halves of the stretch pointing the same way.</item>
+        <item quantity="other">The app’s own rule: at least %1$d days a group, %2$d points apart or more, a 99 per cent interval that leaves out nought, and both halves of the stretch pointing the same way.</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="one">The app’s own rule: at least %1$d day a group; apart by half a point of mood, by 30 minutes and 8 per cent of sleep, or by %2$d points of a share of days; a 95 per cent interval that leaves out nought; and both halves of the stretch pointing the same way.</item>
-        <item quantity="other">The app’s own rule: at least %1$d days a group; apart by half a point of mood, by 30 minutes and 8 per cent of sleep, or by %2$d points of a share of days; a 95 per cent interval that leaves out nought; and both halves of the stretch pointing the same way.</item>
+        <item quantity="one">The app’s own rule: at least %1$d day a group; apart by half a point of mood, by 30 minutes and 8 per cent of sleep, or by %2$d points of a share of days; a 99 per cent interval that leaves out nought; and both halves of the stretch pointing the same way.</item>
+        <item quantity="other">The app’s own rule: at least %1$d days a group; apart by half a point of mood, by 30 minutes and 8 per cent of sleep, or by %2$d points of a share of days; a 99 per cent interval that leaves out nought; and both halves of the stretch pointing the same way.</item>
     </plurals>
-    <string name="insight_rule_drinks">For evenings with a drink, a gap of 10 g of alcohol a day also counts.</string>
+    <string name="insight_rule_drinks">For days with a drink, a gap of 10 g of alcohol a day also counts.</string>
     <string name="insight_disclaimer">A correlation, not a cause: things recorded side by side can share reasons this app never measured.</string>
     <string name="insight_count_of">%1$d of %2$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -3244,7 +3245,7 @@
     <!-- "Your median: 41 h a week · shortest 32 h, longest 55 h". -->
     <string name="insight_work_weeks_median">Your median: %1$s a week · shortest %2$s, longest %3$s</string>
     <string name="insight_work_weeks_bands">Weeks at %1$d h or more: %2$d of %5$d · at %3$d h or more: %4$d of %5$d</string>
-    <string name="insight_work_weeks_note">Counted weeks only: Monday to Sunday, with 5 of the 7 days holding a session or anything written by hand. Only tracked time counts, and the week in progress waits until it is over.</string>
+    <string name="insight_work_weeks_note">Counted weeks only: whole weeks with 5 of the 7 days holding a session or anything written by hand, and no session the timer had to stop by itself. Only tracked time counts, and the week in progress waits until it is over.</string>
     <string name="insight_work_weeks_median_line">The dashed line is your own median.</string>
     <!-- The chart as a screen reader hears it: every week, then the median. -->
     <string name="insight_work_weeks_research">The 55-hours-a-week band is the one WHO and ILO use for long working hours; in 2016 it covered 488 million people, 8.9 per cent of the world’s population.</string>
@@ -3266,12 +3267,13 @@
     <string name="insight_work_rest_source" translatable="false">Vedaa 2016, Ergonomics 59:1 (PMID 26072668); Directive 2003/88/EC Art. 3</string>
     <string name="insight_work_long_title">Long work days and what went with them</string>
     <string name="insight_work_long_counts">Long work days (%1$s or more): %2$d · other work days: %3$d · days off: %4$d</string>
+    <string name="insight_work_long_next">The next day and the next night are compared only when that day is a work day too. Hours past midnight belong to the day they fall on, so a shift over midnight is rarely one long day. The evening begins at the hour work usually ends on a long day, on every day compared, and never before that day’s own work is over. Of several Energy answers in a day, the last counts.</string>
     <string name="insight_work_long_none">No work days tracked in the last 13 weeks yet.</string>
     <string name="insight_work_mood_evening">Mood the same evening, after work ended</string>
     <string name="insight_work_mood_next">Mood the next day</string>
     <string name="insight_work_wound_up">Wound up or restless</string>
     <string name="insight_work_sleep_next">Sleep the next night</string>
-    <string name="insight_work_drinks">Evenings with a drink, on days kept by hand</string>
+    <string name="insight_work_drinks">Days with a drink, of those kept by hand</string>
     <!-- "Long work days (12): 3.1 of 5 · other work days (31): 3.7 of 5": days in brackets, then the mean. -->
     <string name="insight_work_grams">Alcohol a day, mean: long work days %1$s · other work days %2$s</string>
     <string name="insight_work_research">In six studies that measured the same people again and again, the variation within one person was two to four times larger than across the group. Research on working hours describes groups of workers, not this diary.</string>

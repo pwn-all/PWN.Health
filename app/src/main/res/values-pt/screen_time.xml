@@ -10,7 +10,7 @@
     <string name="screen_time_longest">Sessão mais longa sem pausa: %1$s</string>
     <string name="screen_time_over">Mais de %1$s</string>
     <string name="screen_time_week">Últimos 7 dias</string>
-    <string name="screen_time_week_average">Média por dia: %1$s</string>
+    <string name="screen_time_week_average">Média por dia: %1$s (sem contar hoje)</string>
     <string name="screen_time_eyes_switch">Lembrete de cansaço visual</string>
     <string name="screen_time_eyes_switch_body">Após uma sessão longa no feed sem pausa</string>
     <string name="screen_time_brain_switch">Aviso de carga mental</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">Mensageiros</string>
     <string name="screen_time_games_title">Jogos</string>
     <string name="screen_time_category_longest">Sessão mais longa: %1$s</string>
-    <string name="screen_time_category_week">Últimos 7 dias: %1$s, %2$s por dia em média</string>
+    <string name="screen_time_category_week">Últimos 7 dias: %1$s, %2$s por dia em média (sem contar hoje)</string>
     <string name="screen_time_tracked_note">Apenas contagem, sem lembretes.</string>
     <string name="screen_time_none_today">Não abertos hoje</string>
 </resources>

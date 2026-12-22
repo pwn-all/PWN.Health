@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -323,6 +324,118 @@ class WorkClockTest {
         assertEquals(emptyList<WorkSegment>(), reshapeSegments(segments, at(22, 10), at(22, 10)))
     }
 
+    /**
+     * A session moved to another day takes its lunch along, and a page saved as it opened changes nothing: the
+     * seconds stay, and so does an hour the clocks went through twice.
+     */
+    @Test
+    fun aPageMovesTheWholeDayAndKeepsWhatWasNotTouched() {
+        val now = at(23, 12)
+        val saved = listOf(WorkSegment(at(22, 9) + 37_000L, at(22, 12)), WorkSegment(at(22, 13), at(22, 17) + 9_000L))
+        fun page(day: Int, from: Int, to: Int) =
+            workPageSegments(saved, LocalDate.of(2026, 9, day), from, to, zone, now)
+        assertEquals(saved, page(22, 9 * 60, 17 * 60))
+        assertEquals(
+            listOf(WorkSegment(at(21, 9) + 37_000L, at(21, 12)), WorkSegment(at(21, 13), at(21, 17) + 9_000L)),
+            page(21, 9 * 60, 17 * 60),
+        )
+        assertEquals(listOf(saved[0], WorkSegment(at(22, 13), at(22, 16))), page(22, 9 * 60, 16 * 60))
+        // No session yet: one stretch, over midnight where the end is the earlier time.
+        assertEquals(
+            listOf(WorkSegment(at(21, 22), at(22, 6))),
+            workPageSegments(emptyList(), LocalDate.of(2026, 9, 21), 22 * 60, 6 * 60, zone, now),
+        )
+
+        // From ten in the evening to half past two, the second one: five and a half hours, not four and a half.
+        val evening = LocalDateTime.of(2026, 10, 24, 22, 0).atZone(zone).toInstant().toEpochMilli()
+        val night = listOf(WorkSegment(evening, evening + 5 * hour + 30 * minute))
+        val open = LocalDate.of(2026, 10, 24)
+        assertEquals(night, workPageSegments(night, open, 22 * 60, 2 * 60 + 30, zone, evening + 24 * hour))
+    }
+
+    /** An end on the dial's next mark is now: a session started before that mark would count the minutes twice. */
+    @Test
+    fun anEndRoundedUpPastNowIsNow() {
+        val now = at(22, 16, 3)
+        val day = LocalDate.of(2026, 9, 22)
+        fun end(minuteOfDay: Int) = workPageSegments(emptyList(), day, 9 * 60, minuteOfDay, zone, now).single().to
+        assertEquals(now, end(16 * 60 + 5))
+        assertEquals(at(22, 16), end(16 * 60))
+        // An hour still to come is left as set, for the page to refuse.
+        assertEquals(at(22, 17), end(17 * 60))
+    }
+
+    /**
+     * A night the clocks went back in: from ten to three, the first time round, to ten past two, the second.
+     * On the dial it ends before it starts, and saved untouched it is still its twenty minutes.
+     */
+    @Test
+    fun anUntouchedPageOverTheHourTwiceSavesTheSessionItOpened() {
+        val day = LocalDate.of(2026, 10, 25)
+        val from = Instant.parse("2026-10-25T00:50:00Z").toEpochMilli()
+        val row = listOf(WorkSegment(from, from + 20 * minute))
+        val now = Instant.parse("2026-10-25T09:00:00Z").toEpochMilli()
+        assertEquals(row, workPageSegments(row, day, 2 * 60 + 50, 2 * 60 + 10, zone, now))
+    }
+
+    /** The same hour in New York, with the start alone put five minutes back: 25 minutes, and not a day more. */
+    @Test
+    fun anUntouchedEndKeepsItsMomentWhenTheStartIsMoved() {
+        val newYork = ZoneId.of("America/New_York")
+        val from = Instant.parse("2026-11-01T05:50:00Z").toEpochMilli()
+        val row = listOf(WorkSegment(from, from + 20 * minute))
+        fun page(start: Int, end: Int) =
+            workPageSegments(row, LocalDate.of(2026, 11, 1), start, end, newYork, from + 48 * hour)
+        assertEquals(listOf(WorkSegment(from - 5 * minute, from + 20 * minute)), page(1 * 60 + 45, 1 * 60 + 10))
+        // Moved past it, the end is the next morning's, as the dial says.
+        assertEquals(22 * hour + 10 * minute, page(3 * 60, 1 * 60 + 10).single().length)
+    }
+
+    /** The timer ending a session by itself is no tap: the Start pressed right after it is the first one. */
+    @Test
+    fun aStartRightAfterTheTimerEndedASessionIsNotASecondTap() {
+        val capped = WorkSession().start(at(21, 6)).session.stopIfCapped(at(22, 9), title, zone)
+        val left = WorkSession().start(at(20, 9)).session.pause(at(20, 18)).session
+            .stopIfPausedTooLong(at(22, 9), title, zone)
+        listOf(capped, left).forEach { ended ->
+            assertTrue(ended.moved)
+            assertTrue(ended.session.go(WorkState.IDLE, WorkState.RUNNING, at(22, 9) + 300).moved)
+        }
+    }
+
+    /** The days a session still on the clock has time on: a night shift's two, and none for an idle timer. */
+    @Test
+    fun theDaysOfTheSessionOnTheClockAreOpen() {
+        val shift = WorkSession().start(at(21, 22)).session
+        assertEquals(setOf(LocalDate.of(2026, 9, 21), LocalDate.of(2026, 9, 22)), shift.openDays(zone, at(22, 2)))
+        assertEquals(emptySet<LocalDate>(), WorkSession().openDays(zone, at(22, 2)))
+    }
+
+    /** Ten past eleven to ten to twelve in Lisbon, looked at from Madrid: still the evening it was worked on. */
+    @Test
+    fun aSessionOnTheClockCountsOnTheClockItBeganOn() {
+        val lisbon = ZoneId.of("Europe/Lisbon")
+        val from = LocalDateTime.of(2026, 9, 21, 23, 10).atZone(lisbon).toInstant().toEpochMilli()
+        val live = WorkSession().start(from).session.pause(from + 40 * minute).session
+        val monday = LocalDate.of(2026, 9, 21)
+        assertEquals(setOf(monday), live.openDays(lisbon, from + hour))
+        val byDay = workMinutesByDay(emptyList(), zone, live.liveSegments(from + hour), liveZone = lisbon)
+        assertEquals(mapOf(monday to 40.0), byDay)
+    }
+
+    /** The check at the cap came late, and the first tap after sixteen hours is the stop it would have made. */
+    @Test
+    fun anyTapPastTheCapEndsTheSessionAtIt() {
+        val running = WorkSession().start(at(21, 9)).session
+        listOf(WorkState.PAUSED, WorkState.IDLE).forEach { to ->
+            val step = running.go(WorkState.RUNNING, to, at(22, 3))
+            assertEquals(WorkSession(changedAt = at(22, 3)), step.session)
+            assertTrue(workFlag(step.entry!!, WORK_CAPPED))
+            assertEquals(listOf(WorkSegment(at(21, 9), at(22, 1))), workSegmentsOf(step.entry))
+        }
+        assertEquals(WorkState.PAUSED, running.go(WorkState.RUNNING, WorkState.PAUSED, at(22, 0, 59)).session.state)
+    }
+
     @Test
     fun aSessionSetByHandMustBeOverAndMustNotOverlapAnother() {
         val now = at(22, 16)
@@ -399,6 +512,12 @@ class WorkClockTest {
         assertTrue(paused.pausedTooLong(at(21, 18) + WORK_PAUSE_MAX_MS))
         // Only a pause can outlast itself: a session left running is the cap's to end.
         assertFalse(WorkSession().start(at(21, 9)).session.pausedTooLong(at(23, 9)))
+
+        // Nobody has to tap: the app opened after such a pause writes the day as it stood.
+        val ended = paused.stopIfPausedTooLong(at(21, 18) + WORK_PAUSE_MAX_MS, title, zone)
+        assertEquals(WorkState.IDLE, ended.session.state)
+        assertEquals(entry, ended.entry)
+        assertFalse(paused.stopIfPausedTooLong(at(21, 18) + WORK_PAUSE_MAX_MS - 1, title, zone).moved)
     }
 
     /**
@@ -454,6 +573,21 @@ class WorkClockTest {
         val absurd = row.copy(durationMinutes = 1e15)
         assertEquals(emptyList<WorkSegment>(), workSegmentsOf(absurd))
         assertTrue(workMinutesByDay(listOf(absurd), zone).isEmpty())
+    }
+
+    /** A Monday from nine to five in Tokyo is that Monday still, read after the flight home. */
+    @Test
+    fun aSessionStaysOnTheDayAndClockItWasWorkedBy() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val monday = LocalDate.of(2026, 9, 21)
+        val (start, end) = workEpochRange(monday, 9 * 60, 17 * 60, tokyo)
+        // As it is filed: with the offset of the place it was worked in.
+        val row = workEntry(listOf(WorkSegment(start, end)), title, tokyo)!!.copy(zoneOffsetSeconds = 9 * 3_600)
+        val losAngeles = ZoneId.of("America/Los_Angeles")
+        assertEquals(mapOf(monday to 480.0), workMinutesByDay(listOf(row), losAngeles))
+        val (stretch, clock) = listOf(row).clockedStretches(losAngeles).single()
+        assertEquals(WorkSegment(start, end), stretch)
+        assertEquals(9, Instant.ofEpochMilli(start).atZone(clock).hour)
     }
 
     @Test

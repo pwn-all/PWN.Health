@@ -9,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -54,6 +55,30 @@ class ChatGestureTest {
         onHeld = onHeld,
         onOpen = {},
     )
+
+    /** A chat read back holds every change to it, and still opens the record a card of it saved. */
+    @Test
+    fun aSavedCardOfAChatReadBackOpensItsRecord() {
+        val water = ChatJournalEvent(ChatJournalType.WATER_LOG, ChatJournalSpan(0, 6, "250 ml"), sourceText = "250 ml")
+        val piece = BotPiece.Journal(water, 0, 0)
+        val opened = mutableListOf<ChatRecordRef>()
+        val inputs = TurnInputs(
+            log = ChatLog(past = true).wrote("250 ml")
+                .marked(0, piece.key, CardMark.Added(KIND_WATER, 1, 5L, "Water", 250.0)),
+            setting = chatSetting(past = true),
+            imperial = false,
+            today = CHAT_TODAY,
+            record = { _, _ -> null },
+            open = { opened += it },
+            cards = null,
+            offers = null,
+            busy = true,
+            opensCourses = true,
+        )
+        compose.setContent { PwnFitTheme(darkTheme = false) { JournalCard(piece, inputs) } }
+        compose.onNodeWithText(text(R.string.history_open)).performClick()
+        assertEquals(listOf(ChatRecordRef(KIND_WATER, 5L, null)), opened)
+    }
 
     /**
      * The composer sends the words as the log keeps them, trimmed: a reading's spans count from the

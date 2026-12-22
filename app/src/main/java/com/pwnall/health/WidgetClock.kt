@@ -62,8 +62,12 @@ private const val WIDGET_CLOCK_ACTION = "com.pwnall.health.WIDGET_CLOCK:"
 /** The action a redraw of [kind] is asked under: one alarm a kind, since the action is what tells two apart. */
 internal fun widgetClockAction(kind: String?): String = WIDGET_CLOCK_ACTION + kind.orEmpty()
 
-/** The kind [action] asks a redraw of, null for every widget; the reverse of [widgetClockAction]. */
-internal fun widgetClockKind(action: String?): String? = action?.removePrefix(WIDGET_CLOCK_ACTION)?.ifEmpty { null }
+/**
+ * The kind [action] asks a redraw of, null for every widget; the reverse of [widgetClockAction]. The system's
+ * word that the clock or the time zone was changed asks for every widget: "today" may be another day.
+ */
+internal fun widgetClockKind(action: String?): String? =
+    action?.takeIf { it.startsWith(WIDGET_CLOCK_ACTION) }?.removePrefix(WIDGET_CLOCK_ACTION)?.ifEmpty { null }
 
 /** The first midnight after [nowMs] in [zone]: the start of the next day, whatever length this one has. */
 internal fun nextMidnightMs(nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Long =

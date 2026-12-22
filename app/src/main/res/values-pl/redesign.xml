@@ -47,7 +47,7 @@
     <string name="burn_total_note">Aktywność i szacowany wydatek spoczynkowy za dotychczasową część dnia.</string>
     <string name="burn_daily_estimate">W spoczynku przez dobę: ≈ %1$s kcal</string>
     <string name="burn_explanation_title">Jak liczymy wydatek spoczynkowy</string>
-    <string name="burn_explanation_body">Prognozę na dobę liczymy według wzoru Mifflin–St Jeor z danych profilu: masy ciała, wzrostu, wieku i płci. To energia potrzebna w spoczynku, bez chodzenia i treningów.\n\nWydatek spoczynkowy od początku dnia = prognoza na dobę × minuty od północy ÷ 1440. Do dzisiejszego wyniku wchodzi tylko ta część, a aktywność dolicza się osobno. Prognoza za pełną dobę nie jest dodawana ponownie. Rzeczywisty wydatek może się różnić.</string>
+    <string name="burn_explanation_body">Prognozę na dobę liczymy według wzoru Mifflin–St Jeor, a przed 18. rokiem życia Schofielda, z danych profilu: masy ciała, wzrostu, wieku i płci. To energia potrzebna w spoczynku, bez chodzenia i treningów.\n\nWydatek spoczynkowy od początku dnia = prognoza na dobę × część doby, która minęła. Do dzisiejszego wyniku wchodzi tylko ta część, a aktywność dolicza się osobno. Prognoza za pełną dobę nie jest dodawana ponownie. Rzeczywisty wydatek może się różnić.</string>
     <string name="home_good_morning">Dzień dobry</string>
     <string name="home_good_afternoon">Dobrego dnia</string>
     <string name="home_good_evening">Dobry wieczór</string>

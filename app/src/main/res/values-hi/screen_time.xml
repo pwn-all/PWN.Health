@@ -10,7 +10,7 @@
     <string name="screen_time_longest">बिना ब्रेक का सबसे लंबा सत्र: %1$s</string>
     <string name="screen_time_over">%1$s से अधिक</string>
     <string name="screen_time_week">पिछले 7 दिन</string>
-    <string name="screen_time_week_average">प्रति दिन औसत: %1$s</string>
+    <string name="screen_time_week_average">प्रति दिन औसत: %1$s (आज को छोड़कर)</string>
     <string name="screen_time_eyes_switch">आँखों की थकान की याद दिलाएँ</string>
     <string name="screen_time_eyes_switch_body">फ़ीड में बिना ब्रेक के लंबे सत्र के बाद</string>
     <string name="screen_time_brain_switch">दिमागी बोझ की चेतावनी</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">मैसेंजर</string>
     <string name="screen_time_games_title">गेम</string>
     <string name="screen_time_category_longest">सबसे लंबा सत्र: %1$s</string>
-    <string name="screen_time_category_week">पिछले 7 दिन: %1$s, औसतन %2$s प्रति दिन</string>
+    <string name="screen_time_category_week">पिछले 7 दिन: %1$s, औसतन %2$s प्रति दिन (आज को छोड़कर)</string>
     <string name="screen_time_tracked_note">केवल गिनती, कोई रिमाइंडर नहीं।</string>
     <string name="screen_time_none_today">आज नहीं खोले गए</string>
 </resources>

@@ -66,6 +66,23 @@ class SymptomChatStringsTest {
     /** Every red flag of the pain thread is a safety line by its name. */
     private val safetyPendingPrefixes = listOf("pain_chat_sign_")
 
+    /** A face or a side of the body gone numb is asked about in every language: only a "yes" brings the ambulance. */
+    @Test
+    fun theStrokesQuestionNamesASideOfTheBody() {
+        val body = mapOf(
+            "values" to "one side of the body", "values-ar" to "الجسم", "values-cs" to "strana těla",
+            "values-de" to "Körperhälfte", "values-es" to "lado del cuerpo", "values-fr" to "côté du corps",
+            "values-hi" to "शरीर", "values-in" to "sisi tubuh", "values-it" to "lato del corpo",
+            "values-ja" to "体の片側", "values-ko" to "몸 한쪽", "values-pl" to "strona ciała",
+            "values-pt" to "lado do corpo", "values-ru" to "сторона тела", "values-tr" to "vücudun bir tarafı",
+            "values-zh" to "身体一侧",
+        )
+        for ((folder, words) in body) {
+            val asked = read(folder).single { it.name == "symptom_ask_stroke" }.text
+            assertTrue("$folder: $asked", words in asked)
+        }
+    }
+
     @Test
     fun russianHasEveryTranslatableStringAndNoCitation() {
         val russian = read("values-ru").map { it.name }.toSet()

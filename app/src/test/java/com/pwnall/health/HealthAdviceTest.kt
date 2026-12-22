@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 class HealthAdviceTest {
@@ -200,7 +201,9 @@ class HealthAdviceTest {
         val advice = moodAdvice(moods(10, Mood.BAD), today)!!
 
         assertEquals(AdviceTopic.MOOD, advice.topic)
-        assertEquals(AdviceLevel.ATTENTION, advice.level)
+        // The lowest band is sent to a doctor or somebody trusted, not to a breathing exercise.
+        assertEquals(AdviceLevel.CLINICIAN, advice.level)
+        assertEquals(R.string.advice_mood_low_body, advice.bodyRes)
         assertEquals(MOOD_WINDOW_DAYS, advice.windowDays)
         assertEquals(10, advice.args.first())
         assertEquals(MOOD_WINDOW_DAYS, (advice.args[1] as Counted).quantity)
@@ -481,6 +484,21 @@ class HealthAdviceTest {
         assertFalse(topicOffered(AdviceTopic.TOBACCO, teenager, today))
         assertFalse(topicOffered(AdviceTopic.CYCLE, teenager, today))
     }
+
+    /** A fortnight under the middle and over the lowest band keeps the gentle line and its breathing exercise. */
+    @Test
+    fun aPoorFortnightIsNotTheLowestOne() {
+        val advice = moodAdvice(moods(12, Mood.NEUTRAL).drop(6) + moods(6, Mood.LOW), today)!!
+
+        assertEquals(AdviceLevel.ATTENTION, advice.level)
+        assertEquals(R.string.advice_mood_body, advice.bodyRes)
+    }
+
+    /** The step reference was read in adults; a child's movement is not measured against it. */
+    @Test
+    fun aMinorsStepsAreNotMeasuredAgainstTheAdultReference() {
+        assertNull(activityAdvice(steps(7, 3_000), ageYears = 12, today = today))
+    }
 }
 
 class BaselineTest {
@@ -587,15 +605,18 @@ class BaselineTest {
 
     private val eater = UserProfile(sex = "MALE", weightKg = 80.0, heightCm = 180, birthDate = "1996-06-15")
 
-    private fun meals(count: Int, kcalPerDay: Double) = (0 until count).map { offset ->
+    /** Two meals a day: one is a breakfast and a day that was not logged. */
+    private fun meals(count: Int, kcalPerDay: Double) = (0 until count).flatMap { offset ->
         val day = today.minusDays(offset.toLong())
-        JournalEntry(
-            day = day.toString(),
-            occurredAt = offset.toLong(),
-            kind = "EAT",
-            title = "Meal",
-            calories = kcalPerDay,
-        )
+        List(2) {
+            JournalEntry(
+                day = day.toString(),
+                occurredAt = offset.toLong(),
+                kind = "EAT",
+                title = "Meal",
+                calories = kcalPerDay / 2,
+            )
+        }
     }
 
     @Test
@@ -603,25 +624,43 @@ class BaselineTest {
         // ~3300 kcal a day is a surplus for this profile whatever the goal is; only the goal differs.
         val journal = meals(7, 3_300.0)
 
-        val tracking = energyAdvice(emptyList(), journal, eater, today, currentYear = 2026)
+        val tracking = energyAdvice(emptyList(), journal, eater, today)
         val losing = energyAdvice(
             emptyList(),
             journal,
             eater.copy(energyGoal = "LOSE"),
             today,
-            currentYear = 2026,
         )
         val gaining = energyAdvice(
             emptyList(),
             journal,
             eater.copy(energyGoal = "GAIN"),
             today,
-            currentYear = 2026,
         )
 
         assertNull("just tracking never coaches", tracking)
         assertEquals("energy-lose", losing?.id)
         assertNull("the surplus is already there", gaining)
+    }
+
+    /** What was walked at ninety kilograms is paid for at ninety, whatever the scales say of the walker today. */
+    @Test
+    fun aWeeksWalkingIsCountedAtTheBodyThatWalkedIt() {
+        val her = eater.copy(energyGoal = "LOSE")
+        val steps = (0L..7L).map { DaySteps(day = today.minusDays(it).toString(), steps = 20_000) }
+        val eaten = sedentaryMaintenanceKcal(her, today) + stepCalories(20_000, 90.0, her.heightCm) - 1
+        val journal = meals(8, eaten)
+        val weighed = JournalEntry(
+            day = today.minusDays(30).toString(),
+            occurredAt = today.minusDays(30).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            kind = KIND_MEASUREMENT,
+            title = "Weight",
+            calories = 0.0,
+            measurementWeightKg = 90.0,
+        )
+
+        assertEquals("energy-lose", energyAdvice(steps, journal, her, today)?.id)
+        assertNull(energyAdvice(steps, journal + weighed, her, today))
     }
 
     /**
@@ -634,8 +673,8 @@ class BaselineTest {
         val losing = teenager.copy(energyGoal = "LOSE")
         val gaining = teenager.copy(energyGoal = "GAIN")
 
-        assertNull(energyAdvice(emptyList(), meals(7, 3_300.0), losing, today, currentYear = 2026))
-        assertNull(energyAdvice(emptyList(), meals(7, 500.0), gaining, today, currentYear = 2026))
+        assertNull(energyAdvice(emptyList(), meals(7, 3_300.0), losing, today))
+        assertNull(energyAdvice(emptyList(), meals(7, 500.0), gaining, today))
     }
 
     @Test
@@ -643,23 +682,23 @@ class BaselineTest {
         val journal = meals(3, 3_300.0)
 
         assertNull(
-            energyAdvice(emptyList(), journal, eater.copy(energyGoal = "LOSE"), today, currentYear = 2026),
+            energyAdvice(emptyList(), journal, eater.copy(energyGoal = "LOSE"), today),
         )
     }
 
     /**
-     * Today is still being eaten. Six full days at 1,800 kcal sit over the LOSE target of 1,636, and
-     * a 200 kcal breakfast averaged in as a seventh whole day would pull the mean to 1,571 — on track
+     * Today is still being eaten. Six full days at 2,200 kcal are over the 2,136 a day costs, and
+     * two bites of 200 kcal averaged in as a seventh whole day would pull the mean to 1,914 — on track
      * every morning, whatever the week had been.
      */
     @Test
     fun todaysHalfEatenDayIsLeftOutOfTheWeek() {
         fun meal(day: LocalDate, kcal: Double) =
             JournalEntry(day = day.toString(), occurredAt = 0L, kind = "EAT", title = "Meal", calories = kcal)
-        val fullDays = (1..6).map { daysAgo -> meal(today.minusDays(daysAgo.toLong()), 1_800.0) }
-        val breakfast = meal(today, 200.0)
+        val fullDays = (1..6).flatMap { daysAgo -> List(2) { meal(today.minusDays(daysAgo.toLong()), 1_100.0) } }
+        val breakfast = List(2) { meal(today, 100.0) }
 
-        val advice = energyAdvice(emptyList(), fullDays + breakfast, eater.copy(energyGoal = "LOSE"), today, 2026)
+        val advice = energyAdvice(emptyList(), fullDays + breakfast, eater.copy(energyGoal = "LOSE"), today)
 
         assertEquals("energy-lose", advice?.id)
         assertEquals(6, (advice?.args?.first() as Counted).quantity)
@@ -668,14 +707,14 @@ class BaselineTest {
     @Test
     fun movementIsSubtractedBeforeTheComparison() {
         // The same intake, once walked off: 25,000 steps is 18.6 km, ≈745 kcal for an 80 kg person.
-        // 2,200 sits above the LOSE target of 1,636 (1,780 resting x 1.2, less 500) and 1,455 sits
+        // 2,200 sits above the 2,136 the day costs (1,780 resting x 1.2) and 1,455 sits
         // below it. A target built on a 1.55 activity factor would pay for the same walk a second
         // time.
         val journal = meals(7, 2_200.0)
         val walked = (0 until 7).map { DaySteps(today.minusDays(it.toLong()).toString(), 25_000L) }
 
-        val sitting = energyAdvice(emptyList(), journal, eater.copy(energyGoal = "LOSE"), today, 2026)
-        val walking = energyAdvice(walked, journal, eater.copy(energyGoal = "LOSE"), today, 2026)
+        val sitting = energyAdvice(emptyList(), journal, eater.copy(energyGoal = "LOSE"), today)
+        val walking = energyAdvice(walked, journal, eater.copy(energyGoal = "LOSE"), today)
 
         assertEquals("energy-lose", sitting?.id)
         assertNull("the deficit is real once the steps are counted", walking)
@@ -689,8 +728,8 @@ class BaselineTest {
     @Test
     fun aLoggedWalkIsNotCreditedOnTopOfItsOwnSteps() {
         // 10,000 steps are worth 298 kcal for this profile, the walk's own estimate 224: one outing,
-        // counted once. 2,000 eaten less 298 is above the LOSE target of 1,636; less both is below.
-        val journal = meals(7, 2_000.0) + (0 until 7).map { offset ->
+        // counted once. 2,500 eaten less 298 is above the 2,136 the day costs; less both is below.
+        val journal = meals(7, 2_500.0) + (0 until 7).map { offset ->
             JournalEntry(
                 day = today.minusDays(offset.toLong()).toString(),
                 occurredAt = offset.toLong(),
@@ -702,8 +741,29 @@ class BaselineTest {
         }
         val walked = (0 until 7).map { DaySteps(today.minusDays(it.toLong()).toString(), 10_000L) }
 
-        val advice = energyAdvice(walked, journal, eater.copy(energyGoal = "LOSE"), today, 2026)
+        val advice = energyAdvice(walked, journal, eater.copy(energyGoal = "LOSE"), today)
 
         assertEquals("energy-lose", advice?.id)
+    }
+
+    /**
+     * 2,000 kcal a day is over the losing target of 1,636 and under the 2,136 the day costs: weight is coming off,
+     * only slower, and nobody is told that the deficit is not showing.
+     */
+    @Test
+    fun aSmallerDeficitIsADeficit() {
+        val losing = eater.copy(energyGoal = "LOSE")
+        assertNull(energyAdvice(emptyList(), meals(7, 2_000.0), losing, today))
+        assertEquals("energy-lose", energyAdvice(emptyList(), meals(7, 2_200.0), losing, today)?.id)
+        val gaining = eater.copy(energyGoal = "GAIN")
+        assertNull(energyAdvice(emptyList(), meals(7, 2_200.0), gaining, today))
+        assertEquals("energy-gain", energyAdvice(emptyList(), meals(7, 2_000.0), gaining, today)?.id)
+    }
+
+    /** A 400 kcal breakfast a day is what was logged, not what was eaten. */
+    @Test
+    fun aDayWithOneMealLoggedIsNotAWholeDay() {
+        val breakfasts = meals(7, 800.0).filterIndexed { index, _ -> index % 2 == 0 }
+        assertNull(energyAdvice(emptyList(), breakfasts, eater.copy(energyGoal = "GAIN"), today))
     }
 }

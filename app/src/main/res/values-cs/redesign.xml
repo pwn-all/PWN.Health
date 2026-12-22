@@ -47,7 +47,7 @@
     <string name="burn_total_note">Aktivita a odhadovaný klidový výdej za dosavadní část dne.</string>
     <string name="burn_daily_estimate">V klidu za 24 hodin: ≈ %1$s kcal</string>
     <string name="burn_explanation_title">Jak se počítá klidový výdej</string>
-    <string name="burn_explanation_body">Denní odhad vychází ze vzorce Mifflin–St Jeor a z profilu: hmotnosti, výšky, věku a pohlaví. Odhaduje energii potřebnou v klidu, bez chůze a tréninků.\n\nKlidový výdej od začátku dne = denní odhad × minuty od půlnoci ÷ 1 440. Do dnešního součtu vstupuje jen tato uplynulá část; aktivita se přičítá zvlášť. Odhad za celý den se znovu nepřičítá. Skutečný výdej se může lišit.</string>
+    <string name="burn_explanation_body">Denní odhad vychází ze vzorce Mifflin–St Jeor, do 18 let ze Schofieldova, a z profilu: hmotnosti, výšky, věku a pohlaví. Odhaduje energii potřebnou v klidu, bez chůze a tréninků.\n\nKlidový výdej od začátku dne = denní odhad × uplynulá část dne. Do dnešního součtu vstupuje jen tato uplynulá část; aktivita se přičítá zvlášť. Odhad za celý den se znovu nepřičítá. Skutečný výdej se může lišit.</string>
     <string name="home_good_morning">Dobré ráno</string>
     <string name="home_good_afternoon">Dobré odpoledne</string>
     <string name="home_good_evening">Dobrý večer</string>

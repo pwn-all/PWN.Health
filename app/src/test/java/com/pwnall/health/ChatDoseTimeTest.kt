@@ -97,6 +97,45 @@ class ChatDoseTimeTest {
         }
     }
 
+    /** "Last night" is yesterday's until midnight, and a dose told so is not marked as today's by one tap. */
+    @Test
+    fun lastNightIsYesterdayUntilMidnight() {
+        val yesterday = CHAT_TODAY.minusDays(1)
+        for (text in listOf(
+            "I took my melatonin last night",
+            "приняла прошлой ночью",
+            "letzte Nacht genommen",
+            "la tomé anoche",
+            "la nuit dernière",
+            "tomei na noite passada",
+            "la notte scorsa",
+            "zeszłej nocy",
+            "minulou noc",
+            "geçen gece",
+            "tadi malam",
+            "الليلة الماضية",
+            "कल रात",
+            "昨晚吃了药",
+            "昨夜飲んだ",
+            "어젯밤",
+        )) {
+            assertEquals(text, yesterday, doseTimingIn(text, CHAT_TODAY).day)
+        }
+        val late = doseTimingIn("last night at 2 am", CHAT_TODAY)
+        assertEquals(CHAT_TODAY, late.dayAt(late.minutes.single()))
+        val evening = doseTimingIn("last night at 11 pm", CHAT_TODAY)
+        assertEquals(yesterday, evening.dayAt(evening.minutes.single()))
+
+        val med = course("Melatonin", times = "1200")
+        fun tapped(text: String): SymptomStep? {
+            val chat = MedicineChat(ChatEnv(courses = listOf(med))).apply { now = todayAt(1210) }.write(text)
+            if (chat.step == SymptomStep.SYMPTOM) chat.start(Symptom.DOSE)
+            return chat.value("C${med.createdAt}@1200", SymptomStep.MED_WHICH).step
+        }
+        assertEquals(SymptomStep.MED_WHEN, tapped("I took my melatonin last night"))
+        assertFalse(SymptomStep.MED_WHEN == tapped("I took my melatonin"))
+    }
+
     /**
      * A clock or a dose typed in the digits of the keyboard's script reads as its ASCII one, and a
      * no-break space between a figure and its unit as a space. The patterns say [0-9] and [SPACE],
@@ -106,9 +145,73 @@ class ChatDoseTimeTest {
     @Test
     fun digitsOfAnotherScriptAndANoBreakSpaceAreReadAsTheTestsReadThem() {
         assertEquals(listOf(1200), doseTimingIn("في ٨ مساءً", CHAT_TODAY).minutes)
-        assertEquals(listOf(8 * 60 + 30), clockMinutesIn("८:३०"))
+        assertEquals(listOf(8 * 60 + 30, 20 * 60 + 30), doseTimingIn("८:३०", CHAT_TODAY).minutes)
         assertEquals(listOf("٥٠ mg"), doseTextsIn("٥٠ mg"))
         assertEquals(listOf("50 mg"), doseTextsIn("50 mg"))
+    }
+
+    /** How many are taken at a part of the day is no hour; the same words of an hour alone still are one. */
+    @Test
+    fun aTabletInTheMorningIsNoOneOClock() {
+        for (text in listOf(
+            "prescribed metformin, 1 in the morning and 1 in the evening",
+            "по 1 утром и вечером",
+            "1 утром, 2 вечером",
+            "1 morgens, 1 abends",
+            "1 rano i 1 wieczorem",
+            "sabah 1 akşam 1",
+            "I took 2 sore throat tablets",
+        )) {
+            assertTrue(text, doseTimingIn(text, CHAT_TODAY).minutes.isEmpty())
+        }
+        val hours = mapOf(
+            "8 in the morning" to 480,
+            "at 1 in the morning" to 60,
+            "1:30 in the evening" to 810,
+            "2 am" to 120,
+            "в 3 утра" to 180,
+            "2 du matin" to 120,
+            "昨天下午3点" to 900,
+        )
+        hours.forEach { (text, minute) ->
+            assertEquals(text, listOf(minute), doseTimingIn(text, CHAT_TODAY).minutes)
+        }
+    }
+
+    /** The day of the headache is not the day of its tablet; and where both are named, both can be chosen. */
+    @Test
+    fun aDoseIsOfTheDayItsOwnClauseNames() {
+        val yesterday = CHAT_TODAY.minusDays(1)
+        fun dayOf(text: String) = doseTimingIn(text, CHAT_TODAY).day
+        assertEquals(CHAT_TODAY, dayOf("Вчера весь день болела голова, сегодня выпила нурофен"))
+        assertNull(dayOf("Headache since yesterday. Took ibuprofen at 8am."))
+        assertNull(dayOf("Ayer me dolía la cabeza, tomé ibuprofeno a las 8"))
+        for (text in listOf(
+            "Yesterday, I took ibuprofen at 8",
+            "вчера вечером, часов в 8, выпил нурофен",
+            "Took ibuprofen at 8 a.m. yesterday",
+            "вчера выпила нурофен, сегодня опять болит",
+            "Ayer tomé ibuprofeno",
+        )) {
+            assertEquals(text, yesterday, dayOf(text))
+        }
+        val chat = oneOff("It was a long day yesterday. Took ibuprofen at 8am.")
+        assertEquals(listOf("480"), timeChips(chat))
+        val pickers = (chat.reply as ChatReply.Values).choices.filter { it.picker == ValuePicker.CLOCK }
+        assertEquals(listOf(null, yesterday), pickers.map { doseClockDay(it.value) })
+        val untimed = oneOff("A long day yesterday, took ibuprofen").reply as ChatReply.Values
+        assertEquals(
+            listOf("NOW", "PICK:$yesterday@720"),
+            untimed.choices.map { it.value }.filterIndexed { i, _ ->
+                i !=
+                    1
+            },
+        )
+        val other = oneOff("I took paracetamol yesterday at 8 PM").reply as ChatReply.Values
+        assertEquals(
+            listOf(yesterday, CHAT_TODAY),
+            other.choices.filter { it.picker == ValuePicker.CLOCK }.map { doseClockDay(it.value) },
+        )
     }
 
     @Test
@@ -145,7 +248,7 @@ class ChatDoseTimeTest {
         val chat = oneOff("I took paracetamol yesterday at 8 PM")
         assertEquals(listOf("$yesterday@1200"), timeChips(chat))
         assertEquals(R.string.med_chat_ask_when, DoseScript.question(chat.state, SymptomStep.MED_WHEN))
-        val choose = (chat.reply as ChatReply.Values).choices.single { it.picker == ValuePicker.CLOCK }
+        val choose = (chat.reply as ChatReply.Values).choices.first { it.picker == ValuePicker.CLOCK }
         chat.value(pickedDoseClock(choose.value, 1230)).value(AMOUNT_ONE).tap(SymptomOption.FOR_TEMPERATURE)
         assertEquals(todayAt(1230, yesterday), filed(chat).single().occurredAt)
     }
@@ -194,7 +297,7 @@ class ChatDoseTimeTest {
         val chat = oneOff("I took paracetamol yesterday at 12")
         val choices = (chat.reply as ChatReply.Values).choices
         assertEquals(choices.size, choices.map { it.value }.distinct().size)
-        val picker = choices.single { it.picker == ValuePicker.CLOCK }
+        val picker = choices.first { it.picker == ValuePicker.CLOCK }
         assertEquals(720, doseClockMinute(picker.value))
         assertEquals("$yesterday@480", pickedDoseClock(picker.value, 480))
         chat.value("$yesterday@UNKNOWN").value(AMOUNT_ONE).tap(SymptomOption.FOR_TEMPERATURE)
@@ -416,6 +519,9 @@ class ChatDoseTimeTest {
         }
         assertEquals(listOf<String?>("480"), slots("выпила нурофен"))
         assertEquals(listOf<String?>(null), slots("не выпила нурофен"))
+        for (text in listOf("I haven't taken my nurofen yet", "I have not taken nurofen", "I never took my nurofen")) {
+            assertEquals(text, listOf<String?>(null), slots(text))
+        }
     }
 
     private fun oneOff(text: String): MedicineChat = MedicineChat().apply {

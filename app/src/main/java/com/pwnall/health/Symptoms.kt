@@ -593,6 +593,17 @@ enum class SymptomStep(val labelRes: Int, val multi: Boolean = false) {
 
     /** The same once more, for words of too much written after a "no" to it. */
     MED_MAX_AGAIN(R.string.med_chat_ask_max_words),
+
+    // Two more emergencies the words can name, for any thread.
+
+    /** Lips, mouth, throat or tongue swelling now: the first line of NHS "Anaphylaxis"'s 999 list. */
+    SWELLING_NOW(R.string.symptom_ask_swelling),
+
+    /** The signs NHS "Heat exhaustion and heatstroke" sends to 999, its half an hour of cooling among them. */
+    HEAT_SIGNS(R.string.symptom_ask_heat),
+
+    /** "How long?" once more, after "from tomorrow instead" moved the start past the last day chosen. */
+    COURSE_LENGTH_AGAIN(R.string.med_chat_ask_length),
 }
 
 /** A question as one symptom puts it: the step and the answers it offers there. */
@@ -1103,7 +1114,7 @@ private fun dayTotals(onDay: List<JournalEntry>, day: LocalDate, steps: Long?, p
     val activities = onDay.filter { it.kind == KIND_ACTIVITY }
     val workout = activities.maxByOrNull { it.occurredAt }
     val moved = movedCalories(activities, stepCalories(steps ?: 0L, profile.weightKg, profile.heightCm))
-    val target = dailyFoodTarget(energyBudget(profile, day.year).targetKcal, moved)
+    val target = dailyFoodTarget(energyBudget(profile, day).targetKcal, moved)
     return SymptomContext(
         sameDay = true,
         foodKcal = meals.takeIf { it.isNotEmpty() }?.sumOf { it.calories }?.wholeKcalOrNull(),
@@ -1198,7 +1209,7 @@ fun SymptomReport.forSave(): SymptomReport {
     val asked = told.askedSteps()
     val names = asked.mapTo(HashSet()) { it.name }
     return copy(
-        answers = answers.filterKeys { it in asked },
+        answers = answers.filterKeys { it in asked } + told.stoodBefore(),
         severity = severity.takeIf { SymptomStep.SEVERITY in asked },
         values = values.filterKeys { it in asked },
         meta = meta.filterKeys { it.startsWith(THREAD_META_PREFIX) || it.substringBefore('.') in names },
@@ -1241,7 +1252,7 @@ private const val SYMPTOM_THREAD_SCHEMA = 3
  *
  * With a [chatKey] it is the row a thread of a stored chat files ([ChatRow]): schema 3, the chat
  * named by its key where the chat stood, then the moment of the earlier chat it continues; no turns,
- * no values, no frozen facts and no painting, which are the chat's to keep.
+ * no values, no frozen facts but that chat's start and no painting, which are the chat's to keep.
  */
 fun encodeSymptomPayload(report: SymptomReport, chatKey: String? = null): String {
     val schema = when {
@@ -1267,9 +1278,23 @@ fun encodeSymptomPayload(report: SymptomReport, chatKey: String? = null): String
 private fun chatPart(report: SymptomReport): List<String> =
     listOfNotNull(report.chat?.let { "\"chat\":" + encodeChat(it) })
 
-/** The stored chat a thread's row names in place of carrying it, and the moment of the earlier chat it continues. */
-private fun namedChat(report: SymptomReport, chatKey: String): List<String> =
-    listOfNotNull("\"chat\":" + JSONObject.quote(chatKey), report.chat?.sameAs?.let { "\"same\":$it" })
+/**
+ * The stored chat a thread's row names in place of carrying it, and the moment of the earlier chat it
+ * continues, with when that one's trouble started ([SAME_FACTS]): the next chat counts on from this row.
+ */
+private fun namedChat(report: SymptomReport, chatKey: String): List<String> = listOfNotNull(
+    metaPart(report.meta.filterKeys { it.startsWith(SAME_FACTS) }),
+    "\"chat\":" + JSONObject.quote(chatKey),
+    report.chat?.sameAs?.let { "\"same\":$it" },
+)
+
+/** The facts [SymptomStep.SAME] freezes: their keys begin so. */
+internal const val SAME_FACTS = "SAME."
+
+private fun metaPart(meta: Map<String, String>): String? =
+    meta.entries.filter { it.key.isNotEmpty() }.sortedBy { it.key }
+        .map { (key, value) -> JSONObject.quote(key) + ":" + JSONObject.quote(value) }
+        .takeIf { it.isNotEmpty() }?.joinToString(",", "\"meta\":{", "}")
 
 /**
  * A thread's answers that are not options, its frozen facts and its painting, each only when there
@@ -1281,9 +1306,7 @@ private fun threadParts(report: SymptomReport): List<String> {
         report.values[step]?.takeIf { it.isNotEmpty() }?.let { "\"${step.name}\":" + JSONObject.quote(it) }
     }
     if (values.isNotEmpty()) fields += "\"values\":" + values.joinToString(",", "{", "}")
-    val meta = report.meta.entries.filter { it.key.isNotEmpty() }.sortedBy { it.key }
-        .map { (key, value) -> JSONObject.quote(key) + ":" + JSONObject.quote(value) }
-    if (meta.isNotEmpty()) fields += "\"meta\":" + meta.joinToString(",", "{", "}")
+    metaPart(report.meta)?.let { fields += it }
     painStrokesJson(report.strokes)?.let { fields += "\"strokes\":$it" }
     return fields
 }
@@ -1291,9 +1314,9 @@ private fun threadParts(report: SymptomReport): List<String> {
 /**
  * The chat: its turns in order, then the earlier chat it continues and whether it ended, each only
  * when set. A turn is `{"q":step,"alert":…,"rule":…,"routed":true,"read":{…}}`, `{"text":…,"read":{…}}`,
- * `{"said":…,"lang":…}` or `{"narrow":"BODY"}`; `routed` marks a question the chat answered itself,
- * with no bubble, and `read` what the chat took from its model's reading of a message or of words
- * typed as an answer ([encodeChatRead]).
+ * `{"said":…,"lang":…}`, `{"narrow":"BODY"}` or `{"before":step,"was":option,"by":N}`; `routed` marks a question
+ * the chat answered itself, with no bubble, and `read` what the chat took from its model's reading of a
+ * message or of words typed as an answer ([encodeChatRead]).
  */
 private fun encodeChat(chat: SymptomChat): String {
     val turns = chat.turns.joinToString(",", "[", "]") { turn ->
@@ -1313,12 +1336,21 @@ private fun encodeChat(chat: SymptomChat): String {
                 JSONObject.quote(turn.language) + "}"
 
             is ChatTurn.Narrowed -> "{\"narrow\":\"${turn.narrow.name}\"}"
+
+            is ChatTurn.AskedBefore ->
+                "{\"before\":\"${turn.step.name}\",\"was\":\"${turn.answer.name}\",\"by\":${turn.by}}"
         }
     }
     val fields = mutableListOf("\"turns\":$turns")
     chat.sameAs?.let { fields += "\"same\":$it" }
     if (chat.ended) fields += "\"ended\":true"
     return fields.joinToString(",", "{", "}")
+}
+
+private fun decodeAskedBefore(turn: JSONObject): ChatTurn.AskedBefore? {
+    val step = enumNamed<SymptomStep>(turn.optString("before")) ?: return null
+    val answer = enumNamed<SymptomOption>(turn.optString("was")) ?: return null
+    return ChatTurn.AskedBefore(step, answer, (turn.opt("by") as? Number)?.toInt() ?: 0)
 }
 
 /**
@@ -1349,6 +1381,8 @@ private fun decodeChat(json: JSONObject): SymptomChat {
             }
 
             turn.has("narrow") -> enumNamed<ChatNarrow>(turn.optString("narrow"))?.let { ChatTurn.Narrowed(it) }
+
+            turn.has("before") -> decodeAskedBefore(turn)
 
             else -> null
         }

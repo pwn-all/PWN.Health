@@ -318,4 +318,76 @@ class InsightsTest {
         assertTrue(insightSeed("steps", "mood", start) != insightSeed("sugar", "mood", start))
         assertTrue(insightSeed("steps", "mood", start) != insightSeed("steps", "mood", start.plusDays(1)))
     }
+
+    /**
+     * Ten nights go round: one short, one long and eight of eight hours. Cut by the third, both groups would be
+     * mostly eight-hour nights; what is short or long is twelve of each in four months, under the floor of fifteen.
+     */
+    @Test
+    fun aValueThatFillsTheMiddleIsInNeitherGroup() {
+        val nights = (0 until 120).map { day ->
+            when (day % 10) {
+                0 -> 420.0 to 1.0
+                5 -> 540.0 to 5.0
+                else -> 480.0 to 3.0
+            }
+        }
+        val (long, short) = terciles(nights)!!
+        assertEquals(List(12) { 5.0 }, long)
+        assertEquals(List(12) { 1.0 }, short)
+
+        val mood = series(nights.mapIndexed { day, (_, mood) -> if (day % 10 == 3) 2.0 + day % 20 / 10 * 2 else mood })
+        val link = insightLink(series(nights.map { it.first }), mood, InsightLag.SAME_DAY, 120, seed = 1L)
+        assertNull(link.contrast)
+    }
+
+    /** Most days at nought: the noughts are the low group whole, and the rest the high one. */
+    @Test
+    fun aRangesOwnEndIsAGroup() {
+        val pairs = (0 until 40).map { if (it % 5 == 0) 1.0 + it to 5.0 else 0.0 to 2.0 }
+        val (high, low) = terciles(pairs)!!
+        assertEquals(8, high.size)
+        assertEquals(32, low.size)
+        assertNull(terciles(List(40) { 1.0 to it.toDouble() }))
+    }
+
+    private fun meal(day: LocalDate, sugar: Double?) = JournalEntry(
+        day = day.toString(),
+        occurredAt = 0L,
+        kind = "EAT",
+        title = "Meal",
+        calories = 400.0,
+        sugarG = sugar,
+    )
+
+    /** A dinner typed in with no sugar leaves the breakfast's 5 g no day's total. */
+    @Test
+    fun aDayWithAMealThatDoesNotSayIsNoTotal() {
+        val out = listOf(meal(start, 5.0), meal(start, null))
+        val home = listOf(meal(start.plusDays(1), 8.0), meal(start.plusDays(1), 12.0))
+        assertEquals(mapOf(start.plusDays(1) to 20.0), nutrientSeries(out + home) { it.sugarG }.byDay)
+    }
+
+    /** The afternoon's nap comes after the morning's mood and is not the night before it. */
+    @Test
+    fun aNapIsNotTheNightBefore() {
+        fun sleep(from: String, until: String) = JournalEntry(
+            day = start.toString(),
+            occurredAt = 0L,
+            kind = "MEASUREMENT",
+            title = "Sleep",
+            calories = 0.0,
+            sleepStartAt = java.time.Instant.parse(from).toEpochMilli(),
+            sleepEndAt = java.time.Instant.parse(until).toEpochMilli(),
+            zoneOffsetSeconds = 0,
+        )
+        val rows = listOf(
+            sleep("2026-01-01T00:00:00Z", "2026-01-01T06:00:00Z"),
+            sleep("2026-01-01T14:00:00Z", "2026-01-01T17:00:00Z"),
+        )
+        assertEquals(mapOf(start to 360.0), sleepMinuteSeries(rows).byDay)
+        // Of a day whose night nobody wrote down the nap is no night either.
+        val alone = sleep("2026-01-02T14:00:00Z", "2026-01-02T15:00:00Z").copy(day = start.plusDays(1).toString())
+        assertEquals(mapOf(start to 360.0), sleepMinuteSeries(rows + alone).byDay)
+    }
 }

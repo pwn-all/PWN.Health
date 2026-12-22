@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">Target langkah harian</string>
     <string name="onboarding_ready_resting">Energi istirahat</string>
     <string name="onboarding_ready_kcal_day">%1$s kkal per hari</string>
-    <string name="onboarding_ready_local">Dihitung di ponsel ini dari jawaban Anda: energi istirahat dengan Mifflin–St Jeor, IMT dengan rentang dewasa WHO. Tidak ada yang dikirim ke mana pun.</string>
+    <string name="onboarding_ready_local">Dihitung di ponsel ini dari jawaban Anda: energi istirahat dengan Mifflin–St Jeor (Schofield di bawah 18 tahun), IMT dengan rentang dewasa WHO. Tidak ada yang dikirim ke mana pun.</string>
 </resources>

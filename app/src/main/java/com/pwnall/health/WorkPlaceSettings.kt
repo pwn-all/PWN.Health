@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,27 +78,38 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
     val activity = LocalActivity.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf(WorkPlaceStore.snapshot(app)) }
+    // As it lands, whoever wrote it: the fix a page turned away from was waiting for is saved all the same.
+    val state by remember { WorkPlaceStore.flow(app) }
+        .collectAsStateWithLifecycle(remember { WorkPlaceStore.snapshot(app) })
     var missing by remember { mutableStateOf(missingWorkPlaceAccess(app)) }
     var locating by remember { mutableStateOf(false) }
     var asked by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // Set when a Save or a Move found no position with location off for the phone. The switch's own cards say
+    // so too, but only once it is on.
+    var locationOff by rememberSaveable { mutableStateOf(false) }
     // Set when Save was pressed without precise location, so the grant carries on into the fix.
     var saveOnGrant by rememberSaveable { mutableStateOf(false) }
 
     fun refresh() {
         scope.launch {
             WorkPlaceChecks.reschedule(app)
-            state = WorkPlaceStore.snapshot(app)
             missing = missingWorkPlaceAccess(app)
         }
     }
 
     fun locate() {
         locating = true
+        val moving = state.place != null
         scope.launch {
             // A fix the person waited for is not dropped because the page was left.
-            val fix = withContext(NonCancellable) { workplaceFix(app, WORK_FIX_TIMEOUT_MS) }
+            val fix = withContext(NonCancellable) { workplaceFix(app, WORK_FIX_TIMEOUT_MS, orLastKnown = false) }
             locating = false
+            if (moving && WorkPlaceStore.place(app) == null) {
+                // Removed while the new place was being found: nothing is left to move.
+                refresh()
+                return@launch
+            }
+            locationOff = fix == null && WorkPlaceAccess.LOCATION_ON in missingWorkPlaceAccess(app)
             if (fix == null) {
                 onFlash(resources.getString(R.string.work_place_no_fix))
             } else if (!workplaceFixPreciseEnough(fix)) {
@@ -142,6 +154,8 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
                     .putExtra(Settings.EXTRA_CHANNEL_ID, WorkPlaceChecks.NOTICE_CHANNEL)
             }
 
+            Settings.ACTION_LOCATION_SOURCE_SETTINGS -> Intent(action)
+
             else -> Intent(action, "package:${app.packageName}".toUri())
         }
         val _ = runCatching { settings.launch(intent) }
@@ -182,6 +196,8 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
 
             WorkPlaceAccess.EXACT_ALARMS -> openSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
 
+            WorkPlaceAccess.LOCATION_ON -> openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+
             WorkPlaceAccess.NOTIFICATIONS -> when {
                 !app.hasPermission(Manifest.permission.POST_NOTIFICATIONS) ->
                     askSingle(Manifest.permission.POST_NOTIFICATIONS)
@@ -204,6 +220,13 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
         }
     }
 
+    // Gone with the refresh that finds location on again.
+    val locationCard: @Composable () -> Unit = {
+        if (locationOff && WorkPlaceAccess.LOCATION_ON in missing) {
+            WorkPlaceAccessCard(WorkPlaceAccess.LOCATION_ON) { request(WorkPlaceAccess.LOCATION_ON) }
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val place = state.place
         if (place == null) {
@@ -216,6 +239,7 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
                 Spacer(Modifier.size(PwnDimensions.buttonGap))
                 Text(stringResource(if (locating) R.string.work_place_locating else R.string.work_place_save))
             }
+            locationCard()
             return@Column
         }
         WorkPlaceCard(
@@ -229,10 +253,7 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
                 refresh()
             },
         )
-        WorkPlaceRadius(place.radiusM) {
-            WorkPlaceStore.setRadius(app, it)
-            state = WorkPlaceStore.snapshot(app)
-        }
+        WorkPlaceRadius(place.radiusM) { WorkPlaceStore.setRadius(app, it) }
         PwnSwitchRow(
             title = stringResource(R.string.work_place_switch),
             checked = state.enabled,
@@ -247,6 +268,8 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
             if (missing.none { it.required }) {
                 Text(nextCheckText(resources, state.nextCheckAt), color = PwnMuted)
             }
+        } else {
+            locationCard()
         }
     }
 }
@@ -354,6 +377,10 @@ private fun WorkPlaceAccessCard(access: WorkPlaceAccess, onAllow: () -> Unit) {
             stringResource(R.string.work_place_access_exact_title) to
                 stringResource(R.string.work_place_access_exact_body)
 
+        WorkPlaceAccess.LOCATION_ON ->
+            stringResource(R.string.track_signal_location_off) to
+                stringResource(R.string.work_place_access_location_body)
+
         // Named, since the notices come on a channel of their own that can be blocked on its own.
         WorkPlaceAccess.NOTIFICATIONS ->
             stringResource(R.string.work_place_access_notifications_title) to
@@ -372,7 +399,13 @@ private fun WorkPlaceAccessCard(access: WorkPlaceAccess, onAllow: () -> Unit) {
             Text(title, fontWeight = FontWeight.SemiBold)
             Text(body, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
             Text(
-                stringResource(R.string.permission_intro_allow),
+                stringResource(
+                    if (access == WorkPlaceAccess.LOCATION_ON) {
+                        R.string.track_location_settings
+                    } else {
+                        R.string.permission_intro_allow
+                    },
+                ),
                 style = MaterialTheme.typography.labelLarge,
                 color = PwnBlueInk,
             )

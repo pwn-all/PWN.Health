@@ -268,7 +268,7 @@ class RoutineSessionTest {
         val row = db.dao().journalOnNow(day.toString()).single()
         val heavier = netActivityCalories(
             checkNotNull(row.met),
-            profile.restingKcalPerHour(weightKg = 100.0, year = day.year),
+            profile.restingKcalPerHour(weightKg = 100.0, day = day),
             checkNotNull(row.durationMinutes),
         )
         assertEquals(heavier, row.calories, 1e-6)

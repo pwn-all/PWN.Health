@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">Zapisane w ciągu ostatnich 24 godzin</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Proszę, zasięgnij teraz porady lekarskiej: skontaktuj się z całodobową infolinią medyczną, nawet jeśli czujesz się dobrze. Jeśli usłyszysz, że trzeba jechać na szpitalny oddział ratunkowy, nie siadaj za kierownicą: poproś kogoś o podwiezienie albo zadzwoń na numer alarmowy. Weź ze sobą opakowanie lub ulotkę, a także wszystkie inne leki, które przyjmujesz.</string>
+    <string name="med_chat_take_packet">Weź ze sobą opakowanie lub ulotkę, a także wszystkie inne leki, które przyjmujesz.</string>
     <string name="med_chat_ask_signs_tca">Czy występuje teraz u Ciebie coś z tego: szybkie lub nierówne bicie serca, drgawki, bardzo silna senność lub utrata przytomności, trudności z oddychaniem albo nagłe splątanie?</string>
     <string name="med_chat_ask_signs_opioid">Czy występuje teraz u Ciebie coś z tego: trudności z oddychaniem lub krótki, płytki oddech, drgawki albo senność tak silna, że trudno nie zasnąć?</string>
     <string name="med_chat_ask_signs_any">Czy występuje teraz u Ciebie coś z tego: trudności z oddychaniem lub krótki, płytki oddech; drgawki; bardzo silna senność lub utrata przytomności; szybkie lub nierówne bicie serca; nagłe splątanie?</string>

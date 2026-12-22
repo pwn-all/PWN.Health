@@ -308,6 +308,9 @@ class HealthConnectAdoptionTest {
         assertEquals("HEALTH_CONNECT", editedMeasurementSource("HEALTH_CONNECT", "EAT", "MANUAL"))
         assertEquals("HEALTH_CONNECT", editedMeasurementSource("HEALTH_CONNECT", KIND_WATER, "MANUAL"))
         assertNull(editedMeasurementSource("MANUAL", "EAT", "MANUAL"))
+        assertNull(editedMeasurementSource(null, "EAT", "MANUAL"))
+        // A file's label too: the column is the only place that row's origin is shown.
+        assertEquals("GARMIN", editedMeasurementSource("GARMIN", KIND_ACTIVITY, "MANUAL"))
         assertEquals("MANUAL", editedMeasurementSource("PHONE_USAGE_ESTIMATE", "MEASUREMENT", "PHONE_SENSOR"))
         // What the measurement form shows is what it saves: provenance does not ride through its edit.
         assertEquals("MANUAL", editedMeasurementSource("HEALTH_CONNECT", "MEASUREMENT", "MANUAL"))

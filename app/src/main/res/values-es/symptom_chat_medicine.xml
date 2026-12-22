@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">Anotado en las últimas 24 horas</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Por favor, busca consejo médico ahora en un servicio telefónico de urgencias, aunque te encuentres bien. Si te dicen que vayas a un servicio de urgencias, no conduzcas: pide a alguien que te lleve o llama a los servicios de emergencia. Lleva contigo el envase o el prospecto, y cualquier otro medicamento que tomes.</string>
+    <string name="med_chat_take_packet">Lleva contigo el envase o el prospecto, y cualquier otro medicamento que tomes.</string>
     <string name="med_chat_ask_signs_tca">¿Te pasa ahora alguna de estas cosas: latidos rápidos o irregulares, una convulsión, mucha somnolencia o pérdida del conocimiento, dificultad para respirar, o confusión repentina?</string>
     <string name="med_chat_ask_signs_opioid">¿Te pasa ahora alguna de estas cosas: dificultad para respirar o respiración corta y superficial, una convulsión, o tanto sueño que cuesta no dormirse?</string>
     <string name="med_chat_ask_signs_any">¿Te pasa ahora alguna de estas cosas: dificultad para respirar o respiración corta y superficial; una convulsión; mucha somnolencia o pérdida del conocimiento; latidos rápidos o irregulares; confusión repentina?</string>

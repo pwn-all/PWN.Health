@@ -1,11 +1,11 @@
-Data: whole nightly backups; restores no longer double rows; what was deleted stays deleted.
+Symptom chat: more ways of saying an emergency are understood in 16 languages; amounts and dates of doses read whole.
 
-Medicines: reminders after midnight, after a flight and after a changed time.
+Advice: pregnancy, breastfeeding and a low weight are taken into account.
 
-Imports: one workout is one row; workouts from files at the right hour.
+Work timer: night shifts, long pauses and flights.
 
-Bluetooth: newest readings, no deleted reading comes back.
+Data: restores no longer double rows; what was deleted stays deleted.
 
-Steps, walks and sleep: nothing counted twice, naps and broken nights kept, steps kept over a reinstall.
+Medicines: reminders after midnight and after a flight.
 
-ONNX Runtime 1.32.0, built from source.
+Imports, Bluetooth, sleep, food, labs, workouts: nothing counted twice, many corrections.

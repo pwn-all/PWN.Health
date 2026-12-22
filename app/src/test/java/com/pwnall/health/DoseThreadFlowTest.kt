@@ -317,6 +317,14 @@ class DoseThreadFlowTest {
         assertEquals(CHAT_TODAY.minusDays(1).toString(), moved.day)
         assertEquals(todayAt(22 * 60, CHAT_TODAY.minusDays(1)), moved.occurredAt)
         assertEquals("""{"medicationId":1,"slot":"1320"}""", moved.measurementPayloadJson)
+        // Taken at the very minute the first was marked at: yesterday's mark all the same.
+        val same = MedicineChat(ChatEnv(courses = listOf(twice))).apply { now = todayAt(30) }.start(Symptom.DOSE)
+        val other = MemoryChatStore()
+        val again = ChatFiling(other, "k")
+        same.value("C${twice.createdAt}", SymptomStep.MED_WHICH).value("540", SymptomStep.MED_SLOT).file(again, "k")
+        same.rewound(SymptomStep.MED_SLOT).value("Y1320", SymptomStep.MED_SLOT).value("30", SymptomStep.MED_WHEN)
+            .file(again, "k")
+        assertEquals(CHAT_TODAY.minusDays(1).toString(), other.db.journal.values.single().day)
     }
 
     /**

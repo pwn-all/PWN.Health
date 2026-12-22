@@ -3,9 +3,12 @@ package com.pwnall.health
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.TreeMap
 import kotlin.math.max
 import kotlin.math.min
 
@@ -477,11 +480,15 @@ fun loadedMet(code: String?, met: Double, bodyKg: Double, loadKg: Double?): Doub
 
 /**
  * The person's own one MET: resting energy an hour by Mifflin–St Jeor at [weightKg] — the weight in
- * force when the workout was done, for one logged before a later weigh-in — and the age in [year].
+ * force when the workout was done, for one logged before a later weigh-in — and the age on [day].
  * No weight, no estimate: the equation's height and age terms alone are not a body.
  */
-fun UserProfile.restingKcalPerHour(weightKg: Double = this.weightKg, year: Int = LocalDate.now().year): Double =
-    if (weightKg <= 0.0) 0.0 else max(0.0, restingCaloriesPerDay(copy(weightKg = weightKg), year)) / 24.0
+fun UserProfile.restingKcalPerHour(weightKg: Double = this.weightKg, day: LocalDate = LocalDate.now()): Double =
+    if (weightKg <= 0.0) 0.0 else max(0.0, restingCaloriesPerDay(copy(weightKg = weightKg), day)) / 24.0
+
+/** [restingKcalPerHour] at the age of the day [millis] fell on. */
+internal fun UserProfile.restingKcalPerHourAt(millis: Long): Double =
+    restingKcalPerHour(day = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate())
 
 /** Estimated walking distance for a step count, with no GPS involved. */
 fun stepDistanceKm(steps: Long, heightCm: Int): Double =
@@ -509,26 +516,19 @@ const val LOSE_STEP_BONUS = 2_000L
  *
  * The goal is the one the budget acts on ([coachedEnergyGoal]), so a minor's "lose weight" adds no
  * walking here for the same reason it takes no food away there.
+ *
+ * By the age on [today], not by the year: born in December, a person is seventeen all through the January of the
+ * year they turn eighteen in. A birth date nothing can read is an adult's.
  */
-fun recommendedStepGoal(profile: UserProfile, currentYear: Int): Long {
-    val age = (currentYear - profile.birthYear).coerceAtLeast(0)
+fun recommendedStepGoal(profile: UserProfile, today: LocalDate): Long {
+    val age = ageOn(today.toString(), profile.birthDate)
     val base = when {
-        age < 18 -> 12_000L
+        age < 18 && birthDateKnown(profile.birthDate) -> 12_000L
         age < 60 -> 8_000L
         else -> 7_000L
     }
-    return base + if (coachedEnergyGoal(profile, currentYear) == "LOSE") LOSE_STEP_BONUS else 0L
+    return base + if (coachedEnergyGoal(profile, today) == "LOSE") LOSE_STEP_BONUS else 0L
 }
-
-/**
- * The profile onboarding hands over: the one it built, with the daily step goal set from the same
- * age band the burn goal already reads. Left to the constructor, every profile would start at 8,000
- * — a seventy-year-old would see that goal on the home screen while the burn goal under it was
- * derived from 7,000. Set once, here: a goal the person edits on the profile screen afterwards is
- * theirs, and nothing recomputes it.
- */
-fun UserProfile.withRecommendedStepGoal(currentYear: Int): UserProfile =
-    copy(dailyStepGoal = recommendedStepGoal(this, currentYear))
 
 /**
  * The day's active-burn goal, kept in parts because the explanation dialog states each one: the
@@ -549,7 +549,7 @@ data class BurnGoal(
  * goals stand side by side on the home screen: the steps card counts against the stored goal and
  * the calories card prices it, and a person who moves their step goal to fifteen thousand would
  * otherwise be shown a calorie goal still derived from the eight thousand the recommendation gives.
- * Onboarding seeds the stored goal from the recommendation ([withRecommendedStepGoal]), so the
+ * Onboarding seeds the stored goal from the recommendation, so the
  * losing mode's extra walking still arrives — through the goal the person can see. Nothing here
  * reads the age.
  */
@@ -644,24 +644,27 @@ private const val COACHED_GOAL_AGE = 18
  * fourteen-year-old who picked "lose weight". The day's food advice answers a minor as
  * "just tracking", and the budget it compares her meals with must not be cut either.
  *
- * Limitation: the callers know the year and not the day, so the age is the one held on the 1st of
- * January — the goal starts with the year after the eighteenth birthday, up to twelve months late
- * and never a day early.
- *
  * A birth date nothing can read is zero years to [ageOn], so it is offered nothing either: the gate
  * closes when it cannot tell, as the others do.
+ *
+ * Nor is weight coached down where there is none to lose: under WHO's 18.5 "lose weight" takes no food away. A
+ * pregnancy is kept out before this is asked ([inEffect]).
  */
-internal fun energyGoalOffered(birthDate: String, currentYear: Int): Boolean =
-    ageOn("$currentYear-01-01", birthDate) >= COACHED_GOAL_AGE
+internal fun energyGoalOffered(birthDate: String, today: LocalDate): Boolean =
+    ageOn(today.toString(), birthDate) >= COACHED_GOAL_AGE
 
 /**
  * The goal the budget, the advice and the step recommendation act on: the profile's own where
  * [energyGoalOffered], or none. Nothing else reads the stored goal, so where this answers "just
  * tracking" a choice made on the profile screen would change nothing at all.
  */
-internal fun coachedEnergyGoal(profile: UserProfile, currentYear: Int): String =
-    profile.energyGoal.takeIf { it in ENERGY_GOALS && energyGoalOffered(profile.birthDate, currentYear) }
+internal fun coachedEnergyGoal(profile: UserProfile, today: LocalDate): String {
+    val underweight = bmi(profile.weightKg, profile.heightCm) < BMI_CUTS.first()
+    return profile.energyGoal
+        .takeIf { it in ENERGY_GOALS && energyGoalOffered(profile.birthDate, today) }
+        ?.takeUnless { it == "LOSE" && underweight }
         ?: "MAINTAIN"
+}
 
 /** Protein per kilogram of body mass — the figure sports-nutrition guidance settles around. */
 private const val PROTEIN_G_PER_KG = 1.6
@@ -684,14 +687,12 @@ private const val SEDENTARY_MULTIPLIER = 1.2
  * — it is the macro with a real physiological requirement — fat takes a quarter of the energy, and
  * carbohydrate is whatever is left.
  */
-fun energyBudget(profile: UserProfile, currentYear: Int): EnergyBudget {
-    // Deliberately not profile.activityLevel: a restored backup can still carry HIGH, which would
-    // bring back the double count this constant exists to remove.
-    val maintenance = restingCaloriesPerDay(profile, currentYear) * SEDENTARY_MULTIPLIER
+fun energyBudget(profile: UserProfile, today: LocalDate): EnergyBudget {
+    val maintenance = sedentaryMaintenanceKcal(profile, today)
     val lowest = if (profile.sex == "MALE") LOSE_FLOOR_MALE_KCAL else LOSE_FLOOR_FEMALE_KCAL
     val target = max(
         0.0,
-        when (coachedEnergyGoal(profile, currentYear)) {
+        when (coachedEnergyGoal(profile, today)) {
             "LOSE" -> max(maintenance + LOSE_KCAL, min(lowest, maintenance))
             "GAIN" -> maintenance + GAIN_KCAL
             else -> maintenance
@@ -702,6 +703,12 @@ fun energyBudget(profile: UserProfile, currentYear: Int): EnergyBudget {
     val carbs = max(0.0, target - protein * 4.0 - fat * 9.0) / 4.0
     return EnergyBudget(target, protein, fat, carbs)
 }
+
+/** What a day without movement costs: at it weight stands, under it there is a deficit, over it a surplus. */
+internal fun sedentaryMaintenanceKcal(profile: UserProfile, today: LocalDate): Double =
+    // Deliberately not profile.activityLevel: a restored backup can still carry HIGH, which would
+    // bring back the double count this constant exists to remove.
+    restingCaloriesPerDay(profile, today) * SEDENTARY_MULTIPLIER
 
 /**
  * What is left of the budget: eaten, minus what movement has already paid for.
@@ -753,27 +760,32 @@ internal fun shownBmi(value: Double): Double {
 }
 
 /**
- * Mifflin–St Jeor resting-energy equation. Birth year only gives an approximate age until the app
- * asks for a full birth date, which it deliberately does not need.
+ * Resting energy: Mifflin–St Jeor's equation, whose subjects were 19 to 78, and under eighteen Schofield's by
+ * weight, as FAO/WHO/UNU 2004 print it (table 5.2) — the adult one has a six-year-old burn 730 kcal of her 890.
  *
- * The age is held inside the same 0..120 [ageOn] and the lab advice clamp to. A restored backup can
- * carry no birth date at all; [UserProfile.birthYear] answers that with a year that stands for an
- * adult, and the clamp is a second line of defence, against a year that is absurd rather than
- * missing. Unclamped, a year of 0 would read two thousand years old, and the equation would come
- * back at about −8,200 kcal — which [energyBudget]'s floor would turn into a day's budget of
- * nothing, so every meal on the home screen would read as over budget.
+ * The age is the one on [day]. A restored backup can carry no birth date at all; [UserProfile.birthYear]
+ * answers that with a year that stands for an adult, and the clamp is a second line of defence, against
+ * a year that is absurd rather than missing. Unclamped, a year of 0 would read two thousand years old,
+ * and the equation would come back at about −8,200 kcal — which [energyBudget]'s floor would turn into
+ * a day's budget of nothing, so every meal on the home screen would read as over budget.
  */
-fun restingCaloriesPerDay(profile: UserProfile, currentYear: Int): Double {
-    val age = (currentYear - profile.birthYear).coerceIn(0, 120)
-    val sexOffset = if (profile.sex == "MALE") 5.0 else -161.0
+fun restingCaloriesPerDay(profile: UserProfile, day: LocalDate): Double {
+    val age = ageOn(day.toString(), profile.birthDate).takeIf { it > 0 }
+        ?: (day.year - profile.birthYear).coerceIn(0, 120)
+    val male = profile.sex == "MALE"
     // A profile with no weight on it has no resting energy to reckon, as [restingKcalPerHour] says.
     if (profile.weightKg <= 0.0) return 0.0
-    return (10.0 * profile.weightKg + 6.25 * profile.heightCm - 5.0 * age + sexOffset).coerceAtLeast(0.0)
+    val (perKg, base) = when {
+        age < 10 -> if (male) 22.706 to 504.3 else 20.315 to 485.9
+        age < 18 -> if (male) 17.686 to 658.2 else 13.384 to 692.6
+        else -> 10.0 to 6.25 * profile.heightCm - 5.0 * age + if (male) 5.0 else -161.0
+    }
+    return (perKg * profile.weightKg + base).coerceAtLeast(0.0)
 }
 
 fun standbyCaloriesSoFar(profile: UserProfile, now: LocalDateTime): Double {
     val elapsedMinutes = now.hour * 60 + now.minute + now.second / 60.0
-    return restingCaloriesPerDay(profile, now.year) * elapsedMinutes / (24.0 * 60.0)
+    return restingCaloriesPerDay(profile, now.toLocalDate()) * elapsedMinutes / (24.0 * 60.0)
 }
 
 fun standbyCaloriesSoFar(profile: UserProfile, now: ZonedDateTime): Double {
@@ -784,7 +796,7 @@ fun standbyCaloriesSoFar(profile: UserProfile, now: ZonedDateTime): Double {
     if (dayMs <= 0L) return 0.0
     val elapsedMs = Duration.between(start, now.toInstant()).toMillis()
     val share = (elapsedMs.toDouble() / dayMs).coerceIn(0.0, 1.0)
-    return restingCaloriesPerDay(profile, date.year) * share
+    return restingCaloriesPerDay(profile, date) * share
 }
 
 /**
@@ -800,12 +812,14 @@ const val ADULT_BMI_AGE = 18
  * What the profile card says under the figure: WHO's adult bands, or no verdict at all under
  * [ADULT_BMI_AGE] — the number is still shown, the way the vitals card shows a child's pressure
  * without grading it. A birth date nothing can parse is told apart from a young one, because "not
- * applied under 18" about an age nobody knows is a statement about nobody.
+ * applied under 18" about an age nobody knows is a statement about nobody. Nor are they for a pregnancy, whose
+ * weight is not all hers.
  */
-fun bmiLabelRes(value: Double, birthDate: String, today: LocalDate): Int = when {
+fun bmiLabelRes(value: Double, birthDate: String, today: LocalDate, pregnant: Boolean = false): Int = when {
     value <= 0.0 -> R.string.bmi_no_data
     !birthDateKnown(birthDate) -> R.string.vitals_no_verdict_birthdate
     ageOn(today.toString(), birthDate) < ADULT_BMI_AGE -> R.string.vitals_no_verdict_age
+    pregnant -> R.string.vitals_no_verdict_pregnancy
     value < BMI_CUTS[0] -> R.string.bmi_under
     value < BMI_CUTS[1] -> R.string.bmi_normal
     value < BMI_CUTS[2] -> R.string.bmi_over
@@ -820,22 +834,52 @@ internal fun Collection<Double>.medianOrNull(): Double? {
     return if (sorted.size % 2 == 1) sorted[middle] else (sorted[middle - 1] + sorted[middle]) / 2
 }
 
+/** One weighing or height of the journal, as [StepsDao.bodyMeasurements] reads it. */
+data class BodyMeasurement(val occurredAt: Long, val weightKg: Double?, val heightCm: Int?)
+
 /**
- * Applies weight measurements in chronological order and recalculates MET activity estimates.
- * Removing or editing a measurement and calling this function again deterministically rebuilds
- * every dependent value. The [profile] gives the rest of the resting rate — height, sex, birth
- * date — and each workout is costed at the age it was done at, so a rebuild next year moves nothing.
+ * The profile as the body was at any moment: [stored] until something was [measured], and the latest weighing and
+ * height from there on. What is told of a day gone by is told with these, or one trip to the scales would change
+ * every walk before it.
  */
-fun recalculatedActivityTimeline(
-    entries: List<JournalEntry>,
-    baselineWeightKg: Double,
-    profile: UserProfile,
-): List<JournalEntry> {
-    var weightKg = baselineWeightKg
+internal class BodyOverTime(private val stored: UserProfile, measured: List<BodyMeasurement> = emptyList()) {
+    private val weights = TreeMap<Long, Double>()
+    private val heights = TreeMap<Long, Int>()
+
+    init {
+        measured.forEach { row ->
+            row.weightKg?.takeIf { it in PLAUSIBLE_KG }?.let { weights[row.occurredAt] = it }
+            row.heightCm?.let { heights[row.occurredAt] = it }
+        }
+    }
+
+    fun at(millis: Long): UserProfile = stored.copy(
+        weightKg = weights.floorEntry(millis)?.value ?: stored.weightKg,
+        heightCm = heights.floorEntry(millis)?.value ?: stored.heightCm,
+    )
+
+    /** The body the [day] ended in. */
+    fun on(day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): UserProfile =
+        at(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1)
+}
+
+/**
+ * Applies weight and height measurements in chronological order and recalculates MET activity
+ * estimates. Removing or editing a measurement and calling this function again deterministically
+ * rebuilds every dependent value. [baseline] is the body the first of [entries] was lived in — its
+ * weight and height are what each measurement replaces from there on, its sex and birth date the
+ * rest of the resting rate — and each workout is costed at the age it was done at, so a rebuild next
+ * year moves nothing.
+ */
+fun recalculatedActivityTimeline(entries: List<JournalEntry>, baseline: UserProfile): List<JournalEntry> {
+    var body = baseline
     return entries.sortedWith(compareBy(JournalEntry::occurredAt, JournalEntry::id)).map { entry ->
         when (entry.kind) {
             KIND_MEASUREMENT -> {
-                entry.measurementWeightKg?.takeIf { it in PLAUSIBLE_KG }?.let { weightKg = it }
+                body = body.copy(
+                    weightKg = entry.measurementWeightKg?.takeIf { it in PLAUSIBLE_KG } ?: body.weightKg,
+                    heightCm = entry.measurementHeightCm ?: body.heightCm,
+                )
                 entry
             }
 
@@ -845,16 +889,18 @@ fun recalculatedActivityTimeline(
                 // An ergometer reported its own energy; the MET it is stored with is a label for the
                 // kind of session, not an estimate that may overwrite a measurement. A console's count
                 // taken into a catalogue exercise — a run, a ride — is such a measurement too, and
-                // only its frame says so ([hasMachineEnergy]).
-                val measured = entry.activityCode in DIRECT_LIVE_ACTIVITY_CODES || entry.hasMachineEnergy()
+                // only its frame says so ([hasMachineEnergy]). An imported session its source measured
+                // nothing for is an estimate like any other ([energyEstimated]).
+                val measured = entry.hasMachineEnergy() ||
+                    (entry.activityCode in DIRECT_LIVE_ACTIVITY_CODES && !entry.energyEstimated())
                 if (met == null || minutes == null || measured) {
                     entry
                 } else {
-                    val year = entry.day.take(4).toIntOrNull() ?: LocalDate.now().year
+                    val day = entry.day.toLocalDateOrNull() ?: LocalDate.now()
                     entry.copy(
                         calories = netActivityCalories(
-                            loadedMet(entry.activityCode, met, weightKg, entry.loadKg),
-                            profile.restingKcalPerHour(weightKg, year),
+                            loadedMet(entry.activityCode, met, body.weightKg, entry.loadKg),
+                            body.restingKcalPerHour(day = day),
                             minutes,
                         ),
                     )

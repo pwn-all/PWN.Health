@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">Registrado nas últimas 24 horas</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Por favor, procure orientação médica agora com um serviço de atendimento médico de urgência, mesmo que você se sinta bem. Se disserem para você ir a um pronto-socorro, não dirija: peça a alguém que leve você ou ligue para os serviços de emergência. Leve a embalagem ou a bula, e também os outros medicamentos que você toma.</string>
+    <string name="med_chat_take_packet">Leve a embalagem ou a bula, e também os outros medicamentos que você toma.</string>
     <string name="med_chat_ask_signs_tca">Você tem agora alguma destas coisas: batimentos cardíacos rápidos ou irregulares, convulsão, muita sonolência ou desmaio, dificuldade para respirar ou confusão repentina?</string>
     <string name="med_chat_ask_signs_opioid">Você tem agora alguma destas coisas: dificuldade para respirar ou respiração curta e superficial, convulsão, ou uma sonolência tão forte que fica difícil não adormecer?</string>
     <string name="med_chat_ask_signs_any">Você tem agora alguma destas coisas: dificuldade para respirar ou respiração curta e superficial; convulsão; muita sonolência ou desmaio; batimentos cardíacos rápidos ou irregulares; confusão repentina?</string>

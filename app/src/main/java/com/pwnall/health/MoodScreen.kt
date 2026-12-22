@@ -219,7 +219,7 @@ fun MoodScreen(modifier: Modifier, onBreathing: () -> Unit, onBack: () -> Unit, 
                                         runCatching {
                                             val filedUnder = day.orToday()
                                             val entry = moodEntry(resources, mood, second, filedUnder)
-                                                .copy(occurredAt = dayClockInstant(filedUnder.toString()))
+                                                .moodFiledOn(filedUnder)
                                             if (withContext(NonCancellable) { db.logMood(entry) }) {
                                                 status = moodSavedText
                                                 saved = true
@@ -280,6 +280,12 @@ fun MoodScreen(modifier: Modifier, onBreathing: () -> Unit, onBack: () -> Unit, 
                                 fontWeight = FontWeight.Bold,
                                 color = if (summary.suggestBreathing) PwnWarn else PwnIndigo,
                             )
+                            if (summary.state == MoodState.LOW) {
+                                Text(
+                                    stringResource(R.string.mood_low_talk),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
                             // Gated on the state, not the raw count: one or two entries still read NO_DATA,
                             // and an average printed under "No entries yet" contradicts the headline.
                             if (summary.state != MoodState.NO_DATA) {

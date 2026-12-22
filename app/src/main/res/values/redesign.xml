@@ -47,7 +47,7 @@
     <string name="burn_total_note">Activity and estimated resting burn for the elapsed part of today.</string>
     <string name="burn_daily_estimate">At rest over 24 hours: ≈ %1$s kcal</string>
     <string name="burn_explanation_title">How resting burn is calculated</string>
-    <string name="burn_explanation_body">The daily estimate uses the Mifflin–St Jeor formula and your profile: weight, height, age and sex. It estimates energy needed at rest, without walking or workouts.\n\nResting burn so far = daily estimate × minutes since midnight ÷ 1,440. Only this elapsed amount contributes to today’s total; activity is added separately. The full-day forecast is not added again. Actual expenditure may differ.</string>
+    <string name="burn_explanation_body">The daily estimate uses the Mifflin–St Jeor formula for adults, Schofield’s under 18, and your profile: weight, height, age and sex. It estimates energy needed at rest, without walking or workouts.\n\nResting burn so far = daily estimate × the share of the day that has passed. Only this elapsed amount contributes to today’s total; activity is added separately. The full-day forecast is not added again. Actual expenditure may differ.</string>
     <string name="home_good_morning">Good morning</string>
     <string name="home_good_afternoon">Good afternoon</string>
     <string name="home_good_evening">Good evening</string>

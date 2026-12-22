@@ -231,6 +231,29 @@ class AllergyPanelTest {
             assertTrue(box, readAllergyPanel(boxes(row(box, "<0.35 kU/L"))).isEmpty())
         }
         assertTrue(readAllergyPanel(boxes(row("f13", "Peanut", "O.86", "<0.35"))).isEmpty())
+        // Read into a box of its own as well, and then it is neither the result nor its class.
+        val apartNumber = readAllergyPanel(boxes(row("f423 Ara h", "2", "<0.10", "0"))).single()
+        assertEquals(listOf("Ara h 2", 0.1, true, 0), apartNumber.run { listOf(name, kuL, below, igeClass) })
+        assertEquals("Bet v 1", readAllergyPanel(boxes(row("t215 Bet v", "1", "4.2"))).single().name)
+        val recombinant = readAllergyPanel(boxes(row("f423 rAra h", "2", "<0.10"))).single()
+        assertEquals(listOf("rAra h 2", 0.1, true), recombinant.run { listOf(name, kuL, below) })
         assertEquals("rAra h 2.0201", readAllergyPanel(boxes(row("f423 rAra h 2.0201", "0.50"))).single().name)
+    }
+
+    /** With the unit in the heading a whole result stands bare, and the "<0.35" after it is its reference. */
+    @Test
+    fun aBareWholeResultIsNotAClass() {
+        val row = readAllergyPanel(boxes(row("f13 Peanut", "2", "<0.35"))).single()
+        assertEquals(2.0, row.kuL, 0.0)
+        assertFalse(row.below)
+        assertEquals(2, row.igeClass)
+        // A class after it that is not a two's says the "<0.10" is the result, and the first digit no figure at all.
+        val none = readAllergyPanel(boxes(row("f13 Peanut", "2", "<0.10", "0"))).single()
+        assertEquals(listOf(0.1, true, 0), none.run { listOf(kuL, below, igeClass) })
+        // Beside a result of its own the digit is the class, and a class of nought goes with a "<0.35".
+        assertEquals(0.74, readAllergyPanel(boxes(row("f13 Peanut", "2", "0.74"))).single().kuL, 0.0)
+        val negative = readAllergyPanel(boxes(row("f13 Peanut", "0", "<0.35"))).single()
+        assertTrue(negative.below)
+        assertEquals(0, negative.igeClass)
     }
 }

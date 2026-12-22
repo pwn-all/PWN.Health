@@ -87,38 +87,38 @@ internal object WorkPlaceChecks {
         NotificationManager.IMPORTANCE_LOW,
     )
 
-    /** The window for any day, today's built with the wake as far as it is known now. */
+    /** The window for any day ([workCheckWindows]), today's built with the wake as far as it is known now. */
     private suspend fun windows(app: Context, now: Long): (LocalDate) -> WorkCheckWindow? {
         val zone = ZoneId.systemDefault()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val daysOff = WorkClock.snapshot(app).daysOff
         val dao = StepsDb.get(app).dao()
-        val rows = dao.journalOfKindBetween(
-            KIND_WORK,
-            today.minusDays(WORK_HOURS_LOOKBACK_DAYS).toString(),
-            today.toString(),
-        ).first()
-        val hours = usualWorkHours(rows, today, zone, daysOff)
         val readable = hasUsageStatsAccess(app)
-        val wake = morningWake(
+        return workCheckWindows(
+            rows = dao.journalOfKindBetween(
+                KIND_WORK,
+                today.minusDays(WORK_HOURS_LOOKBACK_DAYS).toString(),
+                today.toString(),
+            ).first(),
+            today = today,
+            zone = zone,
+            daysOff = WorkClock.snapshot(app).daysOff,
             recorded = recordedWakeAt(dao.journalOnNow(today.toString()), today),
             phone = if (readable) phoneWakeOn(app, today) else null,
-            day = today,
-            zone = zone,
-            hours = hours,
+            wakeReadable = readable,
         )
-        return { day -> workCheckWindow(day, zone, daysOff, hours, wake.takeIf { day == today }, readable) }
     }
 
     /**
      * Sets the alarm for the next check, or takes it away when checks cannot run. Called from the
-     * settings, from the Work screen, after every check, and after a reboot, an update or a change
-     * of clock — each of which clears an app's alarms or moves what they mean.
+     * settings, from the Work screen, after every check, after every session written, changed or deleted and
+     * a restore ([bookWorkChecksAfterWrite]), and after a reboot, an update or a change of clock — each of which
+     * clears an app's alarms or moves what they mean.
      *
      * [windowOn] is the day's windows where they were just built: by the alarm, for a round that
      * takes no fix, and by the same alarm for the service that ends a round that does
      * ([takeRoundWindows]). Built again, they would read the sessions, the day's rows and the
-     * night's usage log a second time, a moment after the first.
+     * night's usage log a second time, a moment after the first. A session the app follows has its next
+     * round whatever they say, and none are built for it.
      *
      * On the IO dispatcher whoever calls: the settings and the Work screen call from the main thread,
      * and this writes the memory and the next check's time to disk and asks the alarm manager.
@@ -133,14 +133,14 @@ internal object WorkPlaceChecks {
             val now = System.currentTimeMillis()
             val zone = ZoneId.systemDefault()
             val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-            val session = WorkClock.read(app)
-            val memory = WorkPlaceStore.settle(app, session, today, now)
+            val (_, memory) = WorkClock.withChecks(app, zone)
+            val following = memory.ownStart != 0L
             val at = nextWorkCheckAt(
                 now = now,
                 zone = zone,
-                windowOn = windowOn ?: windows(app, now),
-                ownRunning = memory.ownStart != 0L,
-                watching = memory.watching(session, today, zone),
+                windowOn = windowOn ?: if (following) { _ -> null } else windows(app, now),
+                ownRunning = following,
+                looks = memory.looksOn(today, zone),
                 lastLookAt = WorkPlaceStore.lastLookAt(app),
             )
             val manager = app.getSystemService(AlarmManager::class.java)
@@ -211,16 +211,23 @@ internal object WorkPlaceChecks {
         val now = System.currentTimeMillis()
         backstop(app, now)
         WorkPlaceStore.setLastLookAt(app, now)
-        val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
-        val session = WorkClock.read(app)
-        val memory = WorkPlaceStore.settle(app, session, today, now)
-        val windowOn = windows(app, now)
-        roundWindows = now to windowOn
-        val window = windowOn(today)
-        val due = window != null &&
-            memory.watching(session, today) &&
-            window.covers(now, ownRunning = memory.ownStart != 0L)
-        if (due && startCheckService(app)) return
+        WorkClock.settle(app)
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val (session, memory) = WorkClock.withChecks(app, zone)
+        val following = memory.ownStart != 0L
+        val windowOn = if (following) null else windows(app, now)
+        roundWindows = windowOn?.let { now to it }
+        val due = memory.watching(session, today) && workCheckDue(windowOn?.invoke(today), now, ownRunning = following)
+        if (due) {
+            // With location off for the phone there is nothing for a service to ask: the check is made here,
+            // comes out unsure, and the session it follows goes on.
+            if (!app.getSystemService(LocationManager::class.java).isLocationEnabled) {
+                check(app)
+            } else if (startCheckService(app)) {
+                return
+            }
+        }
         reschedule(app, windowOn)
     }
 
@@ -248,23 +255,22 @@ internal object WorkPlaceChecks {
     suspend fun check(context: Context) {
         val app = context.applicationContext
         val place = WorkPlaceStore.place(app) ?: return
-        val fix = workplaceFix(app, WORK_FIX_TIMEOUT_MS)
+        val fix = workplaceFix(app, WORK_FIX_TIMEOUT_MS, orLastKnown = true)
         if (!ready(app) || WorkPlaceStore.place(app) != place) return
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val session = WorkClock.read(app)
-        val before = WorkPlaceStore.memory(app)
+        val (session, before) = WorkClock.withChecks(app, zone)
         val outcome = decideWorkCheck(before, session, placeReading(place, fix), now, today, zone)
         val notice = carryOutWorkCheck(
             outcome,
             session,
             saveIf = { WorkPlaceStore.saveMemoryIf(app, before, it) },
-            autoStart = { WorkClock.autoStart(app, now) },
-            autoStop = { start, end -> WorkClock.autoStop(app, start, end) },
+            autoStart = { own -> WorkClock.autoStart(app, now, own) },
+            autoStop = { start, end, release -> WorkClock.autoStop(app, start, end, release) },
         )
         when (notice) {
-            is WorkCheckNotice.Started -> noticeStarted(app, notice.sessionStart, zone, notice.undo)
+            is WorkCheckNotice.Started -> noticeStarted(app, notice.sessionStart, zone)
             is WorkCheckNotice.Stopped -> noticeStopped(app, notice.sessionStart, notice.end, notice.kept, zone)
             null -> Unit
         }
@@ -282,33 +288,51 @@ internal object WorkPlaceChecks {
         NotificationManagerCompat.from(app).cancel(NotificationIds.WORK_PLACE_NOTICE)
         if (!undoStartAccepted(WorkPlaceStore.memory(app), WorkClock.read(app), sessionStart, now, zone)) return
         WorkClock.discard(app, sessionStart)
-        WorkPlaceStore.saveMemory(app, quietMemory(Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), now))
+        WorkPlaceStore.saveMemory(app, quietMemory(now, zone))
         reschedule(app)
     }
 
     /**
      * Undo on the stop's notice: the session runs again, and its end is the person's to press —
      * within the hour after the stop, with the timer idle since ([undoStopAccepted]). Refused, the
-     * notice simply goes.
+     * notice simply goes, or says so where a session written since stands in the way; and the day stays
+     * watched, since nothing was taken over.
      */
-    suspend fun undoStop(context: Context, sessionStart: Long) {
+    suspend fun undoStop(
+        context: Context,
+        sessionStart: Long,
+        now: Long = System.currentTimeMillis(),
+        into: StepsDb? = null,
+    ) {
         val app = context.applicationContext
-        val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         NotificationManagerCompat.from(app).cancel(NotificationIds.WORK_PLACE_NOTICE)
         if (!undoStopAccepted(WorkPlaceStore.memory(app), WorkClock.read(app), sessionStart, now, zone)) return
-        WorkClock.reopen(app, sessionStart)
-        WorkPlaceStore.saveMemory(app, quietMemory(Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), now))
-        reschedule(app)
+        when (WorkClock.reopen(app, sessionStart, now, into)) {
+            WorkReopened.BACK -> {
+                WorkPlaceStore.saveMemory(app, quietMemory(now, zone))
+                reschedule(app)
+            }
+
+            WorkReopened.OVERLAP -> postWorkNotice(
+                app,
+                app.getString(R.string.work_place_stopped_title),
+                app.getString(R.string.work_save_overlap),
+                id = NotificationIds.WORK_PLACE_NOTICE,
+                channel = noticeChannel(app),
+            )
+
+            WorkReopened.GONE -> Unit
+        }
     }
 
     /** Offered until the day ends: the start's Undo holds no longer ([undoStartAccepted]). */
-    private fun noticeStarted(app: Context, sessionStart: Long, zone: ZoneId, undo: Boolean) {
+    private fun noticeStarted(app: Context, sessionStart: Long, zone: ZoneId) {
         postWorkNotice(
             app,
             app.getString(R.string.work_place_started_title),
             app.getString(R.string.work_place_started_body, clockText(morningMinute(sessionStart, zone))),
-            action = if (undo) undoAction(app, ACTION_UNDO_START, sessionStart) else null,
+            action = undoAction(app, ACTION_UNDO_START, sessionStart),
             id = NotificationIds.WORK_PLACE_NOTICE,
             channel = noticeChannel(app),
             timeoutMs = undoNoticeTimeoutMs(System.currentTimeMillis(), zone),
@@ -365,6 +389,12 @@ internal enum class WorkPlaceAccess(val required: Boolean) {
     EXACT_ALARMS(required = true),
 
     /**
+     * Location switched on for the whole phone. Not what the checks wait for — they go on, and find the
+     * place again once it is back — but until then every one of them comes out unsure.
+     */
+    LOCATION_ON(required = false),
+
+    /**
      * Not needed for the checks, but without it a start or stop has no notice to undo it from:
      * notifications on for the app, and the notices' own channel not blocked.
      */
@@ -397,6 +427,8 @@ internal fun missingWorkPlaceAccess(context: Context): List<WorkPlaceAccess> {
 
             WorkPlaceAccess.EXACT_ALARMS -> !context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
+            WorkPlaceAccess.LOCATION_ON -> !context.getSystemService(LocationManager::class.java).isLocationEnabled
+
             WorkPlaceAccess.NOTIFICATIONS -> {
                 val manager = context.getSystemService(NotificationManager::class.java)
                 !manager.areNotificationsEnabled() ||
@@ -412,17 +444,18 @@ internal const val WORK_FIX_TIMEOUT_MS = 30_000L
 
 /** A position Android already holds stands in for a fresh one only while it is this young. */
 private const val WORK_LAST_KNOWN_MAX_AGE_MS = 2 * 60_000L
-private const val NANOS_PER_MILLI = 1_000_000L
 
 /**
  * One precise position from Android's own location service, with no Play services: the platform's
  * fused provider where the phone has one, satellites where it does not, the network as the last
- * resort. Waited for [timeoutMs]; failing that, the newest position Android already holds, if it
- * is under two minutes old. Null without the precise grant, with location switched off, or with
- * nothing in time. Nothing here keeps the answer.
+ * resort. Waited for [timeoutMs]; failing that, and where [orLastKnown], the newest position Android
+ * already holds, if it is under two minutes old. That will do for a check, which has another in ten minutes,
+ * and never for the point being saved: it can be the road the person drove in by, and every later check is
+ * measured from it. Null without the precise grant, with location switched off, or with nothing in time.
+ * Nothing here keeps the answer.
  */
 @SuppressLint("MissingPermission") // checked first: ACCESS_FINE_LOCATION
-internal suspend fun workplaceFix(context: Context, timeoutMs: Long): PlaceFix? {
+internal suspend fun workplaceFix(context: Context, timeoutMs: Long, orLastKnown: Boolean): PlaceFix? {
     val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
     val manager = context.getSystemService(LocationManager::class.java)
@@ -442,9 +475,8 @@ internal suspend fun workplaceFix(context: Context, timeoutMs: Long): PlaceFix? 
                 }
             }
         }
-        val now = SystemClock.elapsedRealtimeNanos()
-        val fix = fresh ?: providers.mapNotNull(manager::getLastKnownLocation)
-            .filter { now - it.elapsedRealtimeNanos <= WORK_LAST_KNOWN_MAX_AGE_MS * NANOS_PER_MILLI }
+        val fix = fresh ?: providers.filter { orLastKnown }.mapNotNull(manager::getLastKnownLocation)
+            .filter { it.elapsedRealtimeAgeMillis <= WORK_LAST_KNOWN_MAX_AGE_MS }
             .maxByOrNull(Location::getElapsedRealtimeNanos)
         fix?.let {
             PlaceFix(

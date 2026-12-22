@@ -133,7 +133,10 @@ class WeightWidget : GlanceAppWidget() {
                 val today = LocalDate.now()
                 val from = today.minusDays(WEIGHT_WINDOW_DAYS).toString()
                 val rows = dao.journalOfKindBetween(KIND_MEASUREMENT, from, today.toString()).first()
-                weightReading(rows) to (dao.profileNow()?.imperial == true)
+                // None in the window: the last weighing is still the weight everything is counted from.
+                val reading =
+                    weightReading(rows) ?: dao.latestMeasuredWeightKg().first()?.let { WeightFigure(it, null) }
+                reading to (dao.profileNow()?.imperial == true)
             },
         ) { (reading, imperial) ->
             WidgetFrame(onClick = openAppIntent(context)) {
@@ -165,9 +168,9 @@ internal data class EnergyDay(val eatenKcal: Double, val limitKcal: Double, val 
  * weight and height laid over it ([profileInEffect]) — handed the stored row, the widget would count
  * from the weight onboarding was given and disagree with the page after the first weighing.
  */
-internal fun energyDay(profile: UserProfile, journal: List<JournalEntry>, steps: Long, year: Int): EnergyDay {
+internal fun energyDay(profile: UserProfile, journal: List<JournalEntry>, steps: Long, day: LocalDate): EnergyDay {
     val eaten = journal.filter { it.kind == KIND_EAT }.sumOf { it.calories }
-    val target = energyBudget(profile, year).targetKcal
+    val target = energyBudget(profile, day).targetKcal
     val walked = stepCalories(steps, profile.weightKg, profile.heightCm)
     val moved = movedCalories(journal.filter { it.kind == KIND_ACTIVITY }, walked)
     return EnergyDay(eaten, dailyFoodTarget(target, moved), remainingKcal(target, eaten, moved))
@@ -191,7 +194,7 @@ class EnergyWidget : GlanceAppWidget() {
                 val today = LocalDate.now()
                 dao.profileInEffect()?.let { profile ->
                     val journal = dao.journalOnNow(today.toString())
-                    energyDay(profile, journal, dao.stepsOn(today.toString()) ?: 0L, today.year)
+                    energyDay(profile, journal, dao.stepsOn(today.toString()) ?: 0L, today)
                 }
             },
         ) { day ->

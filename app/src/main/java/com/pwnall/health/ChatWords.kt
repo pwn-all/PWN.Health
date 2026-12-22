@@ -189,7 +189,7 @@ internal fun messagesOf(chat: SymptomChat?): List<ChatTurn.Wrote> =
 internal fun readWords(text: String, setting: ChatSetting): WordsFound {
     val message = Message.of(text)
     val all = crisisMatches(message.index) + topicMatches(message.index) + unwellMatches(message.index) +
-        CHAT_LEXICONS.flatMap { it.matchesIn(message, setting) }
+        CHAT_LEXICONS.flatMap { it.matchesIn(message, setting) }.filterNot { breadIn(message.words, it.span) }
     val kept = keptMatches(all)
     val clauses = message.clauses(kept)
     val symptoms = symptomMentions(text, message)
@@ -200,7 +200,7 @@ internal fun readWords(text: String, setting: ChatSetting): WordsFound {
     // As [crisisIn] and [emergencyIn] read them, the English and Russian keys apart: only they are words read.
     // So is a whole everyday drink's or cigarette's statement, every word of it ([ordinaryConsumptionIn]):
     // the messages of a thread come one to a line.
-    val ownCrisis = crisisKeysIn(message.words)
+    val ownCrisis = ownCrisisIn(text)
     val ownEmergencies = emergencyKeysIn(text)
     val otherEmergencies = otherLanguageEmergencies(text)
     return WordsFound(
@@ -217,6 +217,13 @@ internal fun readWords(text: String, setting: ChatSetting): WordsFound {
         unwell = kept.any { it.kind == MATCH_UNWELL } && others.isEmpty() && !chestOrHeartIn(message.words),
     )
 }
+
+/** Whether [span] of [words] is a French loaf and no pain: «du pain», «pain au chocolat». */
+private fun breadIn(words: String, span: IntRange): Boolean = words.slice(span) in setOf("pain", "pains") &&
+    (BREAD_BEFORE.containsMatchIn(words.take(span.first)) || BREAD_AFTER.containsMatchIn(words.drop(span.last + 1)))
+
+private val BREAD_BEFORE = Regex(" (?:du|le|les|un|des|de|mon|ton|ce|petits?) $")
+private val BREAD_AFTER = Regex("^ (?:au|aux|complet|complets|grillé|grillés|perdu|de mie|d épices?) ")
 
 /**
  * Whether English or Russian words were read in [message]: the keys a lexicon kept, a symptom topic's
@@ -671,7 +678,9 @@ private fun smallTalkIn(words: MessageWords): SmallTalk? {
 private val OTHERS_WORDS: KeyTable<Boolean> = keyTable(
     false to listOf(
         "у мамы", "у папы", "у мужа", "у жены", "у друга", "у подруги", "у него", "у нее", "my mum", "my mom", "my dad",
-        "my husband", "my wife", "my partner", "my friend", "he has", "she has",
+        "my husband", "my wife", "my partner", "my friend", "he has", "she has", "my father", "my mother",
+        "my brother", "my sister", "my boyfriend", "my girlfriend", "my grandma", "my grandpa", "my grandmother",
+        "my grandfather", "у отца", "у матери", "у брата", "у сестры", "у бабушки", "у дедушки",
     ),
     true to listOf(
         "у сына", "у дочери", "у ребенка", "ребен*", "сын", "сына", "сыну", "сыном", "сыне", "сынок", "сыночк*", "дочь",
@@ -910,6 +919,92 @@ internal fun mentionedTopics(text: String): List<Symptom> {
  * after it — «Sakit kepala dadakan» or «hice pecho en el gimnasio» never start a thread of the chest.
  */
 internal fun chestWordsIn(text: String): Boolean = chestPainIn(text) || chestAreaPainIn(text)
+
+/**
+ * Whether [text] puts a pain in the writer's own chest, which a thread of the chest is started for: the
+ * question whether it is there now is asked for any ([emergencyIn]), but "my dad had chest pain" and "no
+ * chest pain, just nausea" are no record of the writer's, nor is a pain elsewhere beside a word of the
+ * heart ([chestHurtsIn]). Read clause by clause ([Message.clauses]).
+ */
+internal fun ownChestWordsIn(text: String): Boolean {
+    if (!chestWordsIn(text)) return false
+    val told = loweredText(text).replace(NO_LISTED_CHEST_PAIN, " . ")
+    val clauses = Message.of(told).clauses(emptyList()).map { it.raw }
+    return clauses.filter(::chestHurtsIn).ifEmpty { listOf(told).filter(::chestHurtsIn) }.any { clause ->
+        val words = normalisedWords(clause)
+        val others = OTHERS_WORDS.any(MessageWords(words)) || OTHERS_CHEST.containsMatchIn(words)
+        val whole = !others || SAME_AS_OTHERS.containsMatchIn(words)
+        (if (whole) listOf(words) else words.split(NEXT_SUBJECT).map { "$it " }.filter(OWN_CHEST::containsMatchIn))
+            .any { chestHurtsIn(it.replace(NO_CHEST_PAIN, " . ")) }
+    }
+}
+
+/** The kin a Russian sentence may be about, in the cases it names them in. */
+private const val KIN = "пап[аыуе]|папой|мам[аыуе]|мамой|отец|отц[^ ]+|мать|матери|матерью|муж(?:а|у|ем|е)?|" +
+    "жен[аыуе]|женой|брат(?:а|у|ом|е)?|сестр[^ ]+|бабушк[^ ]+|дедушк[^ ]+|сын(?:а|у|ом|е)?|доч[^ ]+|ребен[^ ]+"
+
+/** Whose chest it is, beside [OTHERS_WORDS]: "my toddler's chest hurts", «папа жалуется на боль в груди». */
+private val OTHERS_CHEST = Regex(
+    " (?:(?:$SOMEONE) (?:s|has|had|have|is|was|gets|got|feels|felt|says|said|complains|complained|keeps|with)|" +
+        "he|she|his|her|him|папа|мама|отец|мать|муж|жена|брат|сестра|бабушка|дедушка|ему|ей|" +
+        "(?:груд|сердц|ребр)[^ ]+ (?:$KIN))(?= )",
+)
+
+private const val CHEST_PLACE =
+    "(?:chest|heart|ribs?|breasts?|breastbone|sternum|груд[^ ]+|сердц[^ ]+|сердечн[^ ]+|ребр[^ ]+|ребер)"
+
+/**
+ * The writer's own chest where someone else is named too: "my husband is away and I have chest pain".
+ * What the writer has is the chest only with nobody else named before it: "I have a cold and my dad has
+ * chest pain" is the dad's.
+ */
+private val OWN_CHEST = Regex(
+    " (?:my (?:own |left |right )?$CHEST_PLACE|(?:i have|i ve|i had|i feel|i get|i got|у меня|мне)" +
+        "(?: (?!(?:$SOMEONE|his|her|him|their|$KIN|у|него|нее|ему|ей|его|ее) )[^ ]+){0,6} $CHEST_PLACE)(?= )",
+)
+
+/** The pain somebody else has is the writer's as well: "my husband has it and so do I". */
+private val SAME_AS_OTHERS = Regex(" so do i(?= )| (?:me too|у меня|и мне|и меня)(?: тоже)? $")
+
+/**
+ * Where a clause goes on about someone or something else, whose own the pain before it is not: "my dad has
+ * chest pain and my heart is racing".
+ */
+private val NEXT_SUBJECT = Regex(
+    " (?:and|but|while|because|и|а|но|пока|потому что)" +
+        "(?= (?:(?:now|then|also|today|suddenly|теперь|сейчас|сегодня) )?" +
+        "(?:i|my|the|his|her|their|our|$SOMEONE|у|мне|меня|мо[^ ]+|его|ее|ему|ей|$KIN) )",
+)
+
+private const val CHEST_PAINS =
+    "(?:(?:chest|heart) (?:pain|pains|ache|aches|tightness|pressure|discomfort)|" +
+        "(?:pain|pains|ache|aches|tightness|pressure|discomfort|burning)(?: (?:or|and|nor) [^ ]+){0,2}(?: at all)? " +
+        "(?:in|on|around) (?:(?:my|the) )?(?:chest|heart))"
+
+/** A pain of the chest among the things said not to be there, commas and all: "no fever, nausea or chest pain". */
+private val NO_LISTED_CHEST_PAIN = Regex(
+    """(?<![\p{L}\p{N}])(?:no|without) (?!idea |clue |doubt )(?:[^ .!?;:\n]+ ){1,6}(?:or|nor) """ +
+        """$CHEST_PAINS(?![\p{L}\p{N}])""",
+)
+
+/**
+ * A pain of the chest said not to be there: "I don't feel any pain in my chest". "I haven't had chest pain
+ * like this before" has one, and so has "I never had chest pain until today".
+ */
+private val NO_CHEST_PAIN = Regex(
+    " (?:no|not|never|without|isn t|isnt|do not|did not|have not|don t|dont|didn t|didnt|haven t|havent)" +
+        "(?: (?:any|a|the|real|actual|more|longer|really|actually|feel|feeling|felt|have|having|had|got|get|getting|" +
+        "notice|noticed|experienced)){0,4} $CHEST_PAINS" +
+        "(?= (?!(?:like|before|until|till|(?:this|so) (?:bad|severe|strong|intense)) ))|" +
+        " (?:chest|heart) (?:doesn t|doesnt|does not|didn t|didnt|did not|isn t|isnt|is not) " +
+        "(?:(?:feel|even|really) )?(?:hurt|hurts|hurting|ache|aching|sore|painful|tight)(?= )|" +
+        " (?:нет|без|не было|не чувствую|не ощущаю|не испытываю|не чувствовал[аи]?) (?:(?:никакой|никаких) )?" +
+        "бол(?:и|ей|ь) (?:в|за) (?:груди|сердце|грудиной)(?= )|" +
+        " бол(?:и|ей) (?:в|за) (?:груди|сердце|грудиной) (?:нет|не было|не чувствую|не ощущаю)(?= )|" +
+        " в (?:груди|сердце) (?:боли нет|болей нет|нет боли|нет болей|ничего не болит)(?= )|" +
+        " (?:в груди|грудь|сердце) (?:(?:совсем|больше|вообще) )?не (?:болит|болело|болела|давит|жмет|колет)(?= )|" +
+        " не (?:болит|болело|болела|давит|жмет|колет) (?:в груди|грудь|сердце)(?= )",
+)
 
 /**
  * Whether the body's words in [text] name a pain of the chest's family, read as every message is —

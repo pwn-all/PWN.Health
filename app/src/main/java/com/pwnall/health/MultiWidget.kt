@@ -261,6 +261,10 @@ class MultiWidgetConfigActivity : ComponentActivity() {
             return
         }
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+        // Left by Back, the widget stays with the slots it was offered: drawn now, as the launcher never asks a
+        // widget with a page like this one for its first picture.
+        val widgets = applicationContext
+        MainScope().launch { val _ = runCatching { refreshWidgets(widgets) } }
 
         // The profile decides which slots are on offer, and reading it suspends; everything after
         // this point waits for that one query.

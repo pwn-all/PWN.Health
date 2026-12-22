@@ -2,8 +2,10 @@ package com.pwnall.health
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -123,5 +125,83 @@ class VitalsCardTest {
             val reading = readingText(vital, cm, null, imperial = true)
             assertEquals(reading, averageText(vital, cm, null, imperial = true))
         }
+    }
+
+    /** A thermometer's 102.0 °F is kept in Celsius and read out as 102.0, not as the 101.8 of a floored tenth. */
+    @Test
+    fun aTemperatureIsReadOutInFahrenheitAsItWasTaken() {
+        fun shown(fahrenheit: Double) =
+            readingText(Vital.BODY_TEMPERATURE, (fahrenheit - 32) / 1.8, null, imperial = true, java.util.Locale.ROOT)
+        assertEquals("102", shown(102.0).removeSuffix(".0"))
+        assertEquals("98.6", shown(98.6))
+        assertEquals("99.7", shown(99.7))
+    }
+
+    /** What cannot wait is said of the last days' reading alone, and in a pregnancy with its own address. */
+    @Test
+    fun aReadingThatCannotWaitSaysWhatToDo() {
+        val day = LocalDate.of(2026, 8, 1)
+        fun action(
+            vital: Vital,
+            value: Double,
+            second: Double?,
+            ago: Long = 0,
+            pregnant: Boolean = false,
+            age: Int = 36,
+        ) =
+            vitalActionRes(
+                VitalReading(
+                    vital = vital,
+                    value = value,
+                    secondary = second,
+                    occurredAt = 0L,
+                    day = day.minusDays(ago).toString(),
+                    site = null,
+                    siteName = null,
+                    status = vital.status(value, second, "FEMALE", age, pregnant = pregnant),
+                    pregnant = pregnant,
+                ),
+                day,
+            )
+
+        assertEquals(R.string.vitals_act_pressure, action(Vital.BLOOD_PRESSURE, 190.0, 100.0))
+        assertEquals(R.string.vitals_act_pressure, action(Vital.BLOOD_PRESSURE, 190.0, 100.0, ago = 7))
+        assertNull("last month's", action(Vital.BLOOD_PRESSURE, 190.0, 100.0, ago = 8))
+        assertNull("raised is not that high", action(Vital.BLOOD_PRESSURE, 150.0, 85.0))
+        assertEquals(
+            R.string.vitals_act_pressure_pregnancy,
+            action(Vital.BLOOD_PRESSURE, 165.0, 100.0, pregnant = true),
+        )
+        // Under eighteen no grade is given, and the address is all the same.
+        listOf(165.0 to 100.0, 150.0 to 110.0).forEach { (systolic, diastolic) ->
+            assertEquals(
+                R.string.vitals_act_pressure_pregnancy,
+                action(Vital.BLOOD_PRESSURE, systolic, diastolic, pregnant = true, age = 16),
+            )
+        }
+        assertNull(action(Vital.BLOOD_PRESSURE, 150.0, 95.0, pregnant = true, age = 16))
+        assertEquals(R.string.vitals_act_oxygen, action(Vital.OXYGEN_SATURATION, 85.0, null))
+        assertNull(action(Vital.OXYGEN_SATURATION, 97.0, null))
+    }
+
+    /** In Fahrenheit the band's top is the last tenth that still grades inside it. */
+    @Test
+    fun theTopOfTheTemperatureBandIsTheLastTenthInsideIt() {
+        val edge = Vital.BODY_TEMPERATURE.bandFor("MALE", 36)!!.high!!
+        assertEquals("100.3", Vital.BODY_TEMPERATURE.printedTop(edge, null, imperial = true))
+        assertEquals("37.9", Vital.BODY_TEMPERATURE.printedTop(edge, null, imperial = false))
+    }
+
+    /** A variability of 41.6 beside a usual 41.2 is 0.4 above it, and not "about as usual". */
+    @Test
+    fun aVariabilityKeepsItsTenthBesideItsOwnMedian() {
+        val rows = (0L..20L).map { back ->
+            val day = LocalDate.of(2026, 9, 4).minusDays(back)
+            row("""{"schema":1,"hrvRmssdMs":${if (back == 0L) 41.6 else 41.2}}""", at = day.toEpochDay())
+                .copy(day = day.toString())
+        }
+        val usual = vitalBaseline(vitalSeries(rows, Vital.HRV, profile))!!
+        assertEquals(41.2, usual.median, 1e-9)
+        assertEquals(0.4, usual.delta, 1e-9)
     }
 }

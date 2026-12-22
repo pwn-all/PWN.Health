@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">هل الألم موجود الآن ولا يزول؟</string>
     <string name="symptom_ask_palp_now">هل يحدث هذا الآن ولا يتوقف؟</string>
     <string name="symptom_ask_breath_now">هل التنفس صعب جدًا الآن، بحيث تلهث أو تختنق أو لا تستطيع إكمال الكلام؟</string>
-    <string name="symptom_ask_stroke">الآن أو خلال الأربع والعشرين ساعة الماضية، هل ارتخى جانب من الوجه، أو ضعفت ذراع أو خدرت، أو صار الكلام متلعثمًا أو مشوشًا، حتى لو زال ذلك؟</string>
+    <string name="symptom_ask_stroke">الآن أو خلال الأربع والعشرين ساعة الماضية، هل ارتخى جانب من الوجه، أو حدث فجأة ضعف أو خدر في الوجه أو الذراع أو أحد جانبي الجسم، أو صار الكلام متلعثمًا أو مشوشًا، حتى لو زال ذلك؟</string>
     <string name="symptom_ask_unresponsive">هل هناك شخص فاقد للوعي أو لا يستجيب أو لا يتنفس الآن؟</string>
+    <string name="symptom_ask_swelling">هل هناك الآن تورم مفاجئ في الشفاه أو الفم أو الحلق أو اللسان، أو ضيق في الحلق، أو صعوبة شديدة في البلع أو التنفس؟</string>
+    <string name="symptom_ask_heat">هل يوجد الآن أي مما يلي: حرارة مرتفعة جدًا، أو ارتباك أو ضعف في التناسق، أو نوبة تشنج، أو إغماء، أو جلد ساخن بلا تعرّق، أو تسارع نبضات القلب، أو تنفس سريع أو ضيق في التنفس، أو عدم تحسن بعد 30 دقيقة من التبريد؟</string>
     <string name="symptom_ask_about">بماذا يتعلق في الغالب؟</string>
     <string name="symptom_ask_how_long">منذ متى تشعر بهذا؟</string>
     <string name="symptom_ask_mind_often">كم مرة تشعر بذلك؟</string>

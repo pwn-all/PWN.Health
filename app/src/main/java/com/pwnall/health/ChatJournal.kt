@@ -200,21 +200,34 @@ private class JournalWindow(
         return ChatJournalSpan(start, end, text.substring(start, end))
     }
 
-    private fun mean(name: String, range: IntRange): FloatArray {
+    /** The means over [range] of [name]'s columns, all of them or the [size] from [from] on. */
+    private fun mean(
+        name: String,
+        range: IntRange,
+        from: Int = 0,
+        size: Int = schema.outputSizes.getValue(name),
+    ): FloatArray {
         val width = schema.outputSizes.getValue(name)
         val values = outputs.getValue(name)
-        return FloatArray(width) { k ->
-            (range.sumOf { p -> values[(window.prefix + p) * width + k].toDouble() } / range.count()).toFloat()
+        return FloatArray(size) { k ->
+            (range.sumOf { p -> values[(window.prefix + p) * width + from + k].toDouble() } / range.count()).toFloat()
         }
     }
 
-    private fun candidates(): List<Pair<Int, IntRange>> {
+    /** Words that may fill a role, with the part of their key that role reads: the same for every event. */
+    private inner class Candidate(val role: Int, val range: IntRange, val key: FloatArray) {
+        val said: ChatJournalSpan by lazy(LazyThreadSafetyMode.NONE) { span(range) }
+    }
+
+    private fun candidates(): List<Candidate> {
         val argument = outputs.getValue(JOURNAL_OUTPUTS[2])
         return JOURNAL_ROLES.indices.flatMap { role ->
             val rows = FloatArray(n * 3) { at ->
                 argument[(window.prefix + at / 3) * JOURNAL_ROLES.size * 3 + role * 3 + at % 3]
             }
-            journalSpans(rows, n, spanMinimum).map { role to it }
+            journalSpans(rows, n, spanMinimum).map {
+                Candidate(role, it, mean(JOURNAL_OUTPUTS[4], it, role * JOURNAL_DIM, JOURNAL_DIM))
+            }
         }
     }
 
@@ -231,21 +244,20 @@ private class JournalWindow(
         return result
     }
 
-    private fun bindings(range: IntRange, args: List<Pair<Int, IntRange>>): List<ChatJournalArgument> {
+    private fun bindings(range: IntRange, args: List<Candidate>): List<ChatJournalArgument> {
         val query = mean(JOURNAL_OUTPUTS[3], range)
-        return args.mapNotNull { (role, argument) ->
-            val key = mean(JOURNAL_OUTPUTS[4], argument)
+        return args.mapNotNull { argument ->
             val score = (0 until JOURNAL_DIM).sumOf { d ->
-                query[role * JOURNAL_DIM + d].toDouble() * key[role * JOURNAL_DIM + d]
+                query[argument.role * JOURNAL_DIM + d].toDouble() * argument.key[d]
             } / sqrt(JOURNAL_DIM.toDouble())
             val p = if (score >= 0) 1 / (1 + exp(-score)) else exp(score) / (1 + exp(score))
-            ChatJournalArgument(JOURNAL_ROLES[role], span(argument)).takeIf { p >= bindingMinimum }
+            if (p >= bindingMinimum) ChatJournalArgument(JOURNAL_ROLES[argument.role], argument.said) else null
         }
     }
 
     fun events(): List<Pair<Int, ChatJournalEvent>> {
         val anchors = outputs.getValue(JOURNAL_OUTPUTS[0]).copyOfRange(window.prefix * 3, (window.prefix + n) * 3)
-        val args = candidates()
+        val args by lazy(LazyThreadSafetyMode.NONE) { candidates() }
         return journalSpans(anchors, n, spanMinimum).mapNotNull { range ->
             val attrs = attributes(range)
             val type = attrs["record_type"]?.let { name -> ChatJournalType.entries.firstOrNull { it.name == name } }

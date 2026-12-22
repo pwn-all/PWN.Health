@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">Recommandations du NHS</string>
+    <string name="advice_loose_run_body">%1$s sur %2$s, chacun de ces jours. Plus d’une semaine ainsi demande un médecin : appelez maintenant. En attendant, buvez plus que d’habitude, de préférence avec des sels de réhydratation.</string>
+    <string name="advice_blood_stool_title">Sang dans les selles</string>
+    <string name="advice_blood_stool_body">Noté %1$s sur %2$s. Faites-le examiner par un médecin, même si ce n’est arrivé qu’une fois. En cas de diarrhée ou de selles noires comme du goudron, demandez une aide médicale aujourd’hui. Si le saignement est abondant ou ne s’arrête pas, appelez les secours.</string>
+    <string name="advice_blood_urine_title">Sang dans les urines</string>
+    <string name="advice_blood_urine_body">Noté %1$s sur %2$s. Sauf s’il vient des règles, demandez un rendez-vous médical urgent, même si ce n’est arrivé qu’une fois et que rien ne fait mal.</string>
+    <string name="vitals_act_pressure">Restez assis au calme cinq minutes et mesurez de nouveau. Si la tension est toujours aussi haute, parlez à un médecin aujourd’hui. En cas de douleur dans la poitrine, d’essoufflement, de confusion, de troubles de la vue ou de la parole ou de violent mal de tête, appelez les secours tout de suite.</string>
+    <string name="vitals_act_pressure_pregnancy">Une tension aussi haute pendant la grossesse doit être vue aujourd’hui, même si vous vous sentez bien : appelez maintenant votre maternité ou votre médecin. En cas de violent mal de tête, de troubles de la vue, de douleur sous les côtes ou d’essoufflement, appelez les secours.</string>
+    <string name="vitals_act_oxygen">Réchauffez votre main, restez immobile et mesurez de nouveau. Si le chiffre reste sous 90, demandez une aide médicale maintenant ; appelez les secours en cas d’essoufflement, de confusion ou de lèvres bleutées. Si un médecin vous a fixé un seuil plus bas, suivez-le.</string>
+    <string name="mood_low_talk">Si les jours restent aussi difficiles, parlez-en à un médecin ou à quelqu’un en qui vous avez confiance. Si vous risquez d’être en danger, appelez les secours tout de suite.</string>
+    <string name="mood_widget_next">Prochaine note à %1$s</string>
+    <string name="goal_on_hold">En pause pour le moment : ce mode ne s’applique pas pendant la grossesse, l’allaitement ou quand le poids est déjà bas. L’objectif est celui de « Simple suivi » ; votre choix est conservé.</string>
+    <string name="screen_time_since">Depuis le %1$s</string>
+    <string name="screen_time_category_since">%1$s : %2$s, %3$s par jour en moyenne (sans compter aujourd’hui)</string>
+</resources>

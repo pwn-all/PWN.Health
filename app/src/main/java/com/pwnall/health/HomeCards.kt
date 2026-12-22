@@ -287,7 +287,7 @@ internal fun rememberHomeToday(profile: UserProfile): HomeToday {
     val activities = journal.filter { it.kind == KIND_ACTIVITY }
     val food = journal.filter { it.kind == KIND_EAT }
     val eatenKcal = food.sumOf { it.calories }
-    val budget = remember(profile, todayDate) { energyBudget(profile, todayDate.year) }
+    val budget = remember(profile, todayDate) { energyBudget(profile, todayDate) }
     val burn = remember(profile, eatenKcal, budget) { burnGoal(profile, eatenKcal, budget.targetKcal) }
     val walkKcal = stepCalories(steps, profile.weightKg, profile.heightCm)
     // Not a plain sum: a logged walk and the pedometer both saw the same outing.
@@ -311,8 +311,10 @@ internal fun rememberHomeToday(profile: UserProfile): HomeToday {
     val burnHours = remember(stepHours, profile) {
         stepHours.map { stepCalories(it.roundToInt().toLong(), profile.weightKg, profile.heightCm).toFloat() }
     }
-    val foodHours = remember(food) { hourlyKcal(food) }
+    val zone = rememberZone()
+    val foodHours = remember(food, zone) { hourlyKcal(food, zone) }
 
+    val body = LocalCycleBody.current
     val goalLabel = stringResource(R.string.home_stat_goal)
     // Logged workouts, and named for that: a strength set carries no minutes and a walk carries
     // none either, so this is the time somebody wrote down rather than the time they moved.
@@ -326,7 +328,7 @@ internal fun rememberHomeToday(profile: UserProfile): HomeToday {
     val walked = formatDistance(resources, motion.meters, profile.imperial)
     val activityClock = formatActivityClock(resources, activityMinutes.roundToInt())
     val stepShare = share(steps.toDouble(), profile.dailyStepGoal.toDouble())
-    val totalBurnGoal = restingCaloriesPerDay(profile, todayDate.year) + burn.totalKcal
+    val totalBurnGoal = restingCaloriesPerDay(profile, todayDate) + burn.totalKcal
     val burnShare = share(movedKcal + standbyKcal, totalBurnGoal)
     val foodTarget = dailyFoodTarget(budget.targetKcal, movedKcal)
     val foodShare = share(eatenKcal, foodTarget)
@@ -411,14 +413,14 @@ internal fun rememberHomeToday(profile: UserProfile): HomeToday {
         eatenKcal = eatenKcal,
         movedKcal = movedKcal,
         standbyKcal = standbyKcal,
-        restingForecast = restingCaloriesPerDay(profile, todayDate.year),
+        restingForecast = restingCaloriesPerDay(profile, todayDate),
         walkingKcal = walkedKcal,
         proteinG = food.sumOf { it.proteinG },
         fatG = food.sumOf { it.fatG },
         carbsG = food.sumOf { it.carbsG },
         motion = motion,
-        nutritionAdvice = remember(journal, profile, todayDate, minuteTick, movedKcal) {
-            dailyNutritionAdvice(journal, profile, LocalDateTime.now(), movedKcal)
+        nutritionAdvice = remember(journal, profile, todayDate, minuteTick, movedKcal, body) {
+            dailyNutritionAdvice(journal, profile, LocalDateTime.now(), movedKcal, body)
         },
     )
 }
@@ -1245,12 +1247,11 @@ private fun hourlySteps(rows: List<HourSteps>): List<Float> {
     return buckets.toList()
 }
 
-/** Energy by the hour it was eaten in, read off the row's own timestamp. */
-private fun hourlyKcal(rows: List<JournalEntry>): List<Float> {
-    val zone = ZoneId.systemDefault()
+/** Energy by the hour it was eaten in, on the clock of the place it was eaten in ([clockZone]). */
+private fun hourlyKcal(rows: List<JournalEntry>, zone: ZoneId): List<Float> {
     val buckets = FloatArray(HOURS_IN_DAY)
     rows.forEach { row ->
-        val hour = Instant.ofEpochMilli(row.occurredAt).atZone(zone).hour
+        val hour = Instant.ofEpochMilli(row.occurredAt).atZone(row.clockZone(zone)).hour
         if (hour in 0 until HOURS_IN_DAY) buckets[hour] += row.calories.toFloat()
     }
     return buckets.toList()

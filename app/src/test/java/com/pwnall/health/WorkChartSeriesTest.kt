@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
@@ -177,6 +178,9 @@ class WorkChartSeriesTest {
 
         assertEquals(8.0 / 3.0, line.average!!, 1e-9)
         assertEquals(listOf(1.0 - 8.0 / 3.0, null, 3.0 - 8.0 / 3.0, 4.0 - 8.0 / 3.0), line.fromAverage)
+        assertEquals(5.0 / 3.0, line.swing, 1e-9)
+        // Drawn on every frame a line rises, and worked out once.
+        assertSame(line.fromAverage, line.fromAverage)
         assertNull(WeekLine(listOf(null, null)).average)
         assertEquals(listOf<Double?>(null, null), WeekLine(listOf(null, null)).fromAverage)
     }

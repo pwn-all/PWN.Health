@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">Indicazioni del NHS</string>
+    <string name="advice_loose_run_body">%1$s in %2$s, in ognuno di quei giorni. Più di una settimana così richiede un medico: chiamalo adesso. Nel frattempo bevi più del solito, meglio con sali reidratanti.</string>
+    <string name="advice_blood_stool_title">Sangue nelle feci</string>
+    <string name="advice_blood_stool_body">Annotato %1$s in %2$s. Fallo vedere a un medico, anche se è successo una volta sola. Con diarrea o feci nere come il catrame, cerca assistenza medica oggi stesso. Se il sangue è molto o non si ferma, chiama i soccorsi.</string>
+    <string name="advice_blood_urine_title">Sangue nelle urine</string>
+    <string name="advice_blood_urine_body">Annotato %1$s in %2$s. A meno che non venga dalle mestruazioni, chiedi una visita medica urgente, anche se è successo una volta sola e non fa male nulla.</string>
+    <string name="vitals_act_pressure">Resta a sedere in calma per cinque minuti e misura di nuovo. Se è ancora così alta, parla con un medico oggi. Con dolore al petto, affanno, confusione, disturbi della vista o della parola o un forte mal di testa, chiama subito i soccorsi.</string>
+    <string name="vitals_act_pressure_pregnancy">Una pressione così alta in gravidanza va fatta vedere oggi, anche se ti senti bene: chiama adesso il reparto maternità o il medico. Con un forte mal di testa, disturbi della vista, dolore sotto le costole o affanno, chiama i soccorsi.</string>
+    <string name="vitals_act_oxygen">Scalda la mano, resta immobile e misura di nuovo. Se rimane sotto 90, cerca assistenza medica adesso; chiama i soccorsi in caso di affanno, confusione o labbra bluastre. Se un medico ti ha indicato un valore più basso, segui quello.</string>
+    <string name="mood_low_talk">Se le giornate restano così difficili, parlane con un medico o con una persona di fiducia. Se potresti essere in pericolo, chiama subito i soccorsi.</string>
+    <string name="mood_widget_next">Prossima nota alle %1$s</string>
+    <string name="goal_on_hold">Per ora in pausa: questa modalità non si applica in gravidanza, durante l’allattamento o quando il peso è già basso. L’obiettivo è quello di «Solo monitoraggio»; la tua scelta resta salvata.</string>
+    <string name="screen_time_since">Dal %1$s</string>
+    <string name="screen_time_category_since">%1$s: %2$s, in media %3$s al giorno (oggi escluso)</string>
+</resources>

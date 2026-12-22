@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">Objectif de pas quotidien</string>
     <string name="onboarding_ready_resting">Énergie au repos</string>
     <string name="onboarding_ready_kcal_day">%1$s kcal par jour</string>
-    <string name="onboarding_ready_local">Calculé sur ce téléphone à partir de vos réponses : énergie au repos selon Mifflin–St Jeor, IMC selon les seuils adultes de l’OMS. Rien n’a été envoyé nulle part.</string>
+    <string name="onboarding_ready_local">Calculé sur ce téléphone à partir de vos réponses : énergie au repos selon Mifflin–St Jeor (Schofield avant 18 ans), IMC selon les seuils adultes de l’OMS. Rien n’a été envoyé nulle part.</string>
 </resources>

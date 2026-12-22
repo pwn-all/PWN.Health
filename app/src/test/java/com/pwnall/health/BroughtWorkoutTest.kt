@@ -143,6 +143,10 @@ class BroughtWorkoutTest {
         val again = form(row, 1.0).copy(restingKcalPerHour = resting).over(row)
         assertEquals(row.calories, again.calories, 1e-9)
         assertEquals(322, again.consoleKcal())
+        // A note added years and kilograms later leaves the figure as it was; other minutes are counted anew.
+        val later = form(row, 1.0).copy(restingKcalPerHour = resting * 2)
+        assertEquals(row.calories, later.copy(note = "A headwind").over(row).calories, 1e-9)
+        assertEquals(322 - resting * 2, later.copy(duration = "60").over(row).calories, 1e-9)
         assertEquals(0.0, netConsoleCalories(10, 72.0, 60.0), 0.0)
     }
 

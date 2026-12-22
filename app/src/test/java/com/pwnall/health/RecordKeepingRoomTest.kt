@@ -17,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.LocalDate
 
 /**
  * Rules Data.kt keeps in its SQL and its transactions, run on Room over SQLite: the weight and the
@@ -96,8 +97,8 @@ class RecordKeepingRoomTest {
 
         assertEquals(profile.copy(weightKg = 85.0), inEffect)
         assertNotEquals(
-            energyDay(profile, emptyList(), steps = 8_000L, year = 2026),
-            energyDay(checkNotNull(inEffect), emptyList(), steps = 8_000L, year = 2026),
+            energyDay(profile, emptyList(), steps = 8_000L, day = LocalDate.of(2026, 12, 31)),
+            energyDay(checkNotNull(inEffect), emptyList(), steps = 8_000L, day = LocalDate.of(2026, 12, 31)),
         )
         val widget = File("src/main/java/com/pwnall/health/FigureWidgets.kt").readText()
             .substringAfter("class EnergyWidget ", "")
@@ -133,10 +134,10 @@ class RecordKeepingRoomTest {
         db.recalculateJournal()
 
         val costed = db.dao().allJournal().single { it.kind == KIND_ACTIVITY }.calories
-        val timeline = recalculatedActivityTimeline(journal, profile.weightKg, profile)
+        val timeline = recalculatedActivityTimeline(journal, profile)
         assertTrue("the workout was not costed", costed > 0.0)
         assertEquals(timeline.single { it.kind == KIND_ACTIVITY }.calories, costed, 1e-9)
-        val unweighed = recalculatedActivityTimeline(listOf(workout), profile.weightKg, profile).single()
+        val unweighed = recalculatedActivityTimeline(listOf(workout), profile).single()
         assertNotEquals("costed at the profile's weight, not the weighing's", unweighed.calories, costed, 1e-9)
     }
 

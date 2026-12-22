@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">Je bolest přítomná právě teď a neustupuje?</string>
     <string name="symptom_ask_palp_now">Děje se to právě teď a nepřestává to?</string>
     <string name="symptom_ask_breath_now">Je pro vás právě teď velmi těžké dýchat, takže lapáte po dechu, dusíte se nebo nedokážete mluvit?</string>
-    <string name="symptom_ask_stroke">Poklesla teď nebo během posledních 24 hodin jedna strana obličeje, zeslábla či znecitlivěla ruka, nebo se řeč stala nezřetelnou či zmatenou, i když to už odeznělo?</string>
+    <string name="symptom_ask_stroke">Poklesla teď nebo během posledních 24 hodin jedna strana obličeje, náhle zeslábl či znecitlivěl obličej, ruka nebo jedna strana těla, nebo se řeč stala nezřetelnou či zmatenou, i když to už odeznělo?</string>
     <string name="symptom_ask_unresponsive">Je teď někdo v bezvědomí, nereaguje nebo nedýchá?</string>
+    <string name="symptom_ask_swelling">Otékají teď náhle rty, ústa, hrdlo nebo jazyk, svírá se hrdlo, nebo je velmi těžké polykat či dýchat?</string>
+    <string name="symptom_ask_heat">Je teď přítomno něco z tohoto: velmi vysoká teplota, zmatenost nebo špatná koordinace, křečový záchvat, omdlení, horká kůže bez potu, rychlý tep, rychlé dýchání nebo dušnost, nebo se stav nelepší ani po 30 minutách ochlazování?</string>
     <string name="symptom_ask_about">Čeho se to nejvíc týká?</string>
     <string name="symptom_ask_how_long">Jak dlouho se už takhle cítíte?</string>
     <string name="symptom_ask_mind_often">Jak velkou část času se takhle cítíte?</string>

@@ -76,6 +76,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -443,20 +444,35 @@ class MainActivity : ComponentActivity() {
 
 /**
  * The profile the app counts with: the stored answers, with the latest measured weight and height
- * laid over the two that onboarding gave.
+ * laid over the two that onboarding gave, and no weight coached down or up while the body feeds two: in a
+ * pregnancy (NICE NG247 1.2.15: no intentional weight loss in one) or breastfeeding, which costs some 330–400 kcal
+ * a day on top (CDC) and would take the ordinary deficit twice over.
  *
  * For reading only. The stored row keeps the onboarding figures as the baseline the activity
  * timeline starts from, so whatever saves a profile copies the stored row and never this one.
  */
-internal fun UserProfile.inEffect(measuredWeightKg: Double?, measuredHeightCm: Int?): UserProfile =
-    copy(weightKg = measuredWeightKg ?: weightKg, heightCm = measuredHeightCm ?: heightCm)
+internal fun UserProfile.inEffect(
+    measuredWeightKg: Double?,
+    measuredHeightCm: Int?,
+    forTwo: Boolean = false,
+): UserProfile = copy(
+    weightKg = measuredWeightKg ?: weightKg,
+    heightCm = measuredHeightCm ?: heightCm,
+    energyGoal = if (forTwo) "MAINTAIN" else energyGoal,
+)
 
 /**
  * [inEffect] for the readers that have no composition to hand it to them — a widget, the hourly
  * worker, the Health Connect export — so that they count from the same weight the screens do.
  */
-internal suspend fun StepsDao.profileInEffect(): UserProfile? =
-    profileNow()?.inEffect(latestMeasuredWeightKg().first(), latestMeasuredHeightCm().first())
+internal suspend fun StepsDao.profileInEffect(): UserProfile? {
+    val today = LocalDate.now()
+    return profileNow()?.inEffect(
+        latestMeasuredWeightKg().first(),
+        latestMeasuredHeightCm().first(),
+        cycleBody(medicalHistory().first(), today).nourishesTwoOn(today),
+    )
+}
 
 /**
  * What a profile switches outside the database, brought in line with it: the hourly reminders with
@@ -470,6 +486,8 @@ internal suspend fun StepsDao.profileInEffect(): UserProfile? =
 internal suspend fun followProfile(context: Context, profile: UserProfile?) {
     Reminders.apply(context, profile?.remindersEnabled == true)
     applyHabitWidgetVisibility(context, profile)
+    // A force stop takes every alarm, the workplace check's too, and who relies on it never opens the Work page.
+    if (WorkPlaceStore.enabled(context)) WorkPlaceChecks.reschedule(context)
 }
 
 @Composable
@@ -481,6 +499,7 @@ private fun StepsApp(route: String?, onRouteHandled: () -> Unit) {
     var baseProfile by retain { mutableStateOf<UserProfile?>(null) }
     var measuredWeightKg by retain { mutableStateOf<Double?>(null) }
     var measuredHeightCm by retain { mutableStateOf<Int?>(null) }
+    var medicalHistory by retain { mutableStateOf(emptyList<MedicalHistoryRow>()) }
     var profileLoaded by retain { mutableStateOf(false) }
 
     // Only while the window is in sight, as every page collects: the step service keeps the process,
@@ -491,6 +510,7 @@ private fun StepsApp(route: String?, onRouteHandled: () -> Unit) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch { dao.latestMeasuredWeightKg().collect { measuredWeightKg = it } }
             launch { dao.latestMeasuredHeightCm().collect { measuredHeightCm = it } }
+            launch { dao.medicalHistory().collect { medicalHistory = it } }
             dao.profile().collect {
                 baseProfile = it
                 profileLoaded = true
@@ -505,7 +525,9 @@ private fun StepsApp(route: String?, onRouteHandled: () -> Unit) {
     LaunchedEffect(baseProfile == null) {
         baseProfile?.let { autoSyncHealthConnectIfDue(context, StepsDb.get(context), it) }
     }
-    val profile = baseProfile?.inEffect(measuredWeightKg, measuredHeightCm)
+    val today = rememberToday()
+    val body = cycleBody(medicalHistory, today)
+    val profile = baseProfile?.inEffect(measuredWeightKg, measuredHeightCm, body.nourishesTwoOn(today))
 
     when {
         !profileLoaded -> Surface(Modifier.fillMaxSize()) {
@@ -531,7 +553,10 @@ private fun StepsApp(route: String?, onRouteHandled: () -> Unit) {
         // Provided once, here, where the profile is already in hand: the food rows that read it
         // are leaves of three different screens and none of them has another reason to see a
         // profile — see [LocalAllergyAnswer].
-        else -> CompositionLocalProvider(LocalAllergyAnswer provides profile!!.allergyAnswer()) {
+        else -> CompositionLocalProvider(
+            LocalAllergyAnswer provides profile!!.allergyAnswer(),
+            LocalCycleBody provides body,
+        ) {
             MainNavigation(
                 profile = profile,
                 baseProfile = baseProfile!!,
@@ -565,6 +590,8 @@ private fun MainNavigation(
     var drinkDay by rememberSaveable { mutableStateOf<String?>(null) }
     var addKind by rememberSaveable { mutableStateOf("") }
     var addForms by rememberSaveable { mutableIntStateOf(0) }
+    // The add forms under this one: a chat of an earlier day's "+" opens a form of its own over the first.
+    val outerAdds = rememberSaveable(saver = OUTER_ADDS_SAVER) { mutableStateListOf<AddForm>() }
     var addJournal by rememberSaveable { mutableStateOf<String?>(null) }
     // A workout the chat heard of, for the workouts page to open on: Freestyle's page for logging it.
     var routineJournal by rememberSaveable { mutableStateOf<String?>(null) }
@@ -583,6 +610,8 @@ private fun MainNavigation(
     var returnToEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var journalReturnEntry by rememberSaveable { mutableStateOf<Long?>(null) }
     var journalReturnShot by remember { mutableStateOf<ImageBitmap?>(null) }
+    // Where in the trail the page stands that the chat in the editor opened: back off it is back to that chat.
+    var journalReturnAt by rememberSaveable { mutableIntStateOf(0) }
     // Which of the home cards [AppScreen.METRIC] is showing. Held by name for the reason the trail
     // above is: a build that drops a card must not crash on a name written by the build before it.
     var openMetric by rememberSaveable { mutableStateOf(HomeMetric.STEPS.name) }
@@ -632,12 +661,12 @@ private fun MainNavigation(
         // The trail as it is now, not [screen] as this composition read it: two calls before the next
         // frame would otherwise stack the same page twice.
         if (next == history.last()) return
-        camera.shoot { shot ->
+        // Only for a page that will stand over the picture: taking one reads the whole window back.
+        camera.shoot(wanted = next !in OPAQUE_TABS && next !in STANDING_PAGES) { shot ->
             arrivingBack = false
             veil = null
             history.add(next)
-            val kept = shot?.takeIf { next !in OPAQUE_TABS && next !in STANDING_PAGES }
-            if (kept != null) shots[history.lastIndex] = kept else shots.remove(history.lastIndex)
+            if (shot != null) shots[history.lastIndex] = shot else shots.remove(history.lastIndex)
         }
     }
 
@@ -662,7 +691,12 @@ private fun MainNavigation(
         addKind = ""
         addJournal = null
         addDay = null
+        outerAdds.clear()
     }
+
+    // The slot [page] keeps its saved state in: an add form over another has one of its own.
+    fun slotOf(page: AppScreen) =
+        if (page == AppScreen.ADD && outerAdds.isNotEmpty()) page.name + outerAdds.size else page.name
 
     // The bottom bar is a set of roots, not steps in a journey: switching tabs starts a new trail
     // instead of stacking Home on Sync on Home.
@@ -671,15 +705,17 @@ private fun MainNavigation(
         journalReturnEntry = null
         journalReturnShot = null
         // Under a page opened off it as well: the trail goes whole, and a day chosen on it with it.
-        if (AppScreen.ADD in history &&
-            (next != AppScreen.ADD || history.lastOrNull() != AppScreen.ADD)
-        ) {
+        val standing = next == AppScreen.ADD && history.lastOrNull() == AppScreen.ADD && outerAdds.isEmpty()
+        if (AppScreen.ADD in history && !standing) {
+            repeat(outerAdds.size) { holder.removeState(AppScreen.ADD.name + (it + 1)) }
+            // The first of several forms kept its fields for a day that is forgotten here.
+            if (outerAdds.isNotEmpty()) addForms++
             forgetAddForm()
         }
         // Home is what a new trail falls back to, so a picture of it is only true when it is home
         // that is standing now; from anywhere else the page under the new root goes unphotographed.
         val fromHome = history.size == 1 && editingEntryId == null && next !in OPAQUE_TABS
-        camera.shoot { shot ->
+        camera.shoot(wanted = fromHome) { shot ->
             arrivingBack = false
             veil = null
             // A tab is a new trail, and the screens stacked on the old one are not coming back: what
@@ -691,7 +727,7 @@ private fun MainNavigation(
             shots.clear()
             history.add(AppScreen.HOME)
             if (next != AppScreen.HOME) history.add(next)
-            if (fromHome && shot != null) shots[history.lastIndex] = shot
+            if (shot != null) shots[history.lastIndex] = shot
         }
     }
 
@@ -706,9 +742,15 @@ private fun MainNavigation(
     }
 
     fun back() {
-        val returningJournal = journalReturnEntry != null &&
-            (history.lastOrNull() == AppScreen.ADD || history.lastOrNull() == AppScreen.ROUTINES)
-        if (history.lastOrNull() == AppScreen.ADD) forgetAddForm()
+        val returningJournal = journalReturnEntry != null && history.lastIndex == journalReturnAt
+        val slot = slotOf(history.last())
+        if (history.last() == AppScreen.ADD) {
+            // The form under it, where one is, is again the one it was: its day, its kind, its words.
+            val outer = outerAdds.removeLastOrNull()
+            addDay = outer?.day
+            addKind = outer?.kind.orEmpty()
+            addJournal = outer?.journal
+        }
         if (history.lastOrNull() == AppScreen.LABS_ADD) chatLabDocument = null
         // The screen walked away from is gone for good, and what it remembered goes with it.
         //
@@ -721,7 +763,7 @@ private fun MainNavigation(
             val shot = shots.remove(history.lastIndex)
             val leaving = history.removeAt(history.lastIndex)
             veil = shot.takeIf { leaving !in PRIMARY_TABS && leaving !in STANDING_PAGES }
-            holder.removeState(leaving.name)
+            holder.removeState(slot)
         }
         if (returningJournal) {
             editingEntryId = journalReturnEntry
@@ -778,23 +820,26 @@ private fun MainNavigation(
     val habits = habitsOffered(profile.birthDate, today)
     val intimate = sexLogOffered(profile.birthDate, today)
 
+    // A page a record's own chat opens stands in for that record, drawn over everything, which back brings
+    // up again.
+    fun openOverEditor(next: AppScreen) {
+        if (editingEntryId != null && next != history.last()) {
+            journalReturnEntry = editingEntryId
+            journalReturnShot = editorShot
+            journalReturnAt = history.size
+            editingEntryId = null
+        }
+        open(next)
+    }
+
     fun openJournal(event: ChatJournalEvent) {
         val destination = event.destination() ?: return
         val payload = encodeJournalEvents(listOf(event))
 
-        // A form a record's own chat opens stands in for that record, which back brings up again.
-        fun coverEditor() {
-            if (editingEntryId != null) {
-                journalReturnEntry = editingEntryId
-                journalReturnShot = editorShot
-                editingEntryId = null
-            }
-        }
         when (destination) {
             ChatJournalDestination.WORKOUT -> {
-                coverEditor()
                 routineJournal = payload
-                open(AppScreen.ROUTINES)
+                openOverEditor(AppScreen.ROUTINES)
             }
 
             ChatJournalDestination.FOOD,
@@ -802,7 +847,7 @@ private fun MainNavigation(
             ChatJournalDestination.MEASUREMENT,
             ChatJournalDestination.SLEEP,
             -> {
-                coverEditor()
+                if (AppScreen.ADD in history) outerAdds += AddForm(addDay, addKind, addJournal)
                 addJournal = payload
                 addDay = event.prefillDay(addDay?.let(LocalDate::parse) ?: today)?.toString() ?: addDay
                 addKind = when (event.type) {
@@ -814,20 +859,20 @@ private fun MainNavigation(
                     ChatJournalType.GIRTH_LOG -> "GIRTH"
                     else -> KIND_MEASUREMENT
                 }
-                open(AppScreen.ADD)
+                openOverEditor(AppScreen.ADD)
             }
 
-            ChatJournalDestination.SYMPTOM -> open(AppScreen.SYMPTOM_ADD)
+            ChatJournalDestination.SYMPTOM -> openOverEditor(AppScreen.SYMPTOM_ADD)
 
-            ChatJournalDestination.PAIN -> open(AppScreen.PAIN_ADD)
+            ChatJournalDestination.PAIN -> openOverEditor(AppScreen.PAIN_ADD)
 
-            ChatJournalDestination.MOOD -> open(AppScreen.MOOD)
+            ChatJournalDestination.MOOD -> openOverEditor(AppScreen.MOOD)
 
-            ChatJournalDestination.MEDICINE, ChatJournalDestination.DOCUMENT -> open(AppScreen.MEDICINE)
+            ChatJournalDestination.MEDICINE, ChatJournalDestination.DOCUMENT -> openOverEditor(AppScreen.MEDICINE)
 
-            ChatJournalDestination.WORK -> open(AppScreen.WORK)
+            ChatJournalDestination.WORK -> openOverEditor(AppScreen.WORK)
 
-            ChatJournalDestination.BREATHING -> open(AppScreen.BREATHING)
+            ChatJournalDestination.BREATHING -> openOverEditor(AppScreen.BREATHING)
 
             ChatJournalDestination.WATER -> {
                 drinkJournal = payload
@@ -841,19 +886,19 @@ private fun MainNavigation(
                 widgetDrink = "CAFFEINE"
             }
 
-            ChatJournalDestination.ALCOHOL -> if (habits) open(AppScreen.ALCOHOL)
+            ChatJournalDestination.ALCOHOL -> if (habits) openOverEditor(AppScreen.ALCOHOL)
 
-            ChatJournalDestination.SMOKING -> if (habits) open(AppScreen.SMOKING)
+            ChatJournalDestination.SMOKING -> if (habits) openOverEditor(AppScreen.SMOKING)
 
-            ChatJournalDestination.BATHROOM -> open(AppScreen.BATHROOM)
+            ChatJournalDestination.BATHROOM -> openOverEditor(AppScreen.BATHROOM)
 
-            ChatJournalDestination.CYCLE -> open(AppScreen.CYCLE)
+            ChatJournalDestination.CYCLE -> openOverEditor(AppScreen.CYCLE)
 
-            ChatJournalDestination.INTIMATE -> if (intimate) open(AppScreen.INTIMATE)
+            ChatJournalDestination.INTIMATE -> if (intimate) openOverEditor(AppScreen.INTIMATE)
 
-            ChatJournalDestination.LABS -> open(AppScreen.LABS_ADD)
+            ChatJournalDestination.LABS -> openOverEditor(AppScreen.LABS_ADD)
 
-            ChatJournalDestination.PROFILE -> open(AppScreen.PROFILE)
+            ChatJournalDestination.PROFILE -> openOverEditor(AppScreen.PROFILE)
         }
     }
 
@@ -906,7 +951,10 @@ private fun MainNavigation(
                 openRoot(AppScreen.CYCLE)
             }
 
-            WidgetRoute.TRACK -> openRoot(AppScreen.TRACK)
+            WidgetRoute.TRACK -> {
+                closeEditor(leaving = true)
+                openRoot(AppScreen.TRACK)
+            }
 
             WidgetRoute.WORK -> {
                 closeEditor(leaving = true)
@@ -982,7 +1030,7 @@ private fun MainNavigation(
     // screen opened it while `screen` is still that screen, so one key for both would hand the
     // calendar and the form each other's remembered scroll. The record is part of the editor's key
     // as well: two entries opened in turn must not inherit each other's half-typed fields.
-    val stateKey = if (editingEntryId != null) editorKey(editingEntryId) else screen.name
+    val stateKey = if (editingEntryId != null) editorKey(editingEntryId) else slotOf(screen)
     // The sensor view's door, and only where the person holding the phone is the one tuning the
     // gate. The debuggable flag is the bit BuildConfig.DEBUG would carry, read from the package.
     val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -1086,7 +1134,7 @@ private fun MainNavigation(
                             onJournal = ::openJournal,
                             onLabDocument = { uri ->
                                 chatLabDocument = uri
-                                open(AppScreen.LABS_ADD)
+                                openOverEditor(AppScreen.LABS_ADD)
                             },
                             onSaved = { closeEditor() },
                             // A course is the medicine package's to open; a journal row opens in this
@@ -1247,7 +1295,14 @@ private fun MainNavigation(
 
                         // The evenings' drinks are set beside work only for a profile the app asks
                         // about drinks at all.
-                        shown == AppScreen.WORK -> WorkScreen(modifier, onBack = goBack, alcohol = habits)
+                        shown == AppScreen.WORK -> WorkScreen(
+                            modifier,
+                            onBack = goBack,
+                            alcohol = habits,
+                            // A past day chosen in the calendar: a timer cannot be run in it, a session typed.
+                            day = addDay.takeIf { AppScreen.ADD in history }?.toLocalDateOrNull()
+                                ?.takeIf { it < LocalDate.now() },
+                        )
 
                         shown == AppScreen.MOOD -> MoodScreen(
                             modifier,
@@ -1287,6 +1342,7 @@ private fun MainNavigation(
                                 }
                             },
                             initialDocument = chatLabDocument,
+                            initialDay = addDay.takeIf { AppScreen.ADD in history },
                         )
 
                         // Both branches carry their gate as well as their screen. The effect above
@@ -1416,9 +1472,12 @@ private fun MainNavigation(
                     // fall, and the branch above is left the moment one opens, so the page it covers
                     // is gone in the same frame. Each tab keeps its own slot of
                     // saved state, keyed by the tab being drawn rather than by the one standing, so
-                    // the page fading out and the page fading in never share one.
+                    // the page fading out and the page fading in never share one. The one fading out keeps
+                    // the slot it stood in: an add form over another is off the count before it is out of sight.
                     TabTransition(screen) { tab ->
-                        holder.SaveableStateProvider(tab.name) {
+                        val stood = remember { arrayOf(tab.name) }
+                        if (tab == screen) stood[0] = slotOf(tab)
+                        holder.SaveableStateProvider(stood[0]) {
                             PwnPageHost(sheet = false, onClose = goBack, modifier = hostModifier) { modifier ->
                                 pageFor(tab, null, modifier)
                             }
@@ -1449,6 +1508,16 @@ private fun MainNavigation(
         }
     }
 }
+
+/** What an add form was opened with: the calendar's day, its kind, and the words a chat read it from. */
+private data class AddForm(val day: String?, val kind: String, val journal: String?)
+
+private val OUTER_ADDS_SAVER = listSaver<SnapshotStateList<AddForm>, String?>(
+    save = { forms -> forms.flatMap { listOf(it.day, it.kind, it.journal) } },
+    restore = { saved ->
+        saved.chunked(3) { (day, kind, journal) -> AddForm(day, kind.orEmpty(), journal) }.toMutableStateList()
+    },
+)
 
 /** The editor's own slot, one per record, so no two entries ever share what was typed into one. */
 private fun editorKey(entryId: Long?) = "editor/$entryId"
@@ -1616,6 +1685,12 @@ internal val LocalBottomBarInset = compositionLocalOf { 0.dp }
  * preview or a test that provides nothing should see: no warnings, no claims.
  */
 internal val LocalAllergyAnswer = compositionLocalOf<AllergyAnswer> { AllergyAnswer.Unanswered }
+
+/**
+ * What the medical history says of a pregnancy and breastfeeding, for the few leaves whose reference moves with
+ * them: the caffeine dialog, the vitamins and the blood pressure.
+ */
+internal val LocalCycleBody = compositionLocalOf { CycleBody() }
 
 @Composable
 private fun PwnBottomBar(

@@ -23,6 +23,7 @@ import androidx.room.withTransaction
 import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 private const val TRACK_DISTANCE_CLIENT_ID_PREFIX = "pwnfit-track-distance:"
@@ -59,7 +60,7 @@ internal suspend fun exportActivityRecords(
     client: HealthConnectClient,
     now: Instant,
     localEvents: List<JournalEntry>,
-    profile: UserProfile?,
+    bodies: BodyOverTime?,
     zone: ZoneId,
     version: Long,
 ) {
@@ -209,7 +210,8 @@ internal suspend fun exportActivityRecords(
         )
     }
 
-    val totalEnergyRecords = dailyTotalEnergyRecords(db, localEvents, profile, now, zone, version)
+    val steps = db.dao().allDays().associate { it.day to it.steps }
+    val totalEnergyRecords = dailyTotalEnergyRecords(steps, localEvents, bodies, now, zone, version)
 
     client.insertChanged(activeEnergyRecords)
     client.insertChanged(sessionDistanceRecords)
@@ -242,7 +244,7 @@ internal suspend fun exportActivityRecords(
         TotalCaloriesBurnedRecord::class,
         TOTAL_ENERGY_CLIENT_ID_PREFIX,
         totalEnergyRecords.mapNotNull { it.metadata.clientRecordId }.toSet() +
-            keptEnergyHistoryIds(db, localEvents, now, zone),
+            keptEnergyHistoryIds(steps.keys, localEvents, now, zone),
     )
     removeStalePwnFitRecords(
         context,
@@ -333,25 +335,22 @@ private fun <T : Record> List<T>.ofRoutes(owed: Set<Long>): List<T> =
 
 /**
  * One record a day: resting metabolism plus what the steps and the logged sessions cost — the home
- * screen's sum, at the weight in force when the day ended ([StepsDao.weightInEffectBefore]), or the
- * profile row's own where nothing was weighed before it. That is the weight the sessions inside the
- * total were already costed at ([recalculatedActivityTimeline]). Counted at [profile]'s — the
- * latest weighing — one trip to the scales would move every day of the month in Health Connect.
+ * screen's sum, at the weight and height in force when the day ended ([BodyOverTime]). Those are what the
+ * sessions inside the total were already costed at ([recalculatedActivityTimeline]). Counted at the
+ * latest weighing, one trip to the scales would move every day of the month in Health Connect.
  * A day gone by is exported whole; today's record ends at this moment and carries only the part of
  * the day it covers, so the figure grows until midnight and then stops.
  */
-internal suspend fun dailyTotalEnergyRecords(
-    db: StepsDb,
+internal fun dailyTotalEnergyRecords(
+    steps: Map<String, Long>,
     localEvents: List<JournalEntry>,
-    profile: UserProfile?,
+    bodies: BodyOverTime?,
     now: Instant,
     zone: ZoneId,
     version: Long,
 ): List<TotalCaloriesBurnedRecord> {
-    val owner = profile ?: return emptyList()
-    val storedWeightKg = db.dao().profileNow()?.weightKg ?: owner.weightKg
+    if (bodies == null) return emptyList()
     val from = now.atZone(zone).toLocalDate().minusDays(ENERGY_EXPORT_LOOKBACK_DAYS)
-    val steps = db.dao().allDays().associate { it.day to it.steps }
     val sessions = localEvents.filter { it.kind == KIND_ACTIVITY }.groupBy(JournalEntry::day)
     return energyDays(steps.keys, localEvents).mapNotNull { day ->
         val date = day.toLocalDateOrNull()?.takeIf { it >= from } ?: return@mapNotNull null
@@ -359,10 +358,9 @@ internal suspend fun dailyTotalEnergyRecords(
         val midnight = date.plusDays(1).atStartOfDay(zone).toInstant()
         val end = midnight.coerceAtMost(now)
         if (end <= start) return@mapNotNull null
-        val weightKg = db.dao().weightInEffectBefore(end.toEpochMilli()) ?: storedWeightKg
         val total = dayTotalCalories(
-            profile = owner.copy(weightKg = weightKg),
-            year = date.year,
+            profile = bodies.at(end.toEpochMilli() - 1),
+            day = date,
             sessions = sessions[day].orEmpty(),
             steps = steps[day] ?: 0,
             // A day is not always 24 hours long: the offset changes under it twice a year.
@@ -389,14 +387,14 @@ internal suspend fun dailyTotalEnergyRecords(
  * so the sweep may only withdraw what [dailyTotalEnergyRecords] was still asked to re-issue — by the
  * same [now], so the two cannot fall either side of a midnight.
  */
-private suspend fun keptEnergyHistoryIds(
-    db: StepsDb,
+private fun keptEnergyHistoryIds(
+    stepDays: Collection<String>,
     localEvents: List<JournalEntry>,
     now: Instant,
     zone: ZoneId,
 ): Set<String> {
     val from = now.atZone(zone).toLocalDate().minusDays(ENERGY_EXPORT_LOOKBACK_DAYS)
-    return energyDays(db.dao().allDays().map(DaySteps::day), localEvents)
+    return energyDays(stepDays, localEvents)
         .filter { it.toLocalDateOrNull()?.isBefore(from) == true }
         .map { TOTAL_ENERGY_CLIENT_ID_PREFIX + it }
         .toSet()
@@ -417,11 +415,11 @@ private fun energyDays(stepDays: Collection<String>, localEvents: List<JournalEn
  */
 internal fun dayTotalCalories(
     profile: UserProfile,
-    year: Int,
+    day: LocalDate,
     sessions: List<JournalEntry>,
     steps: Long,
     coveredShare: Double,
-): Double = restingCaloriesPerDay(profile, year) * coveredShare.coerceIn(0.0, 1.0) +
+): Double = restingCaloriesPerDay(profile, day) * coveredShare.coerceIn(0.0, 1.0) +
     movedCalories(sessions, stepCalories(steps, profile.weightKg, profile.heightCm))
 
 /**
@@ -455,6 +453,13 @@ internal fun JournalEntry.importOrigin(): String =
 /** The payload key an imported session keeps the span its energy was last asked for under. */
 private const val ENERGY_ASKED_KEY = "energyAskedFor"
 
+/** The payload key of an imported session whose source was asked for its energy and had none. */
+private const val ENERGY_ESTIMATED_KEY = "energyEstimated"
+
+/** Whether an imported session's energy is this app's own estimate and not its source's figure. */
+internal fun JournalEntry.energyEstimated(): Boolean =
+    measurementPayloadJson?.contains("\"$ENERGY_ESTIMATED_KEY\":true") == true
+
 /** How long after a session has ended its source may still be writing what it measured. */
 private val LATE_DETAILS: Duration = Duration.ofDays(2)
 
@@ -472,21 +477,35 @@ internal fun JournalEntry.owesMeasuredEnergy(now: Instant): Boolean {
     return asked != energySpan() || sessionEndMs() > now.minus(LATE_DETAILS).toEpochMilli()
 }
 
+/** Marked as this app's own estimate, unless its source was asked about it before and it has kept what it has. */
+private fun JournalEntry.markedEstimate(): JournalEntry {
+    val payload = measurementPayloadJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+    if (payload.has(ENERGY_ASKED_KEY) || energyEstimated()) return this
+    return copy(measurementPayloadJson = payload.put(ENERGY_ESTIMATED_KEY, true).toString())
+}
+
 /**
  * The session with the energy its source measured over it, where that is a figure at all, and the
- * span it was asked for written down — answered or not, so the question is not put again.
+ * span it was asked for written down — answered or not, so the question is not put again. A session its source
+ * never had a figure for is marked as the estimate it is, for the timeline to cost it at the body of its own day
+ * ([recalculatedActivityTimeline]); one asked about before this was marked keeps what it has.
  */
 internal fun JournalEntry.withMeasuredEnergy(kcal: Double?): JournalEntry {
-    val payload = measurementPayloadJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+    val measured = kcal?.takeIf { it >= 1.0 }
+    val payload = JSONObject(markedEstimate().measurementPayloadJson ?: "{}")
+    if (measured != null) {
+        val _ = payload.remove(ENERGY_ESTIMATED_KEY)
+    }
     return copy(
-        calories = kcal?.takeIf { it >= 1.0 } ?: calories,
+        calories = measured ?: calories,
         measurementPayloadJson = payload.put(ENERGY_ASKED_KEY, energySpan()).toString(),
     )
 }
 
 /**
  * The energy the source app measured for an imported session, in place of the MET guess —
- * [DIRECT_LIVE_ACTIVITY_CODES] keeps the recalculation off it. Sessions of our own are left alone,
+ * [DIRECT_LIVE_ACTIVITY_CODES] keeps the recalculation off it, and [energyEstimated] lets it back on to a session
+ * nothing was measured for. Sessions of our own are left alone,
  * since their energy was exported from the row itself and never left it, and so is a session a
  * person has corrected, whose figure is theirs now.
  *
@@ -495,7 +514,8 @@ internal fun JournalEntry.withMeasuredEnergy(kcal: Double?): JournalEntry {
  * count twice a source that writes a total over the session beside its minute-by-minute records;
  * the aggregate counts each stretch of time once, as the step totals do. Only a session that
  * [owesMeasuredEnergy] is asked about, so a year of workouts is not asked about again each time
- * one more arrives.
+ * one more arrives. Until its source answers a session is the estimate it came in with, and marked so: the
+ * answer may never come, where the person did not allow the energy to be read.
  *
  * Only the energy: no screen shows the distance, power, cadence or climb of another app's session,
  * so they are not read.
@@ -503,10 +523,13 @@ internal fun JournalEntry.withMeasuredEnergy(kcal: Double?): JournalEntry {
 @Suppress("SwallowedException")
 internal suspend fun importActivityDetails(db: StepsDb, client: HealthConnectClient, now: Instant) {
     val since = now.minus(Duration.ofDays(HEALTH_IMPORT_DAYS)).toEpochMilli()
-    val owed = db.dao().allJournal().filter {
-        it.kind == KIND_ACTIVITY && it.activityCode?.startsWith("HEALTH_CONNECT") == true &&
-            it.healthConnectRecordKey != null && it.editedAt == null && it.sessionEndMs() > it.occurredAt &&
-            it.occurredAt >= since && it.owesMeasuredEnergy(now)
+    val owed = db.withTransaction {
+        val unasked = db.dao().journalSince(since).filter {
+            it.kind == KIND_ACTIVITY && it.activityCode?.startsWith("HEALTH_CONNECT") == true &&
+                it.healthConnectRecordKey != null && it.editedAt == null && it.sessionEndMs() > it.occurredAt &&
+                it.owesMeasuredEnergy(now)
+        }
+        unasked.map { it.markedEstimate() }.also { marked -> db.dao().saveJournalEntries(marked - unasked.toSet()) }
     }
     for (session in owed) {
         val kcal = try {

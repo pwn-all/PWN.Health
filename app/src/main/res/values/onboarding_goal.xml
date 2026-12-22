@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">Daily step goal</string>
     <string name="onboarding_ready_resting">Resting energy</string>
     <string name="onboarding_ready_kcal_day">%1$s kcal a day</string>
-    <string name="onboarding_ready_local">Worked out on this phone from your answers: resting energy by Mifflin–St Jeor, BMI against WHO’s adult bands. Nothing was sent anywhere.</string>
+    <string name="onboarding_ready_local">Worked out on this phone from your answers: resting energy by Mifflin–St Jeor (Schofield under 18), BMI against WHO’s adult bands. Nothing was sent anywhere.</string>
 </resources>

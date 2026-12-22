@@ -359,14 +359,15 @@ internal class BackdropCamera(internal val layer: GraphicsLayer, private val sco
     /** Where the photographed box stands in the window, so a picture lines up in a smaller box. */
     internal var origin = Offset.Zero
 
-    /** Photographs the app now, then hands the picture to [open], which is what changes the screen. */
-    fun shoot(open: (ImageBitmap?) -> Unit) {
+    /** Photographs the app now, where [wanted], then hands the picture to [open], which is what changes the screen. */
+    fun shoot(wanted: Boolean = true, open: (ImageBitmap?) -> Unit) {
         // Undispatched, so the picture is taken inside this very call: from API 28 the layer renders
         // into a hardware bitmap without suspending, before anything has been recomposed. A box not
         // drawn yet has nothing to photograph, and a picture that fails is a panel with no backdrop,
         // never a panel that does not open.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            open(if (layer.size == IntSize.Zero) null else runCatching { layer.toImageBitmap() }.getOrNull())
+            val blank = !wanted || layer.size == IntSize.Zero
+            open(if (blank) null else runCatching { layer.toImageBitmap() }.getOrNull())
         }
     }
 }

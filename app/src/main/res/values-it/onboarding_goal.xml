@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">Obiettivo di passi giornaliero</string>
     <string name="onboarding_ready_resting">Energia a riposo</string>
     <string name="onboarding_ready_kcal_day">%1$s kcal al giorno</string>
-    <string name="onboarding_ready_local">Calcolato su questo telefono dalle tue risposte: energia a riposo con Mifflin–St Jeor, IMC con le fasce adulte dell’OMS. Non è stato inviato nulla da nessuna parte.</string>
+    <string name="onboarding_ready_local">Calcolato su questo telefono dalle tue risposte: energia a riposo con Mifflin–St Jeor (Schofield sotto i 18 anni), IMC con le fasce adulte dell’OMS. Non è stato inviato nulla da nessuna parte.</string>
 </resources>

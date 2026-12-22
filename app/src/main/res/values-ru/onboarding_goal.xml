@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">Цель по шагам</string>
     <string name="onboarding_ready_resting">Энергия покоя</string>
     <string name="onboarding_ready_kcal_day">%1$s ккал в день</string>
-    <string name="onboarding_ready_local">Посчитано на этом телефоне по вашим ответам: энергия покоя — по Миффлину — Сан Жеору, ИМТ — по взрослым диапазонам ВОЗ. Ничего никуда не отправлено.</string>
+    <string name="onboarding_ready_local">Посчитано на этом телефоне по вашим ответам: энергия покоя — по Миффлину — Сан Жеору (до 18 лет — по Скофилду), ИМТ — по взрослым диапазонам ВОЗ. Ничего никуда не отправлено.</string>
 </resources>

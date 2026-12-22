@@ -650,6 +650,7 @@ private class ChangeDiary(
     val zone: ZoneId,
     val foodShare: Double = 0.0,
     val history: List<JournalEntry> = entries,
+    val workUnfinished: Set<LocalDate> = emptySet(),
 ) {
     val byHand: Set<String> by lazy { daysByHand(entries) }
 
@@ -713,6 +714,7 @@ private fun changeFigures(
         profile = sources.profile,
         imperial = request.imperial(sources.profile),
         zone = zone,
+        workUnfinished = sources.workUnfinished,
     )
     return ChangeDomain.entries
         .filter { it.printedOn(printed, request, sources.profile.sex) }
@@ -1055,8 +1057,8 @@ private fun morningFigure(entries: List<JournalEntry>, stretches: ChangeStretche
 private fun workFigure(diary: ChangeDiary, stretches: ChangeStretches): Figure? {
     val sessions = diary.entries.filter { it.kind == KIND_WORK }
     if (sessions.isEmpty()) return null
-    val first = workWeekHoursBack(diary.history, stretches.first, diary.zone)
-    val last = workWeekHoursBack(diary.history, stretches.last, diary.zone)
+    val first = workWeekHoursBack(diary.history, stretches.first, diary.zone, diary.workUnfinished)
+    val last = workWeekHoursBack(diary.history, stretches.last, diary.zone, diary.workUnfinished)
     fun weeks(count: Int) = ReportText.Quantity(R.plurals.report_counted_weeks, count)
     return figure(
         label = res(R.string.report_changes_work),
@@ -1595,6 +1597,7 @@ private fun bloodComparisons(
         imperial = imperial,
         zone = zone,
         foodShare = LAB_DIET_MIN_COVERAGE,
+        workUnfinished = sources.workUnfinished,
     )
     val read = candidates.mapNotNull { (comparison, draws) ->
         FIGURES.getValue(comparison.exposure)(diary, draws.windows)?.let { Triple(comparison, draws, it) }

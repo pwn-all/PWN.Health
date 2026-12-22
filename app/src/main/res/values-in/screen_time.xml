@@ -10,7 +10,7 @@
     <string name="screen_time_longest">Sesi terlama tanpa jeda: %1$s</string>
     <string name="screen_time_over">Lebih dari %1$s</string>
     <string name="screen_time_week">7 hari terakhir</string>
-    <string name="screen_time_week_average">Rata-rata per hari: %1$s</string>
+    <string name="screen_time_week_average">Rata-rata per hari: %1$s (tidak termasuk hari ini)</string>
     <string name="screen_time_eyes_switch">Pengingat mata lelah</string>
     <string name="screen_time_eyes_switch_body">Setelah lama menggulir tanpa jeda</string>
     <string name="screen_time_brain_switch">Peringatan beban pikiran</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">Pesan</string>
     <string name="screen_time_games_title">Game</string>
     <string name="screen_time_category_longest">Sesi terlama: %1$s</string>
-    <string name="screen_time_category_week">7 hari terakhir: %1$s, rata-rata %2$s per hari</string>
+    <string name="screen_time_category_week">7 hari terakhir: %1$s, rata-rata %2$s per hari (tidak termasuk hari ini)</string>
     <string name="screen_time_tracked_note">Hanya dihitung, tanpa pengingat.</string>
     <string name="screen_time_none_today">Belum dibuka hari ini</string>
 </resources>

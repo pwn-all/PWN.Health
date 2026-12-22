@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">Czy ból trwa teraz i nie mija?</string>
     <string name="symptom_ask_palp_now">Czy dzieje się to teraz i nie ustępuje?</string>
     <string name="symptom_ask_breath_now">Czy teraz bardzo trudno Ci oddychać, tak że łapiesz powietrze, dławisz się albo nie możesz mówić?</string>
-    <string name="symptom_ask_stroke">Czy teraz albo w ciągu ostatnich 24 godzin opadła połowa twarzy, osłabła albo zdrętwiała ręka, albo mowa stała się bełkotliwa lub niewyraźna, nawet jeśli to minęło?</string>
+    <string name="symptom_ask_stroke">Czy teraz albo w ciągu ostatnich 24 godzin opadła połowa twarzy, nagle osłabła albo zdrętwiała twarz, ręka lub jedna strona ciała, albo mowa stała się bełkotliwa lub niewyraźna, nawet jeśli to minęło?</string>
     <string name="symptom_ask_unresponsive">Czy ktoś jest teraz nieprzytomny, nie reaguje albo nie oddycha?</string>
+    <string name="symptom_ask_swelling">Czy teraz nagle puchną usta, wargi, gardło lub język, czuć ucisk w gardle albo bardzo trudno przełykać lub oddychać?</string>
+    <string name="symptom_ask_heat">Czy teraz występuje coś z tego: bardzo wysoka temperatura, splątanie lub zła koordynacja, drgawki, omdlenie, gorąca skóra bez potu, szybkie bicie serca, szybki oddech lub duszność albo brak poprawy po 30 minutach chłodzenia?</string>
     <string name="symptom_ask_about">Czego to głównie dotyczy?</string>
     <string name="symptom_ask_how_long">Od jak dawna się tak czujesz?</string>
     <string name="symptom_ask_mind_often">Jak często się tak czujesz?</string>

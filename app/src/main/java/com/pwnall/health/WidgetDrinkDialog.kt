@@ -29,11 +29,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +56,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 @Composable
@@ -76,7 +79,12 @@ internal fun WidgetDrinkDialog(
     val journal by remember(proposedDay) { db.dao().journalOn(proposedDay) }.collectAsStateWithLifecycle(emptyList())
     val waterMl = journal.filter { it.kind == KIND_WATER }.sumOf { it.servingG }.toInt()
     val caffeineMg = dayCaffeineMg(journal).toInt()
-    val caffeineDayMg = caffeineDailyMg(ageOn(today, profile.birthDate), profile.weightKg)
+    // Of the day the drink is filed under, not of today: a cup added to the week before is that week's.
+    val caffeineDayMg = caffeineDailyMg(
+        ageOn(proposedDay, profile.birthDate),
+        profile.weightKg,
+        forTwo = LocalCycleBody.current.nourishesTwoOn(LocalDate.parse(proposedDay)),
+    )
     val imperial = profile.imperial
     val scope = rememberCoroutineScope()
     val showWaterDialog = kind == WidgetRoute.WATER
@@ -84,7 +92,10 @@ internal fun WidgetDrinkDialog(
     var amount by rememberSaveable(initialJournal) {
         mutableStateOf(seed?.prefillWaterMl()?.roundToInt()?.toString().orEmpty())
     }
-    var saving by remember { mutableStateOf(false) }
+    // Saved: a phone turned while the glass is written comes back to a dialog that is done, not to one more Add.
+    var saving by rememberSaveable { mutableStateOf(false) }
+    val done by rememberUpdatedState(onDismiss)
+    LaunchedEffect(Unit) { if (saving) done() }
     var saveFailed by remember { mutableStateOf(false) }
     fun saveDrink(write: suspend () -> Unit) {
         if (saving) return

@@ -10,7 +10,9 @@ import androidx.room.Room
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,11 +123,14 @@ class ActivityDetailsImportTest {
         refused = true
 
         importActivityDetails(db, client, now)
+        // This app's own estimate for as long as nobody answers, and costed as one.
+        assertTrue(db.dao().journalEntry(1)!!.energyEstimated())
         refused = false
         importActivityDetails(db, client, now)
 
         assertEquals(1, asked.size)
         assertEquals(245.0, db.dao().journalEntry(1)!!.calories, 0.0)
+        assertFalse(db.dao().journalEntry(1)!!.energyEstimated())
     }
 
     @Test

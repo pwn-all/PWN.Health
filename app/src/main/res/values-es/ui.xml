@@ -846,7 +846,7 @@
     <string name="profile_with_steps">con pasos</string>
     <string name="profile_energy_guide">Guía de energía</string>
     <string name="profile_energy_value">%1$.0f kcal / día</string>
-    <string name="profile_energy_note">Energía en reposo (Mifflin–St Jeor) × 1,2 para un día sedentario, desplazada según la meta; los pasos y los entrenamientos se suman encima a medida que ocurren. Es una estimación.</string>
+    <string name="profile_energy_note">Energía en reposo (Mifflin–St Jeor; Schofield antes de los 18) × 1,2 para un día sedentario, desplazada según la meta; los pasos y los entrenamientos se suman encima a medida que ocurren. Es una estimación.</string>
     <string name="profile_settings">Ajustes</string>
     <string name="profile_step_goal">Objetivo de pasos</string>
     <string name="profile_auto_sleep_title">Estimar el sueño a partir del uso del teléfono</string>
@@ -936,7 +936,7 @@
     <string name="about_use_chat_training">Los textos de los que aprendió el lector del chat; ninguno se incluye en la aplicación</string>
     <string name="about_use_photo_training">Las fotos de las que aprendió el modelo que reconoce la comida; ninguna se incluye en la aplicación</string>
     <string name="profile_calorie_method">Cómo se estiman las calorías</string>
-    <string name="profile_calorie_method_body">Actividad: (MET − 1) × energía en reposo por hora × horas, con valores MET del Adult Compendium de 2024 — un MET es la energía en reposo, que se cuenta por separado. Energía en reposo: Mifflin–St Jeor según el peso, la estatura, la edad y el sexo. Las estimaciones no sustituyen a las mediciones médicas.</string>
+    <string name="profile_calorie_method_body">Actividad: (MET − 1) × energía en reposo por hora × horas, con valores MET del Adult Compendium de 2024 — un MET es la energía en reposo, que se cuenta por separado. Energía en reposo: Mifflin–St Jeor (Schofield antes de los 18) según el peso, la estatura, la edad y el sexo. Las estimaciones no sustituyen a las mediciones médicas.</string>
     <string name="bmi_no_data">Sin datos</string>
     <string name="bmi_under">Por debajo del rango</string>
     <string name="bmi_normal">Rango normal</string>
@@ -1342,6 +1342,7 @@
     <string name="vitals_no_verdict_site">Se muestra sin veredicto: los umbrales de fiebre e hipotermia no están definidos para este lugar de medición.</string>
     <string name="vitals_no_verdict_age">Se muestra sin veredicto: esta franja está publicada para personas adultas y no se aplica antes de los 18 años.</string>
     <string name="vitals_no_verdict_birthdate">Se muestra sin veredicto: esta franja está publicada para personas adultas y en el perfil no consta la fecha de nacimiento.</string>
+    <string name="vitals_no_verdict_pregnancy">Se muestra sin veredicto: esta franja no se aplica durante el embarazo.</string>
     <string name="vitals_site_measured_at">Medido en: %1$s</string>
     <string name="vitals_site_armpit">Axila</string>
     <string name="vitals_site_body">Cuerpo (general)</string>
@@ -1600,10 +1601,10 @@
     <string name="caffeine_espresso">Espresso</string>
     <string name="caffeine_coffee">Café</string>
     <string name="advice_energy_lose_title">El déficit no aparece</string>
-    <string name="advice_energy_lose_body">En %1$s con comida registrada promediaste %2$s kcal al día después del movimiento, frente a un objetivo de pérdida de peso de %3$s. Para perder peso esa cifra tiene que quedar por debajo del objetivo.</string>
+    <string name="advice_energy_lose_body">En %1$s con comida registrada promediaste %2$s kcal al día después del movimiento, frente a un objetivo de pérdida de peso de %3$s. El peso solo baja mientras esa cifra esté por debajo de lo que gasta un día sin movimiento, unas %4$s.</string>
     <string name="advice_energy_gain_title">El superávit no aparece</string>
-    <string name="advice_energy_gain_body">En %1$s con comida registrada promediaste %2$s kcal al día después del movimiento, frente a un objetivo de ganancia de peso de %3$s. Para ganar peso esa cifra tiene que quedar por encima del objetivo.</string>
-    <string name="advice_source_energy">Mifflin–St Jeor y tus propios registros</string>
+    <string name="advice_energy_gain_body">En %1$s con comida registrada promediaste %2$s kcal al día después del movimiento, frente a un objetivo de ganancia de peso de %3$s. El peso solo sube mientras esa cifra esté por encima de lo que gasta un día sin movimiento, unas %4$s.</string>
+    <string name="advice_source_energy">Mifflin–St Jeor (Schofield antes de los 18) y tus propios registros</string>
     <string name="goal_energy">Modo</string>
     <string name="goal_maintain">Solo seguimiento</string>
     <string name="goal_lose">Perder peso</string>
@@ -1735,7 +1736,6 @@
     <string name="direct_bluetooth_heart_rate">Banda de frecuencia cardíaca</string>
     <string name="direct_bluetooth_rr">Último intervalo RR</string>
     <string name="body_fat_title">Grasa corporal</string>
-    <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">Estimada a partir de la lectura de impedancia de la báscula. Cambia con la hidratación y con la hora del día — lee la tendencia, no el número.</string>
     <string name="cycle_nudge_open">El período que registraste sigue abierto</string>
     <string name="cycle_nudge_late">Ningún período nuevo registrado desde %1$s</string>
@@ -1970,7 +1970,7 @@
     <string name="insight_sleep_title">El sueño y el día siguiente</string>
     <string name="insight_sleep_body">En %1$s siguientes a una noche en que dormiste más de lo habitual, valoraste tu ánimo en %2$s sobre 5. En %3$s siguientes a una noche más corta, %4$s. Descontados el día de la semana y los cambios graduales, una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
     <string name="insight_intimacy_title">La intimidad y el día siguiente</string>
-    <string name="insight_intimacy_body">En %1$s siguientes a un día con intimidad registrada, valoraste tu ánimo en %2$s sobre 5. En %3$s siguientes a un día sin ella, %4$s. Descontados el día de la semana y los cambios graduales, una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
+    <string name="insight_intimacy_body">En %1$s siguientes a un día con intimidad registrada, valoraste tu ánimo en %2$s sobre 5. En %3$s siguientes a un día sin ese registro, %4$s. Descontados el día de la semana y los cambios graduales, una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
     <string name="insight_sugar_title">Los dulces y cómo te sentiste</string>
     <string name="insight_sugar_body">En %1$s en que comiste más azúcar de lo habitual, valoraste tu ánimo en %2$s sobre 5. En %3$s en que comiste menos, %4$s. Descontados el día de la semana y los cambios graduales, una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
     <string name="insight_direction_followed_sleep">En estudios de diarios apareció el mismo orden, y con más fuerza que al revés.</string>
@@ -2040,6 +2040,7 @@
 
     <string name="advice_mood_title">Una racha dura</string>
     <string name="advice_mood_body">Ánimo bajo %1$d de los últimos %2$s. El sueño, la luz del día, el movimiento y la compañía mueven esta aguja, y unas cuantas respiraciones lentas la mueven ahora mismo — la práctica de respiración dura dos minutos. Trátate con la misma amabilidad con la que tratarías a una amistad que llevara la misma quincena.</string>
+    <string name="advice_mood_low_body">Ánimo bajo %1$d de los últimos %2$s. Dos semanas así de bajas merecen hablarse con un médico o con alguien de confianza. Si crees que podrías no estar a salvo, llama ahora a los servicios de emergencia.</string>
 
     <string name="advice_cycle_long_title">Ciclos más largos que el rango de referencia</string>
     <string name="advice_cycle_long_body">%1$s registrados, con una mediana de %2$s. Los rangos de referencia publicados sitúan la mayoría de los ciclos a tu edad en %3$s días. Los ciclos varían de una persona a otra, pero este es el tipo de patrón que a los profesionales sanitarios les conviene conocer — merece un comentario en tu próxima visita.</string>
@@ -2471,7 +2472,7 @@
     <string name="measurement_hrv_title">Variabilidad de la frecuencia cardíaca</string>
     <string name="measurement_girth_untouched">Sin medir</string>
     <string name="measurement_tip_girth">Mide sobre la piel, al soltar el aire y con la cinta horizontal: la cintura a media distancia entre la última costilla y el borde superior de la cadera, y la cadera en su punto más ancho.</string>
-    <string name="vitals_source_waist">OMS 2008: el riesgo aumenta a partir de 94 cm en hombres y 80 cm en mujeres, y aumenta mucho a partir de 102 y 88 cm. Las cifras proceden de adultos europeos.</string>
+    <string name="vitals_source_waist">OMS 2008: el riesgo aumenta a partir de 94 cm en hombres y 80 cm en mujeres, y aumenta mucho por encima de 102 y 88 cm. Las cifras proceden de adultos europeos.</string>
     <string name="direct_bluetooth_hrv">Variabilidad (RMSSD)</string>
     <string name="history_title">Historia clínica</string>
     <string name="history_card_body">Diagnósticos, operaciones, vacunas: lo que pregunta un médico antes de recetar nada.</string>
@@ -2887,12 +2888,12 @@
     <string name="report_work_weeks_55">Semanas de 55 h o más</string>
     <string name="report_work_weeks_no_day_off">Semanas con trabajo los 7 días</string>
     <string name="report_work_not_shown">Sin mostrar: %1$s (hacen falta %2$d)</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Una semana se cuenta cuando al menos %1$d de sus 7 días tuvieron algo introducido a mano o una sesión</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Una semana se cuenta cuando al menos %1$d de sus 7 días tuvieron algo introducido a mano o una sesión y el temporizador no detuvo por sí solo ninguna de sus sesiones</string>
     <string name="report_work_longest_day">Día más largo</string>
     <string name="report_work_long_days">Días largos</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">a partir de %1$d h, según el ajuste de la propia persona</string>
-    <string name="report_work_evenings">Trabajo después de las 20:00</string>
-    <string name="report_work_days_off">Días libres habituales con trabajo</string>
+    <string name="report_work_evenings">15 min o más de trabajo después de las 20:00</string>
+    <string name="report_work_days_off">Días libres habituales con trabajo, de todos desde que empezó el registro</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">%1$d min o más en un día que la persona fijó como libre habitual</string>
     <string name="report_work_run">Racha más larga de días con trabajo</string>
     <string name="report_work_at_least">al menos %1$s</string>
@@ -2903,7 +2904,7 @@
     <string name="report_work_typed_note">incluidas en las horas; fuera de los tramos, que nadie cronometró</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">Sesiones que el temporizador detuvo solo al llegar a %1$d h, sin hora de fin puesta</string>
     <string name="report_work_capped_note">sus días quedan fuera de todas las cifras de arriba</string>
-    <string name="report_caveat_work">Solo el tiempo registrado con el temporizador de trabajo o anotado después: de Iniciar a Detener, menos las pausas marcadas, dividido a medianoche. Un día sin sesión es un día libre solo cuando ese día se introdujo a mano alguna otra cosa; si no, queda fuera. Las horas no indican lo pesado que se hizo el trabajo. 48 y 55 h son las franjas con las que cuenta la investigación sobre horas de trabajo, no límites que aplique la aplicación.</string>
+    <string name="report_caveat_work">Solo el tiempo registrado con el temporizador de trabajo o anotado después: de Iniciar a Detener, menos las pausas marcadas, dividido a medianoche. Un día sin sesión es un día libre solo cuando ese día se introdujo a mano alguna otra cosa; si no, queda fuera. El día en curso queda fuera, y los días libres habituales se cuentan tanto si se introdujo algo como si no. Las horas no indican lo pesado que se hizo el trabajo. 48 y 55 h son las franjas con las que cuenta la investigación sobre horas de trabajo, no límites que aplique la aplicación.</string>
     <string name="report_chart_hours">horas</string>
     <string name="report_chart_work_weeks">Horas netas de cada semana contada</string>
     <string name="report_chart_work_days">Horas netas de cada día con trabajo</string>
@@ -2969,23 +2970,23 @@
     <string name="insight_no_clear">Aún no hay una diferencia clara</string>
     <string name="insight_notable">Una diferencia clara, según el criterio propio de la aplicación</string>
     <string name="insight_notable_same_days">Una diferencia clara en los mismos días, según el criterio propio de la aplicación</string>
-    <string name="insight_notable_days_after">Una diferencia clara en los días siguientes, según el criterio propio de la aplicación, y ninguna en sentido inverso</string>
+    <string name="insight_notable_days_after">Una diferencia clara en los días siguientes, según el criterio propio de la aplicación, y ninguna clara en sentido inverso</string>
     <string name="insight_notable_no_order">Una diferencia clara según el criterio propio de la aplicación, sin un orden que el registro pueda mostrar: en sentido inverso también apareció</string>
     <string name="insight_notable_reverse_unchecked">Una diferencia clara según el criterio propio de la aplicación, sin un orden que el registro pueda mostrar todavía: en sentido inverso hay muy pocos datos para comprobarlo</string>
     <string name="insight_not_enough">Aún no hay días suficientes: %1$d y %2$d (hacen falta %3$d de cada)</string>
     <string name="insight_not_enough_mornings">Aún no hay mañanas suficientes: %1$d y %2$d (hacen falta %3$d de cada)</string>
     <string name="insight_not_enough_starts">Aún no hay inicios suficientes: %1$d inicios y otros %2$d días (hacen falta %3$d de cada)</string>
     <plurals name="insight_rule_shares">
-        <item quantity="one">El criterio propio de la aplicación: al menos %1$d día por grupo, %2$d puntos de diferencia o más, un intervalo del 95 por ciento que no incluya el cero, y las dos mitades del tramo apuntando en la misma dirección.</item>
-        <item quantity="many">El criterio propio de la aplicación: al menos %1$d días por grupo, %2$d puntos de diferencia o más, un intervalo del 95 por ciento que no incluya el cero, y las dos mitades del tramo apuntando en la misma dirección.</item>
-        <item quantity="other">El criterio propio de la aplicación: al menos %1$d días por grupo, %2$d puntos de diferencia o más, un intervalo del 95 por ciento que no incluya el cero, y las dos mitades del tramo apuntando en la misma dirección.</item>
+        <item quantity="one">El criterio propio de la aplicación: al menos %1$d día por grupo, %2$d puntos de diferencia o más, un intervalo del 99 por ciento que no incluya el cero, y las dos mitades del tramo apuntando en la misma dirección.</item>
+        <item quantity="many">El criterio propio de la aplicación: al menos %1$d días por grupo, %2$d puntos de diferencia o más, un intervalo del 99 por ciento que no incluya el cero, y las dos mitades del tramo apuntando en la misma dirección.</item>
+        <item quantity="other">El criterio propio de la aplicación: al menos %1$d días por grupo, %2$d puntos de diferencia o más, un intervalo del 99 por ciento que no incluya el cero, y las dos mitades del tramo apuntando en la misma dirección.</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="one">El criterio propio de la aplicación: al menos %1$d día por grupo; una diferencia de medio punto de ánimo, de 30 minutos y un 8 por ciento de sueño, o de %2$d puntos en una proporción de días; un intervalo del 95 por ciento que no incluya el cero; y las dos mitades del tramo apuntando en la misma dirección.</item>
-        <item quantity="many">El criterio propio de la aplicación: al menos %1$d días por grupo; una diferencia de medio punto de ánimo, de 30 minutos y un 8 por ciento de sueño, o de %2$d puntos en una proporción de días; un intervalo del 95 por ciento que no incluya el cero; y las dos mitades del tramo apuntando en la misma dirección.</item>
-        <item quantity="other">El criterio propio de la aplicación: al menos %1$d días por grupo; una diferencia de medio punto de ánimo, de 30 minutos y un 8 por ciento de sueño, o de %2$d puntos en una proporción de días; un intervalo del 95 por ciento que no incluya el cero; y las dos mitades del tramo apuntando en la misma dirección.</item>
+        <item quantity="one">El criterio propio de la aplicación: al menos %1$d día por grupo; una diferencia de medio punto de ánimo, de 30 minutos y un 8 por ciento de sueño, o de %2$d puntos en una proporción de días; un intervalo del 99 por ciento que no incluya el cero; y las dos mitades del tramo apuntando en la misma dirección.</item>
+        <item quantity="many">El criterio propio de la aplicación: al menos %1$d días por grupo; una diferencia de medio punto de ánimo, de 30 minutos y un 8 por ciento de sueño, o de %2$d puntos en una proporción de días; un intervalo del 99 por ciento que no incluya el cero; y las dos mitades del tramo apuntando en la misma dirección.</item>
+        <item quantity="other">El criterio propio de la aplicación: al menos %1$d días por grupo; una diferencia de medio punto de ánimo, de 30 minutos y un 8 por ciento de sueño, o de %2$d puntos en una proporción de días; un intervalo del 99 por ciento que no incluya el cero; y las dos mitades del tramo apuntando en la misma dirección.</item>
     </plurals>
-    <string name="insight_rule_drinks">En las noches con alguna consumición, también cuenta una diferencia de 10 g de alcohol al día.</string>
+    <string name="insight_rule_drinks">En los días con alguna consumición, también cuenta una diferencia de 10 g de alcohol al día.</string>
     <string name="insight_disclaimer">Una correlación, no una causa: dos cosas registradas una junto a otra pueden compartir razones que esta aplicación nunca midió.</string>
     <string name="insight_count_of">%1$d de %2$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -3049,7 +3050,7 @@
     <string name="insight_work_weeks_need">Aún sin mostrar: semanas contadas %1$d (hacen falta %2$d)</string>
     <string name="insight_work_weeks_median">Tu mediana: %1$s a la semana · la más corta %2$s, la más larga %3$s</string>
     <string name="insight_work_weeks_bands">Semanas de %1$d h o más: %2$d de %5$d · de %3$d h o más: %4$d de %5$d</string>
-    <string name="insight_work_weeks_note">Solo semanas contadas: de lunes a domingo, con 5 de los 7 días con una sesión o algo escrito a mano. Solo cuenta el tiempo registrado, y la semana en curso espera a que termine.</string>
+    <string name="insight_work_weeks_note">Solo semanas contadas: semanas completas con 5 de los 7 días con una sesión o algo escrito a mano, y sin ninguna sesión que el temporizador tuviera que detener solo. Solo cuenta el tiempo registrado, y la semana en curso espera a que termine.</string>
     <string name="insight_work_weeks_median_line">La línea discontinua es tu propia mediana.</string>
     <string name="insight_work_weeks_research">La franja de 55 horas a la semana es la que usan la OMS y la OIT para las jornadas largas; en 2016 abarcaba a 488 millones de personas, el 8,9 por ciento de la población mundial.</string>
     <string name="insight_work_recall_research">Preguntadas por su semana habitual, las personas declararon entre un 5 y un 12 por ciento más de horas de las que mostraban sus diarios de tiempo, y la diferencia crecía con las horas declaradas. El temporizador registra las sesiones a medida que ocurren; las sesiones anotadas después van marcadas.</string>
@@ -3063,12 +3064,13 @@
     <string name="insight_work_rest_research">En 22 estudios con trabajadores a turnos, 11 horas o menos entre dos turnos iban acompañadas de un sueño más corto y más somnolencia; los hallazgos sobre la salud a más largo plazo no fueron concluyentes. Las normas de tiempo de trabajo de la UE fijan 11 horas consecutivas de descanso diario.</string>
     <string name="insight_work_long_title">Días largos de trabajo y lo que los acompañó</string>
     <string name="insight_work_long_counts">Días largos de trabajo (%1$s o más): %2$d · otros días de trabajo: %3$d · días libres: %4$d</string>
+    <string name="insight_work_long_next">El día y la noche siguientes solo se comparan cuando ese día también es de trabajo. Las horas pasada la medianoche cuentan para el día en que caen, así que un turno que la cruza rara vez es un solo día largo. La noche empieza, en todos los días comparados, a la hora en que suele terminar el trabajo en un día largo, y nunca antes de que acabe el trabajo de ese mismo día. De varias respuestas sobre la tensión en un día cuenta la última.</string>
     <string name="insight_work_long_none">Aún no hay días de trabajo registrados en las últimas 13 semanas.</string>
     <string name="insight_work_mood_evening">Ánimo esa misma noche, después de terminar el trabajo</string>
     <string name="insight_work_mood_next">Ánimo al día siguiente</string>
     <string name="insight_work_wound_up">Tenso o inquieto</string>
     <string name="insight_work_sleep_next">Sueño la noche siguiente</string>
-    <string name="insight_work_drinks">Noches con alguna consumición, en días con algo introducido a mano</string>
+    <string name="insight_work_drinks">Días con alguna consumición, de los que tienen algo introducido a mano</string>
     <string name="insight_work_grams">Alcohol al día, media: días largos de trabajo %1$s · otros días de trabajo %2$s</string>
     <string name="insight_work_research">En seis estudios que midieron a las mismas personas una y otra vez, la variación dentro de una misma persona fue de dos a cuatro veces mayor que entre las personas del grupo. La investigación sobre horas de trabajo describe grupos de trabajadores, no este diario.</string>
     <string name="insight_morning_title">Mañanas</string>

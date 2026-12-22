@@ -68,7 +68,8 @@ internal enum class NutrientVerdict(val labelRes: Int) {
 
 /** One upper level, and the floor of what the entries put against it — in the level's own scope. */
 internal data class UpperLevelCheck(val level: UpperLevel, val counted: Double) {
-    val above: Boolean get() = counted > level.amount
+    /** Compared as counted and not as printed, less the noise of a sum of doubles: 12.4 mg is past a level of 12. */
+    val above: Boolean get() = counted > level.amount * (1 + 1e-9)
 }
 
 /**
@@ -98,14 +99,22 @@ internal data class NutrientRow(
      */
     val foodLowerBound: Double? get() = food?.lowerBoundPerDay
 
+    /** The highest level the marked doses alone are past, which their own figure must not be rounded down to. */
+    val levelMarkedPast: Double
+        get() = supplements?.meanMarked?.let { marked ->
+            upperLevels.filter { it.above && marked > it.level.amount }.maxOfOrNull { it.level.amount }
+        } ?: 0.0
+
     /**
      * Food and the doses marked, added: what "at or above" compares, and never more than was
      * recorded. The doses are spread over every day of the window rather than the days a course
      * asked on — a daily figure is an intake over time, so a five-day course in a month is not a
-     * month of that dose. The line itself still prints the mean over the days asked.
+     * month of that dose. The line itself still prints the mean over the days asked. The food is in it
+     * from [FOOD_MICROS_MIN_DAYS] logged days: one day of oranges is not a month at the figure.
      */
     val floorPerDay: Double
-        get() = (foodLowerBound ?: 0.0) + (supplements?.let { it.meanMarked * it.askedDays / periodDays } ?: 0.0)
+        get() = (foodLowerBound?.takeIf { food.speaksForWindow() } ?: 0.0) +
+            (supplements?.let { it.meanMarked * it.askedDays / periodDays } ?: 0.0)
 }
 
 /**
@@ -134,6 +143,9 @@ internal data class NutrientTable(
  * then hidden. With food in and some meal carrying a figure, every row of [NUTRIENT_TABLE_ORDER] is
  * printed — a nutrient no meal reports says so, which a doctor needs as much as a figure. Without,
  * only the nutrients a course holds.
+ *
+ * In a pregnancy or breastfeeding, as [body] has it on [to], no daily figure stands beside a row: the tables'
+ * figures for them are others ([reference]), and "reaches the day" against a smaller one would be wrong.
  */
 @Suppress("LongParameterList") // The window, the moment it is read at and the two doors: nothing shared.
 internal fun nutrientTable(
@@ -147,6 +159,7 @@ internal fun nutrientTable(
     zone: ZoneId,
     includeFood: Boolean,
     includeSupplements: Boolean,
+    body: CycleBody = CycleBody(),
 ): NutrientTable {
     val food = if (includeFood) foodMicroSummaries(entries, from, to) else emptyMap()
     val intake = if (includeSupplements) {
@@ -172,10 +185,14 @@ internal fun nutrientTable(
     val shown = NUTRIENT_TABLE_ORDER.filter { foodKnown || it in intakes.rows } +
         NUTRIENT_TABLE_EXTRAS.filter { it in intakes.rows }
     val age = ageOn(to.toString(), profile.birthDate)
+    val forTwo = body.nourishesTwoOn(to)
     val complete = includeFood && includeSupplements
     val anyFood = food.values.firstOrNull()
     return NutrientTable(
-        rows = shown.map { nutrientRow(it, intakes, profile.sex, age, complete) },
+        rows = shown.map { nutrient ->
+            val reference = if (forTwo) null else nutrient.reference(profile.sex, age)
+            nutrientRow(nutrient, intakes, reference, age, complete)
+        },
         foodIncluded = includeFood,
         supplementsIncluded = includeSupplements,
         loggedDays = anyFood?.loggedDays ?: 0,
@@ -199,12 +216,26 @@ private class Intakes(
     val rows: Map<Nutrient, IntakeWindow> =
         marked - Nutrient.FOLIC_ACID - Nutrient.FOLATE + listOfNotNull(folate?.let { Nutrient.FOLATE to it })
 
-    /** The food's floor over the days a course holding [nutrient] asked for a dose, or every day where none did. */
-    fun foodBeside(nutrient: Nutrient, micro: FoodMicro): Double =
-        foodOnDaysOf(nutrient)[micro]?.lowerBoundPerDay ?: 0.0
+    /**
+     * The food's floor beside the doses: what the meals of the days a course holding [nutrient] asked for a dose
+     * report, over all of those days as the doses are, so one plate of salmon is not every day's. With no
+     * course, the mean over the logged days, once there are enough of them to stand for the window.
+     */
+    fun foodBeside(nutrient: Nutrient, micro: FoodMicro): Double {
+        val summary = foodOnDaysOf(nutrient)[micro]
+        val known = summary?.lowerBoundPerDay ?: return 0.0
+        val asked = marked[nutrient]?.askedDays ?: 0
+        return when {
+            asked > 0 -> known * summary.loggedDays / asked
+            summary.speaksForWindow() -> known
+            else -> 0.0
+        }
+    }
 
     fun markedOf(nutrient: Nutrient): Double = marked[nutrient]?.meanMarked ?: 0.0
 }
+
+private fun FoodMicroSummary?.speaksForWindow(): Boolean = this != null && loggedDays >= FOOD_MICROS_MIN_DAYS
 
 /**
  * The courses' folate as the daily figure counts it: any folate a label states as such, and its
@@ -220,15 +251,21 @@ private fun folateWindow(intake: Map<Nutrient, Map<LocalDate, NutrientDay>>): In
         NutrientDay(
             marked = stated.marked + synthetic.marked * FOLIC_ACID_DFE,
             planned = stated.planned + synthetic.planned * FOLIC_ACID_DFE,
+            unknown = stated.unknown || synthetic.unknown,
         )
     }
     return supplementWindow(mapOf(Nutrient.FOLATE to days))[Nutrient.FOLATE]
 }
 
-private fun nutrientRow(nutrient: Nutrient, intakes: Intakes, sex: String, age: Int, complete: Boolean): NutrientRow {
+private fun nutrientRow(
+    nutrient: Nutrient,
+    intakes: Intakes,
+    reference: NutrientReference?,
+    age: Int,
+    complete: Boolean,
+): NutrientRow {
     val food = FoodMicro.entries.firstOrNull { it.nutrient == nutrient }?.let(intakes.food::get)
     val supplements = intakes.rows[nutrient]
-    val reference = nutrient.reference(sex, age)
     val upperLevels = upperLevelChecks(nutrient, age, intakes)
     val partial = NutrientRow(nutrient, food, supplements, reference, upperLevels, null, intakes.periodDays)
     return partial.copy(verdict = verdictOf(partial, complete))
@@ -236,7 +273,7 @@ private fun nutrientRow(nutrient: Nutrient, intakes: Intakes, sex: String, age: 
 
 /**
  * The upper levels that apply to the row, each against the floor of what it counts: the doses' mean over
- * the days a course asked for one, and the food's over the logged ones of the same days — an upper level
+ * the days a course asked for one, and the food's over the same days — an upper level
  * is a daily intake, and a course past it was past it over the days it ran, however few of the window's
  * days those were; the salmon of the month before is not in the sum.
  *
@@ -292,7 +329,7 @@ private fun verdictOf(row: NutrientRow, complete: Boolean): NutrientVerdict? {
  * "Below" needs the floor to be the whole of it: an allowance rather than an adequate intake —
  * NASEM's *Applications in Dietary Assessment* (2000) reads nothing about adequacy into an intake
  * under an AI — a nutrient the diary can see all of, [FOOD_MICROS_MIN_DAYS] counted days, every meal
- * on every logged day carrying it, every dose asked for marked, and both halves read: a sheet without
+ * on every logged day carrying it, every dose asked for marked in a known amount, and both halves read: a sheet without
  * the medicines cannot say what a tablet added. It also needs the sum to fall short with the doses at
  * their mean over the days a course asked, not spread over the window: a day before a course was
  * written down is not a day without it.
@@ -301,7 +338,7 @@ private fun mayReadShort(row: NutrientRow, reference: NutrientReference, complet
     val food = row.food
     val supplements = row.supplements
     val whole = complete && food?.meanPerDay != null && food.knownMeals == food.meals &&
-        (supplements == null || supplements.markedShare >= 1.0)
+        (supplements == null || (supplements.markedShare >= 1.0 && !supplements.unknown))
     val onAskedDays = (row.foodLowerBound ?: 0.0) + (supplements?.meanMarked ?: 0.0)
     return whole && onAskedDays < reference.amount && reference.kind == ReferenceKind.RDA &&
         row.nutrient !in NEVER_SHORT
@@ -311,10 +348,17 @@ private fun mayReadShort(row: NutrientRow, reference: NutrientReference, complet
  * A figure as the table prints it: whole from ten up, two significant figures under it.
  *
  * Under ten a fixed single decimal would print 0.04 mg as "0.0", which reads as none. Plain digits
- * with a point, the way [pretty] prints the rest of the sheet's figures.
+ * with a point, the way [pretty] prints the rest of the sheet's figures. A figure over the level it stands
+ * beside ([above]) is never rounded on to it: 12.4 beside 12.
  */
-internal fun nutrientFigure(value: Double): String = when {
-    value >= 10.0 -> value.roundToInt().toString()
-    value <= 0.0 -> "0"
-    else -> BigDecimal.valueOf(value).round(MathContext(2, RoundingMode.HALF_UP)).stripTrailingZeros().toPlainString()
+internal fun nutrientFigure(value: Double, above: Double = 0.0): String {
+    val rounded = when {
+        value >= 10.0 -> value.roundToInt().toString()
+
+        value <= 0.0 -> "0"
+
+        else ->
+            BigDecimal.valueOf(value).round(MathContext(2, RoundingMode.HALF_UP)).stripTrailingZeros().toPlainString()
+    }
+    return value.printedAbove(above, rounded)
 }

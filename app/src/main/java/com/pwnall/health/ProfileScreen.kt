@@ -101,6 +101,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -124,7 +125,7 @@ import kotlin.system.exitProcess
 private enum class ProfileSection { MAIN, SUMMARY, SETTINGS, DATA, SOURCES, HEALTH, ABOUT }
 
 /** The sections that read the journal itself; the others, and the front page, never ask for its rows. */
-private val JOURNAL_SECTIONS = setOf(ProfileSection.SUMMARY, ProfileSection.SOURCES, ProfileSection.HEALTH)
+private val JOURNAL_SECTIONS = setOf(ProfileSection.SOURCES, ProfileSection.HEALTH)
 
 /** An enum is not one of the types a Bundle knows, so the open section travels as its name. */
 private val SECTION_SAVER: Saver<ProfileSection, String> =
@@ -167,7 +168,12 @@ fun ProfileScreen(
     var remindersEnabled by rememberSaveable(baseProfile) { mutableStateOf(baseProfile.remindersEnabled) }
     var usageAccessGranted by remember { mutableStateOf(hasUsageStatsAccess(context)) }
     val activity = LocalActivity.current
-    val lockAvailable = remember { AppLock.available(context) }
+    // Asked again on every return: a screen lock is set in the phone's own settings, over this page.
+    var lockAvailable by remember { mutableStateOf(AppLock.available(context)) }
+    LifecycleResumeEffect(Unit) {
+        lockAvailable = AppLock.available(context)
+        onPauseOrDispose {}
+    }
     var lockEnabled by remember { mutableStateOf(AppLock.enabled(context)) }
     // The switch's own answer; with the lock on, the window is secure whatever it says.
     var lockSecure by remember { mutableStateOf(AppLock.blocksScreenshots(context)) }
@@ -250,6 +256,7 @@ fun ProfileScreen(
     val journal by remember(readsJournal) {
         if (readsJournal) dao.journalBetween("0000-01-01", "9999-12-31") else flowOf<List<JournalEntry>?>(null)
     }.collectAsStateWithLifecycle(null)
+    val bodyFat by remember { dao.latestBodyFat() }.collectAsStateWithLifecycle(null)
     // What the front page asks of the journal: whether there is anything in it to lose. Counted
     // again whenever a section opens or closes — an import or a first record happens behind one.
     val hasRecords by produceState(false, section) { value = dao.journalCount() > 0 }
@@ -279,7 +286,10 @@ fun ProfileScreen(
             // Like every other write on this page: a tab tapped straight after Save leaves the page,
             // not the answers half-applied — saved with the reminders still as they were.
             withContext(NonCancellable) {
-                db.saveProfile(saved)
+                if (runCatchingCancellable { db.saveProfile(saved) }.isFailure) {
+                    fail(resources.getString(R.string.quick_log_not_saved))
+                    return@withContext
+                }
                 Reminders.apply(context, saved.remindersEnabled)
                 if (saved.automaticSleepDetection && hasUsageStatsAccess(context)) {
                     withContext(Dispatchers.IO) { detectEstimatedSleep(context) }
@@ -496,13 +506,14 @@ fun ProfileScreen(
         uri?.let { pickBackup(it, false) }
     }
 
+    val today = rememberToday()
     val bmiValue = bmi(profile.weightKg, profile.heightCm)
-    val resting = restingCaloriesPerDay(profile, Year.now().value)
+    val resting = restingCaloriesPerDay(profile, today)
     // The budget's own figure, not resting energy times an activity factor: the home screen
     // measures movement and credits it as it happens, so its target is built on a sedentary base,
     // and a second daily need on this page — 300 kcal apart from the first — would be two answers
     // to one question.
-    val dailyNeed = energyBudget(profile, Year.now().value).targetKcal
+    val dailyNeed = energyBudget(profile, today).targetKcal
     val imperial = profile.imperial
     val weightText = if (imperial) {
         "${imperialWeight(profile.weightKg).shown()} ${stringResource(R.string.unit_lb)}"
@@ -740,7 +751,14 @@ fun ProfileScreen(
                                     SummaryCard(
                                         stringResource(R.string.profile_bmi),
                                         "%.1f".format(shownBmi(bmiValue)),
-                                        stringResource(bmiLabelRes(bmiValue, profile.birthDate, LocalDate.now())),
+                                        stringResource(
+                                            bmiLabelRes(
+                                                bmiValue,
+                                                profile.birthDate,
+                                                today,
+                                                LocalCycleBody.current.pregnant,
+                                            ),
+                                        ),
                                         Modifier.weight(1f),
                                     )
                                     SummaryCard(
@@ -752,7 +770,7 @@ fun ProfileScreen(
                                 }
                                 // The body fat a smart scale's impedance gives, kept as a figure of its own
                                 // rather than in a note.
-                                journal?.firstNotNullOfOrNull { it.bodyFatPercent }?.let { percent ->
+                                bodyFat?.let { read ->
                                     PwnCard(Modifier.fillMaxWidth()) {
                                         Column(
                                             Modifier.padding(16.dp),
@@ -761,12 +779,16 @@ fun ProfileScreen(
                                             HelpTitle(stringResource(R.string.body_fat_title)) {
                                                 Text(stringResource(R.string.body_fat_note))
                                             }
+                                            val share =
+                                                "${read.percent.shown()} ${stringResource(R.string.labs_unit_percent)}"
+                                            // Of the weight it was read at: a percentage of another day's is nobody's.
+                                            val mass = read.weightKg?.let { kg ->
+                                                val fat = fatMassKg(kg, read.percent)
+                                                "${(if (imperial) imperialWeight(fat) else fat).shown()} " +
+                                                    stringResource(if (imperial) R.string.unit_lb else R.string.unit_kg)
+                                            }
                                             Text(
-                                                stringResource(
-                                                    R.string.body_fat_value,
-                                                    percent.shown(),
-                                                    fatMassKg(profile.weightKg, percent).shown(),
-                                                ),
+                                                listOfNotNull(share, mass).joinToString(" · "),
                                                 style = MaterialTheme.typography.headlineSmall,
                                                 fontWeight = FontWeight.Bold,
                                             )
@@ -827,16 +849,16 @@ fun ProfileScreen(
                                 )
                                 WheelPickerCard(
                                     label = stringResource(R.string.profile_step_goal),
-                                    value = (goal / 500).coerceIn(2, 200),
-                                    values = (2..200).toList(),
-                                    formatter = { (it * 500L).formatted() },
-                                    onValue = { goal = it * 500 },
+                                    value = (goal / STEP_GOAL_STEP).coerceIn(4, 400),
+                                    values = (4..400).toList(),
+                                    formatter = { (it.toLong() * STEP_GOAL_STEP).formatted() },
+                                    onValue = { goal = it * STEP_GOAL_STEP },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 // Asked of an adult only: under eighteen the goal moves neither the budget, the advice
                                 // nor the step recommendation ([coachedEnergyGoal]), and a choice that changes nothing
                                 // is not offered.
-                                if (energyGoalOffered(profile.birthDate, Year.now().value)) {
+                                if (energyGoalOffered(profile.birthDate, today)) {
                                     PwnChoiceField(
                                         label = stringResource(R.string.goal_energy),
                                         options = listOf(
@@ -847,6 +869,16 @@ fun ProfileScreen(
                                         selected = ENERGY_GOALS.indexOf(energyGoal).coerceAtLeast(0),
                                         onSelected = { energyGoal = ENERGY_GOALS[it] },
                                     )
+                                    // Kept as chosen and not acted on for now, which it would otherwise never say.
+                                    val held = LocalCycleBody.current.nourishesTwoOn(today) ||
+                                        coachedEnergyGoal(profile.copy(energyGoal = energyGoal), today) != energyGoal
+                                    if (held && energyGoal != "MAINTAIN") {
+                                        Text(
+                                            stringResource(R.string.goal_on_hold),
+                                            color = PwnMuted,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
                                 }
                                 PwnCard(Modifier.fillMaxWidth()) {
                                     PwnSwitchRow(
@@ -1096,7 +1128,6 @@ fun ProfileScreen(
                                 var hiddenTopics by remember { mutableStateOf(AdviceLog.hidden(context)) }
                                 // The three below read today's steps, if at all, through a mean: a walk's
                                 // every write is no reason to run them again.
-                                val today = rememberToday()
                                 val coarseDays = remember(days, today) { days.coarseToday(today.toString()) }
                                 // Null until read: a pregnancy still on its way is not the absence of one.
                                 val history by remember { StepsDb.get(context).dao().medicalHistory() }
@@ -1195,7 +1226,8 @@ fun ProfileScreen(
                                         }
                                     }
                                 }
-                                insights?.let { InsightsCard(it) }
+                                insights?.takeUnless { AdviceTopic.INSIGHTS.name in hiddenTopics }
+                                    ?.let { InsightsCard(it) { hiddenTopics = AdviceLog.hidden(context) } }
                             }
 
                             ProfileSection.DATA -> {
@@ -1530,7 +1562,7 @@ private fun HiddenTopicsCard(topics: List<AdviceTopic>, onShow: (AdviceTopic) ->
  * honest half of correcting for it.
  */
 @Composable
-private fun InsightsCard(report: InsightReport) {
+private fun InsightsCard(report: InsightReport, onHide: () -> Unit) {
     PwnCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val title = stringResource(R.string.insights_title)
@@ -1573,7 +1605,7 @@ private fun InsightsCard(report: InsightReport) {
             }
         }
     }
-    report.findings.forEach { AdviceCard(it) {} }
+    report.findings.forEach { AdviceCard(it) { onHide() } }
 }
 
 /**
@@ -2078,7 +2110,7 @@ private class LockedImport(val staged: File, val profileOnly: Boolean) {
     var claimed = false
 }
 
-private sealed interface ImportOutcome {
+internal sealed interface ImportOutcome {
     data class Merged(val summary: BackupSummary) : ImportOutcome
 
     data class Profile(val found: Boolean) : ImportOutcome
@@ -2359,7 +2391,7 @@ internal fun keepsLockedImport(failure: Throwable?, stagedStillThere: Boolean): 
  * restored is followed at once ([followProfile]): it lands after the resume its picker came back
  * through, and the password's door opens no picker at all.
  */
-private suspend fun importStaged(
+internal suspend fun importStaged(
     context: Context,
     db: StepsDb,
     staged: File,
@@ -2386,6 +2418,7 @@ private suspend fun importStaged(
                         installId(context),
                         routinePhotoDir(context),
                         labCaptureDir(context),
+                        working = WorkClock.heldForRestore(context, db),
                     ),
                 )
             }

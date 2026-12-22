@@ -805,7 +805,7 @@
     <string name="profile_with_steps">歩数のある</string>
     <string name="profile_energy_guide">エネルギーの目安</string>
     <string name="profile_energy_value">%1$.0f kcal/日</string>
-    <string name="profile_energy_note">安静時エネルギー（Mifflin–St Jeor）× 1.2（座りがちな一日の分）を、目標に応じて増減したものです。歩数と運動はその上に、記録されるたびに加算されます。これは推定値です。</string>
+    <string name="profile_energy_note">安静時エネルギー（Mifflin–St Jeor、18 歳未満は Schofield）× 1.2（座りがちな一日の分）を、目標に応じて増減したものです。歩数と運動はその上に、記録されるたびに加算されます。これは推定値です。</string>
     <string name="profile_settings">設定</string>
     <string name="profile_step_goal">歩数の目標</string>
     <string name="profile_auto_sleep_title">スマートフォンの使用から睡眠を推定</string>
@@ -891,7 +891,7 @@
     <string name="about_use_chat_training">チャットの読み取りモデルが学習した文章。アプリには一つも含まれていません</string>
     <string name="about_use_photo_training">料理写真の認識モデルが学習した写真。アプリには一枚も含まれていません</string>
     <string name="profile_calorie_method">カロリーの推定方法</string>
-    <string name="profile_calorie_method_body">運動：(MET − 1) × 1時間あたりの安静時エネルギー × 時間。MET 値は 2024 Adult Compendium のもので、1 MET は安静時エネルギーにあたるため別に数えます。安静時エネルギー：体重・身長・年齢・性別から Mifflin–St Jeor で算出。推定値は医療機関での測定の代わりにはなりません。</string>
+    <string name="profile_calorie_method_body">運動：(MET − 1) × 1時間あたりの安静時エネルギー × 時間。MET 値は 2024 Adult Compendium のもので、1 MET は安静時エネルギーにあたるため別に数えます。安静時エネルギー：体重・身長・年齢・性別から Mifflin–St Jeor（18 歳未満は Schofield）で算出。推定値は医療機関での測定の代わりにはなりません。</string>
     <string name="bmi_no_data">データなし</string>
     <string name="bmi_under">基準範囲より低い</string>
     <string name="bmi_normal">基準範囲内</string>
@@ -1289,6 +1289,7 @@
     <string name="vitals_no_verdict_site">判定なしで表示しています。発熱と低体温のしきい値は、この測定部位向けには定められていません。</string>
     <string name="vitals_no_verdict_age">判定なしで表示しています。この基準範囲は成人向けに公表されたもので、18 歳未満には当てはめません。</string>
     <string name="vitals_no_verdict_birthdate">判定なしで表示しています。この基準範囲は成人向けに公表されたもので、生年月日が登録されていません。</string>
+    <string name="vitals_no_verdict_pregnancy">判定なしで表示しています。この基準範囲は妊娠中には当てはめません。</string>
     <string name="vitals_site_measured_at">測定部位：%1$s</string>
     <string name="vitals_site_armpit">わきの下</string>
     <string name="vitals_site_body">体（全般）</string>
@@ -1550,10 +1551,10 @@
     <string name="caffeine_espresso">エスプレッソ</string>
     <string name="caffeine_coffee">コーヒー</string>
     <string name="advice_energy_lose_title">不足分が出ていません</string>
-    <string name="advice_energy_lose_body">食事を記録した %1$s で、運動を差し引いた 1 日平均は %2$s kcal、減量の目標は %3$s kcal でした。体重を減らすには、この数値が目標を下回る必要があります。</string>
+    <string name="advice_energy_lose_body">食事を記録した %1$s で、運動を差し引いた 1 日平均は %2$s kcal、減量の目標は %3$s kcal でした。体重が減るのは、この数値が、体を動かさない日の消費量（約 %4$s kcal）を下回っている間だけです。</string>
     <string name="advice_energy_gain_title">余剰分が出ていません</string>
-    <string name="advice_energy_gain_body">食事を記録した %1$s で、運動を差し引いた 1 日平均は %2$s kcal、増量の目標は %3$s kcal でした。体重を増やすには、この数値が目標を上回る必要があります。</string>
-    <string name="advice_source_energy">Mifflin–St Jeor 式とあなた自身の記録</string>
+    <string name="advice_energy_gain_body">食事を記録した %1$s で、運動を差し引いた 1 日平均は %2$s kcal、増量の目標は %3$s kcal でした。体重が増えるのは、この数値が、体を動かさない日の消費量（約 %4$s kcal）を上回っている間だけです。</string>
+    <string name="advice_source_energy">Mifflin–St Jeor 式（18 歳未満は Schofield 式）とあなた自身の記録</string>
     <string name="goal_energy">モード</string>
     <string name="goal_maintain">記録するだけ</string>
     <string name="goal_lose">減量</string>
@@ -1685,7 +1686,6 @@
     <string name="direct_bluetooth_heart_rate">心拍センサー（胸ベルト）</string>
     <string name="direct_bluetooth_rr">直近の RR 間隔</string>
     <string name="body_fat_title">体脂肪率</string>
-    <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">体重計のインピーダンス測定からの推定値です。水分量や時刻で動くので、数値そのものではなく傾向を見てください。</string>
     <string name="cycle_nudge_open">記録した生理がまだ終了していません</string>
     <string name="cycle_nudge_late">%1$s から新しい生理の記録がありません</string>
@@ -1906,7 +1906,7 @@
     <string name="insight_sleep_title">睡眠と、その翌日</string>
     <string name="insight_sleep_body">ふだんより長く眠った夜の翌日にあたる %1$s は、気分を 5 段階で %2$s と記録していました。短かった夜の翌日にあたる %3$s は %4$s でした。曜日やゆるやかな変化の影響を除くと、差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
     <string name="insight_intimacy_title">性生活と、その翌日</string>
-    <string name="insight_intimacy_body">性行為のあった日の翌日にあたる %1$s は、気分を 5 段階で %2$s と記録していました。なかった日の翌日にあたる %3$s は %4$s でした。曜日やゆるやかな変化の影響を除くと、差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
+    <string name="insight_intimacy_body">性行為を記録した日の翌日にあたる %1$s は、気分を 5 段階で %2$s と記録していました。記録のない日の翌日にあたる %3$s は %4$s でした。曜日やゆるやかな変化の影響を除くと、差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
     <string name="insight_sugar_title">甘いものと、その日の気分</string>
     <string name="insight_sugar_body">ふだんより糖類を多くとった %1$s は、気分を 5 段階で %2$s と記録していました。少なかった %3$s は %4$s でした。曜日やゆるやかな変化の影響を除くと、差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
     <string name="insight_direction_followed_sleep">複数の日記研究でも同じ順序が現れていて、それも逆向きより強く出ています。</string>
@@ -1976,6 +1976,7 @@
 
     <string name="advice_mood_title">重たい時期</string>
     <string name="advice_mood_body">直近 %2$s のうち %1$d 日は気分が低めでした。睡眠、日光、体を動かすこと、人と過ごすことは、どれもここを動かします。ゆっくりした呼吸ならいますぐ動かせます — 呼吸法は 2 分です。同じ 2 週間を過ごしている友人にするのと同じくらい、自分にもやさしくしてください。</string>
+    <string name="advice_mood_low_body">直近 %2$s のうち %1$d 日は気分が低めでした。これほど低い 2 週間が続いたら、医師か信頼できる人に話してみてください。身の安全が守れないかもしれないと感じたら、今すぐ救急車を呼んでください。</string>
 
     <string name="advice_cycle_long_title">基準範囲より長い周期</string>
     <string name="advice_cycle_long_body">%1$s の記録で、中央値は %2$s でした。公表されている基準範囲では、あなたの年齢の周期の多くは %3$s 日です。周期には個人差がありますが、こうしたパターンは臨床の場で知っておきたい種類のものです。次の受診で伝える価値があります。</string>
@@ -2369,7 +2370,7 @@
     <string name="measurement_hrv_title">心拍変動</string>
     <string name="measurement_girth_untouched">未計測</string>
     <string name="measurement_tip_girth">素肌の上で、息を吐きながら、メジャーを水平に当てて測ります。ウエストは一番下の肋骨と骨盤の上端の中間、ヒップは一番太いところです。</string>
-    <string name="vitals_source_waist">WHO 2008: 男性94cm、女性80cmから危険が高まり、102cmと88cmからは大きく高まります。数値はヨーロッパの成人から得られたものです。</string>
+    <string name="vitals_source_waist">WHO 2008: 男性94cm、女性80cmから危険が高まり、102cmと88cmを超えると大きく高まります。数値はヨーロッパの成人から得られたものです。</string>
     <string name="direct_bluetooth_hrv">変動 (RMSSD)</string>
     <string name="history_title">既往歴</string>
     <string name="history_card_body">診断・手術・予防接種 — 医師が薬を出す前に必ず尋ねること。</string>
@@ -2759,12 +2760,12 @@
     <string name="report_work_weeks_55">55 時間以上の週</string>
     <string name="report_work_weeks_no_day_off">7 日すべてに仕事があった週</string>
     <string name="report_work_not_shown">表示せず：%1$s（必要数 %2$d）</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">7 日のうち %1$d 日以上に手入力またはセッションがあった週を集計対象とします</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">7 日のうち %1$d 日以上に手入力またはセッションがあり、タイマーが自動で停止したセッションのない週を集計対象とします</string>
     <string name="report_work_longest_day">最も長い日</string>
     <string name="report_work_long_days">長い日</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">%1$d 時間以上、本人の設定</string>
-    <string name="report_work_evenings">20:00 以降の仕事</string>
-    <string name="report_work_days_off">仕事のあったいつもの休日</string>
+    <string name="report_work_evenings">20:00 以降に 15 分以上の仕事</string>
+    <string name="report_work_days_off">仕事のあったいつもの休日（記録を始めてからのすべてのうち）</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">本人がふだん休みと設定した曜日に %1$d 分以上</string>
     <string name="report_work_run">仕事のあった日の最長連続日数</string>
     <string name="report_work_at_least">少なくとも %1$s</string>
@@ -2775,7 +2776,7 @@
     <string name="report_work_typed_note">時間数には含め、連続区間からは除外（誰も計測していないため）</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">タイマーが %1$d 時間で自動停止し、終了時刻が未設定のセッション</string>
     <string name="report_work_capped_note">その日は上のすべての数値から除外</string>
-    <string name="report_caveat_work">仕事のタイマーで記録したか、あとから入力した時間だけです：「開始」から「停止」まで、押された一時停止を差し引き、午前 0 時で分割しています。セッションのない日は、その日にほかの何かが手で入力されている場合にだけ休日とし、そうでなければ除外します。時間数は、仕事がどれだけ重く感じられたかを表すものではありません。48 時間と 55 時間は労働時間の研究で用いられる区分であり、アプリが適用する上限ではありません。</string>
+    <string name="report_caveat_work">仕事のタイマーで記録したか、あとから入力した時間だけです：「開始」から「停止」まで、押された一時停止を差し引き、午前 0 時で分割しています。セッションのない日は、その日にほかの何かが手で入力されている場合にだけ休日とし、そうでなければ除外します。進行中の日は除外し、いつもの休日は入力の有無にかかわらず数えます。時間数は、仕事がどれだけ重く感じられたかを表すものではありません。48 時間と 55 時間は労働時間の研究で用いられる区分であり、アプリが適用する上限ではありません。</string>
     <string name="report_chart_hours">時間</string>
     <string name="report_chart_work_weeks">集計した各週の正味の時間</string>
     <string name="report_chart_work_days">仕事のあった各日の正味の時間</string>
@@ -2833,19 +2834,19 @@
     <string name="insight_no_clear">まだはっきりした差はありません</string>
     <string name="insight_notable">はっきりした差があります（アプリ独自の基準による）</string>
     <string name="insight_notable_same_days">同じ日にはっきりした差があります（アプリ独自の基準による）</string>
-    <string name="insight_notable_days_after">その後の日にはっきりした差があり（アプリ独自の基準による）、逆向きにはありません</string>
+    <string name="insight_notable_days_after">その後の日にはっきりした差があり（アプリ独自の基準による）、逆向きにははっきりした差がありません</string>
     <string name="insight_notable_no_order">アプリ独自の基準ではっきりした差がありますが、記録からはどちらが先かを示せません：逆向きにも差が出ました</string>
     <string name="insight_notable_reverse_unchecked">アプリ独自の基準ではっきりした差がありますが、記録からはどちらが先かをまだ示せません：逆向きは確かめるには数が足りません</string>
     <string name="insight_not_enough">まだ日数が足りません：%1$d 日と %2$d 日（それぞれ %3$d 日必要）</string>
     <string name="insight_not_enough_mornings">まだ朝の数が足りません：%1$d 回と %2$d 回（それぞれ %3$d 回必要）</string>
     <string name="insight_not_enough_starts">まだ痛みの始まりが足りません：始まり %1$d 回、ほかの日 %2$d 日（それぞれ %3$d 必要）</string>
     <plurals name="insight_rule_shares">
-        <item quantity="other">アプリ独自の基準：各グループ %1$d 日以上、%2$d ポイント以上の差、0 を含まない 95%% 区間、そして期間の前半と後半が同じ向きを示すこと。</item>
+        <item quantity="other">アプリ独自の基準：各グループ %1$d 日以上、%2$d ポイント以上の差、0 を含まない 99%% 区間、そして期間の前半と後半が同じ向きを示すこと。</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="other">アプリ独自の基準：各グループ %1$d 日以上。差が気分で 0.5 ポイント以上、睡眠で 30 分以上かつ 8%% 以上、または日の割合で %2$d ポイント以上。0 を含まない 95%% 区間。そして期間の前半と後半が同じ向きを示すこと。</item>
+        <item quantity="other">アプリ独自の基準：各グループ %1$d 日以上。差が気分で 0.5 ポイント以上、睡眠で 30 分以上かつ 8%% 以上、または日の割合で %2$d ポイント以上。0 を含まない 99%% 区間。そして期間の前半と後半が同じ向きを示すこと。</item>
     </plurals>
-    <string name="insight_rule_drinks">飲酒のあった夜については、1 日あたりアルコール 10 g の差も数えます。</string>
+    <string name="insight_rule_drinks">飲酒のあった日については、1 日あたりアルコール 10 g の差も数えます。</string>
     <string name="insight_disclaimer">相関であって、原因ではありません。並べて記録されたものには、このアプリが測っていない共通の理由があることがあります。</string>
     <string name="insight_count_of">%2$d 中 %1$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -2909,7 +2910,7 @@
     <string name="insight_work_weeks_need">まだ表示できません：集計した週 %1$d（%2$d 必要）</string>
     <string name="insight_work_weeks_median">あなたの中央値：週 %1$s · 最短 %2$s、最長 %3$s</string>
     <string name="insight_work_weeks_bands">%1$d 時間以上の週：%5$d 中 %2$d · %3$d 時間以上：%5$d 中 %4$d</string>
-    <string name="insight_work_weeks_note">集計した週だけです：月曜から日曜までで、7 日のうち 5 日にセッションか手で書いた何かがある週です。数えるのは記録した時間だけで、進行中の週はその週が終わるまで待ちます。</string>
+    <string name="insight_work_weeks_note">集計した週だけです：7 日のうち 5 日にセッションか手で書いた何かがあり、タイマーが自動で止めたセッションのない、まる 1 週間です。数えるのは記録した時間だけで、進行中の週はその週が終わるまで待ちます。</string>
     <string name="insight_work_weeks_median_line">破線はあなた自身の中央値です。</string>
     <string name="insight_work_weeks_research">週 55 時間以上という区分は、WHO と ILO が長時間労働に用いているものです。2016 年には 4 億 8,800 万人、世界人口の 8.9% がこれに当たりました。</string>
     <string name="insight_work_recall_research">ふだんの 1 週間について尋ねられると、人は時間日誌が示すより 5〜12% 多い時間を答え、その差は答えた時間が長いほど大きくなりました。タイマーはセッションをその場で記録し、あとから入力したセッションには印を付けています。</string>
@@ -2923,12 +2924,13 @@
     <string name="insight_work_rest_research">交代勤務者を対象とした 22 件の研究では、2 つのシフトのあいだが 11 時間以下であることに、睡眠の短さと眠気の強さが伴っていました。より長期の健康についての知見は、結論が出ていません。EU の労働時間規則は、1 日に連続 11 時間の休息を定めています。</string>
     <string name="insight_work_long_title">長い仕事の日と、それに伴っていたもの</string>
     <string name="insight_work_long_counts">長い仕事の日（%1$s 以上）：%2$d · ほかの仕事の日：%3$d · 休日：%4$d</string>
+    <string name="insight_work_long_next">翌日と翌晩を比べるのは、その日も仕事の日だった場合だけです。午前 0 時を過ぎた時間はその日の分として数えるため、日付をまたぐ勤務が 1 日の長い仕事の日になることはまれです。夜は、比べるどの日も、長い仕事の日にふだん仕事が終わる時刻からとし、その日の仕事が終わる前に始まることはありません。張りつめ具合の回答が 1 日に複数あるときは、最後の回答を数えます。</string>
     <string name="insight_work_long_none">直近 13 週間に記録された仕事の日はまだありません。</string>
     <string name="insight_work_mood_evening">同じ日の夜、仕事を終えたあとの気分</string>
     <string name="insight_work_mood_next">翌日の気分</string>
     <string name="insight_work_wound_up">張りつめ・そわそわ</string>
     <string name="insight_work_sleep_next">その後の夜の睡眠</string>
-    <string name="insight_work_drinks">飲酒のあった夜（手で記録した日のうち）</string>
+    <string name="insight_work_drinks">飲酒のあった日（手で記録した日のうち）</string>
     <string name="insight_work_grams">1 日のアルコール（平均）：長い仕事の日 %1$s · ほかの仕事の日 %2$s</string>
     <string name="insight_work_research">同じ人を繰り返し測った 6 件の研究では、1 人の中でのばらつきが、グループ全体でのばらつきより 2〜4 倍大きくなっていました。労働時間の研究が述べているのは労働者の集団であり、この日誌ではありません。</string>
     <string name="insight_morning_title">朝</string>

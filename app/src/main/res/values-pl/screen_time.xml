@@ -10,7 +10,7 @@
     <string name="screen_time_longest">Najdłuższe posiedzenie bez przerwy: %1$s</string>
     <string name="screen_time_over">Ponad %1$s</string>
     <string name="screen_time_week">Ostatnie 7 dni</string>
-    <string name="screen_time_week_average">Średnio dziennie: %1$s</string>
+    <string name="screen_time_week_average">Średnio dziennie: %1$s (bez dzisiejszego dnia)</string>
     <string name="screen_time_eyes_switch">Przypominaj o zmęczeniu oczu</string>
     <string name="screen_time_eyes_switch_body">Po długim przewijaniu bez przerwy</string>
     <string name="screen_time_brain_switch">Ostrzegaj o obciążeniu głowy</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">Komunikatory</string>
     <string name="screen_time_games_title">Gry</string>
     <string name="screen_time_category_longest">Najdłuższa sesja: %1$s</string>
-    <string name="screen_time_category_week">Ostatnie 7 dni: %1$s, średnio %2$s dziennie</string>
+    <string name="screen_time_category_week">Ostatnie 7 dni: %1$s, średnio %2$s dziennie (bez dzisiejszego dnia)</string>
     <string name="screen_time_tracked_note">Tylko licznik, bez przypomnień.</string>
     <string name="screen_time_none_today">Dziś nieotwierane</string>
 </resources>

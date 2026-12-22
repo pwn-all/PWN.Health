@@ -127,21 +127,28 @@ internal fun weeklyNightHours(
     weeks: List<ClosedRange<LocalDate>>,
     zone: ZoneId = ZoneId.systemDefault(),
 ): List<Double?> {
+    val nights = nightEndingOn(journal.withoutLoneNaps(zone))
+    return weeks.map { week ->
+        weekMean(nights.filterKeys { it in week }.values.map(Int::toDouble))?.div(MINUTES_PER_HOUR)
+    }
+}
+
+/**
+ * The sleep rows here less the naps of a day with no night written down: of a day whose only sleep is an hour in
+ * the afternoon, [nightEndingOn] would make a night of an hour. Each is filed under the day it ended.
+ */
+internal fun List<JournalEntry>.withoutLoneNaps(zone: ZoneId): List<JournalEntry> {
     // Only rows nightEndingOn reads at all: a broken one would stand in for the day's own sleep and let
     // the nap beside it through.
-    val sleeps = journal.mapNotNull { entry ->
+    val sleeps = mapNotNull { entry ->
         entry.sleepSpan()?.let { (_, end) ->
             entry.copy(day = Instant.ofEpochMilli(end).atZone(entry.clockZone(zone)).toLocalDate().toString())
         }
     }
-    val kept = sleeps.groupBy { it.day }.values.flatMap { day ->
+    return sleeps.groupBy { it.day }.values.flatMap { day ->
         val (naps, own) = day.partition { it.isNap(it.clockZone(zone)) }
         val begins = own.mapNotNull { it.sleepStartAt }.minOrNull()
         if (begins == null) emptyList() else own + naps.filter { (it.sleepEndAt ?: 0L) >= begins - NIGHT_BREAK_MS }
-    }
-    val nights = nightEndingOn(kept)
-    return weeks.map { week ->
-        weekMean(nights.filterKeys { it in week }.values.map(Int::toDouble))?.div(MINUTES_PER_HOUR)
     }
 }
 

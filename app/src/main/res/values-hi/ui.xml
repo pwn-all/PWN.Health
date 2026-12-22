@@ -823,7 +823,7 @@
     <string name="profile_with_steps">कदमों वाले</string>
     <string name="profile_energy_guide">ऊर्जा का मार्गदर्शन</string>
     <string name="profile_energy_value">%1$.0f किलो कैलोरी / दिन</string>
-    <string name="profile_energy_note">विश्राम की ऊर्जा (Mifflin–St Jeor) × 1.2, एक बैठे-बैठे बीते दिन के लिए, फिर आपके लक्ष्य के अनुसार खिसकाई हुई; क़दम और वर्कआउट जैसे-जैसे होते हैं, ऊपर से जुड़ते जाते हैं। यह एक अनुमान है।</string>
+    <string name="profile_energy_note">विश्राम की ऊर्जा (Mifflin–St Jeor; 18 से कम उम्र में Schofield) × 1.2, एक बैठे-बैठे बीते दिन के लिए, फिर आपके लक्ष्य के अनुसार खिसकाई हुई; क़दम और वर्कआउट जैसे-जैसे होते हैं, ऊपर से जुड़ते जाते हैं। यह एक अनुमान है।</string>
     <string name="profile_settings">सेटिंग</string>
     <string name="profile_step_goal">कदमों का लक्ष्य</string>
     <string name="profile_auto_sleep_title">फ़ोन के इस्तेमाल से नींद का अनुमान</string>
@@ -911,7 +911,7 @@
     <string name="about_use_chat_training">वे पाठ जिनसे चैट के पाठक ने सीखा; उनमें से कोई भी ऐप के साथ नहीं आता</string>
     <string name="about_use_photo_training">वे फ़ोटो जिनसे भोजन पहचानने वाले मॉडल ने सीखा; उनमें से कोई भी ऐप के साथ नहीं आती</string>
     <string name="profile_calorie_method">कैलोरी का अनुमान कैसे लगता है</string>
-    <string name="profile_calorie_method_body">गतिविधि: (MET − 1) × प्रति घंटा विश्राम की ऊर्जा × घंटे, MET मान 2024 Adult Compendium से — एक MET विश्राम की ऊर्जा है, जिसे अलग से गिना जाता है। विश्राम की ऊर्जा: वज़न, कद, उम्र और लिंग से Mifflin–St Jeor। ये अनुमान चिकित्सकीय मापों की जगह नहीं लेते।</string>
+    <string name="profile_calorie_method_body">गतिविधि: (MET − 1) × प्रति घंटा विश्राम की ऊर्जा × घंटे, MET मान 2024 Adult Compendium से — एक MET विश्राम की ऊर्जा है, जिसे अलग से गिना जाता है। विश्राम की ऊर्जा: वज़न, कद, उम्र और लिंग से Mifflin–St Jeor (18 से कम उम्र में Schofield)। ये अनुमान चिकित्सकीय मापों की जगह नहीं लेते।</string>
     <string name="bmi_no_data">डेटा नहीं</string>
     <string name="bmi_under">दायरे से नीचे</string>
     <string name="bmi_normal">सामान्य दायरा</string>
@@ -1311,6 +1311,7 @@
     <string name="vitals_no_verdict_site">दर्जा दिए बिना दिखाया गया: बुख़ार और हाइपोथर्मिया की सीमाएँ इस जगह के लिए नहीं लिखी गईं।</string>
     <string name="vitals_no_verdict_age">दर्जा दिए बिना दिखाया गया: यह दायरा वयस्कों के लिए प्रकाशित है और 18 साल से कम उम्र में लागू नहीं किया जाता।</string>
     <string name="vitals_no_verdict_birthdate">दर्जा दिए बिना दिखाया गया: यह दायरा वयस्कों के लिए प्रकाशित है और आपकी जन्म तिथि दर्ज नहीं है।</string>
+    <string name="vitals_no_verdict_pregnancy">दर्जा दिए बिना दिखाया गया: यह दायरा गर्भावस्था में लागू नहीं किया जाता।</string>
     <string name="vitals_site_measured_at">नापने की जगह: %1$s</string>
     <string name="vitals_site_armpit">बग़ल</string>
     <string name="vitals_site_body">शरीर (सामान्य)</string>
@@ -1571,10 +1572,10 @@
     <string name="caffeine_espresso">एस्प्रेसो</string>
     <string name="caffeine_coffee">कॉफ़ी</string>
     <string name="advice_energy_lose_title">घाटा दिख नहीं रहा</string>
-    <string name="advice_energy_lose_body">जिन %1$s में भोजन दर्ज है, उनमें गतिविधि घटाने के बाद आपका औसत %2$s किलो कैलोरी प्रतिदिन रहा, जबकि वज़न घटाने का लक्ष्य %3$s है। वज़न घटाने के लिए यह आँकड़ा लक्ष्य से नीचे रहना चाहिए।</string>
+    <string name="advice_energy_lose_body">जिन %1$s में भोजन दर्ज है, उनमें गतिविधि घटाने के बाद आपका औसत %2$s किलो कैलोरी प्रतिदिन रहा, जबकि वज़न घटाने का लक्ष्य %3$s है। वज़न तभी घटता है जब यह आँकड़ा बिना गतिविधि वाले दिन के खर्च, लगभग %4$s, से नीचे रहे।</string>
     <string name="advice_energy_gain_title">अधिशेष दिख नहीं रहा</string>
-    <string name="advice_energy_gain_body">जिन %1$s में भोजन दर्ज है, उनमें गतिविधि घटाने के बाद आपका औसत %2$s किलो कैलोरी प्रतिदिन रहा, जबकि वज़न बढ़ाने का लक्ष्य %3$s है। वज़न बढ़ाने के लिए यह आँकड़ा लक्ष्य से ऊपर रहना चाहिए।</string>
-    <string name="advice_source_energy">Mifflin–St Jeor और आपके अपने रिकॉर्ड</string>
+    <string name="advice_energy_gain_body">जिन %1$s में भोजन दर्ज है, उनमें गतिविधि घटाने के बाद आपका औसत %2$s किलो कैलोरी प्रतिदिन रहा, जबकि वज़न बढ़ाने का लक्ष्य %3$s है। वज़न तभी बढ़ता है जब यह आँकड़ा बिना गतिविधि वाले दिन के खर्च, लगभग %4$s, से ऊपर रहे।</string>
+    <string name="advice_source_energy">Mifflin–St Jeor (18 से कम उम्र में Schofield) और आपके अपने रिकॉर्ड</string>
     <string name="goal_energy">मोड</string>
     <string name="goal_maintain">सिर्फ़ नज़र रखना</string>
     <string name="goal_lose">वज़न घटाएँ</string>
@@ -1706,7 +1707,6 @@
     <string name="direct_bluetooth_heart_rate">हृदय गति पट्टी</string>
     <string name="direct_bluetooth_rr">अंतिम RR अंतराल</string>
     <string name="body_fat_title">शरीर की वसा</string>
-    <string name="body_fat_value">%1$s%% · %2$s किग्रा</string>
     <string name="body_fat_note">तराज़ू की प्रतिबाधा से अनुमानित। यह शरीर के पानी और दिन के समय के साथ बदलती है — आँकड़ा नहीं, रुझान पढ़िए।</string>
     <string name="cycle_nudge_open">दर्ज की गई अवधि अब भी खुली है</string>
     <string name="cycle_nudge_late">%1$s से कोई नई अवधि दर्ज नहीं</string>
@@ -1934,7 +1934,7 @@
     <string name="insight_sleep_title">नींद और अगला दिन</string>
     <string name="insight_sleep_body">जिस रात आप आम से ज़्यादा सोए, उसके अगले %1$s में आपने अपनी मनोदशा 5 में से %2$s आँकी। छोटी रात के अगले %3$s में, %4$s। सप्ताह के दिन और धीमे बदलाव का असर हटाने पर %5$s का अंतर — कहीं %6$s और %7$s के बीच। यह उन %8$s पर टिका है जिनमें दोनों बातें दर्ज हैं। %9$s</string>
     <string name="insight_intimacy_title">अंतरंगता और अगला दिन</string>
-    <string name="insight_intimacy_body">जिस दिन आपने अंतरंगता दर्ज की, उसके अगले %1$s में आपने अपनी मनोदशा 5 में से %2$s आँकी। बिना अंतरंगता वाले दिन के अगले %3$s में, %4$s। सप्ताह के दिन और धीमे बदलाव का असर हटाने पर %5$s का अंतर — कहीं %6$s और %7$s के बीच। यह उन %8$s पर टिका है जिनमें दोनों बातें दर्ज हैं। %9$s</string>
+    <string name="insight_intimacy_body">जिस दिन आपने अंतरंगता दर्ज की, उसके अगले %1$s में आपने अपनी मनोदशा 5 में से %2$s आँकी। जिस दिन यह दर्ज नहीं था, उसके अगले %3$s में, %4$s। सप्ताह के दिन और धीमे बदलाव का असर हटाने पर %5$s का अंतर — कहीं %6$s और %7$s के बीच। यह उन %8$s पर टिका है जिनमें दोनों बातें दर्ज हैं। %9$s</string>
     <string name="insight_sugar_title">मीठी चीज़ें और आपको कैसा लगा</string>
     <string name="insight_sugar_body">जिन %1$s में आपने आम दिनों से ज़्यादा शर्करा खाई, उनमें आपने अपनी मनोदशा 5 में से %2$s आँकी। जिन %3$s में कम खाई, उनमें %4$s। सप्ताह के दिन और धीमे बदलाव का असर हटाने पर %5$s का अंतर — कहीं %6$s और %7$s के बीच। यह उन %8$s पर टिका है जिनमें दोनों बातें दर्ज हैं। %9$s</string>
     <string name="insight_direction_followed_sleep">डायरी अध्ययनों में यही क्रम दिखा, और दूसरी तरफ़ से ज़्यादा मज़बूती से।</string>
@@ -2004,6 +2004,7 @@
 
     <string name="advice_mood_title">एक भारी दौर</string>
     <string name="advice_mood_body">पिछले %2$s में से %1$d दिन मनोदशा नीची रही। नींद, दिन का उजाला, चलना-फिरना और लोगों का साथ — ये सब इस सुई को हिलाते हैं, और कुछ धीमी साँसें इसे अभी हिला देती हैं; श्वास अभ्यास दो मिनट का है। अपने साथ उतनी ही नरमी बरतिए जितनी ऐसा ही पखवाड़ा गुज़ार रहे किसी मित्र के साथ बरतते।</string>
+    <string name="advice_mood_low_body">पिछले %2$s में से %1$d दिन मनोदशा नीची रही। इतना नीचा पखवाड़ा किसी डॉक्टर से, या किसी भरोसेमंद व्यक्ति से बात करने लायक है। अगर आपको लगता है कि आप सुरक्षित नहीं हैं, तो अभी आपातकालीन सेवाओं को फ़ोन करें।</string>
 
     <string name="advice_cycle_long_title">संदर्भ दायरे से लंबे चक्र</string>
     <string name="advice_cycle_long_body">%1$s दर्ज हुए, माध्यिका %2$s। प्रकाशित संदर्भ दायरे आपकी उम्र के ज़्यादातर चक्रों को %3$s दिन के दायरे में रखते हैं। चक्र हर व्यक्ति में अलग होते हैं, पर यह वैसा पैटर्न है जिसके बारे में चिकित्सक जानना चाहते हैं — अगली मुलाक़ात में बताने लायक़।</string>
@@ -2416,7 +2417,7 @@
     <string name="measurement_hrv_title">दिल की धड़कन की परिवर्तनशीलता</string>
     <string name="measurement_girth_untouched">नापा नहीं गया</string>
     <string name="measurement_tip_girth">खुली त्वचा पर, साँस छोड़ते हुए और फ़ीता सीधा रखकर नापें: कमर सबसे नीचे की पसली और कूल्हे की हड्डी के ऊपरी सिरे के बीचोबीच, और कूल्हे सबसे चौड़ी जगह पर।</string>
-    <string name="vitals_source_waist">डब्ल्यूएचओ 2008: पुरुषों में 94 सेमी और महिलाओं में 80 सेमी से जोखिम बढ़ता है, तथा 102 और 88 सेमी से काफ़ी बढ़ जाता है। ये आँकड़े यूरोपीय वयस्कों के हैं।</string>
+    <string name="vitals_source_waist">डब्ल्यूएचओ 2008: पुरुषों में 94 सेमी और महिलाओं में 80 सेमी से जोखिम बढ़ता है, तथा 102 और 88 सेमी से ऊपर काफ़ी बढ़ जाता है। ये आँकड़े यूरोपीय वयस्कों के हैं।</string>
     <string name="direct_bluetooth_hrv">परिवर्तनशीलता (RMSSD)</string>
     <string name="history_title">रोग का इतिहास</string>
     <string name="history_card_body">निदान, ऑपरेशन, टीके — डॉक्टर कुछ भी लिखने से पहले यही पूछते हैं।</string>
@@ -2819,12 +2820,12 @@
     <string name="report_work_weeks_55">55 घं या उससे ज़्यादा वाले सप्ताह</string>
     <string name="report_work_weeks_no_day_off">सभी 7 दिन काम वाले सप्ताह</string>
     <string name="report_work_not_shown">नहीं दिखाया गया: %1$s (%2$d चाहिए)</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">कोई सप्ताह तब गिना जाता है जब उसके 7 में से कम से कम %1$d दिनों में कुछ हाथ से दर्ज हुआ हो या कोई सत्र हो</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">कोई सप्ताह तब गिना जाता है जब उसके 7 में से कम से कम %1$d दिनों में कुछ हाथ से दर्ज हुआ हो या कोई सत्र हो और उसका कोई सत्र टाइमर ने ख़ुद न रोका हो</string>
     <string name="report_work_longest_day">सबसे लंबा दिन</string>
     <string name="report_work_long_days">लंबे दिन</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">%1$d घं से, व्यक्ति की अपनी सेटिंग</string>
-    <string name="report_work_evenings">20:00 के बाद काम</string>
-    <string name="report_work_days_off">आम छुट्टी के दिन, जिनमें काम हुआ</string>
+    <string name="report_work_evenings">20:00 के बाद 15 मिनट या ज़्यादा काम</string>
+    <string name="report_work_days_off">आम छुट्टी के दिन, जिनमें काम हुआ, दर्ज करना शुरू होने के बाद के सभी में से</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">किसी ऐसे दिन पर %1$d मिनट या ज़्यादा, जिसे व्यक्ति ने आम छुट्टी का दिन तय किया है</string>
     <string name="report_work_run">लगातार काम वाले दिनों का सबसे लंबा सिलसिला</string>
     <string name="report_work_at_least">कम से कम %1$s</string>
@@ -2835,7 +2836,7 @@
     <string name="report_work_typed_note">घंटों में शामिल; बिना विराम वाले हिस्सों से बाहर, जिन्हें किसी ने टाइमर से नहीं नापा</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">सत्र जिन्हें टाइमर ने %1$d घं पर अपने आप रोका, समाप्ति का समय नहीं डाला गया</string>
     <string name="report_work_capped_note">उनके दिन ऊपर के हर आँकड़े से बाहर रखे गए हैं</string>
-    <string name="report_caveat_work">सिर्फ़ काम के टाइमर से दर्ज या बाद में दर्ज किया गया समय: “शुरू करें” से “समाप्त करें” तक, दबाए गए विरामों को घटाकर, आधी रात पर बाँटकर। बिना सत्र वाला दिन छुट्टी का दिन तभी है जब उस दिन कुछ और हाथ से दर्ज हुआ हो; वरना वह छोड़ दिया जाता है। घंटे यह नहीं बताते कि काम कितना भारी लगा। 48 और 55 घं वे दायरे हैं जिनमें कामकाजी घंटों पर शोध गिनती करता है, ऐप की लगाई सीमाएँ नहीं।</string>
+    <string name="report_caveat_work">सिर्फ़ काम के टाइमर से दर्ज या बाद में दर्ज किया गया समय: “शुरू करें” से “समाप्त करें” तक, दबाए गए विरामों को घटाकर, आधी रात पर बाँटकर। बिना सत्र वाला दिन छुट्टी का दिन तभी है जब उस दिन कुछ और हाथ से दर्ज हुआ हो; वरना वह छोड़ दिया जाता है। चल रहा दिन छोड़ दिया जाता है, और आम छुट्टी के दिन गिने जाते हैं, चाहे कुछ दर्ज हुआ हो या नहीं। घंटे यह नहीं बताते कि काम कितना भारी लगा। 48 और 55 घं वे दायरे हैं जिनमें कामकाजी घंटों पर शोध गिनती करता है, ऐप की लगाई सीमाएँ नहीं।</string>
     <string name="report_chart_hours">घंटे</string>
     <string name="report_chart_work_weeks">हर गिने गए सप्ताह के शुद्ध घंटे</string>
     <string name="report_chart_work_days">काम वाले हर दिन के शुद्ध घंटे</string>
@@ -2897,21 +2898,21 @@
     <string name="insight_no_clear">अभी कोई साफ़ अंतर नहीं</string>
     <string name="insight_notable">एक साफ़ अंतर, ऐप की अपनी कसौटी पर</string>
     <string name="insight_notable_same_days">उन्हीं दिनों पर एक साफ़ अंतर, ऐप की अपनी कसौटी पर</string>
-    <string name="insight_notable_days_after">अगले दिनों पर एक साफ़ अंतर, ऐप की अपनी कसौटी पर, और उल्टी दिशा में कोई नहीं</string>
+    <string name="insight_notable_days_after">अगले दिनों पर एक साफ़ अंतर, ऐप की अपनी कसौटी पर, और उल्टी दिशा में कोई साफ़ अंतर नहीं</string>
     <string name="insight_notable_no_order">ऐप की अपनी कसौटी पर एक साफ़ अंतर, पर ऐसा कोई क्रम नहीं जो रिकॉर्ड दिखा सके: उल्टी दिशा में भी यह दिखा</string>
     <string name="insight_notable_reverse_unchecked">ऐप की अपनी कसौटी पर एक साफ़ अंतर, पर अभी ऐसा कोई क्रम नहीं जो रिकॉर्ड दिखा सके: उल्टी दिशा में जाँचने के लिए अभी बहुत कम है</string>
     <string name="insight_not_enough">अभी पर्याप्त दिन नहीं: %1$d और %2$d (हर एक में %3$d चाहिए)</string>
     <string name="insight_not_enough_mornings">अभी पर्याप्त सुबहें नहीं: %1$d और %2$d (हर एक में %3$d चाहिए)</string>
     <string name="insight_not_enough_starts">अभी पर्याप्त शुरुआतें नहीं: %1$d शुरुआतें और %2$d बाक़ी दिन (हर एक में %3$d चाहिए)</string>
     <plurals name="insight_rule_shares">
-        <item quantity="one">ऐप की अपनी कसौटी: हर समूह में कम से कम %1$d दिन, %2$d या उससे ज़्यादा अंकों का अंतर, 95 प्रतिशत का ऐसा अंतराल जिसमें शून्य न आए, और अवधि के दोनों आधे हिस्से एक ही दिशा में इशारा करें।</item>
-        <item quantity="other">ऐप की अपनी कसौटी: हर समूह में कम से कम %1$d दिन, %2$d या उससे ज़्यादा अंकों का अंतर, 95 प्रतिशत का ऐसा अंतराल जिसमें शून्य न आए, और अवधि के दोनों आधे हिस्से एक ही दिशा में इशारा करें।</item>
+        <item quantity="one">ऐप की अपनी कसौटी: हर समूह में कम से कम %1$d दिन, %2$d या उससे ज़्यादा अंकों का अंतर, 99 प्रतिशत का ऐसा अंतराल जिसमें शून्य न आए, और अवधि के दोनों आधे हिस्से एक ही दिशा में इशारा करें।</item>
+        <item quantity="other">ऐप की अपनी कसौटी: हर समूह में कम से कम %1$d दिन, %2$d या उससे ज़्यादा अंकों का अंतर, 99 प्रतिशत का ऐसा अंतराल जिसमें शून्य न आए, और अवधि के दोनों आधे हिस्से एक ही दिशा में इशारा करें।</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="one">ऐप की अपनी कसौटी: हर समूह में कम से कम %1$d दिन; मनोदशा में आधे अंक का, नींद में 30 मिनट और 8 प्रतिशत का, या दिनों के हिस्से में %2$d अंकों का अंतर; 95 प्रतिशत का ऐसा अंतराल जिसमें शून्य न आए; और अवधि के दोनों आधे हिस्से एक ही दिशा में इशारा करें।</item>
-        <item quantity="other">ऐप की अपनी कसौटी: हर समूह में कम से कम %1$d दिन; मनोदशा में आधे अंक का, नींद में 30 मिनट और 8 प्रतिशत का, या दिनों के हिस्से में %2$d अंकों का अंतर; 95 प्रतिशत का ऐसा अंतराल जिसमें शून्य न आए; और अवधि के दोनों आधे हिस्से एक ही दिशा में इशारा करें।</item>
+        <item quantity="one">ऐप की अपनी कसौटी: हर समूह में कम से कम %1$d दिन; मनोदशा में आधे अंक का, नींद में 30 मिनट और 8 प्रतिशत का, या दिनों के हिस्से में %2$d अंकों का अंतर; 99 प्रतिशत का ऐसा अंतराल जिसमें शून्य न आए; और अवधि के दोनों आधे हिस्से एक ही दिशा में इशारा करें।</item>
+        <item quantity="other">ऐप की अपनी कसौटी: हर समूह में कम से कम %1$d दिन; मनोदशा में आधे अंक का, नींद में 30 मिनट और 8 प्रतिशत का, या दिनों के हिस्से में %2$d अंकों का अंतर; 99 प्रतिशत का ऐसा अंतराल जिसमें शून्य न आए; और अवधि के दोनों आधे हिस्से एक ही दिशा में इशारा करें।</item>
     </plurals>
-    <string name="insight_rule_drinks">ड्रिंक वाली शामों के लिए, प्रतिदिन 10 ग्राम शराब का अंतर भी गिना जाता है।</string>
+    <string name="insight_rule_drinks">ड्रिंक वाले दिनों के लिए, प्रतिदिन 10 ग्राम शराब का अंतर भी गिना जाता है।</string>
     <string name="insight_disclaimer">यह सहसंबंध है, कारण नहीं: जो बातें साथ-साथ दर्ज हुईं, उनकी वजहें साझा हो सकती हैं, जिन्हें इस ऐप ने कभी नापा ही नहीं।</string>
     <string name="insight_count_of">%2$d में से %1$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -2975,7 +2976,7 @@
     <string name="insight_work_weeks_need">अभी नहीं दिखाया गया: गिने गए सप्ताह %1$d (%2$d चाहिए)</string>
     <string name="insight_work_weeks_median">आपकी माध्यिका: प्रति सप्ताह %1$s · सबसे छोटा %2$s, सबसे लंबा %3$s</string>
     <string name="insight_work_weeks_bands">%1$d घं या ज़्यादा वाले सप्ताह: %5$d में से %2$d · %3$d घं या ज़्यादा: %5$d में से %4$d</string>
-    <string name="insight_work_weeks_note">सिर्फ़ गिने गए सप्ताह: सोमवार से रविवार, जिनके 7 में से 5 दिनों में कोई सत्र या हाथ से लिखी कोई चीज़ हो। सिर्फ़ दर्ज किया गया समय गिना जाता है, और चालू सप्ताह ख़त्म होने तक इंतज़ार करता है।</string>
+    <string name="insight_work_weeks_note">सिर्फ़ गिने गए सप्ताह: पूरे सप्ताह जिनके 7 में से 5 दिनों में कोई सत्र या हाथ से लिखी कोई चीज़ हो, और कोई ऐसा सत्र न हो जिसे टाइमर को ख़ुद रोकना पड़ा। सिर्फ़ दर्ज किया गया समय गिना जाता है, और चालू सप्ताह ख़त्म होने तक इंतज़ार करता है।</string>
     <string name="insight_work_weeks_median_line">डैश वाली रेखा आपकी अपनी माध्यिका है।</string>
     <string name="insight_work_weeks_research">प्रति सप्ताह 55 घंटे का दायरा वही है जिसे WHO और ILO लंबे कामकाजी घंटों के लिए इस्तेमाल करते हैं; 2016 में इसमें 488 मिलियन लोग आते थे, यानी दुनिया की आबादी का 8.9 प्रतिशत।</string>
     <string name="insight_work_recall_research">अपने आम सप्ताह के बारे में पूछे जाने पर, लोगों ने अपनी समय-डायरियों में दिखे घंटों से 5 से 12 प्रतिशत ज़्यादा घंटे बताए, और बताए गए घंटे जितने ज़्यादा थे, यह अंतर उतना ही बड़ा था। टाइमर सत्रों को उसी समय दर्ज करता है जब वे चल रहे होते हैं; बाद में दर्ज किए गए सत्रों पर निशान लगा होता है।</string>
@@ -2989,12 +2990,13 @@
     <string name="insight_work_rest_research">शिफ़्ट में काम करने वालों पर 22 अध्ययनों में, दो शिफ़्टों के बीच 11 घंटे या उससे कम के साथ छोटी नींद और ज़्यादा उनींदापन दिखा; लंबे समय के स्वास्थ्य पर नतीजे निर्णायक नहीं थे। EU के कार्य-समय नियम रोज़ लगातार 11 घंटे का आराम तय करते हैं।</string>
     <string name="insight_work_long_title">काम के लंबे दिन और उनके साथ क्या दिखा</string>
     <string name="insight_work_long_counts">काम के लंबे दिन (%1$s या ज़्यादा): %2$d · काम के बाक़ी दिन: %3$d · छुट्टी के दिन: %4$d</string>
+    <string name="insight_work_long_next">अगले दिन और अगली रात की तुलना तभी होती है जब वह दिन भी काम का दिन हो। आधी रात के बाद के घंटे उसी दिन में गिने जाते हैं जिसमें वे पड़ते हैं, इसलिए आधी रात पार करने वाली शिफ़्ट कम ही एक लंबा दिन बनती है। तुलना के हर दिन शाम उस समय से गिनी जाती है जब लंबे दिन पर काम आम तौर पर ख़त्म होता है, और उस दिन का अपना काम ख़त्म होने से पहले कभी नहीं। एक दिन में तनाव के सवाल के कई जवाब हों, तो आख़िरी गिना जाता है।</string>
     <string name="insight_work_long_none">पिछले 13 सप्ताह में अभी काम का कोई दिन दर्ज नहीं।</string>
     <string name="insight_work_mood_evening">उसी शाम की मनोदशा, काम ख़त्म होने के बाद</string>
     <string name="insight_work_mood_next">अगले दिन की मनोदशा</string>
     <string name="insight_work_wound_up">तनाव में या बेचैन</string>
     <string name="insight_work_sleep_next">अगली रात की नींद</string>
-    <string name="insight_work_drinks">ड्रिंक वाली शामें, उन दिनों में जिन पर कुछ हाथ से दर्ज किया गया</string>
+    <string name="insight_work_drinks">ड्रिंक वाले दिन, उन दिनों में से जिन पर कुछ हाथ से दर्ज किया गया</string>
     <string name="insight_work_grams">प्रतिदिन शराब, औसत: काम के लंबे दिन %1$s · काम के बाक़ी दिन %2$s</string>
     <string name="insight_work_research">उन्हीं लोगों को बार-बार नापने वाले छह अध्ययनों में, एक व्यक्ति के भीतर का उतार-चढ़ाव पूरे समूह के उतार-चढ़ाव से दो से चार गुना बड़ा था। कामकाजी घंटों पर शोध कामगारों के समूहों का वर्णन करता है, इस डायरी का नहीं।</string>
     <string name="insight_morning_title">सुबहें</string>

@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">Ağrı şu anda var ve geçmiyor mu?</string>
     <string name="symptom_ask_palp_now">Şu anda oluyor ve durmuyor mu?</string>
     <string name="symptom_ask_breath_now">Şu anda nefes almak çok mu zor; havasız mı kalıyorsunuz, boğuluyor musunuz ya da konuşamıyor musunuz?</string>
-    <string name="symptom_ask_stroke">Şu anda ya da son 24 saat içinde yüzün bir tarafı düştü mü, bir kol güçsüzleşti ya da uyuştu mu, konuşma peltekleşti ya da karıştı mı, geçmiş olsa bile?</string>
+    <string name="symptom_ask_stroke">Şu anda ya da son 24 saat içinde yüzün bir tarafı düştü mü, yüz, bir kol ya da vücudun bir tarafı aniden güçsüzleşti ya da uyuştu mu, konuşma peltekleşti ya da karıştı mı, geçmiş olsa bile?</string>
     <string name="symptom_ask_unresponsive">Şu anda bilinci kapalı, tepki vermeyen ya da nefes almayan biri var mı?</string>
+    <string name="symptom_ask_swelling">Şu anda dudaklar, ağız, boğaz ya da dil aniden şişiyor mu, boğaz sıkışıyor mu, ya da yutmak veya nefes almak çok mu zor?</string>
+    <string name="symptom_ask_heat">Şu anda bunlardan biri var mı: çok yüksek ateş, bilinç bulanıklığı ya da koordinasyon bozukluğu, nöbet, bayılma, terlemeyen sıcak cilt, hızlı kalp atışı, hızlı soluma ya da nefes darlığı, ya da 30 dakika serinledikten sonra düzelmeme?</string>
     <string name="symptom_ask_about">Çoğunlukla neyle ilgili?</string>
     <string name="symptom_ask_how_long">Ne zamandır böyle hissediyorsunuz?</string>
     <string name="symptom_ask_mind_often">Zamanın ne kadarında böyle hissediyorsunuz?</string>

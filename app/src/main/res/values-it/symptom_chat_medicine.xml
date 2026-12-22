@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">Annotato nelle ultime 24 ore</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Chiedi subito un parere medico a un servizio di assistenza medica urgente, anche se ti senti bene. Se ti dicono di andare in un pronto soccorso, non metterti al volante: chiedi a qualcuno di accompagnarti, oppure chiama il numero di emergenza. Porta con te la confezione o il foglietto illustrativo, e qualsiasi altro farmaco che prendi.</string>
+    <string name="med_chat_take_packet">Porta con te la confezione o il foglietto illustrativo, e qualsiasi altro farmaco che prendi.</string>
     <string name="med_chat_ask_signs_tca">Hai adesso qualcuna di queste cose: battito cardiaco rapido o irregolare, convulsioni, forte sonnolenza o svenimento, difficoltà a respirare, oppure confusione improvvisa?</string>
     <string name="med_chat_ask_signs_opioid">Hai adesso qualcuna di queste cose: difficoltà a respirare o respiro corto e superficiale, convulsioni, oppure una sonnolenza così forte che è difficile non addormentarsi?</string>
     <string name="med_chat_ask_signs_any">Hai adesso qualcuna di queste cose: difficoltà a respirare o respiro corto e superficiale; convulsioni; forte sonnolenza o svenimento; battito cardiaco rapido o irregolare; confusione improvvisa?</string>

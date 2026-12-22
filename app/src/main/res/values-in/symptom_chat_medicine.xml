@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">Dicatat dalam 24 jam terakhir</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Mohon minta saran medis sekarang dari layanan konsultasi medis mendesak, meskipun Anda merasa sehat. Jika Anda diminta pergi ke unit gawat darurat, jangan menyetir: mintalah seseorang mengantar Anda, atau hubungi layanan gawat darurat. Bawalah kemasan atau brosurnya, serta obat lain yang Anda minum.</string>
+    <string name="med_chat_take_packet">Bawalah kemasan atau brosurnya, serta obat lain yang Anda minum.</string>
     <string name="med_chat_ask_signs_tca">Apakah sekarang Anda mengalami salah satu dari ini: detak jantung cepat atau tidak teratur, kejang, sangat mengantuk atau pingsan, sulit bernapas, atau mendadak bingung?</string>
     <string name="med_chat_ask_signs_opioid">Apakah sekarang Anda mengalami salah satu dari ini: sulit bernapas atau napas pendek dan dangkal, kejang, atau sangat mengantuk hingga sulit tetap terjaga?</string>
     <string name="med_chat_ask_signs_any">Apakah sekarang Anda mengalami salah satu dari ini: sulit bernapas atau napas pendek dan dangkal; kejang; sangat mengantuk atau pingsan; detak jantung cepat atau tidak teratur; mendadak bingung?</string>

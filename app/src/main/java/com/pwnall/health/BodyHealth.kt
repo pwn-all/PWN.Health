@@ -33,21 +33,21 @@ internal suspend fun exportBodyRecords(
     client: HealthConnectClient,
     now: Instant,
     localEvents: List<JournalEntry>,
-    profile: UserProfile?,
+    bodies: BodyOverTime?,
     zone: ZoneId,
     version: Long,
 ) {
     // A scale that computed its own figure wins; otherwise Mifflin–St Jeor on the weight that was
-    // actually on the scale that morning, which is the same equation the day's budget uses.
+    // actually on the scale that morning and the height of that day, which is the same equation the day's budget uses.
     val bmrRecords = localEvents.healthRecords { entry ->
         val time = Instant.ofEpochMilli(entry.occurredAt)
         val measured = entry.payloadValue("basalMetabolismKj")?.takeIf { it > 0.0 }?.div(KJ_PER_KCAL)
         val kcalPerDay = measured ?: run {
             val weight = entry.measurementWeightKg?.takeIf { it in PLAUSIBLE_KG } ?: return@healthRecords null
-            val owner = profile ?: return@healthRecords null
+            val owner = bodies?.at(entry.occurredAt) ?: return@healthRecords null
             restingCaloriesPerDay(
                 owner.copy(weightKg = weight),
-                time.atZone(zone).year,
+                entry.localDay() ?: time.atZone(zone).toLocalDate(),
             )
         }
         if (kcalPerDay <= 0.0) return@healthRecords null

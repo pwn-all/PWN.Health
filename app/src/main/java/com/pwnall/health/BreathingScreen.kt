@@ -207,7 +207,7 @@ fun BreathingScreen(modifier: Modifier, onBack: () -> Unit) {
     val notSavedText = stringResource(R.string.quick_log_not_saved)
     val today = rememberToday()
     val entries by remember(today) {
-        dao.journalBetween(today.minusDays(BREATHING_SCREEN_DAYS).toString(), today.toString())
+        dao.journalOfKindBetween(KIND_BREATHING, today.minusDays(BREATHING_SCREEN_DAYS).toString(), today.toString())
     }.collectAsStateWithLifecycle(emptyList())
     val stats = remember(entries) { breathingStats(entries) }
     val prefs = remember { context.getSharedPreferences(BREATH_PREFS, Context.MODE_PRIVATE) }
@@ -380,7 +380,8 @@ private fun BreathingRunner(
     val total = durationMin * 60
     val (countdown, elapsed) = breathProgressAt(now - startedAt, total)
     val cycleSeconds = breathCycleSeconds(tempoSec)
-    val totalCycles = (total / cycleSeconds).coerceAtLeast(1)
+    // The last one begun counts, though the time is up before it ends: a minute of fourteen seconds is on its fifth.
+    val totalCycles = (total + cycleSeconds - 1) / cycleSeconds
     val tick = breathTickAt(elapsed, tempoSec)
     val preparing = countdown > 0
     val done = !preparing && elapsed >= total
@@ -835,7 +836,7 @@ private fun BreathingSettingsCard(
     onTempo: (Int) -> Unit,
     onSound: (Boolean) -> Unit,
 ) {
-    var picking by remember { mutableStateOf<String?>(null) }
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
     PwnCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             BreathingSettingRow(
@@ -939,7 +940,7 @@ private fun BreathingSettingRow(
 /** The footnote link under the button; the dialog says what the exercise actually is. */
 @Composable
 private fun BreathingInfoLink() {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { open = true }) {
         Text(stringResource(R.string.breathing_info))
         Spacer(Modifier.size(6.dp))
@@ -1044,7 +1045,11 @@ private fun rememberBreathTones(enabled: Boolean): ToneGenerator? {
 private fun BreathingStatsRow(stats: BreathingStats) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BreathingStat(stringResource(R.string.breathing_sessions), stats.sessions.toString(), Modifier.weight(1f))
-        BreathingStat(stringResource(R.string.breathing_cycles), stats.cycles.toString(), Modifier.weight(1f))
+        BreathingStat(
+            stringResource(R.string.breathing_cycles),
+            stats.cycles?.toString() ?: stringResource(R.string.insight_no_value),
+            Modifier.weight(1f),
+        )
         BreathingStat(
             stringResource(R.string.breathing_minutes),
             stats.minutes.shown(),

@@ -179,7 +179,7 @@ class CourseFilingTest {
         )
         val thread = ChatThread(0, report)
         assertEquals(-984_957_495, courseSig(thread, ""))
-        assertEquals(-941_390_446, courseSig(thread, DOSE_ROLE_PREFIX + "540"))
+        assertEquals(107_054_346, courseSig(thread, DOSE_ROLE_PREFIX + "540"))
         assertEquals(-119_502_766, planHash(report))
     }
 
@@ -206,6 +206,16 @@ class CourseFilingTest {
         assertTrue(plannedDoses(listOf(course), store.db.journal.values.toList(), CHAT_TODAY).single().taken)
         val marks = chat.log.threads.last().filed.filter { it.role.startsWith(DOSE_ROLE_PREFIX) }
         assertEquals(listOf(DOSE_ROLE_PREFIX + "600" to LinkState.FILED), marks.map { it.role to it.state })
+    }
+
+    /** The amount corrected after the card: today's mark says the new one too, as the course does. */
+    @Test
+    fun anAmountCorrectedWithThePencilIsOnTodaysMarkToo() {
+        val chat = made()
+        chat.rewound(SymptomStep.COURSE_DOSE).type("100 mg").tap(SymptomOption.ONCE_A_DAY).value("540")
+            .value(CHAT_TODAY.toString()).value("M6").tap(SymptomOption.TOOK_TODAY, SymptomStep.COURSE_TODAY).filed()
+        assertEquals("100 mg", store.db.courses.values.single().dose)
+        assertEquals("100 mg", store.db.journal.values.single().subtitle)
     }
 
     /**
@@ -237,6 +247,56 @@ class CourseFilingTest {
             """{"medicationId":${again.id},"slot":"600"}""",
             store.db.journal.values.single().measurementPayloadJson,
         )
+    }
+
+    /** Left open until the next day's dose is due, "today's 09:00 dose" is that one: not asked, none marked. */
+    @Test
+    fun aQuestionOfYesterdaysDoseIsNotAskedTheNextDay() {
+        val chat = MedicineChat(ChatEnv(gates = gatesOn)).start(Symptom.COURSE)
+        chat.type("Sertraline").type("50 mg").tap(SymptomOption.ONCE_A_DAY).value("540")
+            .value(CHAT_TODAY.toString()).value("M6")
+        assertEquals(SymptomStep.COURSE_TODAY, chat.step)
+        chat.now = todayAt(10 * 60, CHAT_TODAY.plusDays(1))
+        assertEquals(SymptomStep.COURSE_FOOD, chat.step)
+        chat.file(filing, "k", CHAT_TODAY.plusDays(1))
+        assertEquals(1, store.db.courses.size)
+        assertTrue(store.db.journal.values.none { it.kind == KIND_MED })
+    }
+
+    /** A last day chosen is never moved: "from tomorrow instead" after it asks for it again. A length goes on. */
+    @Test
+    fun aLastDayBeforeTheNewStartIsAskedAgain() {
+        fun begun(length: String) = MedicineChat(ChatEnv(gates = gatesOn)).start(Symptom.COURSE)
+            .type("Sertraline").type("50 mg").tap(SymptomOption.ONCE_A_DAY).value("540").value(CHAT_TODAY.toString())
+            .value(length, SymptomStep.COURSE_LENGTH).tap(SymptomOption.START_TOMORROW, SymptomStep.COURSE_TODAY)
+        val chat = begun(CHAT_TODAY.toString())
+        assertEquals(SymptomStep.COURSE_LENGTH_AGAIN, chat.step)
+        chat.filed()
+        assertTrue(store.db.courses.isEmpty())
+        chat.value(CHAT_TODAY.toString())
+        assertEquals(SymptomStep.COURSE_LENGTH_AGAIN, chat.step)
+        val last = CHAT_TODAY.plusDays(3).toString()
+        chat.value(last).filed()
+        val course = store.db.courses.values.single()
+        assertEquals(CHAT_TODAY.plusDays(1).toString() to last, course.startDay to course.endDay)
+
+        val week = begun("D7")
+        assertEquals(SymptomStep.COURSE_FOOD, week.step)
+        val other = MemoryChatStore()
+        week.file(ChatFiling(other, "w"), "w")
+        assertEquals(CHAT_TODAY.plusDays(7).toString(), other.db.courses.values.single().endDay)
+    }
+
+    /** Answered past midnight, "from tomorrow instead" is the day after the answer, not after the dose. */
+    @Test
+    fun tomorrowSaidPastMidnightIsTheDayAfterThat() {
+        val chat = MedicineChat(ChatEnv(gates = gatesOn)).start(Symptom.COURSE)
+        chat.type("Sertraline").type("50 mg").tap(SymptomOption.ONCE_A_DAY).value("540")
+            .value(CHAT_TODAY.toString()).value("M6")
+        assertEquals(SymptomStep.COURSE_TODAY, chat.step)
+        chat.now = todayAt(10, CHAT_TODAY.plusDays(1))
+        chat.tap(SymptomOption.START_TOMORROW).file(filing, "k", CHAT_TODAY.plusDays(1))
+        assertEquals(CHAT_TODAY.plusDays(2).toString(), store.db.courses.values.single().startDay)
     }
 
     @Test

@@ -50,7 +50,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -111,11 +110,12 @@ internal fun workInsights(
     daysOff: Set<DayOfWeek>,
     longDayMinutes: Int,
     firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+    unfinished: Set<LocalDate> = emptySet(),
 ): WorkInsights {
     val window = workInsightWindow(today)
     return WorkInsights(
-        workSummary(journal, window, zone, daysOff, longDayMinutes, firstDayOfWeek),
-        workDayComparisons(journal, window, zone, longDayMinutes),
+        workSummary(journal, window, zone, daysOff, longDayMinutes, firstDayOfWeek, unfinished),
+        workDayComparisons(journal, window, zone, longDayMinutes, unfinished),
     )
 }
 
@@ -212,7 +212,7 @@ internal fun ChartBar(fraction: Float, stub: Float, color: Color, picked: Boolea
 
 /**
  * The counts with no week to draw, each a track filled to its share — long days and evenings of the
- * work days, worked days off of those known, weeks without a day off, short rests of the pairs of work
+ * work days, worked days off of all of them, weeks without a day off, short rests of the pairs of work
  * days and long stretches of the timed sessions — and the longest run as a strip of its days. A count
  * still under its floor is left off the face and its floor said behind the "?".
  */
@@ -264,12 +264,15 @@ internal fun WorkCountsCard(insights: WorkInsights, longDay: String, locale: Loc
         CountMeter(stringResource(R.string.report_work_long_days), summary.longDays, summary.workDays, grow)
         if (insights.enoughWeeks) {
             CountMeter(stringResource(R.string.report_work_evenings), summary.eveningDays, summary.workDays, grow)
-            CountMeter(
-                stringResource(R.string.report_work_days_off),
-                summary.usualDaysOff.days,
-                summary.usualDaysOff.of,
-                grow,
-            )
+            // None for a person who set no usual day off: "0 of 0" says nothing.
+            if (summary.usualDaysOff.of > 0) {
+                CountMeter(
+                    stringResource(R.string.report_work_days_off),
+                    summary.usualDaysOff.days,
+                    summary.usualDaysOff.of,
+                    grow,
+                )
+            }
             CountMeter(
                 stringResource(R.string.report_work_weeks_no_day_off),
                 summary.weeksWithoutADayOff,
@@ -301,7 +304,7 @@ internal fun WorkCountsCard(insights: WorkInsights, longDay: String, locale: Loc
 
 /**
  * Long work days beside the other work days and the days off: for each of mood that evening, mood the
- * next day, wound up, sleep the next night and, for anyone asked about drinks, evenings with a drink,
+ * next day, wound up, sleep the next night and, for anyone asked about drinks, days with a drink,
  * three bars in the key's colours from a zero start, so their lengths compare as the figures do, and
  * the verdict under them. The counts and the rules are behind the "?".
  */
@@ -327,6 +330,7 @@ internal fun LongWorkDaysCard(found: WorkDayComparisons, longDay: String, alcoho
                     found.daysOffKnown,
                 ),
             )
+            PatternNote(stringResource(R.string.insight_work_long_next))
             PatternNote(
                 pluralStringResource(R.plurals.insight_rule_means, CONTRAST_MIN_DAYS, CONTRAST_MIN_DAYS, CARD_POINTS),
             )
@@ -365,7 +369,7 @@ internal fun LongWorkDaysCard(found: WorkDayComparisons, longDay: String, alcoho
         VerdictLine(nights, contrastLine(found.sleepNextNight))
         if (alcohol) {
             PatternHeading(stringResource(R.string.insight_work_drinks))
-            ShareBars(groups, found.drinkEvenings, off.drinkEvenings, grow)
+            ShareBars(groups, found.drinkDays, off.drinkDays, grow)
             val none = stringResource(R.string.insight_no_value)
             PatternNote(
                 stringResource(
@@ -374,7 +378,7 @@ internal fun LongWorkDaysCard(found: WorkDayComparisons, longDay: String, alcoho
                     grams(found.drinkGrams.other.mean) ?: none,
                 ),
             )
-            VerdictLine(found.drinkEvenings, drinksLine(found), R.string.insight_notable_same_days)
+            VerdictLine(found.drinkDays, drinksLine(found), R.string.insight_notable_same_days)
         }
     }
 }
@@ -391,7 +395,10 @@ private fun workDayGroups(): List<Pair<String, Color>> = listOf(
     stringResource(R.string.work_charts_days_off) to PwnGreen,
 )
 
-/** A number's mean on long work days, on other work days and on days off, as three bars out of [top]. */
+/**
+ * A number's mean on long work days, on other work days and on days off, as three bars out of [top], each with
+ * the days behind it: they are the days this question was answered on, fewer than the counts in the help.
+ */
 @Composable
 private fun MeanBars(
     groups: List<Pair<String, Color>>,
@@ -401,9 +408,10 @@ private fun MeanBars(
     shown: (Double) -> String,
     grow: () -> Float,
 ) {
-    listOf(contrast.exposed.mean, contrast.other.mean, daysOff.mean).forEachIndexed { index, mean ->
+    listOf(contrast.exposed, contrast.other, daysOff).forEachIndexed { index, (days, mean) ->
         val (name, colour) = groups[index]
-        CompareBar(name, colour, mean?.let { it / top }, mean?.let(shown), grow)
+        val behind = if (mean == null) null else pluralStringResource(R.plurals.count_days, days, days)
+        CompareBar(name, colour, mean?.let { it / top }, mean?.let(shown), grow, behind)
     }
 }
 
@@ -424,13 +432,24 @@ private fun ShareBars(
 
 /**
  * One group's bar: [fraction] of the row from its start, in the reading direction, and the [figure]
- * at its end — a dash and no bar for a group with nothing to show. A screen reader hears the group's
- * name and the figure as one line.
+ * at its end — a dash and no bar for a group with nothing to show — over the days [behind] it. A screen
+ * reader hears the group's name, the figure and the days as one line.
  */
 @Composable
-private fun CompareBar(name: String, colour: Color, fraction: Double?, figure: String?, grow: () -> Float) {
+private fun CompareBar(
+    name: String,
+    colour: Color,
+    fraction: Double?,
+    figure: String?,
+    grow: () -> Float,
+    behind: String? = null,
+) {
     val said = figure ?: stringResource(R.string.insight_no_value)
-    val spoken = stringResource(R.string.intimate_charts_spoken_value, name, said)
+    val spoken = stringResource(
+        R.string.intimate_charts_spoken_value,
+        name,
+        listOfNotNull(said, behind).joinToString(" · "),
+    )
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -440,13 +459,14 @@ private fun CompareBar(name: String, colour: Color, fraction: Double?, figure: S
             // None at zero: a dot would read as a little, and the figure beside it says 0.
             fraction?.takeIf { it > 0.0 }?.let { drawPill(colour, it.toFloat() * grow()) }
         }
-        Text(
-            said,
-            Modifier.widthIn(min = FIGURE_MIN_WIDTH),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (figure == null) PwnMuted else PwnInk,
-            textAlign = TextAlign.End,
-        )
+        Column(Modifier.widthIn(min = FIGURE_MIN_WIDTH), horizontalAlignment = Alignment.End) {
+            Text(
+                said,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (figure == null) PwnMuted else PwnInk,
+            )
+            behind?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = PwnMuted) }
+        }
     }
 }
 
@@ -544,11 +564,11 @@ private fun rememberChartGrow(): () -> Float {
     return remember(grow) { { grow.value } }
 }
 
-/** One verdict for the share of evenings with a drink and their mean grams, notable when either is. */
+/** One verdict for the share of days with a drink and their mean grams, notable when either is. */
 internal fun drinksLine(found: WorkDayComparisons): ContrastLine = if (found.drinksNotable) {
     ContrastLine.NOTABLE
 } else {
-    contrastLine(found.drinkEvenings)
+    contrastLine(found.drinkDays)
 }
 
 /** The top of the mood scale, as "3.4 of 5" prints it. */

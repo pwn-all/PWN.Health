@@ -46,7 +46,7 @@ class ChatGestureWiringTest {
                 """log\.mapPainted\(mapFor, strokes, added, removed, setting\)""",
         )
         assertTrue(screen, paint.containsMatchIn(screen))
-        assertTrue(screen, "onSend = { _ -> log.mapSent(mapFor, setting)?.let { commit(it) } }" in screen)
+        assertTrue(screen, "onSend = { log.mapSent(mapFor, setting)?.let { commit(it) } }" in screen)
     }
 
     /**

@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">Meta diária de passos</string>
     <string name="onboarding_ready_resting">Energia em repouso</string>
     <string name="onboarding_ready_kcal_day">%1$s kcal por dia</string>
-    <string name="onboarding_ready_local">Calculado neste telefone a partir das suas respostas: energia em repouso por Mifflin–St Jeor, IMC pelas faixas adultas da OMS. Nada foi enviado a lugar nenhum.</string>
+    <string name="onboarding_ready_local">Calculado neste telefone a partir das suas respostas: energia em repouso por Mifflin–St Jeor (Schofield antes dos 18 anos), IMC pelas faixas adultas da OMS. Nada foi enviado a lugar nenhum.</string>
 </resources>

@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">现在还在痛，而且没有缓解吗？</string>
     <string name="symptom_ask_palp_now">现在正在发生，而且停不下来吗？</string>
     <string name="symptom_ask_breath_now">你现在呼吸非常困难，以至于大口喘气、呛咳或说不出话吗？</string>
-    <string name="symptom_ask_stroke">现在或过去24小时内，是否出现一侧面部下垂、一侧手臂无力或麻木，或说话含糊、混乱，即使现在已经好了？</string>
+    <string name="symptom_ask_stroke">现在或过去24小时内，是否出现一侧面部下垂，面部、一侧手臂或身体一侧突然无力或麻木，或说话含糊、混乱，即使现在已经好了？</string>
     <string name="symptom_ask_unresponsive">现在有人失去意识、没有反应或没有呼吸吗？</string>
+    <string name="symptom_ask_swelling">现在嘴唇、口腔、喉咙或舌头是否突然肿胀，喉咙是否发紧，或者吞咽、呼吸非常困难？</string>
+    <string name="symptom_ask_heat">现在是否有以下任何一种情况：体温非常高、意识混乱或动作不协调、抽搐、昏倒、皮肤发烫却不出汗、心跳很快、呼吸急促或气短，或降温30分钟后仍没有好转？</string>
     <string name="symptom_ask_about">主要和什么有关？</string>
     <string name="symptom_ask_how_long">你这样的感觉有多久了？</string>
     <string name="symptom_ask_mind_often">你有多少时候是这种感觉？</string>

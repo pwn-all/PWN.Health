@@ -585,6 +585,10 @@ class PainStatsTest {
         assertEquals(DayShare(1, 6), result.longVsOther.other)
         assertEquals(ContrastVerdict.NOT_ENOUGH_DAYS, result.longVsOther.verdict)
         assertEquals(DayShare(1, 4), result.daysOff)
+        // The 20th with the timer still running on it: no row yet, and no day off.
+        val open = PainDiary(rows, zone).workAndPain(PainGroup.NECK_SHOULDERS.areas, march, 600, setOf(d(3, 20)))
+        assertEquals(DayShare(1, 3), open.daysOff)
+        assertEquals(result.longVsOther, open.longVsOther)
     }
 
     @Test

@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">过去 24 小时内的记录</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">请立即联系紧急医疗咨询热线寻求医疗建议，即使你感觉没事。如果被告知要去急诊室，请不要开车：请别人送你去，或拨打急救电话。请带上包装或说明书，以及你正在服用的其他药物。</string>
+    <string name="med_chat_take_packet">请带上包装或说明书，以及你正在服用的其他药物。</string>
     <string name="med_chat_ask_signs_tca">你现在有下面任何一种情况吗：心跳很快或不规律、抽搐、非常困倦或晕倒、呼吸困难，或突然意识混乱？</string>
     <string name="med_chat_ask_signs_opioid">你现在有下面任何一种情况吗：呼吸困难或呼吸短浅、抽搐，或困得难以保持清醒？</string>
     <string name="med_chat_ask_signs_any">你现在有下面任何一种情况吗：呼吸困难或呼吸短浅；抽搐；非常困倦或晕倒；心跳很快或不规律；突然意识混乱？</string>

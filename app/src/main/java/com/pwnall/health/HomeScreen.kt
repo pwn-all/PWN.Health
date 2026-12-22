@@ -213,8 +213,9 @@ fun HomeScreen(
             }
         }
     }
-    val missedDoses = remember(medications, recent, todayDate, minuteOfDay) {
-        plannedDoses(medications, recent, todayDate, wakeMinuteOf(recent, todayDate, ZoneId.systemDefault()))
+    val missedDoses = remember(medications, homeToday.journal, todayDate, minuteOfDay) {
+        val wake = wakeMinuteOf(homeToday.journal, todayDate, ZoneId.systemDefault())
+        plannedDoses(medications, homeToday.journal, todayDate, wake)
             .filterNot(PlannedDose::taken)
             .filter { it.minuteOfDay < minuteOfDay }
     }

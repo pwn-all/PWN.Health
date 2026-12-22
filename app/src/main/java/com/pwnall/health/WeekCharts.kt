@@ -172,11 +172,17 @@ private fun DrawScope.drawWeekDates(
     val texts = dates.map { measurer.measure(it, style) }
     val widest = texts.maxOf { it.size.width } + gap * 2f
     val stride = ceil(widest / plot.slot).toInt().coerceAtLeast(1)
-    texts.forEachIndexed { index, text ->
-        if ((texts.lastIndex - index) % stride != 0) return@forEachIndexed
+    // From the newest back: the two ends are pushed inside the plot, and the oldest one, pushed right, gives
+    // way to the date it would touch.
+    var free = Float.POSITIVE_INFINITY
+    for (index in texts.lastIndex downTo 0 step stride) {
+        val text = texts[index]
         val left = (plot.x(index) - text.size.width / 2f)
             .coerceIn(plot.rect.left, maxOf(plot.rect.left, plot.rect.right - text.size.width))
-        drawText(text, topLeft = Offset(left, plot.rect.bottom + gap))
+        if (left + text.size.width + gap <= free) {
+            drawText(text, topLeft = Offset(left, plot.rect.bottom + gap))
+            free = left
+        }
     }
 }
 

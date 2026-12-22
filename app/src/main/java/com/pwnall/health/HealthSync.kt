@@ -76,6 +76,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -1118,8 +1119,9 @@ private suspend fun syncHealthConnectLocked(
             // The offset of the end the row is filed at, so the day is the one that end was lived on.
             val loggedOffset = if (ownRecord) session.endZoneOffset else session.startZoneOffset
             val filedAs = importedSessionKind(session.exerciseType, ownRecord)
+            val day = importedDay(loggedAt, loggedOffset)
             JournalEntry(
-                day = importedDay(loggedAt, loggedOffset).toString(),
+                day = day.toString(),
                 occurredAt = loggedAt.toEpochMilli(),
                 kind = KIND_ACTIVITY,
                 title = session.title?.takeIf { it.isNotBlank() }
@@ -1129,7 +1131,7 @@ private suspend fun syncHealthConnectLocked(
                 note = session.notes.orEmpty(),
                 calories = netActivityCalories(
                     filedAs.met,
-                    profile.restingKcalPerHour(weight ?: profile.weightKg),
+                    profile.restingKcalPerHour(weight ?: profile.weightKg, day),
                     minutes,
                 ),
                 activityCode = filedAs.activityCode,
@@ -3380,12 +3382,13 @@ private suspend fun exportLocalHealth(
     var accepted = 0
     written.forEach { family -> steps.attempt { if (family.publish(client)) accepted += family.records.size } }
     val profile = db.dao().profileNow()
+    val bodies = profile?.let { BodyOverTime(it, db.dao().bodyMeasurements().first()) }
     val zone = ZoneId.systemDefault()
     val acts = sexLogOffered(profile?.birthDate, LocalDate.now(zone))
     steps.attempt { exportCycleRecords(context, client, now, journal, zone, version, acts) }
-    steps.attempt { exportBodyRecords(context, client, now, localEvents, profile, zone, version) }
+    steps.attempt { exportBodyRecords(context, client, now, localEvents, bodies, zone, version) }
     steps.attempt {
-        exportActivityRecords(context, db, client, now, localEvents, db.dao().profileInEffect(), zone, version)
+        exportActivityRecords(context, db, client, now, localEvents, bodies, zone, version)
     }
     steps.attempt { exportSessionRecords(context, db, client, now, localEvents, zone, version) }
     families.forEach { family -> steps.attempt { family.sweep(context, client, now) } }
@@ -3664,6 +3667,11 @@ internal fun catalogueActivityCode(exerciseType: Int): String? = when (exerciseT
     else -> null
 }
 
+/** The catalogue's exercise of another app's session: ours alone says a skipping rope as a class. */
+internal fun foreignActivity(exerciseType: Int): ActivitySpec? = catalogueActivityCode(exerciseType)
+    ?.takeIf { exerciseType != ExerciseSessionRecord.EXERCISE_TYPE_EXERCISE_CLASS }
+    ?.let { code -> ACTIVITY_CATALOG.firstOrNull { it.code == code } }
+
 /** What an imported session is filed as, and the MET it is costed at. */
 internal data class ImportedSessionKind(val activityCode: String, val met: Double)
 
@@ -3698,12 +3706,8 @@ internal fun importedSessionKind(exerciseType: Int, ownRecord: Boolean): Importe
         else -> "HEALTH_CONNECT"
     }
     val stated = when (exerciseType) {
-        // Ours alone says a skipping rope as a class; anybody else's is a class.
-        ExerciseSessionRecord.EXERCISE_TYPE_EXERCISE_CLASS -> null
-
         ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE -> STAIR_MACHINE_MET
-
-        else -> spec?.met
+        else -> foreignActivity(exerciseType)?.met
     }
     return ImportedSessionKind(code, stated ?: IMPORTED_SESSION_MET)
 }
@@ -3714,8 +3718,8 @@ internal val DIRECT_LIVE_ACTIVITY_CODES = setOf(
     "BLUETOOTH_RSCS",
     "BLUETOOTH_CSC_CPS",
     // An imported session runs forward from the start it was recorded on, and its energy is the
-    // source app's figure — measured where [importActivityDetails] found calorie records, its
-    // import-time estimate otherwise — never re-derived from this profile's weight.
+    // source app's figure where [importActivityDetails] found one; where it did not, the session is an estimate
+    // like a typed one ([energyEstimated]).
     "HEALTH_CONNECT",
     HEALTH_CONNECT_STEPS_CODE,
 )

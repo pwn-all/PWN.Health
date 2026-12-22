@@ -863,7 +863,7 @@
     <string name="profile_with_steps">z krokami</string>
     <string name="profile_energy_guide">Orientacyjna energia</string>
     <string name="profile_energy_value">%1$.0f kcal / dobę</string>
-    <string name="profile_energy_note">Energia spoczynkowa (Mifflin–St Jeor) × 1,2 za siedzący dzień, przesunięta o wybrany cel; kroki i treningi dolicza się na bieżąco ponad to. To jest szacunek.</string>
+    <string name="profile_energy_note">Energia spoczynkowa (Mifflin–St Jeor; przed 18. rokiem życia Schofield) × 1,2 za siedzący dzień, przesunięta o wybrany cel; kroki i treningi dolicza się na bieżąco ponad to. To jest szacunek.</string>
     <string name="profile_settings">Ustawienia</string>
     <string name="profile_step_goal">Cel kroków</string>
     <string name="profile_auto_sleep_title">Szacuj sen na podstawie korzystania z telefonu</string>
@@ -955,7 +955,7 @@
     <string name="about_use_chat_training">Teksty, z których uczył się czytnik czatu; żaden z nich nie jest dołączony do aplikacji</string>
     <string name="about_use_photo_training">Zdjęcia, z których uczył się model rozpoznawania jedzenia; żadne z nich nie jest dołączone do aplikacji</string>
     <string name="profile_calorie_method">Jak szacowane są kalorie</string>
-    <string name="profile_calorie_method_body">Aktywność: (MET − 1) × energia spoczynkowa na godzinę × godziny, z wartościami MET według 2024 Adult Compendium — jeden MET to energia spoczynkowa, liczona osobno. Energia spoczynkowa: Mifflin–St Jeor z masy ciała, wzrostu, wieku i płci. Szacunki nie zastępują pomiarów medycznych.</string>
+    <string name="profile_calorie_method_body">Aktywność: (MET − 1) × energia spoczynkowa na godzinę × godziny, z wartościami MET według 2024 Adult Compendium — jeden MET to energia spoczynkowa, liczona osobno. Energia spoczynkowa: Mifflin–St Jeor (przed 18. rokiem życia Schofield) z masy ciała, wzrostu, wieku i płci. Szacunki nie zastępują pomiarów medycznych.</string>
     <string name="bmi_no_data">Brak danych</string>
     <string name="bmi_under">Poniżej zakresu</string>
     <string name="bmi_normal">Zakres prawidłowy</string>
@@ -1382,6 +1382,7 @@
     <string name="vitals_no_verdict_site">Wyświetlane bez oceny: progi gorączki i hipotermii nie są określone dla tego miejsca pomiaru.</string>
     <string name="vitals_no_verdict_age">Wyświetlane bez oceny: ten zakres jest opublikowany dla dorosłych i nie jest stosowany poniżej 18. roku życia.</string>
     <string name="vitals_no_verdict_birthdate">Wyświetlane bez oceny: ten zakres jest opublikowany dla dorosłych, a data urodzenia nie jest zapisana.</string>
+    <string name="vitals_no_verdict_pregnancy">Wyświetlane bez oceny: ten zakres nie jest stosowany w ciąży.</string>
     <string name="vitals_site_measured_at">Miejsce pomiaru: %1$s</string>
     <string name="vitals_site_armpit">Pacha</string>
     <string name="vitals_site_body">Ciało (ogólnie)</string>
@@ -1669,10 +1670,10 @@
     <string name="caffeine_espresso">Espresso</string>
     <string name="caffeine_coffee">Kawa</string>
     <string name="advice_energy_lose_title">Deficytu nie widać</string>
-    <string name="advice_energy_lose_body">Przez %1$s z zapisanym jedzeniem wychodziło średnio %2$s kcal dziennie po uwzględnieniu ruchu, przy celu redukcji masy ciała %3$s. Do spadku masy ciała ta liczba musi być poniżej celu.</string>
+    <string name="advice_energy_lose_body">Przez %1$s z zapisanym jedzeniem wychodziło średnio %2$s kcal dziennie po uwzględnieniu ruchu, przy celu redukcji masy ciała %3$s. Masa ciała spada tylko wtedy, gdy ta liczba jest niższa niż zużycie w dniu bez ruchu, około %4$s.</string>
     <string name="advice_energy_gain_title">Nadwyżki nie widać</string>
-    <string name="advice_energy_gain_body">Przez %1$s z zapisanym jedzeniem wychodziło średnio %2$s kcal dziennie po uwzględnieniu ruchu, przy celu przyrostu masy ciała %3$s. Do wzrostu masy ciała ta liczba musi być powyżej celu.</string>
-    <string name="advice_source_energy">Mifflin–St Jeor i Twoje własne zapisy</string>
+    <string name="advice_energy_gain_body">Przez %1$s z zapisanym jedzeniem wychodziło średnio %2$s kcal dziennie po uwzględnieniu ruchu, przy celu przyrostu masy ciała %3$s. Masa ciała rośnie tylko wtedy, gdy ta liczba jest wyższa niż zużycie w dniu bez ruchu, około %4$s.</string>
+    <string name="advice_source_energy">Mifflin–St Jeor (przed 18. rokiem życia Schofield) i Twoje własne zapisy</string>
     <string name="goal_energy">Tryb</string>
     <string name="goal_maintain">Tylko śledzenie</string>
     <string name="goal_lose">Redukcja masy ciała</string>
@@ -1804,7 +1805,6 @@
     <string name="direct_bluetooth_heart_rate">Pas na tętno</string>
     <string name="direct_bluetooth_rr">Ostatni odstęp RR</string>
     <string name="body_fat_title">Tkanka tłuszczowa</string>
-    <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">Oszacowane z pomiaru impedancji na wadze. Zmienia się z nawodnieniem i porą dnia – czytaj trend, a nie pojedynczą liczbę.</string>
     <string name="cycle_nudge_open">Zapisana miesiączka wciąż jest otwarta</string>
     <string name="cycle_nudge_late">Nie zapisano nowej miesiączki od %1$s</string>
@@ -2046,7 +2046,7 @@
     <string name="insight_sleep_title">Sen a następny dzień</string>
     <string name="insight_sleep_body">Przez %1$s po nocach dłuższych niż zwykle Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s po krótszych nocach — %4$s. Po uwzględnieniu dnia tygodnia i powolnych zmian różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
     <string name="insight_intimacy_title">Bliskość a następny dzień</string>
-    <string name="insight_intimacy_body">Przez %1$s po dniach z zapisaną bliskością Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s po dniach bez niej — %4$s. Po uwzględnieniu dnia tygodnia i powolnych zmian różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
+    <string name="insight_intimacy_body">Przez %1$s po dniach z zapisaną bliskością Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s po dniach bez takiego wpisu — %4$s. Po uwzględnieniu dnia tygodnia i powolnych zmian różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
     <string name="insight_sugar_title">Słodycze a Twój nastrój</string>
     <string name="insight_sugar_body">Przez %1$s z większą niż zwykle ilością zjedzonego cukru Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s z mniejszą ilością — %4$s. Po uwzględnieniu dnia tygodnia i powolnych zmian różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
     <string name="insight_direction_followed_sleep">W badaniach dzienniczkowych pojawiła się ta sama kolejność, i to wyraźniej niż w drugą stronę.</string>
@@ -2116,6 +2116,7 @@
 
     <string name="advice_mood_title">Ciężki okres</string>
     <string name="advice_mood_body">Niski nastrój przez %1$d z ostatnich %2$s. Sen, światło dzienne, ruch i towarzystwo przesuwają tę wskazówkę, a kilka spokojnych oddechów przesuwa ją już teraz – praktyka oddechowa trwa dwie minuty. Warto potraktować siebie z taką samą życzliwością, jaką dostałby od Ciebie przyjaciel po takich samych dwóch tygodniach.</string>
+    <string name="advice_mood_low_body">Niski nastrój przez %1$d z ostatnich %2$s. O tak trudnych dwóch tygodniach warto porozmawiać z lekarzem albo z kimś zaufanym. Jeśli coś może Ci zagrażać, zadzwoń teraz na numer alarmowy.</string>
 
     <string name="advice_cycle_long_title">Cykle dłuższe niż zakres referencyjny</string>
     <string name="advice_cycle_long_body">Zapisano %1$s, mediana %2$s. Opublikowane zakresy referencyjne umieszczają większość cykli w Twoim wieku w przedziale %3$s dni. Cykle różnią się między osobami, ale to rodzaj wzorca, o którym lekarze lubią wiedzieć – warto wspomnieć o tym na najbliższej wizycie.</string>
@@ -2566,7 +2567,7 @@
     <string name="measurement_hrv_title">Zmienność rytmu serca</string>
     <string name="measurement_girth_untouched">Nie zmierzono</string>
     <string name="measurement_tip_girth">Mierz na gołej skórze, na wydechu, trzymając miarkę poziomo: talię w połowie odległości między ostatnim żebrem a górnym brzegiem miednicy, biodra w najszerszym miejscu.</string>
-    <string name="vitals_source_waist">WHO 2008: ryzyko jest podwyższone od 94 cm u mężczyzn i 80 cm u kobiet, a znacznie podwyższone od 102 i 88 cm. Liczby pochodzą od dorosłych Europejczyków.</string>
+    <string name="vitals_source_waist">WHO 2008: ryzyko jest podwyższone od 94 cm u mężczyzn i 80 cm u kobiet, a znacznie podwyższone powyżej 102 i 88 cm. Liczby pochodzą od dorosłych Europejczyków.</string>
     <string name="direct_bluetooth_hrv">Zmienność (RMSSD)</string>
     <string name="history_title">Historia choroby</string>
     <string name="history_card_body">Rozpoznania, operacje, szczepienia — to, o co lekarz pyta przed każdym zaleceniem.</string>
@@ -2995,12 +2996,12 @@
     <string name="report_work_weeks_55">Tygodnie z 55 godz. lub więcej</string>
     <string name="report_work_weeks_no_day_off">Tygodnie z pracą we wszystkie 7 dni</string>
     <string name="report_work_not_shown">Nie pokazano: %1$s (potrzeba %2$d)</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Tydzień jest liczony, jeśli co najmniej %1$d z jego 7 dni ma coś wpisanego ręcznie albo sesję pracy</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Tydzień jest liczony, jeśli co najmniej %1$d z jego 7 dni ma coś wpisanego ręcznie albo sesję pracy, a żadnej jego sesji nie zatrzymał sam licznik</string>
     <string name="report_work_longest_day">Najdłuższy dzień</string>
     <string name="report_work_long_days">Długie dni</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">od %1$d godz., własne ustawienie osoby</string>
-    <string name="report_work_evenings">Praca po 20:00</string>
-    <string name="report_work_days_off">Zwykłe dni wolne z pracą</string>
+    <string name="report_work_evenings">Co najmniej 15 min pracy po 20:00</string>
+    <string name="report_work_days_off">Zwykłe dni wolne z pracą, ze wszystkich od początku rejestrowania</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">%1$d min lub więcej w dniu, który osoba ustawiła jako zwykle wolny</string>
     <string name="report_work_run">Najdłuższy ciąg dni z pracą</string>
     <string name="report_work_at_least">co najmniej %1$s</string>
@@ -3011,7 +3012,7 @@
     <string name="report_work_typed_note">wliczone do godzin; pominięte w odcinkach bez przerwy, bo nikt ich nie mierzył</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">Sesje zakończone samoczynnie przez licznik po %1$d godz., bez ustawionego końca</string>
     <string name="report_work_capped_note">ich dni są pominięte we wszystkich powyższych wartościach</string>
-    <string name="report_caveat_work">Tylko czas zarejestrowany licznikiem czasu pracy lub wpisany później: od Start do Stop, pomniejszony o zaznaczone przerwy, dzielony o północy. Dzień bez sesji jest dniem wolnym tylko wtedy, gdy tego dnia wpisano ręcznie coś innego; w przeciwnym razie jest pomijany. Godziny nie mówią, jak ciężka była praca w odczuciu osoby. 48 i 55 godz. to przedziały, według których liczą badania nad czasem pracy, a nie limity stosowane przez aplikację.</string>
+    <string name="report_caveat_work">Tylko czas zarejestrowany licznikiem czasu pracy lub wpisany później: od Start do Stop, pomniejszony o zaznaczone przerwy, dzielony o północy. Dzień bez sesji jest dniem wolnym tylko wtedy, gdy tego dnia wpisano ręcznie coś innego; w przeciwnym razie jest pomijany. Trwający dzień jest pomijany, a zwykłe dni wolne są liczone niezależnie od tego, czy coś wpisano. Godziny nie mówią, jak ciężka była praca w odczuciu osoby. 48 i 55 godz. to przedziały, według których liczą badania nad czasem pracy, a nie limity stosowane przez aplikację.</string>
     <string name="report_chart_hours">godziny</string>
     <string name="report_chart_work_weeks">Godziny netto w każdym policzonym tygodniu</string>
     <string name="report_chart_work_days">Godziny netto w każdym dniu z pracą</string>
@@ -3088,18 +3089,18 @@
     <string name="insight_not_enough_mornings">Jeszcze za mało poranków: %1$d i %2$d (potrzeba po %3$d)</string>
     <string name="insight_not_enough_starts">Jeszcze za mało początków bólu: początki %1$d, inne dni %2$d (potrzeba po %3$d)</string>
     <plurals name="insight_rule_shares">
-        <item quantity="one">Własny próg aplikacji: co najmniej %1$d dzień na grupę, różnica co najmniej %2$d pkt proc., 95-procentowy przedział, który nie obejmuje zera, i obie połowy okresu wskazujące ten sam kierunek.</item>
-        <item quantity="few">Własny próg aplikacji: co najmniej %1$d dni na grupę, różnica co najmniej %2$d pkt proc., 95-procentowy przedział, który nie obejmuje zera, i obie połowy okresu wskazujące ten sam kierunek.</item>
-        <item quantity="many">Własny próg aplikacji: co najmniej %1$d dni na grupę, różnica co najmniej %2$d pkt proc., 95-procentowy przedział, który nie obejmuje zera, i obie połowy okresu wskazujące ten sam kierunek.</item>
-        <item quantity="other">Własny próg aplikacji: co najmniej %1$d dnia na grupę, różnica co najmniej %2$d pkt proc., 95-procentowy przedział, który nie obejmuje zera, i obie połowy okresu wskazujące ten sam kierunek.</item>
+        <item quantity="one">Własny próg aplikacji: co najmniej %1$d dzień na grupę, różnica co najmniej %2$d pkt proc., 99-procentowy przedział, który nie obejmuje zera, i obie połowy okresu wskazujące ten sam kierunek.</item>
+        <item quantity="few">Własny próg aplikacji: co najmniej %1$d dni na grupę, różnica co najmniej %2$d pkt proc., 99-procentowy przedział, który nie obejmuje zera, i obie połowy okresu wskazujące ten sam kierunek.</item>
+        <item quantity="many">Własny próg aplikacji: co najmniej %1$d dni na grupę, różnica co najmniej %2$d pkt proc., 99-procentowy przedział, który nie obejmuje zera, i obie połowy okresu wskazujące ten sam kierunek.</item>
+        <item quantity="other">Własny próg aplikacji: co najmniej %1$d dnia na grupę, różnica co najmniej %2$d pkt proc., 99-procentowy przedział, który nie obejmuje zera, i obie połowy okresu wskazujące ten sam kierunek.</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="one">Własny próg aplikacji: co najmniej %1$d dzień na grupę; różnica o pół punktu nastroju, o 30 minut i 8 procent snu albo o %2$d pkt proc. udziału dni; 95-procentowy przedział, który nie obejmuje zera; oraz obie połowy okresu wskazujące ten sam kierunek.</item>
-        <item quantity="few">Własny próg aplikacji: co najmniej %1$d dni na grupę; różnica o pół punktu nastroju, o 30 minut i 8 procent snu albo o %2$d pkt proc. udziału dni; 95-procentowy przedział, który nie obejmuje zera; oraz obie połowy okresu wskazujące ten sam kierunek.</item>
-        <item quantity="many">Własny próg aplikacji: co najmniej %1$d dni na grupę; różnica o pół punktu nastroju, o 30 minut i 8 procent snu albo o %2$d pkt proc. udziału dni; 95-procentowy przedział, który nie obejmuje zera; oraz obie połowy okresu wskazujące ten sam kierunek.</item>
-        <item quantity="other">Własny próg aplikacji: co najmniej %1$d dnia na grupę; różnica o pół punktu nastroju, o 30 minut i 8 procent snu albo o %2$d pkt proc. udziału dni; 95-procentowy przedział, który nie obejmuje zera; oraz obie połowy okresu wskazujące ten sam kierunek.</item>
+        <item quantity="one">Własny próg aplikacji: co najmniej %1$d dzień na grupę; różnica o pół punktu nastroju, o 30 minut i 8 procent snu albo o %2$d pkt proc. udziału dni; 99-procentowy przedział, który nie obejmuje zera; oraz obie połowy okresu wskazujące ten sam kierunek.</item>
+        <item quantity="few">Własny próg aplikacji: co najmniej %1$d dni na grupę; różnica o pół punktu nastroju, o 30 minut i 8 procent snu albo o %2$d pkt proc. udziału dni; 99-procentowy przedział, który nie obejmuje zera; oraz obie połowy okresu wskazujące ten sam kierunek.</item>
+        <item quantity="many">Własny próg aplikacji: co najmniej %1$d dni na grupę; różnica o pół punktu nastroju, o 30 minut i 8 procent snu albo o %2$d pkt proc. udziału dni; 99-procentowy przedział, który nie obejmuje zera; oraz obie połowy okresu wskazujące ten sam kierunek.</item>
+        <item quantity="other">Własny próg aplikacji: co najmniej %1$d dnia na grupę; różnica o pół punktu nastroju, o 30 minut i 8 procent snu albo o %2$d pkt proc. udziału dni; 99-procentowy przedział, który nie obejmuje zera; oraz obie połowy okresu wskazujące ten sam kierunek.</item>
     </plurals>
-    <string name="insight_rule_drinks">Przy wieczorach z alkoholem liczy się też różnica 10 g alkoholu dziennie.</string>
+    <string name="insight_rule_drinks">Przy dniach z alkoholem liczy się też różnica 10 g alkoholu dziennie.</string>
     <string name="insight_disclaimer">Korelacja, a nie przyczyna: rzeczy zapisane obok siebie mogą mieć wspólne powody, których ta aplikacja nigdy nie zmierzyła.</string>
     <string name="insight_count_of">%1$d z %2$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -3163,7 +3164,7 @@
     <string name="insight_work_weeks_need">Jeszcze nie pokazano: policzone tygodnie %1$d (potrzeba %2$d)</string>
     <string name="insight_work_weeks_median">Twoja mediana: %1$s tygodniowo · najkrótszy tydzień %2$s, najdłuższy %3$s</string>
     <string name="insight_work_weeks_bands">Tygodnie z %1$d godz. lub więcej: %2$d z %5$d · z %3$d godz. lub więcej: %4$d z %5$d</string>
-    <string name="insight_work_weeks_note">Tylko policzone tygodnie: od poniedziałku do niedzieli, w których 5 z 7 dni ma sesję albo cokolwiek wpisanego ręcznie. Liczy się tylko zarejestrowany czas, a bieżący tydzień czeka, aż się skończy.</string>
+    <string name="insight_work_weeks_note">Tylko policzone tygodnie: pełne tygodnie, w których 5 z 7 dni ma sesję albo cokolwiek wpisanego ręcznie, bez sesji, którą licznik musiał zatrzymać sam. Liczy się tylko zarejestrowany czas, a bieżący tydzień czeka, aż się skończy.</string>
     <string name="insight_work_weeks_median_line">Linia przerywana to Twoja własna mediana.</string>
     <string name="insight_work_weeks_research">Przedział od 55 godzin tygodniowo to ten, którego WHO i ILO używają dla długiego czasu pracy; w 2016 roku obejmował 488 milionów osób, czyli 8,9 procent ludności świata.</string>
     <string name="insight_work_recall_research">Zapytani o swój zwykły tydzień ludzie podawali o 5 do 12 procent więcej godzin, niż pokazywały ich dzienniczki czasu, a różnica rosła wraz z liczbą podawanych godzin. Licznik zapisuje sesje na bieżąco; sesje wpisane później są oznaczone.</string>
@@ -3177,12 +3178,13 @@
     <string name="insight_work_rest_research">W 22 badaniach pracowników zmianowych 11 godzin lub mniej między dwiema zmianami szło w parze z krótszym snem i większą sennością; wyniki dotyczące zdrowia w dłuższym okresie były niejednoznaczne. Przepisy UE o czasie pracy przewidują 11 kolejnych godzin odpoczynku dobowego.</string>
     <string name="insight_work_long_title">Długie dni pracy i to, co im towarzyszyło</string>
     <string name="insight_work_long_counts">Długie dni pracy (%1$s lub więcej): %2$d · inne dni pracy: %3$d · dni wolne: %4$d</string>
+    <string name="insight_work_long_next">Następny dzień i następna noc są porównywane tylko wtedy, gdy ten dzień też jest dniem pracy. Godziny po północy należą do dnia, na który przypadają, więc zmiana przechodząca przez północ rzadko jest jednym długim dniem. Wieczór zaczyna się w każdym porównywanym dniu o godzinie, o której praca zwykle kończy się w długi dzień, i nigdy przed końcem pracy tego dnia. Z kilku odpowiedzi na skali napięcia w jednym dniu liczy się ostatnia.</string>
     <string name="insight_work_long_none">Na razie brak dni pracy zarejestrowanych w ostatnich 13 tygodniach.</string>
     <string name="insight_work_mood_evening">Nastrój tego samego wieczoru, po zakończeniu pracy</string>
     <string name="insight_work_mood_next">Nastrój następnego dnia</string>
     <string name="insight_work_wound_up">Napięcie lub niepokój</string>
     <string name="insight_work_sleep_next">Sen następnej nocy</string>
-    <string name="insight_work_drinks">Wieczory z alkoholem, w dniach z czymś wpisanym ręcznie</string>
+    <string name="insight_work_drinks">Dni z alkoholem, spośród dni z czymś wpisanym ręcznie</string>
     <string name="insight_work_grams">Alkohol dziennie, średnio: długie dni pracy %1$s · inne dni pracy %2$s</string>
     <string name="insight_work_research">W sześciu badaniach, w których te same osoby mierzono wielokrotnie, zmienność w obrębie jednej osoby była od dwóch do czterech razy większa niż w całej grupie. Badania nad czasem pracy opisują grupy pracowników, a nie ten dziennik.</string>
     <string name="insight_morning_title">Poranki</string>

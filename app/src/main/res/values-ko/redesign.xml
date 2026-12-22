@@ -47,7 +47,7 @@
     <string name="burn_total_note">오늘 지나간 시간 동안의 활동과 안정 시 소비 추정값입니다.</string>
     <string name="burn_daily_estimate">하루 안정 시: ≈ %1$s kcal</string>
     <string name="burn_explanation_title">안정 시 소비를 계산하는 방법</string>
-    <string name="burn_explanation_body">하루 추정값은 Mifflin–St Jeor 공식과 프로필의 체중, 키, 나이, 성별로 계산합니다. 걷기와 운동을 뺀, 안정 시에 필요한 에너지입니다.\n\n지금까지의 안정 시 소비 = 하루 추정값 × 자정 이후 지난 분 ÷ 1,440. 오늘 합계에는 이렇게 지나간 몫만 들어가고 활동은 따로 더합니다. 하루 전체 추정값을 다시 더하지는 않습니다. 실제 소비량은 다를 수 있습니다.</string>
+    <string name="burn_explanation_body">하루 추정값은 Mifflin–St Jeor 공식(18세 미만은 Schofield 공식)과 프로필의 체중, 키, 나이, 성별로 계산합니다. 걷기와 운동을 뺀, 안정 시에 필요한 에너지입니다.\n\n지금까지의 안정 시 소비 = 하루 추정값 × 하루 중 지나간 비율. 오늘 합계에는 이렇게 지나간 몫만 들어가고 활동은 따로 더합니다. 하루 전체 추정값을 다시 더하지는 않습니다. 실제 소비량은 다를 수 있습니다.</string>
     <string name="home_good_morning">좋은 아침이에요</string>
     <string name="home_good_afternoon">좋은 오후예요</string>
     <string name="home_good_evening">좋은 저녁이에요</string>

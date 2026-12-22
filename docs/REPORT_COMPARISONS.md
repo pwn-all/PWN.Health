@@ -130,8 +130,8 @@ How a figure gets in:
   Sheet: `NUTRITION`. Pairs: `WATER` is described and never paired (see "Never printed").
 - **Caffeine.** A drink and a cup size (tea, matcha, coffee, espresso, cappuccino) or milligrams
   typed; caffeine stated on a meal; Health Connect; Apple Health and Cronometer files. mg a day
-  against 400. Sheet: `NUTRITION`. Pairs: `CAFFEINE` → `caffeine_sleep`.
-- **Energy budget and targets.** Worked out from the profile (Mifflin–St Jeor) and the goal. App
+  against 400, or 200 in a pregnancy and while breastfeeding. Sheet: `NUTRITION`. Pairs: `CAFFEINE` → `caffeine_sleep`.
+- **Energy budget and targets.** Worked out from the profile (Mifflin–St Jeor, under eighteen Schofield) and the goal. App
   only.
 
 ### Habits
@@ -214,11 +214,12 @@ How a figure gets in:
 - **Work sessions.** The work timer, on the Work screen or its widget: Start, Pause, Resume, Stop,
   kept as the segments between them; net minutes are split at midnight. A session typed in afterwards
   is marked, and one the timer stopped itself at 16 hours is marked and left out of every figure
-  until its end is set. The usual days off and where a long day starts are the person's settings.
+  until its end is set. So are the days whose work is not over: today, and those of a session still on
+  the clock. The usual days off and where a long day starts are the person's settings.
   Never sent to Health Connect. A timer row does not make a day kept (see "What is read"). Sheet:
   `WORK` (days with work, the counted weeks' median and range, weeks of 48 and 55 hours or more,
-  weeks with work on all seven days, the longest day, long days, work after 20:00, usual days off
-  with work, the longest run, rests under 11 hours, stretches of 6 hours without a pressed pause,
+  weeks with work on all seven days, the longest day, long days, days with 15 minutes or more of
+  work after 20:00, usual days off with work, the longest run, rests under 11 hours, stretches of 6 hours without a pressed pause,
   typed and capped sessions; charts). Pairs: `WORK` → `work_mood`, `work_wound_up`, `work_sleep`,
   `work_alcohol`.
 
@@ -441,7 +442,7 @@ beside the constant in `ReportChanges.kt`.
 | Sodium, mg a day | Food | Full days on which every entry carries sodium | ≥ 14 days | ≥ 20% and ≥ 500 mg |
 | Caffeine, mg a day | Food | Days kept by hand, or with caffeine logged | ≥ 50% of the stretch | ≥ 50% and ≥ 100 mg, and also over every day of the stretch |
 | Water, ml a day | Food | Days with a glass | ≥ 14 days | Never marked, never paired (see "Never printed") |
-| Work, net hours a week | Work | Counted weeks: seven days at a time back from the stretch's last day, each with ≥ 5 days kept by hand or with a session | ≥ 4 counted weeks | ≥ 20% and ≥ 5 h a week |
+| Work, net hours a week | Work | Counted weeks: seven days at a time back from the stretch's last finished day, each with ≥ 5 days kept by hand or with a session | ≥ 4 counted weeks | ≥ 20% and ≥ 5 h a week |
 | Head or neck pain | Pain | Days answered: kept by hand, or with a pain row, "no pain today" included | ≥ 14 answered days | ≥ 20 points and the Newcombe 95% interval leaves out 0 |
 | Morning erection noted, firm or partly | Morning check-ins | Mornings answered firm, partly or none | ≥ 14 answered mornings | ≥ 20 points and the Newcombe 95% interval leaves out 0 |
 | Masturbation | Sexual health, detailed | Days kept by hand, sexual rows included | ≥ 50% of days kept and ≥ 10 acts over both | Rate ratio ≥ 1.5 either way and the exact test leaves out 1 |
@@ -449,7 +450,8 @@ beside the constant in `ReportChanges.kt`.
 A figure that does not pass its gate in either stretch is listed as "Not compared", with the counts
 that stopped it.
 
-The work figure's weeks are counted back from each stretch's last day, seven days at a time, as the
+The work figure's weeks are counted back from each stretch's last finished day — today and the days of a
+session still on the clock are not finished — seven days at a time, as the
 sheet's other weekly charts count back from the period's end — not Monday to Sunday, as the work
 section itself counts them (`workWeekHoursBack` against `workSummary`). A month-long third then holds
 four whole weeks whatever day it starts on, where Monday-to-Sunday weeks hold three when it starts in

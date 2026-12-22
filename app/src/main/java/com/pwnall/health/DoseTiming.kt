@@ -4,12 +4,22 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Clock proposals from the person's words: a bare twelve-hour time retains both interpretations. */
+/**
+ * Clock proposals from the person's words: a bare twelve-hour time retains both interpretations. [otherDay] is the
+ * day of the two, today and yesterday, that [day] is not, where the words speak of yesterday at all.
+ */
 internal data class DoseTiming(
     val minutes: List<Int> = emptyList(),
     val day: LocalDate? = null,
     val ambiguous: Boolean = false,
-)
+    val otherDay: LocalDate? = null,
+    private val night: Boolean = false,
+) {
+    /** The date [minute] stands on: two in the morning of "last night" is of the day after it began. */
+    fun dayAt(minute: Int): LocalDate? = if (night && minute < NIGHT_ENDS_MINUTE) day?.plusDays(1) else day
+}
+
+private const val NIGHT_ENDS_MINUTE = 6 * 60
 
 private const val CLOCK_CUES = "at|в|во|um|a las|alle|à|às|as|saat|o|v|ve|في|jam"
 private const val MORNING = "a[.]?m[.]?|утра|утром|morning|in the morning|vormittags|morgens|du matin|" +
@@ -38,6 +48,16 @@ private val CLOCK_UNIT =
 private val CLOCK_SUFFIX = Regex("""^$SPACE*(?:点|點|時|时|시|बजे)""")
 private val AM_AFTER = Regex("^$SPACE*(?:$MORNING)(?!\\p{L})", RegexOption.IGNORE_CASE)
 private val PM_AFTER = Regex("^$SPACE*(?:$EVENING)(?!\\p{L})", RegexOption.IGNORE_CASE)
+
+/**
+ * How many tablets, as a plan says it, and no hour: "1 in the morning and 1 in the evening", «по 1 утром и вечером»,
+ * "1 morgens, 1 abends", "sabah 1 akşam 1". A part of the day makes a clock of so small a number only where it is
+ * said of an hour alone — "a.m.", «утра», "du matin" — or beside a clock's own word or its minutes.
+ */
+private val COUNT_HOURS = 1..3
+private const val HOURS_OWN = "[ap][.]?m[.]?|утра|вечера|дня|du matin|du soir|de la mañana|de la tarde|de la noche|" +
+    "da manhã|da tarde|da noite|di mattina|di sera|di pomeriggio"
+private val HOURS_OWN_AFTER = Regex("^$SPACE*(?:$HOURS_OWN)(?!\\p{L})", RegexOption.IGNORE_CASE)
 
 /**
  * A period's word before the time is a word of its own: the «дня» that ends «сегодня» and the "am" that ends
@@ -70,15 +90,29 @@ private val DAYTIME_MORNING_HOURS = 7..11
 private val DAY_COUNT_HOURS = 2..4
 private val DAYS_AFTER = Regex("""^$SPACE*дня(?!\p{L})""", RegexOption.IGNORE_CASE)
 private val TIME_ONLY_BEFORE = Regex("""(?<!\p{L})(?:около|к)$SPACE*$""", RegexOption.IGNORE_CASE)
+
+/** Last night, in the languages whose word for it has no "yesterday" in it («вчера вечером», "gestern Nacht"). */
+private const val LAST_NIGHT_CJK = "昨晚|昨夜|昨晩|ゆうべ|어젯밤|간밤|지난밤"
+private const val LAST_NIGHT_WORDS = "last night|прошлой ночью|letzte nacht|vergangene nacht|anoche|nuit dernière|" +
+    "noite passada|scorsa notte|notte scorsa|zeszłej nocy|ostatniej nocy|minulou noc|geçen gece|tadi malam|semalam|" +
+    "الليلة الماضية|البارحة|कल रात|पिछली रात|बीती रात|$LAST_NIGHT_CJK"
+private val LAST_NIGHT = Regex(LAST_NIGHT_WORDS, RegexOption.IGNORE_CASE)
 private const val YESTERDAY_WORDS = "yesterday|вчера|gestern|ayer|hier|ontem|ieri|wczoraj|včera|dün|" +
-    "kemarin|أمس|बीता कल|昨天|昨日|어제"
+    "kemarin|أمس|बीता कल|昨天|昨日|어제|$LAST_NIGHT_WORDS"
 private const val TODAY_WORDS = "today|сегодня|heute|hoy|aujourd’hui|aujourd'hui|hoje|oggi|dzisiaj|dnes|" +
     "bugün|hari ini|اليوم|आज|今天|今日|오늘"
 private val RELATIVE_DAY = Regex(
-    "(?:^|[^\\p{L}])($YESTERDAY_WORDS|$TODAY_WORDS)(?!\\p{L})|昨天|今天|昨日|今日|어제|오늘",
+    "(?:^|[^\\p{L}])($YESTERDAY_WORDS|$TODAY_WORDS)(?!\\p{L})|昨天|今天|昨日|今日|어제|오늘|$LAST_NIGHT_CJK",
     RegexOption.IGNORE_CASE,
 )
 private val YESTERDAY_WORD = Regex("(?:$YESTERDAY_WORDS)", RegexOption.IGNORE_CASE)
+
+/** Where one thing said ends and the next begins; the point of "8.30" and the colon of "8:30" are no such place. */
+private val DAY_CUTS = Regex("[,!?;…\\n\\r，。！？、；،؛؟।॥]|[.:](?![0-9])")
+private val POINTED_PERIOD = Regex("([ap])[.]m[.]?", RegexOption.IGNORE_CASE)
+
+/** "Yesterday," or «вчера вечером,» set apart by a comma is of what is told beside it. */
+private const val DAY_ALONE_WORDS = 2
 private const val MINUTES_PER_HOUR = 60
 private const val HALF_DAY_HOURS = 12
 private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
@@ -88,9 +122,39 @@ internal fun doseTimingIn(said: String, referenceDay: LocalDate, bare: Boolean =
     // «في ٨ مساءً» is eight in the evening: the clock is read in ASCII digits, as the tests read it.
     val text = said.asciiDigits()
     val clocks = CLOCK_VALUE.findAll(text).mapNotNull { match -> clockChoices(text, match, bare) }.toList()
-    val relative = RELATIVE_DAY.find(text)?.let { it.groupValues[1].ifEmpty { it.value } }
-    val day = relative?.let { referenceDay.minusDays(if (YESTERDAY_WORD.matches(it)) 1 else 0) }
-    return DoseTiming(clocks.flatten().distinct(), day, clocks.any { it.size > 1 })
+    val ago = daysAgoIn(text, bare)
+    val yesterday = YESTERDAY in daysAgo(text)
+    return DoseTiming(
+        clocks.flatten().distinct(),
+        ago?.let(referenceDay::minusDays),
+        clocks.any { it.size > 1 },
+        otherDay = referenceDay.minusDays(if (ago == YESTERDAY) 0 else YESTERDAY).takeIf { yesterday },
+        night = ago == YESTERDAY && LAST_NIGHT.containsMatchIn(text),
+    )
+}
+
+private const val YESTERDAY = 1L
+
+/** The days [text] names, in its order: nought for today, one for yesterday. */
+private fun daysAgo(text: String): List<Long> = RELATIVE_DAY.findAll(text)
+    .map { if (YESTERDAY_WORD.matches(it.groupValues[1].ifEmpty { it.value })) YESTERDAY else 0L }.toList()
+
+/**
+ * The day a dose of [text] was taken on, by the clause that tells of the taking or gives its time, today before
+ * yesterday: «вчера весь день болела голова, сегодня выпила нурофен» is today's dose. A day set apart is the
+ * dose's only where that clause names none: "Yesterday, took two", never "took it yesterday. Fine today." Where
+ * no clause tells — a language whose verbs are not read — the first day named; null where it names none.
+ */
+private fun daysAgoIn(text: String, bare: Boolean): Long? {
+    val clauses = text.replace(POINTED_PERIOD, "$1m").split(DAY_CUTS).filter(String::isNotBlank)
+    val telling = clauses.filter { clause ->
+        MEDICINE_VERBS.any(MessageWords(normalisedWords(clause))) ||
+            CLOCK_VALUE.findAll(clause).any { clockChoices(clause, it, bare) != null }
+    }
+    if (telling.isEmpty()) return daysAgo(text).firstOrNull()
+    return telling.flatMap(::daysAgo).ifEmpty {
+        clauses.filter { normalisedWords(it).trim().split(' ').size <= DAY_ALONE_WORDS }.flatMap(::daysAgo)
+    }.minOrNull()
 }
 
 private enum class ClockPeriod { AM, PM, UNSPECIFIED }
@@ -103,7 +167,7 @@ private fun clockChoices(text: String, match: MatchResult, bare: Boolean): List<
     val hour = hourText.toInt()
     // A count of days: its «дня» names no clock, so only what stands before the number, or its minutes, can.
     val days = hour in DAY_COUNT_HOURS && DAYS_AFTER.containsMatchIn(after) && !TIME_ONLY_BEFORE.containsMatchIn(before)
-    if (!isClockWord(before, if (days) "" else after, minuteText.isNotEmpty(), bare)) return null
+    if (!isClockWord(before, if (days) "" else after, hour.takeIf { minuteText.isEmpty() }, bare)) return null
     val minute = minuteText.toIntOrNull() ?: 0
     return when (clockPeriod(before, after)) {
         ClockPeriod.AM -> if (hour in
@@ -126,17 +190,24 @@ private fun clockChoices(text: String, match: MatchResult, bare: Boolean): List<
     }
 }
 
-private fun isClockWord(before: String, after: String, hasMinutes: Boolean, bare: Boolean): Boolean {
+/** [alone] is the hour said without minutes, which may be no hour at all. */
+private fun isClockWord(before: String, after: String, alone: Int?, bare: Boolean): Boolean {
     if (CLOCK_UNIT.containsMatchIn(after)) return false
+    if (!bare && alone != null && isCountOfDay(before, after, alone)) return false
     val prefix =
         CLOCK_CUE.containsMatchIn(before) || AM_BEFORE.containsMatchIn(before) || PM_BEFORE.containsMatchIn(before)
     val suffix =
         CLOCK_SUFFIX.containsMatchIn(after) || AM_AFTER.containsMatchIn(after) || PM_AFTER.containsMatchIn(after)
     val attachedBefore = before.lastOrNull()?.isLetter() == true && !prefix
     val attachedAfter = after.firstOrNull()?.isLetter() == true && !suffix
-    val named = listOf(bare, prefix, suffix, hasMinutes).any { it }
+    val named = listOf(bare, prefix, suffix, alone == null).any { it }
     return named && !attachedBefore && !attachedAfter
 }
+
+/** Whether [hour], with no minutes, is how many are taken at a part of the day ([COUNT_HOURS]). */
+private fun isCountOfDay(before: String, after: String, hour: Int): Boolean = hour in COUNT_HOURS &&
+    !CLOCK_CUE.containsMatchIn(before) && !CLOCK_SUFFIX.containsMatchIn(after) &&
+    !HOURS_OWN_AFTER.containsMatchIn(after)
 
 private fun clockPeriod(before: String, after: String): ClockPeriod {
     val am = AM_AFTER.containsMatchIn(after) || AM_BEFORE.containsMatchIn(before)

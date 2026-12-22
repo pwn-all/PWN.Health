@@ -96,6 +96,7 @@ internal fun painInsights(
     today: LocalDate,
     longDayMinutes: Int,
     zone: ZoneId,
+    unfinished: Set<LocalDate> = emptySet(),
 ): PainInsights {
     val diary = PainDiary(journal, zone)
     val recent = today.minusDays(PAIN_WHERE_DAYS - 1)..today
@@ -113,7 +114,10 @@ internal fun painInsights(
         trained = Muscle.entries.map { diary.trainedArea(it, window) }.filter { it.sessions > 0 },
         movement = MOVEMENT_GROUPS.map { it to diary.movementBeforeStarts(it.areas, window, steps) },
         tension = TENSION_GROUPS.map { it to diary.tensionAndPain(it.areas, window) },
-        work = WORK_PAIN_GROUPS.map { it to diary.workAndPain(it.areas, window, longDayMinutes) }
+        // To yesterday, as the Work page's own cards, and less the days of a shift still running, which has no
+        // row: they would be days off.
+        work = WORK_PAIN_GROUPS
+            .map { it to diary.workAndPain(it.areas, window.start..today.minusDays(1), longDayMinutes, unfinished) }
             .takeIf { journal.any { row -> row.kind == KIND_WORK } },
     )
 }
@@ -137,9 +141,10 @@ internal fun PainInsightsCards(journal: List<JournalEntry>) {
         WorkClock.flow(app)
     }.collectAsStateWithLifecycle(remember(app) { WorkClock.snapshot(app) })
     val longDay = clock.longDayMinutes
-    val insights by produceState<PainInsights?>(null, journal, steps, longDay, today) {
+    val open = remember(clock.session, clock.zone, today) { clock.session.openDays(clock.zone) }
+    val insights by produceState<PainInsights?>(null, journal, steps, longDay, today, open) {
         val counted = steps ?: return@produceState
-        value = withContext(Dispatchers.Default) { painInsights(journal, counted, today, longDay, zone) }
+        value = withContext(Dispatchers.Default) { painInsights(journal, counted, today, longDay, zone, open) }
     }
     val shown = insights ?: return
     val locale = LocalLocale.current.platformLocale

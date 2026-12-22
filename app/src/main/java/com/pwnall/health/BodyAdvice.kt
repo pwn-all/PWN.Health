@@ -51,6 +51,12 @@ private const val BODY_QUARTER_DAYS = BODY_QUARTER_WEEKS * BODY_WINDOW_DAYS
 /** Loose stools this often in a week is worth a line about fluids. */
 private const val LOOSE_WEEK = 3
 
+/** The NHS sends diarrhoea that lasts more than seven days to a doctor; the eighth day in a row is that. */
+private const val LOOSE_RUN_DAYS = 8
+
+/** Blood is asked about over a month, the window a repeated symptom is counted in. */
+private const val BLOOD_WINDOW_DAYS = 30
+
 /**
  * Diarrhoea is called chronic at four weeks of persistent loose stools (the ACG and WGO definitions
  * alike), so the clinician line waits for four consecutive weeks each carrying [LOOSE_WEEK]. Six
@@ -109,6 +115,7 @@ private const val SOLO_HIGH_MONTH = 60
  * millilitres to a person whose every water card says fl oz.
  */
 fun hydrationAdvice(journal: List<JournalEntry>, today: LocalDate, imperial: Boolean): Advice? {
+    bloodAdvice(journal, KIND_URINATION, AdviceTopic.HYDRATION, today)?.let { return it }
     val days = (0 until BODY_WINDOW_DAYS).map { today.minusDays(it.toLong()) }
     val mismatched = days.count { day ->
         val onDay = journal.filter { it.day == day.toString() }
@@ -138,14 +145,21 @@ fun hydrationAdvice(journal: List<JournalEntry>, today: LocalDate, imperial: Boo
  * Each direction is read over a week and over the longer window its guidance names — four
  * consecutive weeks for loose stools, three months for rare ones — and only the long window reaches
  * a clinician: a quiet week can be a quiet week, and a bad fortnight is worth attention, but the
- * words Rome IV and the diarrhoea definitions use are months and weeks in a row.
+ * words Rome IV and the diarrhoea definitions use are months and weeks in a row. Loose stools more than a
+ * week on end go before the four weeks: theirs is the more pressing sentence of the two.
  */
 @Suppress("ReturnCount")
 fun bowelAdvice(journal: List<JournalEntry>, today: LocalDate): Advice? {
+    bloodAdvice(journal, KIND_STOOL, AdviceTopic.BOWEL, today)?.let { return it }
     val week = bathroomWeek(journal, today)
     val fortnight = bathroomWindow(journal, today, BODY_LONG_WINDOW_DAYS)
     val quarter = bathroomWindow(journal, today, BODY_QUARTER_DAYS)
 
+    looseRunEnd(journal, today)?.let { last ->
+        val run = bathroomWindow(journal, last, LOOSE_RUN_DAYS)
+        return looseAdvice(run.looseStools, LOOSE_RUN_DAYS, AdviceLevel.CLINICIAN, "bowel-loose-run")
+            .copy(bodyRes = R.string.advice_loose_run_body, sourceRes = R.string.advice_source_nhs)
+    }
     if (looseEveryWeek(journal, today)) {
         val month = bathroomWindow(journal, today, LOOSE_CHRONIC_DAYS)
         return looseAdvice(month.looseStools, LOOSE_CHRONIC_DAYS, AdviceLevel.CLINICIAN, "bowel-loose-long")
@@ -179,6 +193,31 @@ fun bowelAdvice(journal: List<JournalEntry>, today: LocalDate): Advice? {
         )
     }
     return null
+}
+
+/**
+ * Blood ticked beside a visit of [kind]. Like bleeding on the intimate screen it does not wait for a second time,
+ * and it speaks before every count. Each of the two has its own sentence, since the two are not equally pressing:
+ * blood seen in the urine is to be looked at soon even once and without pain, and blood with diarrhoea the same day.
+ */
+private fun bloodAdvice(journal: List<JournalEntry>, kind: String, topic: AdviceTopic, today: LocalDate): Advice? {
+    val times = journal.within(today, BLOOD_WINDOW_DAYS) { it.kind == kind }
+        .count { BathroomNote.BLOOD in bathroomNotesOf(it.measurementPayloadJson) }
+    if (times == 0) return null
+    val stool = kind == KIND_STOOL
+    return Advice(
+        topic = topic,
+        level = AdviceLevel.CLINICIAN,
+        titleRes = if (stool) R.string.advice_blood_stool_title else R.string.advice_blood_urine_title,
+        bodyRes = if (stool) R.string.advice_blood_stool_body else R.string.advice_blood_urine_body,
+        args = listOf(
+            Counted(times, R.plurals.count_times),
+            Counted(BLOOD_WINDOW_DAYS, R.plurals.count_days),
+        ),
+        sourceRes = R.string.advice_source_nhs,
+        windowDays = BLOOD_WINDOW_DAYS,
+        id = if (stool) "bowel-blood" else "urine-blood",
+    )
 }
 
 private fun looseAdvice(count: Int, window: Int, level: AdviceLevel, id: String) = Advice(
@@ -302,10 +341,7 @@ private fun symptomAdvice(note: SexNote, times: Int, level: AdviceLevel, id: Str
 
 /** The bathroom counts over any window, since the rules here need more than the habits week. */
 fun bathroomWindow(journal: List<JournalEntry>, today: LocalDate, days: Int): BathroomDay {
-    val from = today.minusDays(days - 1L)
-    val window = journal.filter {
-        it.day.toLocalDateOrNull()?.let { day -> day in from..today } == true
-    }
+    val window = journal.within(today, days) { it.kind == KIND_STOOL || it.kind == KIND_URINATION }
     val stools = window.filter { it.kind == KIND_STOOL }
     return BathroomDay(
         stools = stools.size,
@@ -314,12 +350,30 @@ fun bathroomWindow(journal: List<JournalEntry>, today: LocalDate, days: Int): Ba
     )
 }
 
-private fun strainedStools(journal: List<JournalEntry>, today: LocalDate): Int {
-    val from = today.minusDays(BODY_WINDOW_DAYS - 1L)
-    return journal.count {
-        it.kind == KIND_STOOL && it.subtitle == StoolKind.STRAINED.name &&
-            it.day.toLocalDateOrNull()?.let { d -> d in from..today } == true
+/** The rows of the [days] ending [today] that [counted] wants; it is asked first, since reading a day costs more. */
+private inline fun List<JournalEntry>.within(
+    today: LocalDate,
+    days: Int,
+    counted: (JournalEntry) -> Boolean,
+): List<JournalEntry> {
+    val from = today.minusDays(days - 1L)
+    return filter { counted(it) && it.day.toLocalDateOrNull()?.let { day -> day in from..today } == true }
+}
+
+private fun strainedStools(journal: List<JournalEntry>, today: LocalDate): Int =
+    journal.within(today, BODY_WINDOW_DAYS) { it.kind == KIND_STOOL && it.subtitle == StoolKind.STRAINED.name }.size
+
+/**
+ * The last day of a run of [LOOSE_RUN_DAYS] days with a loose stool on every one of them, or null with none: today,
+ * or yesterday while today has none yet.
+ */
+private fun looseRunEnd(journal: List<JournalEntry>, today: LocalDate): LocalDate? {
+    val days = journal.within(today, LOOSE_RUN_DAYS + 1) {
+        it.kind == KIND_STOOL && it.subtitle == StoolKind.LOOSE.name
     }
+        .mapTo(HashSet(), JournalEntry::day)
+    val last = if (today.toString() in days) today else today.minusDays(1)
+    return last.takeIf { (0L until LOOSE_RUN_DAYS).all { back -> last.minusDays(back).toString() in days } }
 }
 
 /**

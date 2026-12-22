@@ -96,6 +96,9 @@ internal fun SymptomReport.has(step: SymptomStep, vararg options: SymptomOption)
 internal fun SymptomReport.hasAny(step: SymptomStep, options: Collection<SymptomOption>): Boolean =
     answers[step].orEmpty().any { it in options }
 
+/** Whether it started as [options] say, this trouble or the earlier one it goes on from ([startedAt]). */
+private fun SymptomReport.started(options: Set<SymptomOption>): Boolean = startedAt() in options
+
 /** Whether [step] holds anything other than [SymptomOption.NOT_REALLY], "nothing much". */
 private fun SymptomReport.affectsSomething(): Boolean =
     answers[SymptomStep.AFFECTS].orEmpty().any { it != SymptomOption.NOT_REALLY }
@@ -218,9 +221,9 @@ private val BASE_SYMPTOM_RULES: List<AlertRule> = listOf(
         SymptomStep.TIMES,
         SymptomAlert.URGENT,
         R.string.symptom_source_d_and_v,
-        reads = setOf(SymptomStep.ONSET),
+        reads = setOf(SymptomStep.ONSET, SymptomStep.SAME),
     ) {
-        it.hasAny(SymptomStep.ONSET, SINCE_DAYS) &&
+        it.started(SINCE_DAYS) &&
             it.has(SymptomStep.TIMES, SymptomOption.TWICE, SymptomOption.THREE_PLUS)
     },
     ticked(
@@ -233,8 +236,14 @@ private val BASE_SYMPTOM_RULES: List<AlertRule> = listOf(
         SymptomOption.BREATHLESS,
     ),
     ticked("NAUSEA_RETURNS", Symptom.NAUSEA, SymptomStep.PATTERN, SymptomAlert.DOCTOR, SymptomOption.COMES_AND_GOES),
-    rule("NAUSEA_DAYS", Symptom.NAUSEA, SymptomStep.PATTERN, SymptomAlert.DOCTOR, reads = setOf(SymptomStep.ONSET)) {
-        it.hasAny(SymptomStep.ONSET, SINCE_DAYS) && it.has(SymptomStep.PATTERN, SymptomOption.ALL_THE_TIME)
+    rule(
+        "NAUSEA_DAYS",
+        Symptom.NAUSEA,
+        SymptomStep.PATTERN,
+        SymptomAlert.DOCTOR,
+        reads = setOf(SymptomStep.ONSET, SymptomStep.SAME),
+    ) {
+        it.started(SINCE_DAYS) && it.has(SymptomStep.PATTERN, SymptomOption.ALL_THE_TIME)
     },
     ticked(
         "DIZZY_999",
@@ -248,8 +257,14 @@ private val BASE_SYMPTOM_RULES: List<AlertRule> = listOf(
     ),
     ticked("DIZZY_FAINTED", Symptom.DIZZINESS, SymptomStep.FAINTED, SymptomAlert.DOCTOR, SymptomOption.YES),
     ticked("DIZZY_RETURNS", Symptom.DIZZINESS, SymptomStep.PATTERN, SymptomAlert.DOCTOR, SymptomOption.COMES_AND_GOES),
-    rule("DIZZY_STAYS", Symptom.DIZZINESS, SymptomStep.PATTERN, SymptomAlert.DOCTOR, reads = setOf(SymptomStep.ONSET)) {
-        it.has(SymptomStep.PATTERN, SymptomOption.ALL_THE_TIME) && it.hasAny(SymptomStep.ONSET, SINCE_A_WEEK)
+    rule(
+        "DIZZY_STAYS",
+        Symptom.DIZZINESS,
+        SymptomStep.PATTERN,
+        SymptomAlert.DOCTOR,
+        reads = setOf(SymptomStep.ONSET, SymptomStep.SAME),
+    ) {
+        it.has(SymptomStep.PATTERN, SymptomOption.ALL_THE_TIME) && it.started(SINCE_A_WEEK)
     },
     rule("FAINT_ANY", Symptom.FAINTING, SymptomStep.SYMPTOM, SymptomAlert.DOCTOR) { true },
     ticked("FAINT_INJURED", Symptom.FAINTING, SymptomStep.INJURED, SymptomAlert.EMERGENCY, SymptomOption.YES),
@@ -367,9 +382,9 @@ private val BASE_SYMPTOM_RULES: List<AlertRule> = listOf(
         Symptom.BREATHLESSNESS,
         SymptomStep.WITH,
         SymptomAlert.DOCTOR,
-        reads = setOf(SymptomStep.ONSET),
+        reads = setOf(SymptomStep.ONSET, SymptomStep.SAME),
     ) {
-        it.has(SymptomStep.WITH, SymptomOption.COUGH) && it.hasAny(SymptomStep.ONSET, SINCE_A_MONTH)
+        it.has(SymptomStep.WITH, SymptomOption.COUGH) && it.started(SINCE_A_MONTH)
     },
     ticked(
         "HEARTBURN_999",
@@ -421,9 +436,14 @@ private val BASE_SYMPTOM_RULES: List<AlertRule> = listOf(
         SymptomOption.BLOOD,
         SymptomOption.DEHYDRATION,
     ),
-    rule("DIARR_7_DAYS", Symptom.DIARRHOEA, SymptomStep.ONSET, SymptomAlert.URGENT, R.string.symptom_source_d_and_v) {
-        it.hasAny(SymptomStep.ONSET, SINCE_A_WEEK)
-    },
+    rule(
+        "DIARR_7_DAYS",
+        Symptom.DIARRHOEA,
+        SymptomStep.ONSET,
+        SymptomAlert.URGENT,
+        R.string.symptom_source_d_and_v,
+        reads = setOf(SymptomStep.SAME),
+    ) { it.started(SINCE_A_WEEK) },
     ticked(
         "FEVER_999",
         Symptom.FEVER,
@@ -438,8 +458,14 @@ private val BASE_SYMPTOM_RULES: List<AlertRule> = listOf(
         sourceRes = R.string.symptom_source_fever_999,
     ),
     ticked("FEVER_WORSE", Symptom.FEVER, SymptomStep.TREND, SymptomAlert.URGENT, SymptomOption.GETTING_WORSE),
-    rule("FEVER_STAYS", Symptom.FEVER, SymptomStep.TREND, SymptomAlert.URGENT, reads = setOf(SymptomStep.ONSET)) {
-        it.has(SymptomStep.TREND, SymptomOption.NO_CHANGE) && it.hasAny(SymptomStep.ONSET, SINCE_DAYS)
+    rule(
+        "FEVER_STAYS",
+        Symptom.FEVER,
+        SymptomStep.TREND,
+        SymptomAlert.URGENT,
+        reads = setOf(SymptomStep.ONSET, SymptomStep.SAME),
+    ) {
+        it.has(SymptomStep.TREND, SymptomOption.NO_CHANGE) && it.started(SINCE_DAYS)
     },
     ticked(
         "TIRED_GP",
@@ -454,13 +480,13 @@ private val BASE_SYMPTOM_RULES: List<AlertRule> = listOf(
         Symptom.TIREDNESS,
         SymptomStep.WITH,
         SymptomAlert.DOCTOR,
-        reads = setOf(SymptomStep.SINCE, SymptomStep.ONSET),
+        reads = setOf(SymptomStep.SINCE, SymptomStep.ONSET, SymptomStep.SAME),
     ) {
         it.has(SymptomStep.WITH, SymptomOption.LOW_MOOD) &&
-            (it.has(SymptomStep.SINCE, SymptomOption.OVER_TWO_WEEKS) || it.hasAny(SymptomStep.ONSET, SINCE_A_MONTH))
+            (it.has(SymptomStep.SINCE, SymptomOption.OVER_TWO_WEEKS) || it.started(SINCE_A_MONTH))
     },
-    rule("TIRED_WEEKS", Symptom.TIREDNESS, SymptomStep.ONSET, SymptomAlert.DOCTOR) {
-        it.hasAny(SymptomStep.ONSET, SINCE_A_MONTH)
+    rule("TIRED_WEEKS", Symptom.TIREDNESS, SymptomStep.ONSET, SymptomAlert.DOCTOR, reads = setOf(SymptomStep.SAME)) {
+        it.started(SINCE_A_MONTH)
     },
     rule("TIRED_LIFE", Symptom.TIREDNESS, SymptomStep.AFFECTS, SymptomAlert.DOCTOR) { it.affectsSomething() },
     ticked(
@@ -470,6 +496,22 @@ private val BASE_SYMPTOM_RULES: List<AlertRule> = listOf(
         SymptomAlert.EMERGENCY,
         SymptomOption.YES,
         sourceRes = R.string.symptom_source_stroke,
+    ),
+    ticked(
+        "SWELLING",
+        null,
+        SymptomStep.SWELLING_NOW,
+        SymptomAlert.EMERGENCY,
+        SymptomOption.YES,
+        sourceRes = R.string.symptom_source_swelling,
+    ),
+    ticked(
+        "HEAT",
+        null,
+        SymptomStep.HEAT_SIGNS,
+        SymptomAlert.EMERGENCY,
+        SymptomOption.YES,
+        sourceRes = R.string.symptom_source_heat,
     ),
     ticked(
         "UNRESPONSIVE",

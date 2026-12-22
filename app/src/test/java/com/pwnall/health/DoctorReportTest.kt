@@ -354,7 +354,7 @@ class DoctorReportTest {
     /**
      * The thermometer on a sheet a doctor reads in Fahrenheit: the figure, the band under it and
      * the caption over both move together, and the grading is still the Celsius one — 38.2 °C is
-     * a fever, so 100.8 °F is printed above a range ending at the 37.9 that is 100.2.
+     * a fever, so 100.8 °F is printed above a range ending at 100.3, the last tenth under 38 °C.
      */
     @Test
     fun imperialProfilesReadATemperatureInFahrenheit() {
@@ -379,7 +379,7 @@ class DoctorReportTest {
         )
         assertEquals(res(R.string.report_min_mean_max, "97.9", "99.3", "100.8"), rows[1].note)
         assertEquals(
-            res(R.string.report_value_unit, res(R.string.labs_norm_range, "95", "100.2"), unit),
+            res(R.string.report_value_unit, res(R.string.labs_norm_range, "95", "100.3"), unit),
             rows[2].value,
         )
     }

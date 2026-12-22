@@ -9,9 +9,39 @@ import java.util.Locale
 internal fun ChatJournalEvent.prefillArguments(role: String): List<ChatJournalSpan> =
     arguments.filter { it.role == role }.map { it.span }.distinct().sortedBy { it.start }
 
-internal fun ChatJournalEvent.prefillNote(): String =
-    sourceText
-        ?: (listOf(anchor) + arguments.map { it.span }).distinct().sortedBy { it.start }.joinToString(" · ") { it.text }
+/**
+ * What the form's note opens with: the very words the event was read from and what only joins them ("slept
+ * from 23:00 to 07:00"), never what stands between — a night's note goes on to Health Connect, and with it
+ * whatever else the person was telling.
+ */
+internal fun ChatJournalEvent.prefillNote(): String {
+    val source = sourceText?.takeIf(::groundedIn)
+    val note = StringBuilder()
+    var end = 0
+    (listOf(anchor) + arguments.map { it.span }).sortedBy { it.start }.forEach { span ->
+        if (span.end <= end) return@forEach
+        if (note.isNotEmpty() && span.start >= end) {
+            val between = source?.substring(end, span.start)?.takeIf(::onlyJoins)
+            note.append(between ?: " · ")
+        }
+        note.append(span.text.drop(maxOf(0, end - span.start)))
+        end = span.end
+    }
+    return note.toString().trim()
+}
+
+/** An emoji is no word and says something all the same: only letters, spaces and [JOINT_MARKS] join. */
+private fun onlyJoins(between: String): Boolean =
+    between.all { it.isLetter() || it.isWhitespace() || it in JOINT_MARKS } &&
+        normalisedWords(between).split(' ').filter(String::isNotEmpty).all { it in JOINTS }
+
+private const val JOINT_MARKS = ",.;:-–—'’\"()"
+
+/** Words that say nothing of their own; others keep the two apart with a dot. */
+private val JOINTS = setOf(
+    "from", "to", "at", "till", "until", "for", "about", "around", "and", "of", "the", "a", "an", "in", "on", "some",
+    "с", "со", "до", "в", "во", "на", "по", "около", "примерно", "и", "из", "где", "то",
+)
 
 /** The one event a form was opened with; a payload that is no JSON array — state restored damaged — seeds nothing. */
 internal fun journalPrefill(payload: String?): ChatJournalEvent? =
@@ -250,8 +280,28 @@ internal fun ChatJournalEvent.prefillCount(role: String): Int? {
     return numbers.singleOrNull()?.value?.toIntOrNull()?.takeIf { it > 0 }
 }
 
-internal fun ChatJournalEvent.prefillClock(role: String): Int? = prefillArguments(role).singleOrNull()?.text
-    ?.let { clockMinutesIn(it).singleOrNull() }
+/**
+ * When a night began and ended, each null where it is not said. «С 11 до 7» leaves the half of the day open: the
+ * shortest night the two make is meant, of two as short the one that ends earlier. A beginning alone is held
+ * against [usualWake].
+ */
+internal fun ChatJournalEvent.prefillNight(usualWake: Int): Pair<Int?, Int?> {
+    val starts = prefillClocks("START_TIME")
+    val ends = prefillClocks("END_TIME")
+    if (starts.isEmpty()) return null to ends.minOrNull()
+    val (start, end) = starts.flatMap { from -> ends.ifEmpty { listOf(usualWake) }.map { from to it } }
+        .minWith(compareBy({ Math.floorMod(it.second - it.first - 1, JOURNAL_DAY_MINUTES) }, { it.second }))
+    return start to end.takeIf { ends.isNotEmpty() }
+}
+
+private const val JOURNAL_DAY_MINUTES = 24 * 60
+
+/** The one clock of [role]'s words: both halves of the day where they do not tell which; none where they name two. */
+private fun ChatJournalEvent.prefillClocks(role: String): List<Int> =
+    prefillArguments(role).singleOrNull()?.text
+        ?.let { doseTimingIn(it, LocalDate.ofEpochDay(0), bare = true).minutes }
+        ?.takeIf { it.size == 1 || (it.size == 2 && it[1] - it[0] == JOURNAL_DAY_MINUTES / 2) }
+        .orEmpty()
 
 /**
  * The day the event is said to be of, counted from [base] or from the day its source carries: the day

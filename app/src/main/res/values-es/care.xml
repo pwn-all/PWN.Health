@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">Guías del NHS</string>
+    <string name="advice_loose_run_body">%1$s en %2$s, todos y cada uno de esos días. Más de una semana así es cosa de un médico: llama ahora. Mientras tanto, bebe más de lo habitual, mejor con sales de rehidratación.</string>
+    <string name="advice_blood_stool_title">Sangre en las heces</string>
+    <string name="advice_blood_stool_body">Anotado %1$s en %2$s. Consúltalo con un médico, aunque haya sido una sola vez. Si hay diarrea o heces negras como el alquitrán, busca atención médica hoy mismo. Si hay mucha sangre o no deja de sangrar, llama a emergencias.</string>
+    <string name="advice_blood_urine_title">Sangre en la orina</string>
+    <string name="advice_blood_urine_body">Anotado %1$s en %2$s. Salvo que venga de la regla, pide una cita médica urgente, aunque haya sido una sola vez y no duela nada.</string>
+    <string name="vitals_act_pressure">Siéntate en calma cinco minutos y vuelve a medir. Si sigue así de alta, habla con un médico hoy. Con dolor en el pecho, falta de aire, confusión, problemas para ver o hablar, o un dolor de cabeza muy fuerte, llama a emergencias ahora.</string>
+    <string name="vitals_act_pressure_pregnancy">Una tensión tan alta en el embarazo hay que consultarla hoy, aunque te encuentres bien: llama ahora a tu maternidad o a tu médico. Con un dolor de cabeza muy fuerte, problemas para ver, dolor bajo las costillas o falta de aire, llama a emergencias.</string>
+    <string name="vitals_act_oxygen">Calienta la mano, quédate quieto y vuelve a medir. Si sigue por debajo de 90, busca atención médica ahora; llama a emergencias si hay falta de aire, confusión o labios azulados. Si un médico te ha fijado un valor más bajo, guíate por él.</string>
+    <string name="mood_low_talk">Si los días siguen siendo tan difíciles, háblalo con un médico o con alguien de confianza. Si puedes estar en peligro, llama a emergencias ahora.</string>
+    <string name="mood_widget_next">Próxima anotación a las %1$s</string>
+    <string name="goal_on_hold">En pausa por ahora: este modo no se aplica en el embarazo, durante la lactancia ni cuando el peso ya es bajo. El objetivo es el de «Solo seguimiento»; tu elección se conserva.</string>
+    <string name="screen_time_since">Desde el %1$s</string>
+    <string name="screen_time_category_since">%1$s: %2$s, %3$s al día de media (sin contar hoy)</string>
+</resources>

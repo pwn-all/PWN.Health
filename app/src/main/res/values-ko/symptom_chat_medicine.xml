@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">지난 24시간 동안의 기록</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">몸 상태가 괜찮더라도 지금 바로 응급 의료 상담 전화에 연락해 의료 상담을 받으세요. 응급실로 가라는 안내를 받으면 운전하지 마세요. 누군가에게 데려다 달라고 부탁하거나 응급 서비스에 전화하세요. 약 포장이나 설명서, 그리고 복용 중인 다른 약도 모두 챙겨 가세요.</string>
+    <string name="med_chat_take_packet">약 포장이나 설명서, 그리고 복용 중인 다른 약도 모두 챙겨 가세요.</string>
     <string name="med_chat_ask_signs_tca">지금 빠르거나 불규칙한 심장 박동, 경련, 매우 심한 졸음이나 정신을 잃음, 숨쉬기 어려움, 또는 갑작스러운 혼란 중 하나라도 있나요?</string>
     <string name="med_chat_ask_signs_opioid">지금 숨쉬기 어려움이나 짧고 얕은 호흡, 경련, 또는 깨어 있기 힘들 만큼 심한 졸음 중 하나라도 있나요?</string>
     <string name="med_chat_ask_signs_any">지금 숨쉬기 어려움이나 짧고 얕은 호흡, 경련, 매우 심한 졸음이나 정신을 잃음, 빠르거나 불규칙한 심장 박동, 갑작스러운 혼란 중 하나라도 있나요?</string>

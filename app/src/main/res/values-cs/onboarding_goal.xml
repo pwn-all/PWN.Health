@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">Denní cíl kroků</string>
     <string name="onboarding_ready_resting">Klidová energie</string>
     <string name="onboarding_ready_kcal_day">%1$s kcal denně</string>
-    <string name="onboarding_ready_local">Spočítáno v tomto telefonu z vašich odpovědí: klidová energie podle Mifflina–St Jeora, BMI podle pásem WHO pro dospělé. Nic nebylo nikam odesláno.</string>
+    <string name="onboarding_ready_local">Spočítáno v tomto telefonu z vašich odpovědí: klidová energie podle Mifflina–St Jeora (do 18 let podle Schofielda), BMI podle pásem WHO pro dospělé. Nic nebylo nikam odesláno.</string>
 </resources>

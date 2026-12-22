@@ -258,7 +258,7 @@ private fun responseOf(
     val commonStart = overlapping.mapNotNull { it.startDay.asDay() }.fold(start) { day, other -> maxOf(day, other) }
     val concurrent = commonStart <= counted && overlapping.all { it.activeOn(commonStart) }
     val ended = draws.after?.first?.let { day -> end?.takeIf { it < day }?.let { daysBetween(it, day) } }
-    val state = stateOf(pairing, draws, start)
+    val state = stateOf(pairing, draws, start, end)
     // The earlier result is printed only where it is set beside the later one, so only there is
     // anything about it said — its age, its method, the food before it: a result nobody sees on the
     // page needs no sentence about it.
@@ -287,13 +287,20 @@ private fun responseOf(
     )
 }
 
-private fun stateOf(pairing: SupplementPairing, draws: Draws, start: LocalDate): ResponseState {
+private fun stateOf(pairing: SupplementPairing, draws: Draws, start: LocalDate, end: LocalDate?): ResponseState {
     val after = draws.after?.first
     return when {
         pairing.mode == ResponseMode.CONTEXT -> ResponseState.CONTEXT_ONLY
+
         after == null -> ResponseState.WAITING
-        daysBetween(start, after) < (pairing.informativeDays ?: 0) -> ResponseState.TOO_EARLY
+
+        // The days it was taken, not the days since it began: two weeks of iron are two weeks of iron in a
+        // result drawn three months later. Its last day is one of them, the day of the draw is not yet.
+        daysBetween(start, minOf(after, end?.plusDays(1) ?: after)) < (pairing.informativeDays ?: 0) ->
+            ResponseState.TOO_EARLY
+
         draws.before == null -> ResponseState.NO_BEFORE
+
         else -> ResponseState.COMPARED
     }
 }
@@ -522,13 +529,14 @@ private fun dayOf(day: String): ReportText = day.asDay()?.let { ReportText.Day(i
 internal fun nutrientAmountText(nutrient: Nutrient, amount: Double, above: Double = 0.0): ReportText =
     ReportText.Res(
         R.string.report_value_unit,
-        listOf(amount.prettyAbove(above), ReportText.Res(nutrient.unit.labelRes)),
+        listOf(amount.printedAbove(above, amount.pretty()), ReportText.Res(nutrient.unit.labelRes)),
     )
 
-private fun Double.prettyAbove(edge: Double): String {
-    if (!isFinite() || this <= edge || pretty().toDouble() > edge) return pretty()
+/** [printed], or this figure at as many places as it takes to read over an [edge] it is over. */
+internal fun Double.printedAbove(edge: Double, printed: String): String {
+    if (!isFinite() || this <= edge || printed.toDouble() > edge) return printed
     val exact = BigDecimal.valueOf(this)
-    val finer = (2..MOST_AMOUNT_PLACES)
+    val finer = (1..MOST_AMOUNT_PLACES)
         .map { exact.setScale(it, RoundingMode.HALF_UP) }
         .firstOrNull { it.toDouble() > edge }
     return (finer ?: exact.setScale(MOST_AMOUNT_PLACES, RoundingMode.CEILING)).stripTrailingZeros().toPlainString()

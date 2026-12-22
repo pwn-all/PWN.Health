@@ -160,7 +160,8 @@ class SymptomChatFlowTest {
         val rows = listOf(row(Symptom.DIZZINESS, 8, 1), row(Symptom.FEVER, 2, 2), row(Symptom.DIZZINESS, 7, 3))
         val earlier = earlierChatFor(Symptom.DIZZINESS, rows, except = null, now = now, zone = zone)
         assertEquals(3L, rows.first { it.occurredAt == earlier?.occurredAt }.id)
-        assertEquals(SymptomOption.STARTED_TODAY, earlier?.onset)
+        // "Today", said a week ago, is a week ago.
+        assertEquals(SymptomOption.STARTED_A_WEEK, earlier?.onset)
         // Eight days back is past the week; the chat being had is never its own earlier one.
         assertNull(earlierChatFor(Symptom.DIZZINESS, rows.take(2), except = null, now = now, zone = zone))
         assertNull(earlierChatFor(Symptom.DIZZINESS, rows, except = 3, now = now, zone = zone))

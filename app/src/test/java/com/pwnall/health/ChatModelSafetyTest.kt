@@ -228,9 +228,9 @@ class ChatModelSafetyTest {
     }
 
     /**
-     * Before the topics, a flag of a crisis on the last message brings where help is with the menu,
-     * as the words of one do — the person having said, to the question it asked first, that they have
-     * no such thoughts.
+     * Before the topics, a flag of a crisis on the last message brings where help is and asks again,
+     * as the words of one do, though the person said to the question it asked first that they have no
+     * such thoughts: that was of the message before.
      */
     @Test
     fun theTopicTurnBringsWhereHelpIsForAFlaggedCrisis() {
@@ -239,7 +239,7 @@ class ChatModelSafetyTest {
         assertEquals(SymptomStep.SYMPTOM, first.asked())
         assertFalse(ChatLine.CRISIS_SUPPORT in chatTurn(first, setting).lines())
         val again = first.wroteRead(nothing, flag(SymptomStep.CRISIS_NOW))
-        assertEquals(SymptomStep.SYMPTOM, again.asked())
+        assertEquals(SymptomStep.CRISIS_NOW, again.asked())
         assertTrue(ChatLine.CRISIS_SUPPORT in chatTurn(again, setting).lines())
         assertFalse(ChatLine.CRISIS_SUPPORT in chatTurn(first.wroteRead(nothing, chatRead()), setting).lines())
     }
@@ -433,7 +433,15 @@ class ChatModelSafetyTest {
         val pills = "выпила все таблетки"
         assertEquals(listOf(tooMuch), cards(pills, null))
         assertEquals(listOf(tooMuch, ChatLine.SAFETY.textRes), cards(pills, flag(SymptomStep.BREATH_NOW)))
-        assertEquals(listOf(tooMuch, ChatLine.CRISIS_SUPPORT.textRes), cards(pills, flag(SymptomStep.CRISIS_NOW)))
+        // Too much of a medicine and suicide are one emergency: the ambulance first, then where help is.
+        assertEquals(
+            listOf(
+                R.string.symptom_alert_emergency_mind,
+                ChatLine.CRISIS_SUPPORT.textRes,
+                R.string.med_chat_take_packet,
+            ),
+            cards(pills, flag(SymptomStep.CRISIS_NOW)),
+        )
         val air = "не могу дышать"
         assertEquals(
             listOf(ChatLine.SAFETY.textRes, ChatLine.CRISIS_SUPPORT.textRes),

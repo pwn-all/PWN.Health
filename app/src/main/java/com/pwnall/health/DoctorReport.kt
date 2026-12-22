@@ -573,6 +573,8 @@ data class ReportSources(
      */
     val workDaysOff: Set<DayOfWeek> = WORK_DAYS_OFF_DEFAULT,
     val longDayMinutes: Int = WORK_LONG_DAY_DEFAULT_MINUTES,
+    /** The days whose work is not over, which no work figure counts: today, and those of a session on the clock. */
+    val workUnfinished: Set<LocalDate> = emptySet(),
 )
 
 /**
@@ -659,9 +661,9 @@ data class DoctorReport(
  *
  * A watch writes a measurement, the app it pairs with writes it again, and Health Connect hands
  * both to this app as separate records — the import deduplicates steps, sleep and heart rate and
- * nothing else, so a blood pressure taken once can stand in the journal twice. On a screen that is
- * a cosmetic repeat; on a sheet that prints "14 readings" and a mean over them it is a wrong
- * figure, so the report collapses readings that agree on the second and on every value.
+ * nothing else, so a blood pressure taken once can stand in the journal twice. Beside "14 readings" and
+ * a mean over them, on the card as on the sheet, that is a wrong figure, so readings that agree on the
+ * second and on every value are one.
  *
  * Deliberately narrow. Two readings a minute apart are two readings — somebody measuring twice is a
  * real thing a cuff records — and nothing here merges across time.
@@ -726,7 +728,9 @@ fun doctorReport(
     val inPeriod = sources.entries.filter { it.day in period }
     val stepDays = sources.days.filter { it.day in period }
     val imperial = request.imperial(profile)
-    val vitals = vitalHistory(inPeriod, profile).mapValues { (_, readings) -> deduplicated(readings) }
+    // A pregnancy left off the sheet is not read for it either: a verdict moved by it would tell.
+    val body = cycleBody(sources.history.takeIf { ReportPart.PREGNANCY in request.parts }.orEmpty(), today)
+    val vitals = vitalHistory(inPeriod, profile, body)
     val labs = ReportLabs(from, labHistory(sources.entries.filter { it.day <= to.toString() }, profile))
     val courses = sources.medications.filter { it.overlaps(from, to) }
     val visits = reportVisits(sources.visits, from, minOf(to, today), zone)
@@ -739,7 +743,8 @@ fun doctorReport(
     }
     val adherence = doseDays.mapValues { (_, days) -> adherenceOf(days) }
     val weights = weightReadings(inPeriod)
-    val bmiVerdict = bmiVerdictOf(weights, profile, today)
+    // Off the whole record, though: a word held back tells nobody why, and one given wrongly in a pregnancy misleads.
+    val bmiVerdict = bmiVerdictOf(weights, profile, today, cycleBody(sources.history, today))
     val days = daysIn(from, to)
     val span = from..to
     val built = historySections(sources.history, profile.sex) + listOfNotNull(
@@ -835,12 +840,21 @@ private fun List<ReportSection>.printedParts(): Set<ReportPart> =
     filter { it.presence == SectionPresence.PRESENT }.map(ReportSection::part).toSet()
 
 /** The BMI verdict for the sheet: from the newest weighing in the window, or the profile's own. */
-private fun bmiVerdictOf(weights: List<WeightReading>, profile: UserProfile, today: LocalDate): Int? =
-    bmiVerdictRes(
-        bmi(weights.lastOrNull()?.kg ?: profile.weightKg, profile.heightCm),
+private fun bmiVerdictOf(
+    weights: List<WeightReading>,
+    profile: UserProfile,
+    today: LocalDate,
+    body: CycleBody,
+): Int? {
+    val weighing = weights.lastOrNull()
+    val day = weighing?.day?.toLocalDateOrNull() ?: today
+    return bmiVerdictRes(
+        bmi(weighing?.kg ?: profile.weightKg, profile.heightCm),
         profile.birthDate,
-        today,
+        day,
+        pregnant = body.pregnantOn(day),
     )
+}
 
 /**
  * The sheet in printing order: every section the summary owes an answer for, whether or not the
@@ -893,12 +907,12 @@ fun adherenceOf(days: List<MedDay>): Adherence? {
 
 /**
  * The BMI verdict the profile card prints, or null where the card prints no verdict: a number
- * nothing can be made of, a birth date not on file, or a person under [ADULT_BMI_AGE], whose index
- * is a percentile of age and sex this app does not hold. The figure is still printed; the word is
- * not, and the report says nothing where the card would say nothing.
+ * nothing can be made of, a birth date not on file, a weighing in a pregnancy, or a person under
+ * [ADULT_BMI_AGE], whose index is a percentile of age and sex this app does not hold. The figure is still
+ * printed; the word is not, and the report says nothing where the card would say nothing.
  */
-internal fun bmiVerdictRes(value: Double, birthDate: String, today: LocalDate): Int? =
-    bmiLabelRes(value, birthDate, today).takeIf { it !in NO_BMI_VERDICT }
+internal fun bmiVerdictRes(value: Double, birthDate: String, today: LocalDate, pregnant: Boolean = false): Int? =
+    bmiLabelRes(value, birthDate, today, pregnant).takeIf { it !in NO_BMI_VERDICT }
 
 /**
  * The verdict in words, or null where there is none to give — the same words and the same silence
@@ -1118,7 +1132,7 @@ private val DOTTED_VITALS = setOf(
 private fun chartBand(vital: Vital, band: LabBand?, imperial: Boolean): ChartBand? = band?.let {
     ChartBand(
         low = (it.low ?: it.veryLow)?.let { edge -> vital.displayValue(vital.insideBottom(edge, it), imperial) },
-        high = (it.high ?: it.veryHigh)?.let { edge -> vital.displayValue(vital.insideTop(edge), imperial) },
+        high = (it.high ?: it.veryHigh)?.let { edge -> vital.displayTop(edge, imperial) },
     )
 }
 
@@ -3127,7 +3141,7 @@ private fun reportNotes(
  * band beside it either, nor credit its source in the notes: it says instead why there is none.
  */
 private fun Vital.bandFor(profile: UserProfile, reading: VitalReading): LabBand? =
-    bandFor(profile.sex, ageOn(reading.day, profile.birthDate))
+    bandFor(profile.sex, ageOn(reading.day, profile.birthDate), reading.pregnant)
         ?.takeIf { this != Vital.BODY_TEMPERATURE || temperatureBandApplies(reading.siteName) }
 
 /**
@@ -3140,9 +3154,9 @@ private fun Vital.bandFor(profile: UserProfile, reading: VitalReading): LabBand?
 private fun vitalRange(vital: Vital, band: LabBand, imperial: Boolean): ReportText {
     val pair = vital.secondaryBand
     val pairLow = pair?.let { it.low ?: it.veryLow }
-    val pairTop = (pair?.high ?: pair?.veryHigh)?.let(vital::insideTop)
+    val pairTop = pair?.high ?: pair?.veryHigh
     val low = (band.low ?: band.veryLow)?.let { vital.printed(vital.insideBottom(it, band), pairLow, imperial) }
-    val top = (band.high ?: band.veryHigh)?.let { vital.printed(vital.insideTop(it), pairTop, imperial) }
+    val top = (band.high ?: band.veryHigh)?.let { vital.printedTop(it, pairTop, imperial) }
     return rangeText(low, top)
 }
 
@@ -3205,6 +3219,7 @@ private val NO_BMI_VERDICT = setOf(
     R.string.bmi_no_data,
     R.string.vitals_no_verdict_age,
     R.string.vitals_no_verdict_birthdate,
+    R.string.vitals_no_verdict_pregnancy,
 )
 
 /**

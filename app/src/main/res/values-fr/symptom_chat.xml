@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">La douleur est-elle présente maintenant, sans disparaître ?</string>
     <string name="symptom_ask_palp_now">Est-ce que cela se produit maintenant, sans s’arrêter ?</string>
     <string name="symptom_ask_breath_now">Avez-vous en ce moment beaucoup de mal à respirer, au point de suffoquer, de vous étouffer ou de ne pas pouvoir parler ?</string>
-    <string name="symptom_ask_stroke">Maintenant ou au cours des dernières 24 heures, un côté du visage s’est-il affaissé, un bras est-il devenu faible ou engourdi, ou la parole est-elle devenue pâteuse ou confuse, même si cela a cessé ?</string>
+    <string name="symptom_ask_stroke">Maintenant ou au cours des dernières 24 heures, un côté du visage s’est-il affaissé, le visage, un bras ou un côté du corps est-il soudain devenu faible ou engourdi, ou la parole est-elle devenue pâteuse ou confuse, même si cela a cessé ?</string>
     <string name="symptom_ask_unresponsive">Quelqu’un est-il inconscient, ne réagit-il pas ou ne respire-t-il pas, en ce moment ?</string>
+    <string name="symptom_ask_swelling">Y a-t-il en ce moment un gonflement soudain des lèvres, de la bouche, de la gorge ou de la langue, la gorge qui se serre, ou beaucoup de mal à avaler ou à respirer ?</string>
+    <string name="symptom_ask_heat">Y a-t-il en ce moment l’un de ces signes : température très élevée, confusion ou mauvaise coordination, convulsions, évanouissement, peau chaude sans transpiration, cœur qui bat vite, respiration rapide ou essoufflement, ou aucune amélioration après 30 minutes au frais ?</string>
     <string name="symptom_ask_about">Sur quoi cela porte-t-il surtout ?</string>
     <string name="symptom_ask_how_long">Depuis combien de temps vous sentez-vous ainsi ?</string>
     <string name="symptom_ask_mind_often">À quelle fréquence vous sentez-vous ainsi ?</string>

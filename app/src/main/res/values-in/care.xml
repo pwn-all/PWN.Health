@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">Panduan NHS</string>
+    <string name="advice_loose_run_body">%1$s dalam %2$s, pada setiap hari itu. Lebih dari seminggu seperti ini perlu dokter: hubungi sekarang. Sementara itu minumlah lebih banyak dari biasanya, sebaiknya dengan oralit.</string>
+    <string name="advice_blood_stool_title">Darah dalam tinja</string>
+    <string name="advice_blood_stool_body">Tercatat %1$s dalam %2$s. Periksakan ke dokter, walaupun hanya sekali. Bila disertai diare atau tinja hitam seperti aspal, cari pertolongan medis hari ini. Bila darahnya banyak atau tidak berhenti, hubungi layanan darurat.</string>
+    <string name="advice_blood_urine_title">Darah dalam urine</string>
+    <string name="advice_blood_urine_body">Tercatat %1$s dalam %2$s. Kecuali berasal dari haid, mintalah janji dokter segera, walaupun hanya sekali dan tidak ada yang sakit.</string>
+    <string name="vitals_act_pressure">Duduklah tenang selama lima menit lalu ukur lagi. Jika masih setinggi ini, bicaralah dengan dokter hari ini. Bila ada nyeri dada, sesak napas, kebingungan, gangguan penglihatan atau bicara, atau sakit kepala hebat, segera hubungi layanan darurat.</string>
+    <string name="vitals_act_pressure_pregnancy">Tekanan setinggi ini saat hamil harus diperiksa hari ini, walaupun Anda merasa sehat: hubungi bagian bersalin atau dokter sekarang. Bila ada sakit kepala hebat, gangguan penglihatan, nyeri di bawah rusuk, atau sesak napas, hubungi layanan darurat.</string>
+    <string name="vitals_act_oxygen">Hangatkan tangan, duduk diam, lalu ukur lagi. Jika tetap di bawah 90, cari pertolongan medis sekarang; hubungi layanan darurat bila sesak napas, bingung, atau bibir tampak biru. Jika dokter memberi Anda batas yang lebih rendah, ikuti batas itu.</string>
+    <string name="mood_low_talk">Jika hari-hari terus terasa seberat ini, bicarakan dengan dokter atau orang yang Anda percaya. Jika Anda mungkin tidak aman, segera hubungi layanan darurat.</string>
+    <string name="mood_widget_next">Catatan berikutnya pukul %1$s</string>
+    <string name="goal_on_hold">Ditangguhkan untuk saat ini: mode ini tidak dipakai saat hamil, menyusui, atau bila berat badan sudah rendah. Targetnya sama dengan “Sekadar mencatat”; pilihan Anda tetap disimpan.</string>
+    <string name="screen_time_since">Sejak %1$s</string>
+    <string name="screen_time_category_since">%1$s: %2$s, rata-rata %3$s sehari (tidak termasuk hari ini)</string>
+</resources>

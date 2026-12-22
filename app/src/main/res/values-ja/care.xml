@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">NHS の指針</string>
+    <string name="advice_loose_run_body">%2$s で %1$s、そのすべての日にありました。1 週間を超えて続くなら医師の診察が必要です。今すぐ電話してください。それまでは、できれば経口補水液で、いつもより多めに水分をとってください。</string>
+    <string name="advice_blood_stool_title">便に血が混じる</string>
+    <string name="advice_blood_stool_body">%2$s で %1$s の記録があります。1 回だけでも医師に診てもらってください。下痢がある、または便がタールのように黒いときは、今日のうちに受診してください。出血が多い、または止まらないときは、救急車を呼んでください。</string>
+    <string name="advice_blood_urine_title">尿に血が混じる</string>
+    <string name="advice_blood_urine_body">%2$s で %1$s の記録があります。月経によるものでなければ、1 回だけで痛みがなくても、早急に受診の予約をとってください。</string>
+    <string name="vitals_act_pressure">5 分間静かに座って、もう一度測ってください。まだこの高さなら、今日のうちに医師に相談してください。胸の痛み、息切れ、意識の混乱、見えにくさや話しにくさ、激しい頭痛があるときは、今すぐ救急に電話してください。</string>
+    <string name="vitals_act_pressure_pregnancy">妊娠中のこの高さの血圧は、体調がよくても今日のうちに診てもらう必要があります。今すぐ産科か医師に電話してください。激しい頭痛、見えにくさ、肋骨の下の痛み、息切れがあるときは救急に電話してください。</string>
+    <string name="vitals_act_oxygen">手を温め、じっと座って、もう一度測ってください。90 を下回ったままなら今すぐ受診してください。息苦しい、意識がはっきりしない、唇が青いときは救急に電話してください。医師から個別に低い目標値を示されている場合は、それに従ってください。</string>
+    <string name="mood_low_talk">つらい日が続くなら、医師か信頼できる人に話してください。自分の身が危ないかもしれないときは、今すぐ緊急通報してください。</string>
+    <string name="mood_widget_next">次の記録は %1$s</string>
+    <string name="goal_on_hold">現在は保留中です。このモードは、妊娠中、授乳中、またはすでに低体重のときには適用されません。目標は「記録するだけ」のものになります。選んだ内容は保存されています。</string>
+    <string name="screen_time_since">%1$s から</string>
+    <string name="screen_time_category_since">%1$s：%2$s、1 日平均 %3$s（今日を除く）</string>
+</resources>

@@ -4,6 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -130,10 +135,12 @@ internal fun usualWorkHours(
             val segments = workSegmentsOf(row).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val first = segments.minOf { it.from }
             val last = segments.maxOf { it.to }
-            val start = Instant.ofEpochMilli(first).atZone(zone)
+            // The usual hours are the clock's: learned at home, they are nine to five abroad as well.
+            val clock = row.clockZone(zone)
+            val start = Instant.ofEpochMilli(first).atZone(clock)
             if (start.dayOfWeek in daysOff) return@mapNotNull null
             val startMinute = start.hour * 60 + start.minute
-            val end = Instant.ofEpochMilli(last).atZone(zone)
+            val end = Instant.ofEpochMilli(last).atZone(clock)
             val endMinute = if (end.toLocalDate().isAfter(start.toLocalDate())) {
                 MINUTES_PER_DAY
             } else {
@@ -169,15 +176,21 @@ private fun clockOn(day: LocalDate, minute: Int, zone: ZoneId): Long =
     day.atStartOfDay().plusMinutes(minute.toLong()).atZone(zone).toInstant().toEpochMilli()
 
 /**
- * One day's checks. Location is asked for only from [open] to [close]; from [lookFrom] to [open] the
- * app looks only at whether the person is up yet, which takes no position. [dayEnd] is midnight,
- * where the day's round for a session the app started ends. A session still running then is followed
- * again from the next working day's window, unless the sixteen-hour cap has stopped it first.
+ * One day's checks for an arrival. Location is asked for only from [open] to [close]; from [lookFrom] to
+ * [open] the app looks only at whether the person is up yet, which takes no position. A session the app
+ * started is followed until it ends, past the window and past midnight ([workCheckDue]).
  */
-internal data class WorkCheckWindow(val lookFrom: Long, val open: Long, val close: Long, val dayEnd: Long) {
-    /** Whether a check at [now] takes a position: inside the window, or later the same day for [ownRunning]. */
-    fun covers(now: Long, ownRunning: Boolean): Boolean = now >= open && now <= (if (ownRunning) dayEnd else close)
+internal data class WorkCheckWindow(val lookFrom: Long, val open: Long, val close: Long) {
+    fun covers(now: Long): Boolean = now in open..close
 }
+
+/**
+ * Whether a check at [now] takes a position: inside [window], or at any hour while a session the app
+ * started runs — a night shift's leaving is in the next day's morning, on a day off as often — which the
+ * sixteen-hour cap bounds.
+ */
+internal fun workCheckDue(window: WorkCheckWindow?, now: Long, ownRunning: Boolean): Boolean =
+    ownRunning || window?.covers(now) == true
 
 /**
  * When [day]'s checks run, built from both signals, so that the app never asks for the position
@@ -185,11 +198,12 @@ internal data class WorkCheckWindow(val lookFrom: Long, val open: Long, val clos
  *
  * The morning: the wake ([morningWake]) when the app has seen one. When it could see one but has not yet
  * ([wakeReadable], the usage access the sleep estimate uses), it waits for it until
- * [WORK_MORNING_LATEST_MINUTE]; when it has no way to see one, the morning is
- * [WORK_MORNING_DEFAULT_MINUTE].
+ * [WORK_MORNING_LATEST_MINUTE], or the usual start where that is earlier: not everybody looks at the phone
+ * before a shift. When it has no way to see one, the morning is [WORK_MORNING_DEFAULT_MINUTE], or an hour
+ * before the usual start where that is earlier.
  *
- * The hours: with [hours] known, the checks open an hour before the usual start — but never before
- * the morning — and close an hour after the usual end. Without them they run from the morning until
+ * The hours: with [hours] known, the checks open an hour before the usual start — but never before a wake
+ * that was seen — and close an hour after the usual end. Without them they run from the morning until
  * [WORK_EVENING_MINUTE]. A day off has no checks; null also when the day leaves no time between the
  * two ends, as when the wake comes after the usual end.
  */
@@ -204,16 +218,39 @@ internal fun workCheckWindow(
     if (day.dayOfWeek in daysOff) return null
     fun at(minute: Int): Long = clockOn(day, minute, zone)
     val hoursOpen = hours?.let { at((it.startMinute - WORK_HOURS_MARGIN_MINUTES).coerceAtLeast(0)) }
-    val morning = wake ?: at(if (wakeReadable) WORK_MORNING_LATEST_MINUTE else WORK_MORNING_DEFAULT_MINUTE)
+    val morning = wake ?: if (wakeReadable) {
+        at(minOf(WORK_MORNING_LATEST_MINUTE, hours?.startMinute ?: WORK_MORNING_LATEST_MINUTE))
+    } else {
+        minOf(at(WORK_MORNING_DEFAULT_MINUTE), hoursOpen ?: Long.MAX_VALUE)
+    }
     val open = maxOf(morning, hoursOpen ?: morning)
     val close = hours?.let { at(minOf(it.endMinute + WORK_HOURS_MARGIN_MINUTES, MINUTES_PER_DAY)) }
         ?: at(WORK_EVENING_MINUTE)
     val lookFrom = if (wake == null && wakeReadable) {
-        maxOf(at(WORK_WAKE_LOOK_FROM_MINUTE), hoursOpen ?: 0L).coerceAtMost(open)
+        (hoursOpen ?: at(WORK_WAKE_LOOK_FROM_MINUTE)).coerceAtMost(open)
     } else {
         open
     }
-    return WorkCheckWindow(lookFrom, open, close, at(MINUTES_PER_DAY)).takeIf { close > open }
+    return WorkCheckWindow(lookFrom, open, close).takeIf { close > open }
+}
+
+/**
+ * The window of any day as [today] can tell it, from the last weeks' [rows]. The usual hours are those of the
+ * days before the one asked about, so tomorrow's window, booked tonight, knows today's session. Today's alone
+ * is built with the wake: the end of the sleep record ([recorded]) or the phone's first use ([phone]).
+ */
+internal fun workCheckWindows(
+    rows: List<JournalEntry>,
+    today: LocalDate,
+    zone: ZoneId,
+    daysOff: Set<DayOfWeek>,
+    recorded: Long?,
+    phone: Long?,
+    wakeReadable: Boolean,
+): (LocalDate) -> WorkCheckWindow? = { day ->
+    val hours = usualWorkHours(rows, day, zone, daysOff)
+    val wake = if (day == today) morningWake(recorded, phone, day, zone, hours) else null
+    workCheckWindow(day, zone, daysOff, hours, wake, wakeReadable)
 }
 
 /**
@@ -221,9 +258,10 @@ internal fun workCheckWindow(
  *
  * Never sooner than [WORK_CHECK_EVERY_MS] after the last look, so opening the Work screen or
  * turning the phone on again does not add a check to the ten-minute round. Today it is the next
- * round inside the window — or before it, the look for the wake, or the window's start — while the
- * person is [watching]: something a check could still change. A day the person has taken over, or
- * a window gone by, moves the alarm to the next day's first look.
+ * round inside the window — or before it, the look for the wake, or the window's start — while today
+ * [looks] at all ([looksOn]). A session the app started ([ownRunning]) has its next round whatever the
+ * window says ([workCheckDue]). A day the person has taken over, or a window gone by, moves the alarm to the
+ * next day's first look.
  *
  * A last look later than [now] is a clock that has been set back since: it counts as a look made
  * now, or the round would stand still until the clock caught up with it.
@@ -233,16 +271,14 @@ internal fun nextWorkCheckAt(
     zone: ZoneId,
     windowOn: (LocalDate) -> WorkCheckWindow?,
     ownRunning: Boolean,
-    watching: Boolean,
+    looks: Boolean,
     lastLookAt: Long,
 ): Long? {
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val soonest = maxOf(now, minOf(lastLookAt, now) + WORK_CHECK_EVERY_MS)
+    if (looks && ownRunning) return soonest
     val window = windowOn(today)
-    if (window != null && watching) {
-        val close = if (ownRunning) window.dayEnd else window.close
-        if (soonest <= close) return maxOf(soonest, window.lookFrom)
-    }
+    if (window != null && looks && soonest <= window.close) return maxOf(soonest, window.lookFrom)
     return (1L..7L).firstNotNullOfOrNull { windowOn(today.plusDays(it))?.lookFrom }
 }
 
@@ -250,10 +286,12 @@ internal fun nextWorkCheckAt(
  * What the checks remember between one alarm and the next, and nothing else: no position.
  *
  * [ownStart] is the start of the session the app started itself and still follows (0 for none),
- * [lastInside] the last check that found the person there, [awayChecks] the run of checks since
- * that found them away, and [quietDay] a day the person has taken over, on which nothing more is
- * started. [stoppedStart] and [stoppedAt] are the session the app last stopped and when it did,
- * which is all an Undo on that stop may put back.
+ * [lastInside] the last check that did not find the person away, [awayChecks] the checks in a row since
+ * that did, and [quietDay] a day the person has taken over, on which nothing more is started.
+ * [stoppedStart] and [stoppedAt] are the session the app last stopped and when it did, which is all an
+ * Undo on that stop may put back. [leaveFirst]: the person's Stop came after midnight, for a session of the day
+ * before, and nothing starts until a check has found them away: the day is not taken over, but they are still
+ * at work, getting ready to leave.
  */
 internal data class WorkAutoMemory(
     val ownStart: Long = 0L,
@@ -263,23 +301,37 @@ internal data class WorkAutoMemory(
     val stoppedStart: Long = 0L,
     val stoppedAt: Long = 0L,
     val quietAt: Long = 0L,
+    val leaveFirst: Boolean = false,
 )
 
-/** The day taken over by the person: what any tap of theirs, and either Undo, leaves. */
-internal fun quietMemory(today: LocalDate, now: Long = 0L): WorkAutoMemory =
-    WorkAutoMemory(quietDay = today.toString(), quietAt = now)
+/** The day of [at] taken over by the person: what any tap of theirs, and either Undo, leaves. */
+internal fun quietMemory(at: Long, zone: ZoneId): WorkAutoMemory =
+    WorkAutoMemory(quietDay = Instant.ofEpochMilli(at).atZone(zone).toLocalDate().toString(), quietAt = at)
 
 /**
  * The memory squared with the timer as it stands. A session the app started that is no longer
- * running as it left it — stopped at the sixteen-hour cap, or replaced — means the day is the
- * person's now.
+ * running as it left it — stopped at the sixteen-hour cap, or replaced — means the day it began on is the
+ * person's now; and that day alone: one capped after midnight must not cost the next its start.
+ *
+ * The memory is written just ahead of the timer ([WorkClock.autoStart]), so a process killed between the two
+ * leaves a start or a stop that did not happen. A start: the timer is idle and has not changed since, and the
+ * next check starts it. A stop: the session is still running as it was, and is followed again, the check that
+ * would have stopped it undone, so that the next one away does.
  */
-internal fun WorkAutoMemory.settled(session: WorkSession, today: LocalDate, now: Long = 0L): WorkAutoMemory =
-    if (ownStart != 0L && (session.state != WorkState.RUNNING || session.sessionStart != ownStart)) {
-        quietMemory(today, now)
-    } else {
-        this
+internal fun WorkAutoMemory.settled(session: WorkSession, zone: ZoneId): WorkAutoMemory {
+    val running = session.state == WorkState.RUNNING
+    return when {
+        running && stoppedStart == session.sessionStart && session.changedAt < stoppedAt ->
+            copy(ownStart = stoppedStart, awayChecks = WORK_AWAY_CHECKS - 1, stoppedStart = 0L, stoppedAt = 0L)
+
+        ownStart == 0L || (running && session.sessionStart == ownStart) -> this
+
+        session.state == WorkState.IDLE && lastInside == ownStart && session.changedAt < ownStart ->
+            copy(ownStart = 0L, lastInside = 0L)
+
+        else -> quietMemory(ownStart, zone)
     }
+}
 
 /**
  * Whether a check could change anything today: the timer is idle on a day the person has not taken
@@ -297,6 +349,13 @@ internal fun WorkAutoMemory.watching(
 }
 
 /**
+ * Whether [today] keeps its looks: the app follows a session of its own, or nobody has taken the day over. A
+ * session left from an earlier day, running or paused, counts for nothing here: a Stop, the cap or the end of
+ * its pause can leave the timer idle before the day's arrival, and nothing would book the day's alarm again.
+ */
+internal fun WorkAutoMemory.looksOn(today: LocalDate, zone: ZoneId): Boolean = ownStart != 0L || !isQuietOn(today, zone)
+
+/**
  * Whether the person took over [today] in [zone]. Comparing the tap's instant in the current zone
  * keeps a quiet day quiet after a westward zone change moves the local date back.
  */
@@ -312,7 +371,7 @@ internal sealed interface WorkAutoAct {
 
     data object Start : WorkAutoAct
 
-    /** The session the app started ends at [end], the last check that found the person there. */
+    /** The session the app started ends at [end], the last check that did not find the person away. */
     data class Stop(val end: Long) : WorkAutoAct
 }
 
@@ -326,12 +385,14 @@ internal data class WorkAutoOutcome(val memory: WorkAutoMemory, val act: WorkAut
  * where the app knows it.
  *
  * Leaving: only a session the app started itself, and only while it is running as it was started.
- * Away on [WORK_AWAY_CHECKS] checks in a row stops it, and the session ends at the last check that
- * found the person there: the time after that is not known to have been worked, and a session that
- * says less than was worked is corrected in a moment, where one that says more is believed. One
- * away reading is not enough — a fix can land across the road, and a walk to lunch takes minutes.
- * An unsure reading neither counts towards the run nor breaks it. Coming back later the same day
- * starts a new session; a session the person started is never stopped by a check.
+ * Away on [WORK_AWAY_CHECKS] checks in a row stops it, and the session ends at the last check before
+ * them: the time after that is not known to have been worked. One away reading is not enough — a fix can
+ * land across the road, and a walk to lunch takes minutes. An unsure reading is no sign of having left, and
+ * counts as an inside one: indoors, on a phone with satellites alone, every check of an afternoon can be
+ * unsure, and a run kept up across them would end that afternoon at the walk to lunch.
+ * Coming back later the same day starts a new session; a session the person started is never stopped by a
+ * check. After a Stop of theirs past midnight ([WorkAutoMemory.leaveFirst]) an arrival counts once a check has
+ * found them away; an unsure one has not.
  */
 internal fun decideWorkCheck(
     memory: WorkAutoMemory,
@@ -341,22 +402,23 @@ internal fun decideWorkCheck(
     today: LocalDate,
     zone: ZoneId = ZoneId.systemDefault(),
 ): WorkAutoOutcome {
-    val settled = memory.settled(session, today, now)
+    val settled = memory.settled(session, zone)
     return when {
         !settled.watching(session, today, zone) -> WorkAutoOutcome(settled, WorkAutoAct.None)
 
-        session.state == WorkState.IDLE && reading == PlaceReading.INSIDE ->
+        session.state == WorkState.IDLE && reading == PlaceReading.INSIDE && !settled.leaveFirst ->
             WorkAutoOutcome(
                 settled.copy(ownStart = now, lastInside = now, awayChecks = 0, stoppedStart = 0L, stoppedAt = 0L),
                 WorkAutoAct.Start,
             )
 
-        session.state == WorkState.IDLE -> WorkAutoOutcome(settled, WorkAutoAct.None)
+        session.state == WorkState.IDLE -> WorkAutoOutcome(
+            settled.copy(leaveFirst = settled.leaveFirst && reading != PlaceReading.AWAY),
+            WorkAutoAct.None,
+        )
 
-        reading == PlaceReading.INSIDE ->
+        reading != PlaceReading.AWAY ->
             WorkAutoOutcome(settled.copy(lastInside = now, awayChecks = 0), WorkAutoAct.None)
-
-        reading == PlaceReading.UNSURE -> WorkAutoOutcome(settled, WorkAutoAct.None)
 
         else -> {
             val away = settled.awayChecks + 1
@@ -364,7 +426,6 @@ internal fun decideWorkCheck(
                 WorkAutoOutcome(
                     settled.copy(
                         ownStart = 0L,
-                        lastInside = 0L,
                         awayChecks = 0,
                         stoppedStart = settled.ownStart,
                         stoppedAt = now,
@@ -378,9 +439,9 @@ internal fun decideWorkCheck(
     }
 }
 
-/** The notice a check leaves: the session it started or stopped, and whether an Undo is offered. */
+/** The notice a check leaves: the session it started or stopped. */
 internal sealed interface WorkCheckNotice {
-    data class Started(val sessionStart: Long, val undo: Boolean) : WorkCheckNotice
+    data class Started(val sessionStart: Long) : WorkCheckNotice
 
     /** [kept]: the session left a row, so there is something for an Undo to put back. */
     data class Stopped(val sessionStart: Long, val end: Long, val kept: Boolean) : WorkCheckNotice
@@ -390,46 +451,28 @@ internal sealed interface WorkCheckNotice {
  * What a check's [outcome] does to the timer and the memory, and the notice it leaves. [saveIf]
  * writes the memory only if nothing else wrote it since the check read it
  * ([WorkPlaceStore.saveMemoryIf]); [autoStart] and [autoStop] are the timer's own
- * ([WorkClock.autoStart], [WorkClock.autoStop]).
+ * ([WorkClock.autoStart], [WorkClock.autoStop]), and call what they are handed for it just ahead of the change.
+ * Refused, a tap, an Undo or the switch came first: nothing is started or stopped, and nothing said.
  */
 internal suspend fun carryOutWorkCheck(
     outcome: WorkAutoOutcome,
     session: WorkSession,
     saveIf: (WorkAutoMemory) -> Boolean,
-    autoStart: suspend () -> WorkSession?,
-    autoStop: suspend (sessionStart: Long, end: Long) -> WorkStep,
+    autoStart: suspend (own: () -> Boolean) -> WorkSession?,
+    autoStop: suspend (sessionStart: Long, end: Long, release: () -> Boolean) -> WorkStep,
 ): WorkCheckNotice? = when (val act = outcome.act) {
     WorkAutoAct.None -> {
         val _ = saveIf(outcome.memory)
         null
     }
 
-    // Started before the memory says so: a screen settling the memory in between would otherwise
-    // find the app's own start with an idle timer, and hand the day over.
-    WorkAutoAct.Start -> {
-        val started = autoStart()
-        if (started == null) {
-            val _ = saveIf(outcome.memory.copy(ownStart = 0L, lastInside = 0L))
-            null
-        } else {
-            // Something of the person's came in meanwhile: the session is theirs, and an Undo
-            // would be refused, so the notice says what happened and offers none.
-            val followed = saveIf(
-                outcome.memory.copy(ownStart = started.sessionStart, lastInside = started.sessionStart),
-            )
-            WorkCheckNotice.Started(started.sessionStart, undo = followed)
-        }
-    }
+    WorkAutoAct.Start -> autoStart { saveIf(outcome.memory) }?.let { WorkCheckNotice.Started(it.sessionStart) }
 
-    // A stop is decided only for the session the app started, so its start is the session's. Not
-    // written means a tap, an Undo or the switch came first: the session is not ours to stop.
-    is WorkAutoAct.Stop ->
-        if (saveIf(outcome.memory)) {
-            val step = autoStop(session.sessionStart, act.end)
-            WorkCheckNotice.Stopped(session.sessionStart, act.end, kept = step.entry != null).takeIf { step.moved }
-        } else {
-            null
-        }
+    // A stop is decided only for the session the app started, so its start is the session's.
+    is WorkAutoAct.Stop -> {
+        val step = autoStop(session.sessionStart, act.end) { saveIf(outcome.memory) }
+        WorkCheckNotice.Stopped(session.sessionStart, act.end, kept = step.entry != null).takeIf { step.moved }
+    }
 }
 
 private fun sameDay(a: Long, b: Long, zone: ZoneId): Boolean =
@@ -516,11 +559,21 @@ internal object WorkPlaceStore {
     private const val QUIET_AT = "quietAt"
     private const val STOPPED_START = "stoppedStart"
     private const val STOPPED_AT = "stoppedAt"
+    private const val LEAVE_FIRST = "leaveFirst"
     private const val LAST_LOOK = "lastLookAt"
     private const val NEXT_CHECK = "nextCheckAt"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Every change to the switch, the point and the next check, as it lands ([WorkClock.flow]). */
+    fun flow(context: Context): Flow<WorkPlaceState> = callbackFlow {
+        val prefs = prefs(context)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(snapshot(context)) }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(snapshot(context))
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate().distinctUntilChanged()
 
     fun snapshot(context: Context): WorkPlaceState {
         val prefs = prefs(context)
@@ -585,7 +638,8 @@ internal object WorkPlaceStore {
         prefs(context).edit { clear() }
     }
 
-    private val memoryKeys = listOf(OWN_START, LAST_INSIDE, AWAY, QUIET_DAY, QUIET_AT, STOPPED_START, STOPPED_AT)
+    private val memoryKeys =
+        listOf(OWN_START, LAST_INSIDE, AWAY, QUIET_DAY, QUIET_AT, STOPPED_START, STOPPED_AT, LEAVE_FIRST)
 
     @Synchronized
     fun memory(context: Context): WorkAutoMemory = memory(prefs(context))
@@ -598,6 +652,7 @@ internal object WorkPlaceStore {
         stoppedStart = prefs.getLong(STOPPED_START, 0L),
         stoppedAt = prefs.getLong(STOPPED_AT, 0L),
         quietAt = prefs.getLong(QUIET_AT, 0L),
+        leaveFirst = prefs.getBoolean(LEAVE_FIRST, false),
     )
 
     /**
@@ -617,17 +672,18 @@ internal object WorkPlaceStore {
             putLong(QUIET_AT, memory.quietAt)
             putLong(STOPPED_START, memory.stoppedStart)
             putLong(STOPPED_AT, memory.stoppedAt)
+            putBoolean(LEAVE_FIRST, memory.leaveFirst)
         }
     }
 
     /**
-     * Writes [memory] only if what is stored is still [expected], and says whether it did. A check
-     * decides on the memory it read, and in the meantime a tap, an Undo or the switch can have
+     * Writes [memory] only if what is stored is still [expected] and the feature still on, and says whether it
+     * did. A check decides on the memory it read, and in the meantime a tap, an Undo or the switch can have
      * written theirs: that one is newer, and wins.
      */
     @Synchronized
     fun saveMemoryIf(context: Context, expected: WorkAutoMemory, memory: WorkAutoMemory): Boolean {
-        if (memory(prefs(context)) != expected) return false
+        if (!enabled(context) || memory(prefs(context)) != expected) return false
         saveMemory(context, memory)
         return true
     }
@@ -638,23 +694,26 @@ internal object WorkPlaceStore {
      * memory as it stood before the check.
      */
     @Synchronized
-    fun settle(context: Context, session: WorkSession, today: LocalDate, now: Long = 0L): WorkAutoMemory {
+    fun settle(context: Context, session: WorkSession, zone: ZoneId): WorkAutoMemory {
         val stored = memory(prefs(context))
-        val settled = stored.settled(session, today, now)
+        val settled = stored.settled(session, zone)
         if (settled != stored) saveMemory(context, settled)
         return settled
     }
 
     /**
      * A tap on Start, Pause, Resume or Stop — on the screen, the widget or a notification — hands
-     * the rest of the day to the person: nothing more is started today, and a session the app
-     * started and they touched is theirs to end. The start or stop notice goes as well, since its
-     * Undo would now be about a session that is theirs.
+     * the rest of the day to the person: nothing more is started on it, and a session the app
+     * started and they touched is theirs to end. The day is [began]'s: the tap's, and for a Stop the one the
+     * session began on — a night shift ended at six, or a long evening's at twenty past midnight, leaves
+     * the new day's start to the checks, once they have left ([WorkAutoMemory.leaveFirst]). The start or stop
+     * notice goes as well, since its Undo would now be about a session that is theirs.
      */
-    fun tapped(context: Context, now: Long) {
+    fun tapped(context: Context, began: Long, now: Long) {
         NotificationManagerCompat.from(context).cancel(NotificationIds.WORK_PLACE_NOTICE)
         if (!enabled(context)) return
-        saveMemory(context, quietMemory(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate(), now))
+        val zone = ZoneId.systemDefault()
+        saveMemory(context, quietMemory(began, zone).copy(leaveFirst = !sameDay(began, now, zone)))
     }
 
     fun lastLookAt(context: Context): Long = prefs(context).getLong(LAST_LOOK, 0L)

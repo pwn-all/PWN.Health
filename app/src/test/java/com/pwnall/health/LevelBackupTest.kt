@@ -20,12 +20,12 @@ class LevelBackupTest {
         val target = Room.inMemoryDatabaseBuilder(context, StepsDb::class.java).build()
         try {
             val day = AppOpenDay("2026-09-11")
-            source.dao().recordAppOpen(day)
-            source.dao().recordAppOpen(day)
+            val _ = source.dao().recordAppOpen(day)
+            val _ = source.dao().recordAppOpen(day)
             assertEquals(listOf(day), source.dao().allAppOpenDays())
             val bytes = ByteArrayOutputStream()
             LocalBackup.export(source, bytes, null, null, null, "level-test")
-            target.dao().recordAppOpen(AppOpenDay("2026-09-10"))
+            val _ = target.dao().recordAppOpen(AppOpenDay("2026-09-10"))
             repeat(2) {
                 LocalBackup.import(target, bytes.toByteArray().inputStream(), null, null, null, "level-test")
             }

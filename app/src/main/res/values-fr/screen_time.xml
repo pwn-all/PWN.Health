@@ -10,7 +10,7 @@
     <string name="screen_time_longest">Plus longue séance sans pause : %1$s</string>
     <string name="screen_time_over">Plus de %1$s</string>
     <string name="screen_time_week">7 derniers jours</string>
-    <string name="screen_time_week_average">Moyenne par jour : %1$s</string>
+    <string name="screen_time_week_average">Moyenne par jour : %1$s (sans compter aujourd’hui)</string>
     <string name="screen_time_eyes_switch">Rappel de fatigue oculaire</string>
     <string name="screen_time_eyes_switch_body">Après une longue séance de défilement sans pause</string>
     <string name="screen_time_brain_switch">Alerte de charge mentale</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">Messageries</string>
     <string name="screen_time_games_title">Jeux</string>
     <string name="screen_time_category_longest">Plus longue session : %1$s</string>
-    <string name="screen_time_category_week">7 derniers jours : %1$s, %2$s par jour en moyenne</string>
+    <string name="screen_time_category_week">7 derniers jours : %1$s, %2$s par jour en moyenne (sans compter aujourd’hui)</string>
     <string name="screen_time_tracked_note">Seulement compté, sans rappels.</string>
     <string name="screen_time_none_today">Pas ouvertes aujourd’hui</string>
 </resources>

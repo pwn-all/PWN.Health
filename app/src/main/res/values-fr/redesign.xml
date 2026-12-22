@@ -47,7 +47,7 @@
     <string name="burn_total_note">Activité et dépense au repos estimée pour la partie écoulée de la journée.</string>
     <string name="burn_daily_estimate">Au repos sur 24 h : ≈ %1$s kcal</string>
     <string name="burn_explanation_title">Comment est calculée la dépense au repos</string>
-    <string name="burn_explanation_body">L’estimation sur 24 heures suit la formule de Mifflin–St Jeor et votre profil : poids, taille, âge et sexe. Elle estime l’énergie nécessaire au repos, sans marche ni séance.\n\nDépense au repos depuis le début du jour = estimation sur 24 heures × minutes depuis minuit ÷ 1 440. Seule cette part écoulée entre dans le total du jour ; l’activité s’ajoute séparément. L’estimation sur 24 heures n’est pas ajoutée une seconde fois. La dépense réelle peut différer.</string>
+    <string name="burn_explanation_body">L’estimation sur 24 heures suit la formule de Mifflin–St Jeor, celle de Schofield avant 18 ans, et votre profil : poids, taille, âge et sexe. Elle estime l’énergie nécessaire au repos, sans marche ni séance.\n\nDépense au repos depuis le début du jour = estimation sur 24 heures × part écoulée de la journée. Seule cette part écoulée entre dans le total du jour ; l’activité s’ajoute séparément. L’estimation sur 24 heures n’est pas ajoutée une seconde fois. La dépense réelle peut différer.</string>
     <string name="home_good_morning">Bonjour</string>
     <string name="home_good_afternoon">Bon après-midi</string>
     <string name="home_good_evening">Bonsoir</string>

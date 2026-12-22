@@ -158,8 +158,12 @@ internal fun WalkScreen(modifier: Modifier, profile: UserProfile, trackId: Long,
         fullScreen = false
         camera.follow()
     }
-    val kcal = remember(points, profile) {
-        walkCalories(points, profile.weightKg, profile.heightCm, profile.restingKcalPerHour(), heights)
+    // At the body and the age of the walk's own day: a new weighing does not change what it cost.
+    val startedAt = track?.startedAt
+    val walker = rememberBodyAt(profile, startedAt)
+    val kcal = remember(points, walker, startedAt) {
+        val rest = walker.restingKcalPerHourAt(startedAt ?: return@remember 0.0)
+        walkCalories(points, walker.weightKg, walker.heightCm, rest, heights)
     }
     val description = stringResource(
         R.string.track_map_route,

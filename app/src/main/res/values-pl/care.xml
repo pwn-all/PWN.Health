@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">Zalecenia NHS</string>
+    <string name="advice_loose_run_body">%1$s w ciągu %2$s, każdego z tych dni. Ponad tydzień to już sprawa dla lekarza: zadzwoń teraz. Do tego czasu pij więcej niż zwykle, najlepiej z solami nawadniającymi.</string>
+    <string name="advice_blood_stool_title">Krew w stolcu</string>
+    <string name="advice_blood_stool_body">Zapisano %1$s w ciągu %2$s. Pokaż to lekarzowi, nawet jeśli zdarzyło się tylko raz. Przy biegunce lub czarnym, smolistym stolcu szukaj pomocy lekarskiej jeszcze dziś. Jeśli krwi jest dużo lub krwawienie nie ustaje, zadzwoń po pogotowie.</string>
+    <string name="advice_blood_urine_title">Krew w moczu</string>
+    <string name="advice_blood_urine_body">Zapisano %1$s w ciągu %2$s. Jeśli to nie miesiączka, poproś o pilną wizytę u lekarza, nawet jeśli zdarzyło się tylko raz i nic nie boli.</string>
+    <string name="vitals_act_pressure">Posiedź spokojnie pięć minut i zmierz ponownie. Jeśli ciśnienie nadal jest tak wysokie, porozmawiaj dziś z lekarzem. Przy bólu w klatce piersiowej, duszności, splątaniu, zaburzeniach widzenia lub mowy albo silnym bólu głowy od razu dzwoń po pogotowie.</string>
+    <string name="vitals_act_pressure_pregnancy">Z tak wysokim ciśnieniem w ciąży trzeba się zgłosić jeszcze dziś, nawet przy dobrym samopoczuciu: zadzwoń teraz na oddział położniczy lub do lekarza. Przy silnym bólu głowy, zaburzeniach widzenia, bólu pod żebrami lub duszności dzwoń po pogotowie.</string>
+    <string name="vitals_act_oxygen">Ogrzej dłoń, siedź nieruchomo i zmierz ponownie. Jeśli wynik zostaje poniżej 90, szukaj pomocy lekarskiej teraz; dzwoń po pogotowie przy duszności, splątaniu lub sinych ustach. Jeśli lekarz wyznaczył Ci niższą wartość, kieruj się nią.</string>
+    <string name="mood_low_talk">Jeśli dni wciąż są tak trudne, porozmawiaj z lekarzem lub kimś zaufanym. Jeśli możesz być w niebezpieczeństwie, od razu zadzwoń na numer alarmowy.</string>
+    <string name="mood_widget_next">Następny wpis o %1$s</string>
+    <string name="goal_on_hold">Na razie wstrzymane: ten tryb nie działa w ciąży, podczas karmienia piersią ani gdy masa ciała jest już niska. Cel jest taki jak w trybie „Tylko śledzenie”; Twój wybór pozostaje zapisany.</string>
+    <string name="screen_time_since">Od %1$s</string>
+    <string name="screen_time_category_since">%1$s: %2$s, średnio %3$s dziennie (bez dzisiejszego dnia)</string>
+</resources>

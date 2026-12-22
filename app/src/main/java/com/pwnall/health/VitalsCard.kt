@@ -35,9 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * The measurements a person's own cuff, oximeter, thermometer and scale have been writing into the
@@ -77,6 +77,7 @@ internal fun VitalCards(
     // The heading belongs to the cards rather than to the page above them: a section title standing
     // over nothing is the same furniture as an empty row, and this way both leave together.
     if (history.isEmpty()) return
+    val today = rememberToday()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val title = stringResource(R.string.vitals_title)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -92,7 +93,7 @@ internal fun VitalCards(
         // Vital's own order rather than the map's: what a person reads first should not depend on
         // which device happened to connect first.
         Vital.entries.forEach { vital ->
-            history[vital]?.let { series -> VitalCard(series, profile) }
+            history[vital]?.let { series -> VitalCard(series, profile, today) }
         }
     }
 }
@@ -119,11 +120,12 @@ internal fun VitalCards(
 internal fun VitalCard(
     readings: List<VitalReading>,
     profile: UserProfile,
+    today: LocalDate,
     modifier: Modifier = Modifier,
 ) {
     val stats = remember(readings) { vitalStats(readings) } ?: return
     val vital = stats.vital
-    val band = vital.bandFor(profile.sex, ageOn(stats.latest.day, profile.birthDate))
+    val band = vital.bandFor(profile.sex, ageOn(stats.latest.day, profile.birthDate), stats.latest.pregnant)
     val source = vital.sourceRes
     // Which scale this profile reads on. The thermometer, the scale's two masses and the tape's three
     // girths are the figures on these cards that are not printed exactly as they were stored — see
@@ -143,7 +145,9 @@ internal fun VitalCard(
     val outside = above || below
     val ungraded = if (vital.banded) readings.filter { it.status == null } else emptyList()
     val siteless = ungraded.any { !temperatureBandApplies(it.siteName) }
-    val ageless = ungraded.any { temperatureBandApplies(it.siteName) }
+    // Only the bands a pregnancy itself takes away: an armpit's temperature is ungraded in anybody.
+    val expecting = ungraded.any { it.pregnant && vital in NOT_IN_PREGNANCY }
+    val ageless = ungraded.any { temperatureBandApplies(it.siteName) && !(it.pregnant && vital in NOT_IN_PREGNANCY) }
     val trendRes = when {
         band == null -> R.string.vitals_trend_plain
 
@@ -168,11 +172,11 @@ internal fun VitalCard(
     // The strip and the line are the card's whole answer about where the readings sat, and a
     // drawing publishes neither. Spoken from the very figures it was drawn from — but not from all
     // of them: a year of daily samples read out one at a time is the series again rather than a
-    // description of it. First, last and the two extremes, with the count line below carrying how
-    // many there were in between.
-    val spokenReadings = listOf(readings.first(), stats.lowest, stats.highest, stats.latest)
-        .distinct()
-        .sortedBy(VitalReading::occurredAt)
+    // description of it. First, the two extremes and last, in the order the sentence names them in and
+    // each said even where one reading is two of them; the count line below carries how many there were
+    // in between.
+    val spokenReadings =
+        if (stats.count == 1) readings else listOf(readings.first(), stats.lowest, stats.highest, stats.latest)
     val spoken = stringResource(
         trendRes,
         stringResource(vital.titleRes),
@@ -240,6 +244,10 @@ internal fun VitalCard(
                 }
             }
 
+            vitalActionRes(stats.latest, today)?.let { action ->
+                Text(stringResource(action), color = PwnWarn, style = MaterialTheme.typography.bodyMedium)
+            }
+
             // Whose reading it is. A pulse typed into the editor, a chest strap's, a cuff's and a
             // wearable's one sample of the day are four different measurements of four different
             // things, and without this line the card would draw all four identically.
@@ -257,6 +265,9 @@ internal fun VitalCard(
 
             if (siteless) {
                 VitalNote(stringResource(R.string.vitals_no_verdict_site))
+            }
+            if (expecting) {
+                VitalNote(stringResource(R.string.vitals_no_verdict_pregnancy))
             }
             if (ageless) {
                 // Withheld for want of an age and withheld because the age is under eighteen are
@@ -287,8 +298,8 @@ internal fun VitalCard(
             }
 
             // The person's own usual figure and where the latest sits against it — for the two
-            // vitals whose meaning is that comparison. Both are counted in whole beats and whole
-            // milliseconds, so a difference that rounds to nothing is said to be nothing.
+            // vitals whose meaning is that comparison. The difference is of the two figures as they are
+            // printed, so one that rounds to nothing is said to be nothing.
             baseline?.let { usual ->
                 VitalNote(
                     pluralStringResource(
@@ -299,10 +310,10 @@ internal fun VitalCard(
                         usual.count,
                     ),
                 )
-                val shift = abs(usual.delta).roundToInt()
+                val shift = averageText(vital, abs(usual.delta), null, imperial, locale)
                 VitalNote(
                     when {
-                        shift == 0 -> stringResource(R.string.vitals_baseline_same)
+                        usual.delta == 0.0 -> stringResource(R.string.vitals_baseline_same)
                         usual.delta > 0 -> stringResource(R.string.vitals_baseline_above, shift, unit)
                         else -> stringResource(R.string.vitals_baseline_below, shift, unit)
                     },
@@ -548,12 +559,12 @@ private fun vitalRangeText(vital: Vital, band: LabBand, imperial: Boolean): Stri
     val locale = LocalLocale.current.platformLocale
     val pair = vital.secondaryBand
     val pairLow = pair?.let { it.low ?: it.veryLow }
-    val pairTop = (pair?.high ?: pair?.veryHigh)?.let { edge -> vital.insideTop(edge) }
+    val pairTop = pair?.high ?: pair?.veryHigh
     val low = (band.low ?: band.veryLow)?.let { edge ->
         vital.printed(vital.insideBottom(edge, band), pairLow, imperial, locale)
     }
     val top = (band.high ?: band.veryHigh)?.let { edge ->
-        vital.printed(vital.insideTop(edge), pairTop, imperial, locale)
+        vital.printedTop(edge, pairTop, imperial, locale)
     }
     return when {
         low != null && top != null -> stringResource(R.string.labs_norm_range, low, top)

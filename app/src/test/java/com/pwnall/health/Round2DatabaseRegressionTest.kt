@@ -189,7 +189,8 @@ class Round2DatabaseRegressionTest {
         } as HealthConnectClient
 
         val profile = UserProfile(sex = "MALE", weightKg = 80.0, heightCm = 180, birthDate = "1990-01-01")
-        suspend fun runExport() = exportActivityRecords(app, db, client, now, emptyList(), profile, utc, 1L)
+        val bodies = BodyOverTime(profile, emptyList())
+        suspend fun runExport() = exportActivityRecords(app, db, client, now, emptyList(), bodies, utc, 1L)
 
         // First run: elevation denied -> route must NOT be cached as published.
         runExport()
@@ -240,14 +241,14 @@ class Round2DatabaseRegressionTest {
         val london = ZoneId.of("Europe/London")
         val newYork = ZoneId.of("America/New_York")
         val start = LocalDateTime.of(2026, 7, 10, 9, 0).atZone(london).toInstant().toEpochMilli()
-        val tapAt = LocalDateTime.of(2026, 7, 11, 0, 20).atZone(london).toInstant().toEpochMilli()
 
         WorkPlaceStore.savePlace(app, WorkPlace(50.0870, 14.4210, 150, 12.0, 0L))
         WorkPlaceStore.setEnabled(app, true)
         try {
-            WorkPlaceStore.saveMemory(app, WorkAutoMemory(ownStart = start, lastInside = start))
-            val settled = WorkPlaceStore.settle(app, WorkSession(), LocalDate.of(2026, 7, 11), tapAt)
-            assertEquals(tapAt, settled.quietAt)
+            WorkPlaceStore.saveMemory(app, WorkAutoMemory(ownStart = start, lastInside = start + 600_000L))
+            // Ended with nobody's tap, the session's own day is quiet, and is still that day further west.
+            val settled = WorkPlaceStore.settle(app, WorkSession(), london)
+            assertEquals(start, settled.quietAt)
             assertFalse(settled.watching(WorkSession(), LocalDate.of(2026, 7, 10), newYork))
         } finally {
             WorkPlaceStore.forget(app)

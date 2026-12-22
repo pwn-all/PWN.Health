@@ -823,7 +823,7 @@
     <string name="profile_with_steps">adım kaydı olan</string>
     <string name="profile_energy_guide">Enerji rehberi</string>
     <string name="profile_energy_value">%1$.0f kcal / gün</string>
-    <string name="profile_energy_note">Dinlenme enerjisi (Mifflin–St Jeor) × 1,2, oturarak geçen bir gün için; amaca göre kaydırılır, adımlar ve antrenmanlar gerçekleştikçe üstüne eklenir. Bu bir kestirimdir.</string>
+    <string name="profile_energy_note">Dinlenme enerjisi (Mifflin–St Jeor; 18 yaş altında Schofield) × 1,2, oturarak geçen bir gün için; amaca göre kaydırılır, adımlar ve antrenmanlar gerçekleştikçe üstüne eklenir. Bu bir kestirimdir.</string>
     <string name="profile_settings">Ayarlar</string>
     <string name="profile_step_goal">Adım hedefi</string>
     <string name="profile_auto_sleep_title">Uykuyu telefon kullanımından kestir</string>
@@ -911,7 +911,7 @@
     <string name="about_use_chat_training">Sohbet okuyucusunun öğrendiği metinler; hiçbiri uygulamayla birlikte gelmez</string>
     <string name="about_use_photo_training">Yemek tanıma modelinin öğrendiği fotoğraflar; hiçbiri uygulamayla birlikte gelmez</string>
     <string name="profile_calorie_method">Kaloriler nasıl kestiriliyor</string>
-    <string name="profile_calorie_method_body">Aktivite: (MET − 1) × saatlik dinlenme enerjisi × saat, MET değerleri 2024 Adult Compendium’dan — bir MET dinlenme enerjisidir ve ayrıca sayılır. Dinlenme enerjisi: kilo, boy, yaş ve cinsiyetle Mifflin–St Jeor. Kestirimler tıbbi ölçümlerin yerini tutmaz.</string>
+    <string name="profile_calorie_method_body">Aktivite: (MET − 1) × saatlik dinlenme enerjisi × saat, MET değerleri 2024 Adult Compendium’dan — bir MET dinlenme enerjisidir ve ayrıca sayılır. Dinlenme enerjisi: kilo, boy, yaş ve cinsiyetle Mifflin–St Jeor (18 yaş altında Schofield). Kestirimler tıbbi ölçümlerin yerini tutmaz.</string>
     <string name="bmi_no_data">Veri yok</string>
     <string name="bmi_under">Aralığın altında</string>
     <string name="bmi_normal">Normal aralık</string>
@@ -1313,6 +1313,7 @@
     <string name="vitals_no_verdict_site">Değerlendirilmeden gösteriliyor: ateş ve hipotermi eşikleri bu ölçüm yeri için yazılmamıştır.</string>
     <string name="vitals_no_verdict_age">Değerlendirilmeden gösteriliyor: bu aralık yetişkinler için yayımlanmıştır ve 18 yaş altında uygulanmaz.</string>
     <string name="vitals_no_verdict_birthdate">Değerlendirilmeden gösteriliyor: bu aralık yetişkinler için yayımlanmıştır ve doğum tarihiniz kayıtlı değil.</string>
+    <string name="vitals_no_verdict_pregnancy">Değerlendirilmeden gösteriliyor: bu aralık gebelikte uygulanmaz.</string>
     <string name="vitals_site_measured_at">Ölçüm yeri: %1$s</string>
     <string name="vitals_site_armpit">Koltuk altı</string>
     <string name="vitals_site_body">Vücut (genel)</string>
@@ -1572,10 +1573,10 @@
     <string name="caffeine_espresso">Espresso</string>
     <string name="caffeine_coffee">Kahve</string>
     <string name="advice_energy_lose_title">Açık görünmüyor</string>
-    <string name="advice_energy_lose_body">Yemek kaydı olan %1$s boyunca hareket düşüldükten sonra günde ortalama %2$s kcal aldınız; kilo verme hedefi ise %3$s. Kilo vermek için bu sayının hedefin altında olması gerekir.</string>
+    <string name="advice_energy_lose_body">Yemek kaydı olan %1$s boyunca hareket düşüldükten sonra günde ortalama %2$s kcal aldınız; kilo verme hedefi ise %3$s. Kilo ancak bu sayı hareketsiz bir günün harcadığının, yani yaklaşık %4$s değerinin altındayken düşer.</string>
     <string name="advice_energy_gain_title">Fazlalık görünmüyor</string>
-    <string name="advice_energy_gain_body">Yemek kaydı olan %1$s boyunca hareket düşüldükten sonra günde ortalama %2$s kcal aldınız; kilo alma hedefi ise %3$s. Kilo almak için bu sayının hedefin üstünde olması gerekir.</string>
-    <string name="advice_source_energy">Mifflin–St Jeor ve kendi kayıtlarınız</string>
+    <string name="advice_energy_gain_body">Yemek kaydı olan %1$s boyunca hareket düşüldükten sonra günde ortalama %2$s kcal aldınız; kilo alma hedefi ise %3$s. Kilo ancak bu sayı hareketsiz bir günün harcadığının, yani yaklaşık %4$s değerinin üstündeyken artar.</string>
+    <string name="advice_source_energy">Mifflin–St Jeor (18 yaş altında Schofield) ve kendi kayıtlarınız</string>
     <string name="goal_energy">Mod</string>
     <string name="goal_maintain">Yalnızca takip</string>
     <string name="goal_lose">Kilo ver</string>
@@ -1707,7 +1708,6 @@
     <string name="direct_bluetooth_heart_rate">Nabız bandı</string>
     <string name="direct_bluetooth_rr">Son RR aralığı</string>
     <string name="body_fat_title">Vücut yağı</string>
-    <string name="body_fat_value">%%%1$s · %2$s kg</string>
     <string name="body_fat_note">Tartının empedans okumasından kestirildi. Sıvı durumuna ve günün saatine göre oynar — sayıyı değil, eğilimi okuyun.</string>
     <string name="cycle_nudge_open">Kaydettiğiniz regl hâlâ açık</string>
     <string name="cycle_nudge_late">%1$s tarihinden beri yeni regl kaydı yok</string>
@@ -2005,6 +2005,7 @@
 
     <string name="advice_mood_title">Ağır bir dönem</string>
     <string name="advice_mood_body">Son %2$s içinde %1$d günde düşük ruh hâli. Uyku, gün ışığı, hareket ve insanlarla olmak bu ibreyi oynatır; birkaç yavaş nefes ise onu şu anda oynatır — nefes çalışması iki dakika sürer. Aynı iki haftayı geçiren bir arkadaşınıza davranacağınız kadar kendinize de iyi davranın.</string>
+    <string name="advice_mood_low_body">Son %2$s içinde %1$d günde düşük ruh hâli. Bu kadar düşük geçen iki haftayı bir doktorla ya da güvendiğiniz biriyle konuşmaya değer. Güvende olmayabileceğinizi düşünüyorsanız hemen acil yardım hattını arayın.</string>
 
     <string name="advice_cycle_long_title">Referans aralığından uzun döngüler</string>
     <string name="advice_cycle_long_body">%1$s kaydedildi, ortanca %2$s. Yayımlanmış referans aralıkları, sizin yaşınızdaki döngülerin çoğunu %3$s aralığına koyar. Döngü kişiden kişiye değişir, ama bu tür bir örüntüyü hekimler bilmek ister — bir sonraki görüşmede söylemeye değer.</string>
@@ -2820,12 +2821,12 @@
     <string name="report_work_weeks_55">55 sa ve üzeri haftalar</string>
     <string name="report_work_weeks_no_day_off">7 günün hepsinde iş olan haftalar</string>
     <string name="report_work_not_shown">Gösterilmedi: %1$s (gereken: %2$d)</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Bir hafta, 7 gününden en az %1$d tanesinde elle bir şey girildiyse ya da bir oturum varsa sayılır</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Bir hafta, 7 gününden en az %1$d tanesinde elle bir şey girildiyse ya da bir oturum varsa ve hiçbir oturumunu sayaç kendisi durdurmadıysa sayılır</string>
     <string name="report_work_longest_day">En uzun gün</string>
     <string name="report_work_long_days">Uzun günler</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">%1$d sa ve üzeri; kişinin kendi ayarı</string>
-    <string name="report_work_evenings">Saat 20:00’den sonra iş</string>
-    <string name="report_work_days_off">Olağan izin günlerinde iş</string>
+    <string name="report_work_evenings">Saat 20:00’den sonra en az 15 dk iş</string>
+    <string name="report_work_days_off">Kayıt başladığından beri tüm olağan izin günlerinden iş olanlar</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">kişinin genelde boş olarak ayarladığı bir günde %1$d dk ya da daha fazla</string>
     <string name="report_work_run">İş olan en uzun ardışık gün dizisi</string>
     <string name="report_work_at_least">en az %1$s</string>
@@ -2836,7 +2837,7 @@
     <string name="report_work_typed_note">saatlere dahil; kimse süre tutmadığı için kesintisiz sürelere katılmadı</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">Sayacın %1$d saat dolunca kendiliğinden durdurduğu, bitişi girilmemiş oturumlar</string>
     <string name="report_work_capped_note">bu oturumların günleri yukarıdaki tüm değerlerin dışında bırakıldı</string>
-    <string name="report_caveat_work">Yalnızca iş sayacıyla tutulan ya da sonradan girilen süre: “Başlat” ile “Durdur” arası, basılan molalar düşülerek ve gece yarısında bölünerek. Oturumu olmayan bir gün, ancak o gün elle başka bir şey girildiyse izin günü sayılır; aksi hâlde dışarıda bırakılır. Saatler, işin ne kadar ağır hissettirdiğini göstermez. 48 ve 55 sa, çalışma saatleri araştırmalarının kullandığı aralıklardır; uygulamanın uyguladığı sınırlar değildir.</string>
+    <string name="report_caveat_work">Yalnızca iş sayacıyla tutulan ya da sonradan girilen süre: “Başlat” ile “Durdur” arası, basılan molalar düşülerek ve gece yarısında bölünerek. Oturumu olmayan bir gün, ancak o gün elle başka bir şey girildiyse izin günü sayılır; aksi hâlde dışarıda bırakılır. Süren gün dışarıda bırakılır; olağan izin günleri ise bir şey girilmiş olsun olmasın sayılır. Saatler, işin ne kadar ağır hissettirdiğini göstermez. 48 ve 55 sa, çalışma saatleri araştırmalarının kullandığı aralıklardır; uygulamanın uyguladığı sınırlar değildir.</string>
     <string name="report_chart_hours">saat</string>
     <string name="report_chart_work_weeks">Her sayılan haftanın net saatleri</string>
     <string name="report_chart_work_days">İş olan her günün net saatleri</string>
@@ -2898,21 +2899,21 @@
     <string name="insight_no_clear">Henüz belirgin bir fark yok</string>
     <string name="insight_notable">Belirgin bir fark, uygulamanın kendi eşiğine göre</string>
     <string name="insight_notable_same_days">Aynı günlerde belirgin bir fark, uygulamanın kendi eşiğine göre</string>
-    <string name="insight_notable_days_after">Sonraki günlerde belirgin bir fark, uygulamanın kendi eşiğine göre; ters yönde ise fark yok</string>
+    <string name="insight_notable_days_after">Sonraki günlerde belirgin bir fark, uygulamanın kendi eşiğine göre; ters yönde ise belirgin bir fark yok</string>
     <string name="insight_notable_no_order">Uygulamanın kendi eşiğine göre belirgin bir fark, ancak kaydın gösterebileceği bir sıra yok: ters yönde de görüldü</string>
     <string name="insight_notable_reverse_unchecked">Uygulamanın kendi eşiğine göre belirgin bir fark, ancak kayıt henüz bir sıra gösteremiyor: ters yöne bakmaya yetecek kadar kayıt yok</string>
     <string name="insight_not_enough">Henüz yeterli gün yok: %1$d ve %2$d (her biri için %3$d gerekli)</string>
     <string name="insight_not_enough_mornings">Henüz yeterli sabah yok: %1$d ve %2$d (her biri için %3$d gerekli)</string>
     <string name="insight_not_enough_starts">Henüz yeterli başlangıç yok: %1$d başlangıç ve %2$d diğer gün (her biri için %3$d gerekli)</string>
     <plurals name="insight_rule_shares">
-        <item quantity="one">Uygulamanın kendi eşiği: grup başına en az %1$d gün, en az %2$d yüzde puanlık fark, sıfırı dışarıda bırakan yüzde 95’lik bir aralık ve incelenen sürenin iki yarısının da aynı yönü göstermesi.</item>
-        <item quantity="other">Uygulamanın kendi eşiği: grup başına en az %1$d gün, en az %2$d yüzde puanlık fark, sıfırı dışarıda bırakan yüzde 95’lik bir aralık ve incelenen sürenin iki yarısının da aynı yönü göstermesi.</item>
+        <item quantity="one">Uygulamanın kendi eşiği: grup başına en az %1$d gün, en az %2$d yüzde puanlık fark, sıfırı dışarıda bırakan yüzde 99’lik bir aralık ve incelenen sürenin iki yarısının da aynı yönü göstermesi.</item>
+        <item quantity="other">Uygulamanın kendi eşiği: grup başına en az %1$d gün, en az %2$d yüzde puanlık fark, sıfırı dışarıda bırakan yüzde 99’lik bir aralık ve incelenen sürenin iki yarısının da aynı yönü göstermesi.</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="one">Uygulamanın kendi eşiği: grup başına en az %1$d gün; ruh hâlinde yarım puan, uykuda 30 dakika ve yüzde 8 ya da günlerin payında %2$d yüzde puan fark; sıfırı dışarıda bırakan yüzde 95’lik bir aralık; ve incelenen sürenin iki yarısının da aynı yönü göstermesi.</item>
-        <item quantity="other">Uygulamanın kendi eşiği: grup başına en az %1$d gün; ruh hâlinde yarım puan, uykuda 30 dakika ve yüzde 8 ya da günlerin payında %2$d yüzde puan fark; sıfırı dışarıda bırakan yüzde 95’lik bir aralık; ve incelenen sürenin iki yarısının da aynı yönü göstermesi.</item>
+        <item quantity="one">Uygulamanın kendi eşiği: grup başına en az %1$d gün; ruh hâlinde yarım puan, uykuda 30 dakika ve yüzde 8 ya da günlerin payında %2$d yüzde puan fark; sıfırı dışarıda bırakan yüzde 99’lik bir aralık; ve incelenen sürenin iki yarısının da aynı yönü göstermesi.</item>
+        <item quantity="other">Uygulamanın kendi eşiği: grup başına en az %1$d gün; ruh hâlinde yarım puan, uykuda 30 dakika ve yüzde 8 ya da günlerin payında %2$d yüzde puan fark; sıfırı dışarıda bırakan yüzde 99’lik bir aralık; ve incelenen sürenin iki yarısının da aynı yönü göstermesi.</item>
     </plurals>
-    <string name="insight_rule_drinks">İçki içilen akşamlar için günde 10 g alkollük bir fark da sayılır.</string>
+    <string name="insight_rule_drinks">İçki içilen günler için günde 10 g alkollük bir fark da sayılır.</string>
     <string name="insight_disclaimer">Bir bağıntıdır, bir neden değil: yan yana kaydedilen şeylerin, bu uygulamanın hiç ölçmediği ortak nedenleri olabilir.</string>
     <string name="insight_count_of">%1$d / %2$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -2976,7 +2977,7 @@
     <string name="insight_work_weeks_need">Henüz gösterilmiyor: sayılan hafta %1$d (gereken: %2$d)</string>
     <string name="insight_work_weeks_median">Ortancanız: haftada %1$s · en kısa %2$s, en uzun %3$s</string>
     <string name="insight_work_weeks_bands">%1$d sa ve üzeri haftalar: %2$d / %5$d · %3$d sa ve üzeri: %4$d / %5$d</string>
-    <string name="insight_work_weeks_note">Yalnızca sayılan haftalar: pazartesiden pazara, 7 günün 5’inde bir oturum ya da elle yazılmış herhangi bir şey bulunan haftalar. Yalnızca tutulan süre sayılır ve süren hafta, bitene kadar bekletilir.</string>
+    <string name="insight_work_weeks_note">Yalnızca sayılan haftalar: 7 günün 5’inde bir oturum ya da elle yazılmış herhangi bir şey bulunan ve sayacın kendiliğinden durdurmak zorunda kaldığı oturum içermeyen tam haftalar. Yalnızca tutulan süre sayılır ve süren hafta, bitene kadar bekletilir.</string>
     <string name="insight_work_weeks_median_line">Kesikli çizgi sizin ortancanızdır.</string>
     <string name="insight_work_weeks_research">Haftada 55 saat aralığı, DSÖ ve ILO’nun uzun çalışma saatleri için kullandığı aralıktır; 2016’da 488 milyon kişiyi, dünya nüfusunun yüzde 8,9’unu kapsıyordu.</string>
     <string name="insight_work_recall_research">Olağan haftaları sorulduğunda insanlar, zaman günlüklerinin gösterdiğinden yüzde 5 ila 12 daha fazla saat söyledi ve söylenen saat arttıkça fark da büyüdü. Sayaç oturumları gerçekleştikleri anda kaydeder; sonradan girilen oturumlar işaretlenir.</string>
@@ -2990,12 +2991,13 @@
     <string name="insight_work_rest_research">Vardiyalı çalışanlarla yapılan 22 çalışmada, iki vardiya arasında 11 saat ya da daha az ara, daha kısa uyku ve daha çok uykululukla birlikte görüldü; uzun vadeli sağlığa dair bulgular kesin değildi. AB çalışma süresi kuralları, günde ardışık 11 saatlik dinlenme öngörür.</string>
     <string name="insight_work_long_title">Uzun iş günleri ve onlarla birlikte görülenler</string>
     <string name="insight_work_long_counts">Uzun iş günleri (%1$s ve üzeri): %2$d · diğer iş günleri: %3$d · izin günleri: %4$d</string>
+    <string name="insight_work_long_next">Ertesi gün ve ertesi gece yalnızca o gün de iş günüyse karşılaştırılır. Gece yarısından sonraki saatler denk geldikleri güne yazılır; bu yüzden gece yarısını aşan bir vardiya nadiren tek bir uzun gün olur. Karşılaştırılan her günde akşam, işin uzun bir günde genellikle bittiği saatte başlar ve o günün kendi işi bitmeden asla başlamaz. Bir günde gerginlik sorusuna birden çok yanıt varsa sonuncusu sayılır.</string>
     <string name="insight_work_long_none">Son 13 haftada henüz tutulmuş iş günü yok.</string>
     <string name="insight_work_mood_evening">Aynı akşam, iş bittikten sonra ruh hâli</string>
     <string name="insight_work_mood_next">Ertesi gün ruh hâli</string>
     <string name="insight_work_wound_up">Gergin ya da huzursuz</string>
     <string name="insight_work_sleep_next">Ertesi gece uyku</string>
-    <string name="insight_work_drinks">İçki içilen akşamlar, elle kayıt girilen günlerde</string>
+    <string name="insight_work_drinks">İçki içilen günler, elle kayıt girilen günler arasında</string>
     <string name="insight_work_grams">Günlük alkol, ortalama: uzun iş günleri %1$s · diğer iş günleri %2$s</string>
     <string name="insight_work_research">Aynı kişileri defalarca ölçen altı çalışmada, tek bir kişi içindeki değişkenlik grup genelindekinden iki ila dört kat büyüktü. Çalışma saatleri araştırmaları bu günlüğü değil, çalışan gruplarını anlatır.</string>
     <string name="insight_morning_title">Sabahlar</string>

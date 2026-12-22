@@ -376,8 +376,8 @@ class ReportsAndAdviceEdgeCasesExtraTest {
         val loser = adult.copy(energyGoal = "LOSE")
         val gainer = adult.copy(energyGoal = "GAIN")
         val onTarget = { profile: UserProfile ->
-            val target = energyBudget(profile, 2026).targetKcal
-            energyAdvice(emptyList(), (1..7).map { meal(today.minusDays(it.toLong()), target) }, profile, today, 2026)
+            val target = energyBudget(profile, today).targetKcal
+            energyAdvice(emptyList(), (1..7).map { meal(today.minusDays(it.toLong()), target) }, profile, today)
         }
 
         assertNull("losing said ${onTarget(loser)?.id}", onTarget(loser))

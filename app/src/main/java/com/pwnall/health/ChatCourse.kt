@@ -21,6 +21,7 @@ internal val COURSE_STEP_KINDS: Map<SymptomStep, StepKind> =
         SymptomStep.COURSE_DOSE,
         SymptomStep.COURSE_START,
         SymptomStep.COURSE_LENGTH,
+        SymptomStep.COURSE_LENGTH_AGAIN,
         SymptomStep.COURSE_WHO,
     ).associateWith { StepKind(StepHolds.VALUE, AnswerKind.TAP) } +
         listOf(SymptomStep.COURSE_TIMES, SymptomStep.COURSE_TODAY_SLOTS)
@@ -140,33 +141,69 @@ private class CourseView(val state: ChatState, val zone: ZoneId) {
     val answeredDay: LocalDate
         get() = (report.meta["COURSE_TODAY.day"] ?: report.meta["COURSE_TODAY_SLOTS.day"]).toLocalDateOrNull() ?: today
 
+    /** The day that answer was given on, which "tomorrow" is counted from: past midnight, one after [answeredDay]. */
+    private val saidDay: LocalDate
+        get() = (report.meta["COURSE_TODAY.said"] ?: report.meta["COURSE_TODAY_SLOTS.said"]).toLocalDateOrNull()
+            ?: answeredDay
+
     val start: LocalDate?
         get() = if (tomorrowInstead) {
-            answeredDay.plusDays(1)
+            saidDay.plusDays(1)
         } else {
             values[SymptomStep.COURSE_START]?.let { it.toLocalDateOrNull() }
         }
 
-    /** Its last day, counted from the start: never before it. */
+    /** Its last day, counted from the start, or the day chosen: a chosen one is never moved ([endsBeforeStart]). */
     val end: LocalDate? get() = start?.let { first ->
-        endOf(values[SymptomStep.COURSE_LENGTH], first)?.let { maxOf(it, first) }
+        endOf(values[SymptomStep.COURSE_LENGTH_AGAIN] ?: values[SymptomStep.COURSE_LENGTH], first)
     }
 
-    /** Today's slots gone by when the length was answered, for a course starting today: "480", "WAKE". */
-    val pastSlots: List<String> get() = report.meta["COURSE_LENGTH.past"].orEmpty().split(',').filter {
-        it.isNotEmpty()
+    private val slotsThen: List<String>
+        get() = report.meta["COURSE_LENGTH.past"].orEmpty().split(',').filter { it.isNotEmpty() }
+
+    /**
+     * Today's slots gone by when the length was answered, for a course starting today: "480", "WAKE". None
+     * once a question about them left waiting is out of date ([outdated]): it is not asked any more.
+     */
+    val pastSlots: List<String>
+        get() = if (asked.none { it in TODAY_STEPS } && outdated(MedicineClock.now())) emptyList() else slotsThen
+
+    /** Whether the next day's dose at one of [slotsThen] is gone by at [now]: "today's 08:00 dose" is then that one. */
+    fun outdated(now: Long): Boolean {
+        val first = slotsThen.minOfOrNull { it.toIntOrNull() ?: MED_DEFAULT_WAKE_MINUTE } ?: return false
+        return now >= doseClockMoment(slotDay.plusDays(1), first, zone)
     }
+
+    /** Whether the answer about them came that late: which day's dose it means nobody can say, and none is marked. */
+    val answeredLate: Boolean get() = TODAY_STEPS.any { report.meta["${it.name}.late"] == "1" }
 
     /** The ones of them said taken. */
     val takenSlots: List<String>
         get() = when {
-            tomorrowInstead -> emptyList()
+            tomorrowInstead || answeredLate -> emptyList()
             answer(SymptomStep.COURSE_TODAY) == SymptomOption.TOOK_TODAY -> pastSlots.take(1)
             else -> values[SymptomStep.COURSE_TODAY_SLOTS].orEmpty().split(',').filter { it in pastSlots }
         }
 
+    /** The ones of them not said taken, while the answer is about them. */
+    val waitingSlots: List<String>
+        get() = if (tomorrowInstead || answeredLate) emptyList() else pastSlots - takenSlots.toSet()
+
     /** The reminders' switches as frozen when the course was made; null when they were not known. */
     val gates: ReminderGateState? get() = report.meta[THREAD_GATES]?.let(::decodeGates)
+}
+
+/** The question about today's doses gone by: about one, or several. */
+private val TODAY_STEPS = setOf(SymptomStep.COURSE_TODAY, SymptomStep.COURSE_TODAY_SLOTS)
+
+/**
+ * Whether [step] says how long a course runs by a last day before its start: no course has one, so it is no answer
+ * when it is given, and "from tomorrow instead" after it opens the question again.
+ */
+internal fun SymptomReport.endsBeforeStart(step: SymptomStep): Boolean {
+    if (step != SymptomStep.COURSE_LENGTH && step != SymptomStep.COURSE_LENGTH_AGAIN) return false
+    val start = CourseView(ChatState(this, female = false, earlier = null), MedicineClock.zone()).start ?: return false
+    return endOf(values[step], start)?.let { it < start } == true
 }
 
 /** A length's last day, inclusive: seven days from the 5th end on the 11th; six months from 5 Oct on 4 Apr. */
@@ -245,6 +282,7 @@ private fun planSteps(view: CourseView, list: StepList) {
         1 -> list.ask(SymptomStep.COURSE_TODAY)
         else -> list.ask(SymptomStep.COURSE_TODAY_SLOTS)
     }
+    if (view.report.endsBeforeStart(SymptomStep.COURSE_LENGTH)) list.ask(SymptomStep.COURSE_LENGTH_AGAIN)
 }
 
 /** How often, to a schedule: times, on waking, or a daily course for one taken when needed. */
@@ -264,6 +302,27 @@ private fun oftenSteps(view: CourseView, list: StepList) {
         }
 
         else -> list.ask(SymptomStep.COURSE_TIMES)
+    }
+}
+
+/**
+ * Whether other times stand than "how often?" was answered with. One of two is a pause to look at the
+ * prescription as often as an answer, and taken by itself it would leave the evening's dose with no reminder;
+ * a third beside two is a time being changed, and would be a third dose every day.
+ */
+internal fun timesDiffer(report: SymptomReport): Boolean {
+    val chosen = report.values[SymptomStep.COURSE_TIMES].orEmpty().split(',').count(String::isNotEmpty)
+    return when (report.answers[SymptomStep.COURSE_OFTEN]?.firstOrNull()) {
+        SymptomOption.ONCE_A_DAY -> chosen != 1
+
+        SymptomOption.TWICE_A_DAY -> chosen != 2
+
+        SymptomOption.THREE_A_DAY -> chosen != 3
+
+        SymptomOption.OTHER_OFTEN ->
+            chosen < if (report.has(SymptomStep.COURSE_OFTEN_OTHER, SymptomOption.MORE_THAN_THREE)) 4 else 1
+
+        else -> chosen < 1
     }
 }
 
@@ -417,7 +476,7 @@ private fun madeWants(
 }
 
 /**
- * The answers each record is made of: the course's plan, or a mark's slot and day. A course undone
+ * The answers each record is made of: the course's plan, or a mark's slot, day, name and amount. A course undone
  * keeps the fingerprint it was undone with — food or who prescribed it, answered after its card,
  * never brings it back — until its plan is given again with the pencil ([refiling]); in that act the
  * course and its marks change theirs, so both are filed again, whatever the answers.
@@ -429,6 +488,8 @@ internal fun courseSig(thread: ChatThread, role: String): Int {
     return when {
         role.startsWith(DOSE_ROLE_PREFIX) -> listOf(
             role,
+            report.values[SymptomStep.COURSE_NAME],
+            report.values[SymptomStep.COURSE_DOSE],
             report.values[SymptomStep.COURSE_START],
             report.optionNames(SymptomStep.COURSE_TODAY),
             refiling,
@@ -442,7 +503,7 @@ internal fun courseSig(thread: ChatThread, role: String): Int {
 
 /** The fingerprint of every answer the course row is written from, its options by their names ([optionNames]). */
 private fun planSig(report: SymptomReport): Int =
-    COURSE_PLAN_STEPS.map { report.values[it] to report.optionNames(it) }.hashCode()
+    planStepsOf(report).map { report.values[it] to report.optionNames(it) }.hashCode()
 
 /** The thread's link to the course it made. */
 private fun courseLink(thread: ChatThread): FiledLink? =
@@ -467,7 +528,7 @@ private fun stillUndone(thread: ChatThread): Boolean =
  * by their names ([optionNames]).
  */
 internal fun planHash(report: SymptomReport): Int =
-    (COURSE_PLAN_STEPS - AFTER_CARD_STEPS).map { report.values[it] to report.optionNames(it) }.hashCode()
+    (planStepsOf(report) - AFTER_CARD_STEPS).map { report.values[it] to report.optionNames(it) }.hashCode()
 
 /** The steps a course is made from. */
 private val COURSE_PLAN_STEPS = listOf(
@@ -486,6 +547,10 @@ private val COURSE_PLAN_STEPS = listOf(
     SymptomStep.COURSE_FOOD,
     SymptomStep.COURSE_WHO,
 )
+
+/** [COURSE_PLAN_STEPS] with the length asked again only where it was: a plan without it keeps its fingerprint. */
+private fun planStepsOf(report: SymptomReport): List<SymptomStep> =
+    COURSE_PLAN_STEPS + listOf(SymptomStep.COURSE_LENGTH_AGAIN).filter { it in report.values }
 
 /** The steps asked after the course's card, which rewrite the course it is. */
 private val AFTER_CARD_STEPS = setOf(SymptomStep.COURSE_FOOD, SymptomStep.COURSE_WHO)
@@ -520,6 +585,8 @@ internal fun courseFreeze(state: ChatState, step: SymptomStep): Map<String, Stri
         SymptomStep.COURSE_TODAY, SymptomStep.COURSE_TODAY_SLOTS -> mapOf(
             "${step.name}.soon" to soonNow(view, now),
             "${step.name}.day" to view.slotDay.toString(),
+            "${step.name}.said" to view.today.toString(),
+            "${step.name}.late" to if (view.outdated(now)) "1" else "0",
         )
 
         in MED_WORD_STEPS -> doseFreeze(state, step)
@@ -720,7 +787,7 @@ internal fun courseReply(state: ChatState, step: SymptomStep): ChatReply {
 
         SymptomStep.COURSE_START -> startReply(view)
 
-        SymptomStep.COURSE_LENGTH -> lengthReply(view)
+        SymptomStep.COURSE_LENGTH, SymptomStep.COURSE_LENGTH_AGAIN -> lengthReply(view, step)
 
         SymptomStep.COURSE_TODAY_SLOTS -> todaySlotsReply(view)
 
@@ -815,7 +882,7 @@ private fun startReply(view: CourseView): ChatReply.Values = ChatReply.Values(
     ),
 )
 
-private fun lengthReply(view: CourseView): ChatReply.Values {
+private fun lengthReply(view: CourseView, step: SymptomStep): ChatReply.Values {
     val start = view.start ?: view.today
     val chips = LENGTHS.map { ValueChip(it, ChatText(R.string.med_chat_plain, listOf(lengthArg(it)))) } +
         ValueChip(LENGTH_NONE, ChatText(R.string.med_end_open)) +
@@ -823,8 +890,9 @@ private fun lengthReply(view: CourseView): ChatReply.Values {
             start.plusDays(UNTIL_DEFAULT_DAYS).toString(),
             ChatText(R.string.med_chat_length_until),
             picker = ValuePicker.DAY,
+            earliest = start,
         )
-    return ChatReply.Values(SymptomStep.COURSE_LENGTH, chips)
+    return ChatReply.Values(step, chips)
 }
 
 /** "7 days", "3 months". */
@@ -886,6 +954,7 @@ private val COURSE_OWN_STEPS = setOf(
     SymptomStep.COURSE_TIMES,
     SymptomStep.COURSE_START,
     SymptomStep.COURSE_LENGTH,
+    SymptomStep.COURSE_LENGTH_AGAIN,
     SymptomStep.COURSE_FOOD,
 )
 
@@ -979,7 +1048,6 @@ internal fun courseLead(state: ChatState, last: ChatTurn.Asked?, step: SymptomSt
 /** The course's card and what goes with it the moment it is made. */
 private fun createdPieces(view: CourseView): List<BotPiece> {
     val taken = view.takenSlots
-    val waiting = view.pastSlots - taken.toSet()
     val gates = view.gates
     val reminds = gates?.remindersOn == true && gates.notificationsOn
     val soon = view.report.meta["COURSE_TODAY.soon"] ?: view.report.meta["COURSE_TODAY_SLOTS.soon"]
@@ -994,7 +1062,7 @@ private fun createdPieces(view: CourseView): List<BotPiece> {
             }
             BotPiece.Note(ChatText(line, listOf(slotsArg(slots))))
         },
-        waiting.takeIf { it.isNotEmpty() && !view.tomorrowInstead }?.let { slots ->
+        view.waitingSlots.takeIf { it.isNotEmpty() }?.let { slots ->
             val line = if (slots.size == 1) R.string.med_chat_missed_today else R.string.med_chat_missed_today_several
             if (soon == "1" && reminds) {
                 BotPiece.Note(ChatText(R.string.med_chat_reminder_soon))
@@ -1134,7 +1202,7 @@ internal fun courseAnswerText(state: ChatState, step: SymptomStep): ChatText? {
 
         SymptomStep.COURSE_START -> startText(view, value)
 
-        SymptomStep.COURSE_LENGTH -> lengthText(view, value)
+        SymptomStep.COURSE_LENGTH, SymptomStep.COURSE_LENGTH_AGAIN -> lengthText(view, value)
 
         SymptomStep.COURSE_TODAY_SLOTS -> todayText(value)
 
@@ -1166,7 +1234,7 @@ private fun lengthText(view: CourseView, value: String): ChatText {
 
         value in LENGTHS -> ChatText(R.string.med_chat_plain, listOf(lengthArg(value)))
 
-        else -> ChatText(R.string.med_chat_plain, listOf(PieceArg.Day(end ?: value)))
+        else -> ChatText(R.string.med_chat_plain, listOf(PieceArg.Day(value)))
     }
 }
 

@@ -107,6 +107,9 @@ class PainDiary(internal val journal: List<JournalEntry>, internal val zone: Zon
 
     private val byAreas = ConcurrentHashMap<Set<PainRegion>, NavigableMap<LocalDate, AreaDay>>()
 
+    /** Read once for every group of areas set beside the work days. */
+    internal val workRecord by lazy { WorkRecord(journal, zone) }
+
     init {
         // All the soreness rule reads of the record, sifted once: the sheet hands the whole journal,
         // and each verdict would otherwise go through every row of it.
@@ -495,10 +498,16 @@ data class WorkAndPain(val longVsOther: DayShareContrast, val daysOff: DayShare)
  * [WorkAndPain] over the answered days of [window] from the first day the work timer was ever used:
  * the days before it are not days off, only days nobody timed. A work day is one with net minutes
  * after the midnight split; a long one reaches [longDayMinutes]. A day a capped session touches is
- * in neither group: worked, for how long nobody knows ([WorkRecord]).
+ * in neither group: worked, for how long nobody knows ([WorkRecord]). Nor is one of [unfinished], which the
+ * session on the clock has time on.
  */
-fun PainDiary.workAndPain(areas: Set<PainRegion>, window: ClosedRange<LocalDate>, longDayMinutes: Int): WorkAndPain {
-    val record = WorkRecord(journal, zone)
+fun PainDiary.workAndPain(
+    areas: Set<PainRegion>,
+    window: ClosedRange<LocalDate>,
+    longDayMinutes: Int,
+    unfinished: Set<LocalDate> = emptySet(),
+): WorkAndPain {
+    val record = workRecord
     val minutes = record.minutes
     val tracked = record.tracked
     val series = series(areas, window)
@@ -507,7 +516,7 @@ fun PainDiary.workAndPain(areas: Set<PainRegion>, window: ClosedRange<LocalDate>
     ) {
         emptyList()
     } else {
-        series.answered.filter { it >= tracked && it !in record.uncertain }
+        series.answered.filter { it >= tracked && it !in record.uncertain && it !in unfinished }
     }
     val (work, off) = known.partition { it in minutes }
     val long = work.associateWith { isLongWorkDay(minutes.getValue(it), longDayMinutes) }

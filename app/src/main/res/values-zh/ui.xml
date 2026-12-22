@@ -804,7 +804,7 @@
     <string name="profile_with_steps">有步数</string>
     <string name="profile_energy_guide">能量参考</string>
     <string name="profile_energy_value">%1$.0f 千卡/天</string>
-    <string name="profile_energy_note">静息能量（Mifflin–St Jeor）× 1.2（按久坐的一天计），再按所选目标调整；步数和锻炼在此之上随记录累加。这是一个估算值。</string>
+    <string name="profile_energy_note">静息能量（Mifflin–St Jeor，未满 18 岁用 Schofield）× 1.2（按久坐的一天计），再按所选目标调整；步数和锻炼在此之上随记录累加。这是一个估算值。</string>
     <string name="profile_settings">设置</string>
     <string name="profile_step_goal">步数目标</string>
     <string name="profile_auto_sleep_title">根据手机使用情况推测睡眠</string>
@@ -890,7 +890,7 @@
     <string name="about_use_chat_training">聊天阅读模型学习过的文本；没有任何一份随应用分发</string>
     <string name="about_use_photo_training">食物识别模型学习过的照片；没有任何一张随应用分发</string>
     <string name="profile_calorie_method">热量是怎么估算的</string>
-    <string name="profile_calorie_method_body">活动：(MET − 1) × 每小时静息能量 × 小时数，MET 值采用 2024 年成人 Compendium——1 MET 即静息能量，另行计算。静息能量：根据体重、身高、年龄和性别按 Mifflin–St Jeor 计算。估算值不能代替医学测量。</string>
+    <string name="profile_calorie_method_body">活动：(MET − 1) × 每小时静息能量 × 小时数，MET 值采用 2024 年成人 Compendium——1 MET 即静息能量，另行计算。静息能量：根据体重、身高、年龄和性别按 Mifflin–St Jeor（未满 18 岁用 Schofield）计算。估算值不能代替医学测量。</string>
     <string name="bmi_no_data">无数据</string>
     <string name="bmi_under">低于范围</string>
     <string name="bmi_normal">正常范围</string>
@@ -1278,6 +1278,7 @@
     <string name="vitals_no_verdict_site">只显示数值，不作判定：发热和低体温的阈值不是为这个部位写的。</string>
     <string name="vitals_no_verdict_age">只显示数值，不作判定：这个区间是为成人发布的，不适用于 18 岁以下。</string>
     <string name="vitals_no_verdict_birthdate">只显示数值，不作判定：这个区间是为成人发布的，而记录里没有你的出生日期。</string>
+    <string name="vitals_no_verdict_pregnancy">只显示数值，不作判定：这个区间不适用于孕期。</string>
     <string name="vitals_site_measured_at">测量部位：%1$s</string>
     <string name="vitals_site_armpit">腋下</string>
     <string name="vitals_site_body">身体（一般）</string>
@@ -1526,10 +1527,10 @@
     <string name="caffeine_espresso">浓缩咖啡</string>
     <string name="caffeine_coffee">咖啡</string>
     <string name="advice_energy_lose_title">热量缺口没有体现出来</string>
-    <string name="advice_energy_lose_body">在记录了饮食的 %1$s 里，扣除活动之后平均每天 %2$s 千卡，而减重目标是 %3$s。要减重，这个数字需要低于目标。</string>
+    <string name="advice_energy_lose_body">在记录了饮食的 %1$s 里，扣除活动之后平均每天 %2$s 千卡，而减重目标是 %3$s。只有当这个数字低于不活动的一天所消耗的约 %4$s 千卡时，体重才会下降。</string>
     <string name="advice_energy_gain_title">热量盈余没有体现出来</string>
-    <string name="advice_energy_gain_body">在记录了饮食的 %1$s 里，扣除活动之后平均每天 %2$s 千卡，而增重目标是 %3$s。要增重，这个数字需要高于目标。</string>
-    <string name="advice_source_energy">Mifflin–St Jeor 公式和你自己的记录</string>
+    <string name="advice_energy_gain_body">在记录了饮食的 %1$s 里，扣除活动之后平均每天 %2$s 千卡，而增重目标是 %3$s。只有当这个数字高于不活动的一天所消耗的约 %4$s 千卡时，体重才会上升。</string>
+    <string name="advice_source_energy">Mifflin–St Jeor 公式（未满 18 岁用 Schofield 公式）和你自己的记录</string>
     <string name="goal_energy">模式</string>
     <string name="goal_maintain">只做记录</string>
     <string name="goal_lose">减重</string>
@@ -1661,7 +1662,6 @@
     <string name="direct_bluetooth_heart_rate">心率带</string>
     <string name="direct_bluetooth_rr">最近一次 RR 间期</string>
     <string name="body_fat_title">体脂</string>
-    <string name="body_fat_value">%1$s%% · %2$s 千克</string>
     <string name="body_fat_note">由体重秤的阻抗读数估算。它会随体内水分和一天中的时段变化，请看趋势，而不是单个数字。</string>
     <string name="cycle_nudge_open">记录的经期尚未结束</string>
     <string name="cycle_nudge_late">自 %1$s 起没有记录新的经期</string>
@@ -1952,6 +1952,7 @@
 
     <string name="advice_mood_title">一段沉重的日子</string>
     <string name="advice_mood_body">最近 %2$s 里有 %1$d 天心情低落。睡眠、日照、活动和有人陪伴都会影响这一点，而几次慢呼吸此刻就能起作用，呼吸练习只要两分钟。请像对待遇到同样两周的朋友那样，对自己好一点。</string>
+    <string name="advice_mood_low_body">最近 %2$s 里有 %1$d 天心情低落。连续两周这样低落，值得和医生或你信任的人谈一谈。如果你可能不安全，请立即拨打急救电话。</string>
 
     <string name="advice_cycle_long_title">周期比参考范围长</string>
     <string name="advice_cycle_long_body">记录了 %1$s，中位数 %2$s。已发表的参考范围把你这个年纪的大多数周期定在 %3$s 天之间。周期因人而异，但这类情况是临床医生愿意知道的，下次就诊时值得提一句。</string>
@@ -2345,7 +2346,7 @@
     <string name="measurement_hrv_title">心率变异性</string>
     <string name="measurement_girth_untouched">未测量</string>
     <string name="measurement_tip_girth">贴着皮肤量，呼气时量，皮尺保持水平：腰围取最低肋骨与髂骨上缘的中点，臀围取最宽处。</string>
-    <string name="vitals_source_waist">世卫组织 2008：男性 94 厘米、女性 80 厘米以上风险升高，102 厘米和 88 厘米以上风险明显升高。数据来自欧洲成年人。</string>
+    <string name="vitals_source_waist">世卫组织 2008：男性 94 厘米、女性 80 厘米以上风险升高，超过 102 厘米和 88 厘米风险明显升高。数据来自欧洲成年人。</string>
     <string name="direct_bluetooth_hrv">变异性（RMSSD）</string>
     <string name="history_title">病史</string>
     <string name="history_card_body">诊断、手术、疫苗接种——医生开任何药之前都会问的事。</string>
@@ -2735,12 +2736,12 @@
     <string name="report_work_weeks_55">达到 55 小时或以上的周数</string>
     <string name="report_work_weeks_no_day_off">7 天都有工作的周数</string>
     <string name="report_work_not_shown">未显示：%1$s（需要 %2$d）</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">一周 7 天中至少有 %1$d 天有手动输入的内容或有工作时段，这一周才计入</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">一周 7 天中至少有 %1$d 天有手动输入的内容或有工作时段，且没有任何时段是由计时器自行停止的，这一周才计入</string>
     <string name="report_work_longest_day">最长的一天</string>
     <string name="report_work_long_days">长工作日</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">自 %1$d 小时起，本人自己的设置</string>
-    <string name="report_work_evenings">20:00 以后仍在工作</string>
-    <string name="report_work_days_off">有工作的通常休息日</string>
+    <string name="report_work_evenings">20:00 以后工作 15 分钟或更久</string>
+    <string name="report_work_days_off">有工作的通常休息日（占开始记录以来的全部通常休息日）</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">在本人设为通常休息的日子里工作 %1$d 分钟或以上</string>
     <string name="report_work_run">连续有工作的最长天数</string>
     <string name="report_work_at_least">至少 %1$s</string>
@@ -2751,7 +2752,7 @@
     <string name="report_work_typed_note">计入小时数；不计入连续时长，因为这些时段没有人计时</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">计时器在 %1$d 小时时自动结束、未设置结束时间的时段</string>
     <string name="report_work_capped_note">这些时段所在的日子不计入上面的任何数值</string>
-    <string name="report_caveat_work">只包含用工作计时器记录或事后补记的时间：从“开始”到“停止”，减去按下的暂停，跨午夜时拆分。没有工作时段的日子，只有当天有其他手动输入的内容时才算休息日，否则不计入。小时数不代表工作感觉有多繁重。48 小时和 55 小时是工作时长研究所用的分段，不是本应用设定的上限。</string>
+    <string name="report_caveat_work">只包含用工作计时器记录或事后补记的时间：从“开始”到“停止”，减去按下的暂停，跨午夜时拆分。没有工作时段的日子，只有当天有其他手动输入的内容时才算休息日，否则不计入。进行中的这一天不计入，通常休息日则无论是否有输入都会计入。小时数不代表工作感觉有多繁重。48 小时和 55 小时是工作时长研究所用的分段，不是本应用设定的上限。</string>
     <string name="report_chart_hours">小时数</string>
     <string name="report_chart_work_weeks">每个计入周的净小时数</string>
     <string name="report_chart_work_days">每个有工作的日子的净小时数</string>
@@ -2809,19 +2810,19 @@
     <string name="insight_no_clear">暂未看出明显差别</string>
     <string name="insight_notable">有明显差别（按本应用自设的标准）</string>
     <string name="insight_notable_same_days">同一天有明显差别（按本应用自设的标准）</string>
-    <string name="insight_notable_days_after">随后几天有明显差别（按本应用自设的标准），反过来则没有</string>
+    <string name="insight_notable_days_after">随后几天有明显差别（按本应用自设的标准），反过来则没有明显差别</string>
     <string name="insight_notable_no_order">有明显差别（按本应用自设的标准），但记录看不出先后：反过来也出现了差别</string>
     <string name="insight_notable_reverse_unchecked">有明显差别（按本应用自设的标准），但记录还看不出先后：反过来的方向数据太少，无法检验</string>
     <string name="insight_not_enough">天数还不够：%1$d 和 %2$d（各需要 %3$d）</string>
     <string name="insight_not_enough_mornings">早晨还不够：%1$d 和 %2$d（各需要 %3$d）</string>
     <string name="insight_not_enough_starts">疼痛开始的次数还不够：%1$d 次开始，%2$d 个其他日子（各需要 %3$d）</string>
     <plurals name="insight_rule_shares">
-        <item quantity="other">本应用自设的标准：每组至少 %1$d 天，相差 %2$d 个百分点或以上，95%% 区间不包含零，且这段时间的前后两半方向一致。</item>
+        <item quantity="other">本应用自设的标准：每组至少 %1$d 天，相差 %2$d 个百分点或以上，99%% 区间不包含零，且这段时间的前后两半方向一致。</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="other">本应用自设的标准：每组至少 %1$d 天；心情相差半分，睡眠相差 30 分钟且相差 8%%，或日子占比相差 %2$d 个百分点；95%% 区间不包含零；且这段时间的前后两半方向一致。</item>
+        <item quantity="other">本应用自设的标准：每组至少 %1$d 天；心情相差半分，睡眠相差 30 分钟且相差 8%%，或日子占比相差 %2$d 个百分点；99%% 区间不包含零；且这段时间的前后两半方向一致。</item>
     </plurals>
-    <string name="insight_rule_drinks">对于有饮酒的晚上，每天酒精量相差 10 克也算。</string>
+    <string name="insight_rule_drinks">对于有饮酒的日子，每天酒精量相差 10 克也算。</string>
     <string name="insight_disclaimer">这只是一同出现，并不说明一方带来了另一方：并排记下的事情，可能出于本应用从未测量过的共同缘由。</string>
     <string name="insight_count_of">%1$d/%2$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -2885,7 +2886,7 @@
     <string name="insight_work_weeks_need">暂不显示：计入的周数 %1$d（需要 %2$d）</string>
     <string name="insight_work_weeks_median">你的中位数：每周 %1$s · 最短 %2$s，最长 %3$s</string>
     <string name="insight_work_weeks_bands">达到 %1$d 小时或以上的周：%5$d 周中有 %2$d 周 · 达到 %3$d 小时或以上：%5$d 周中有 %4$d 周</string>
-    <string name="insight_work_weeks_note">只看计入的周：周一至周日，7 天中有 5 天有工作时段或任何手动记下的内容。只计入计时记录的时间，进行中的这一周要等结束后才计入。</string>
+    <string name="insight_work_weeks_note">只看计入的周：7 天中有 5 天有工作时段或任何手动记下的内容，且没有被计时器自动停止的时段的完整一周。只计入计时记录的时间，进行中的这一周要等结束后才计入。</string>
     <string name="insight_work_weeks_median_line">虚线是你自己的中位数。</string>
     <string name="insight_work_weeks_research">每周 55 小时这一分段，是世界卫生组织（WHO）和国际劳工组织（ILO）界定长工时所用的分段；2016 年，这一分段涵盖 4.88 亿人，占世界人口的 8.9%。</string>
     <string name="insight_work_recall_research">被问及通常的一周时，人们报出的小时数比其时间日记显示的多 5% 至 12%，报出的小时数越多，差距越大。计时器在工作时段进行时即时记录；事后补记的时段会被标注。</string>
@@ -2899,12 +2900,13 @@
     <string name="insight_work_rest_research">在 22 项针对轮班工作者的研究中，两个班次之间间隔 11 小时或更短，伴随睡眠更短和更困倦；关于长期健康的结果尚无定论。欧盟的工作时间规定每天连续休息 11 小时。</string>
     <string name="insight_work_long_title">长工作日与伴随出现的情况</string>
     <string name="insight_work_long_counts">长工作日（%1$s 或以上）：%2$d 天 · 其他工作日：%3$d 天 · 休息日：%4$d 天</string>
+    <string name="insight_work_long_next">只有第二天也是工作日时，才比较第二天和当晚的睡眠。午夜之后的时间算在它所属的那一天，因此跨越午夜的班次很少算作一个长工作日。在所有被比较的日子里，晚上都从长工作日通常下班的时间算起，且绝不早于当天工作结束。一天中“有多紧绷”一问若有多个回答，以最后一个为准。</string>
     <string name="insight_work_long_none">过去 13 周里还没有记录任何工作日。</string>
     <string name="insight_work_mood_evening">当天晚上下班后的心情</string>
     <string name="insight_work_mood_next">第二天的心情</string>
     <string name="insight_work_wound_up">紧绷或躁动</string>
     <string name="insight_work_sleep_next">接下来那一夜的睡眠</string>
-    <string name="insight_work_drinks">有饮酒的晚上（仅限有手动记录的日子）</string>
+    <string name="insight_work_drinks">有饮酒的日子（仅限有手动记录的日子）</string>
     <string name="insight_work_grams">每天酒精量平均值：长工作日 %1$s · 其他工作日 %2$s</string>
     <string name="insight_work_research">在六项对同一批人反复测量的研究中，同一个人自身的波动是群体中人与人之间差异的二到四倍。关于工作时长的研究描述的是劳动者群体，而不是这本日记。</string>
     <string name="insight_morning_title">晨间</string>

@@ -47,7 +47,7 @@
     <string name="burn_total_note">Günün geçen kısmı için aktivite ve kestirilen dinlenme harcaması.</string>
     <string name="burn_daily_estimate">24 saatte dinlenirken: ≈ %1$s kcal</string>
     <string name="burn_explanation_title">Dinlenme harcaması nasıl hesaplanır</string>
-    <string name="burn_explanation_body">Günlük kestirim, Mifflin–St Jeor formülünü ve profilinizi kullanır: kilo, boy, yaş ve cinsiyet. Yürüyüş ve antrenmanlar hariç, dinlenirken gereken enerjiyi kestirir.\n\nGün başından beri dinlenme harcaması = günlük kestirim × gece yarısından beri geçen dakika ÷ 1.440. Günün toplamına yalnızca geçen bu kısım katılır; aktivite ayrıca eklenir. Tüm günün öngörüsü ikinci kez eklenmez. Gerçek harcama farklı olabilir.</string>
+    <string name="burn_explanation_body">Günlük kestirim, Mifflin–St Jeor formülünü, 18 yaş altında Schofield formülünü ve profilinizi kullanır: kilo, boy, yaş ve cinsiyet. Yürüyüş ve antrenmanlar hariç, dinlenirken gereken enerjiyi kestirir.\n\nGün başından beri dinlenme harcaması = günlük kestirim × günün geçen payı. Günün toplamına yalnızca geçen bu kısım katılır; aktivite ayrıca eklenir. Tüm günün öngörüsü ikinci kez eklenmez. Gerçek harcama farklı olabilir.</string>
     <string name="home_good_morning">Günaydın</string>
     <string name="home_good_afternoon">İyi günler</string>
     <string name="home_good_evening">İyi akşamlar</string>

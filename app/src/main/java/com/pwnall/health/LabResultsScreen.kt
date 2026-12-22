@@ -103,7 +103,8 @@ fun LabResultsScreen(modifier: Modifier, profile: UserProfile, onBack: () -> Uni
     var hiddenTopics by remember { mutableStateOf(AdviceLog.hidden(context)) }
     // Read off the main thread: any write anywhere in the app re-emits
     // the whole journal, and parsing every payload in composition is not free at a few thousand rows.
-    val labs by remember(profile, today, hiddenTopics) {
+    val body = LocalCycleBody.current
+    val labs by remember(profile, today, hiddenTopics, body) {
         combine(
             dao.journalBetween(labWindowStart(today), "9999-12-31"),
             dao.daysSince(today.minusDays(ACTIVITY_WINDOW_DAYS - 1L).toString()),
@@ -115,7 +116,7 @@ fun LabResultsScreen(modifier: Modifier, profile: UserProfile, onBack: () -> Uni
                 journal = journal,
                 readings = readings,
                 notices = labNotices(history),
-                advice = labsSectionAdvice(readings, journal, days, profile, currentYear, today)
+                advice = labsSectionAdvice(readings, journal, days, profile, currentYear, today, body)
                     .filter { it.topic.name !in hiddenTopics },
                 egfrNotCalculated = egfrNotCalculated(history),
                 sheets = journal.filter { it.kind == KIND_LABS }

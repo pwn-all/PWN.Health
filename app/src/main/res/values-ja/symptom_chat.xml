@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">痛みは今もあり、治まらない状態ですか？</string>
     <string name="symptom_ask_palp_now">今まさに起きていて、止まらない状態ですか？</string>
     <string name="symptom_ask_breath_now">今、呼吸がとても苦しく、あえいだり、むせたり、言葉が出なかったりしますか？</string>
-    <string name="symptom_ask_stroke">今、または過去24時間以内に、顔の片側が垂れ下がる、片腕に力が入らないかしびれる、ろれつが回らないか言葉がおかしくなる、ということがありましたか？すでに治まっていても答えてください。</string>
+    <string name="symptom_ask_stroke">今、または過去24時間以内に、顔の片側が垂れ下がる、顔や片腕、体の片側に急に力が入らなくなるかしびれる、ろれつが回らないか言葉がおかしくなる、ということがありましたか？すでに治まっていても答えてください。</string>
     <string name="symptom_ask_unresponsive">今、意識がない、反応しない、または呼吸をしていない人がいますか？</string>
+    <string name="symptom_ask_swelling">今、唇、口、のど、舌が急に腫れている、のどが締めつけられる、または飲み込むことや呼吸がとても苦しい状態ですか？</string>
+    <string name="symptom_ask_heat">今、次のどれかがありますか？体温がとても高い、混乱している、体の動きがうまく合わない、けいれん、失神、汗が出ず皮膚が熱い、脈が速い、呼吸が速い、息切れがする、30分体を冷やしても良くならない。</string>
     <string name="symptom_ask_about">主に何に関することですか？</string>
     <string name="symptom_ask_how_long">いつごろからそう感じていますか？</string>
     <string name="symptom_ask_mind_often">そう感じるのは、どのくらいの頻度ですか？</string>

@@ -2,12 +2,12 @@ package com.pwnall.health
 
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -106,6 +109,9 @@ private const val WORK_TYPED_END = 17 * 60
 /** How often the session page reads the clock again, for its "ends in the future" check. */
 private const val WORK_FORM_CLOCK_MS = 30_000L
 
+/** How many days before a day a session that reaches it can have begun: one paused again and again runs on for some. */
+private const val WORK_REACH_DAYS = 7L
+
 /** The long-day setting's range, in whole hours. */
 private val WORK_LONG_DAY_HOURS = (6..16).toList()
 
@@ -130,13 +136,15 @@ private val WORK_PAGE_SAVER: Saver<WorkPage, String> =
  * inside a list. The charts are handed the two settings — the usual days off and where a long day
  * starts — so a change to either reads through at once, and read their own weeks of the journal: the
  * screen holds only the work rows of the history's half year. [alcohol] is whether the profile is
- * offered the alcohol diary, so whether the drinks are set beside the hours at all.
+ * offered the alcohol diary, so whether the drinks are set beside the hours at all. [day] is the past
+ * day the page was opened to add a session to, from the calendar: it opens on that session's form.
  */
 @Composable
 fun WorkScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
     alcohol: Boolean = false,
+    day: LocalDate? = null,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -151,7 +159,7 @@ fun WorkScreen(
     val since = remember(today, locale) {
         workHistorySince(today, WeekFields.of(locale).firstDayOfWeek, WORK_HISTORY_WEEKS)
     }
-    val work by remember(since) {
+    val work by remember(since, today) {
         db.dao().journalOfKindBetween(KIND_WORK, since.toString(), today.toString())
     }.collectAsStateWithLifecycle(emptyList())
     // The Work page itself needs only its last three weeks, and it is drawn again every second while
@@ -161,7 +169,7 @@ fun WorkScreen(
         work.filter { it.day >= from }
     }
     // Read out of the rows' payloads once a change of rows, not once a tick of the second hand.
-    val recentSegments = remember(recent) { recent.flatMap(::workSegmentsOf) }
+    val recentMinutes = remember(recent, zone) { workMinutesByDay(recent, zone) }
     val capped = remember(recent) { recent.filter { workFlag(it, WORK_CAPPED) } }
     val session = clock.session
 
@@ -183,22 +191,26 @@ fun WorkScreen(
     }
 
     var status by rememberStatusLine()
-    var page by rememberSaveable(stateSaver = WORK_PAGE_SAVER) { mutableStateOf(WorkPage.MAIN) }
+    var page by rememberSaveable(stateSaver = WORK_PAGE_SAVER) {
+        mutableStateOf(if (day == null) WorkPage.MAIN else WorkPage.EDIT)
+    }
     // Where a session's page goes back to: the Work page, or the history it was opened from.
     var editFrom by rememberSaveable(stateSaver = WORK_PAGE_SAVER) { mutableStateOf(WorkPage.MAIN) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var typedDay by rememberSaveable { mutableStateOf(day?.toString()) }
     // Held above the pages rather than inside the Work page, which leaves composition while one of
     // them is open: back from the charts, the history or the settings, the page is where it was left.
     val mainScroll = rememberScrollState()
     // Every visit to the history starts at its newest week; coming back to it from one of its
     // sessions finds the list where it was left.
     var historyVisit by rememberSaveable { mutableIntStateOf(0) }
-    val historyScroll = rememberSaveable(historyVisit, saver = ScrollState.Saver) { ScrollState(0) }
+    val historyScroll = rememberSaveable(historyVisit, saver = LazyListState.Saver) { LazyListState() }
     val back: () -> Unit = { page = if (page == WorkPage.EDIT) editFrom else WorkPage.MAIN }
     BackHandler(enabled = page != WorkPage.MAIN, onBack = back)
     val openSession: (Long?) -> Unit = { id ->
         editFrom = if (page == WorkPage.HISTORY) WorkPage.HISTORY else WorkPage.MAIN
         editingId = id
+        typedDay = null
         page = WorkPage.EDIT
     }
 
@@ -211,7 +223,8 @@ fun WorkScreen(
             when (page) {
                 WorkPage.CHARTS -> Column(Modifier.fillMaxSize()) {
                     PwnTopBar(stringResource(R.string.intimate_charts_title), back)
-                    WorkChartsPage(Modifier.weight(1f), clock.daysOff, clock.longDayMinutes, alcohol)
+                    val open = remember(session, today, clock.zone) { session.openDays(clock.zone) }
+                    WorkChartsPage(Modifier.weight(1f), clock.daysOff, clock.longDayMinutes, alcohol, open)
                 }
 
                 WorkPage.HISTORY -> WorkHistoryPage(work, since, historyScroll, status, back, openSession)
@@ -219,14 +232,18 @@ fun WorkScreen(
                 WorkPage.SETTINGS -> WorkSettingsPage(
                     clock = clock,
                     onBack = back,
-                    onDaysOff = { WorkClock.setDaysOff(app, it) },
+                    onDaysOff = {
+                        WorkClock.setDaysOff(app, it)
+                        // A day that is a working one again has its checks from this week on.
+                        scope.launch { WorkPlaceChecks.reschedule(app) }
+                    },
                     onLongDay = { WorkClock.setLongDayMinutes(app, it) },
                 )
 
                 WorkPage.EDIT -> WorkSessionPage(
                     entryId = editingId,
+                    day = typedDay?.toLocalDateOrNull() ?: today,
                     today = today,
-                    work = work,
                     live = session,
                     onBack = back,
                     onDone = { word ->
@@ -241,7 +258,9 @@ fun WorkScreen(
         return
     }
 
-    val byDay = workMinutesByDay(emptyList(), zone, recentSegments + session.liveSegments(now))
+    val liveMinutes = workMinutesByDay(emptyList(), live = session.liveSegments(now), liveZone = clock.zone)
+    val byDay = (recentMinutes.keys + liveMinutes.keys)
+        .associateWith { (recentMinutes[it] ?: 0.0) + (liveMinutes[it] ?: 0.0) }
     val dayFormat = remember(locale) { localizedDatePattern(locale, "EEEMMMd", "EEE d MMM") }
 
     Column(modifier.fillMaxSize()) {
@@ -278,7 +297,7 @@ fun WorkScreen(
                 Modifier.fillMaxSize().panelVerticalScroll(mainScroll).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                WorkStatusCard(session, now, zone)
+                WorkStatusCard(session, now, clock.zone)
                 capped.forEach { row ->
                     WorkCappedCard(row, dayFormat, zone) { openSession(row.id) }
                 }
@@ -291,7 +310,7 @@ fun WorkScreen(
             scope.launch {
                 // A tap the person saw land is not half applied because the screen was left.
                 val step = withContext(NonCancellable) { WorkClock.act(app, from, to) }
-                if (step.moved) status = workFlashWord(resources, from, to, step)
+                if (step.moved) status = workFlashWord(resources, from, step)
             }
         }
     }
@@ -340,8 +359,8 @@ private fun WorkStatusCard(session: WorkSession, now: Long, zone: ZoneId) {
 
 /** A session the timer stopped by itself, until its real end is set. */
 @Composable
-private fun WorkCappedCard(entry: JournalEntry, dayFormat: DateTimeFormatter, zone: ZoneId, onOpen: () -> Unit) {
-    val day = Instant.ofEpochMilli(entry.occurredAt).atZone(zone).format(dayFormat)
+internal fun WorkCappedCard(entry: JournalEntry, dayFormat: DateTimeFormatter, zone: ZoneId, onOpen: () -> Unit) {
+    val day = Instant.ofEpochMilli(entry.occurredAt).atZone(entry.clockZone(zone)).format(dayFormat)
     PwnCard(Modifier.fillMaxWidth(), onClick = onOpen) {
         Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.work_capped_card, WORK_CAP_MS / 3_600_000L, day))
@@ -502,8 +521,9 @@ private val WORK_DAY_GAP = 8.dp
 @Composable
 private fun WorkSessionRow(entry: JournalEntry, dayFormat: DateTimeFormatter, zone: ZoneId, onOpen: () -> Unit) {
     val segments = workSegmentsOf(entry)
-    val start = Instant.ofEpochMilli(segments.firstOrNull()?.from ?: entry.occurredAt).atZone(zone)
-    val end = Instant.ofEpochMilli(segments.lastOrNull()?.to ?: entry.occurredAt).atZone(zone)
+    val clock = entry.clockZone(zone)
+    val start = Instant.ofEpochMilli(segments.firstOrNull()?.from ?: entry.occurredAt).atZone(clock)
+    val end = Instant.ofEpochMilli(segments.lastOrNull()?.to ?: entry.occurredAt).atZone(clock)
     val range = stringResource(
         R.string.sleep_clock_summary,
         clockText(start.hour * 60 + start.minute),
@@ -543,7 +563,7 @@ private fun WorkSessionRow(entry: JournalEntry, dayFormat: DateTimeFormatter, zo
 private fun WorkHistoryPage(
     work: List<JournalEntry>,
     since: LocalDate,
-    scroll: ScrollState,
+    scroll: LazyListState,
     status: String?,
     onBack: () -> Unit,
     onOpen: (Long?) -> Unit,
@@ -557,35 +577,44 @@ private fun WorkHistoryPage(
     val weeks = remember(work, locale) { workHistoryWeeks(work, WeekFields.of(locale).firstDayOfWeek) }
     val dayFormat = remember(locale) { localizedDatePattern(locale, "EEEMMMd", "EEE d MMM") }
     val weekFormat = remember(locale) { localizedDatePattern(locale, "dMMM", "d MMM") }
+    // Only the rows in view are drawn, as on the pain history's page: half a year of them at once is a wait.
+    RegisterPanelScroll(scroll)
     Column(Modifier.fillMaxSize()) {
         PwnTopBar(stringResource(R.string.work_history_title), onBack)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(
-                Modifier.fillMaxSize().panelVerticalScroll(scroll).padding(20.dp),
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = scroll,
+                contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 42.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 // Above the weeks rather than under them: half a year of rows would put it a long
                 // scroll away from the page it is on.
-                OutlinedButton(onClick = { onOpen(null) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.work_add_past))
+                item {
+                    OutlinedButton(onClick = { onOpen(null) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.work_add_past))
+                    }
                 }
                 // Only when there are none at all: with older ones out of the window, the line under
                 // the list says where it stops, and "no sessions yet" would be untrue.
                 if (weeks.isEmpty() && !older) {
-                    Text(stringResource(R.string.work_sessions_empty), color = PwnMuted)
+                    item { Text(stringResource(R.string.work_sessions_empty), color = PwnMuted) }
                 }
                 weeks.forEach { week ->
-                    WorkHistoryHeading(week, weekFormat)
-                    week.sessions.forEach { row -> WorkSessionRow(row, dayFormat, zone) { onOpen(row.id) } }
+                    item(key = week.start.toString()) { WorkHistoryHeading(week, weekFormat) }
+                    items(week.sessions, key = { it.id }) { row ->
+                        WorkSessionRow(row, dayFormat, zone) { onOpen(row.id) }
+                    }
                 }
                 if (older) {
-                    Text(
-                        pluralStringResource(R.plurals.work_history_window, WORK_HISTORY_WEEKS, WORK_HISTORY_WEEKS),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PwnMuted,
-                    )
+                    item {
+                        Text(
+                            pluralStringResource(R.plurals.work_history_window, WORK_HISTORY_WEEKS, WORK_HISTORY_WEEKS),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = PwnMuted,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(8.dp))
             }
             PwnActionFlash(status)
         }
@@ -745,14 +774,14 @@ private fun WorkControlLabel(icon: Int, label: Int) {
 
 /**
  * One session's page: the day it started, its start and end on the same dial the sleep form uses,
- * and Delete in the top bar. With no [entryId] it types in a session that was never timed, marked as
- * typed afterwards so a recalled day is never mistaken for a timed one.
+ * and Delete in the top bar. With no [entryId] it types in a session that was never timed, on [day] unless
+ * another is tapped, marked as typed afterwards so a recalled day is never mistaken for a timed one.
  */
 @Composable
 private fun WorkSessionPage(
     entryId: Long?,
+    day: LocalDate,
     today: LocalDate,
-    work: List<JournalEntry>,
     live: WorkSession,
     onBack: () -> Unit,
     onDone: (String) -> Unit,
@@ -767,15 +796,15 @@ private fun WorkSessionPage(
         Column(Modifier.fillMaxSize()) { PwnTopBar(title, onBack) }
         return
     }
-    key(original?.id) { WorkSessionForm(original, today, title, work, live, onBack, onDone) }
+    key(original?.id) { WorkSessionForm(original, day, today, title, live, onBack, onDone) }
 }
 
 @Composable
 private fun WorkSessionForm(
     original: JournalEntry?,
+    newDay: LocalDate,
     today: LocalDate,
     title: String,
-    work: List<JournalEntry>,
     live: WorkSession,
     onBack: () -> Unit,
     onDone: (String) -> Unit,
@@ -785,24 +814,19 @@ private fun WorkSessionForm(
     val locale = LocalLocale.current.platformLocale
     val db = remember { StepsDb.get(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    val zone = rememberZone()
+    val here = rememberZone()
+    val zone = original?.clockZone(here) ?: here
     val segments = remember(original) { original?.let(::workSegmentsOf).orEmpty() }
     val startAt = segments.firstOrNull()?.let { Instant.ofEpochMilli(it.from).atZone(zone) }
     val endAt = segments.lastOrNull()?.let { Instant.ofEpochMilli(it.to).atZone(zone) }
     val ownDay = remember(original) { workOwnDay(original, segments, zone) }
-    var dayText by rememberSaveable { mutableStateOf((ownDay ?: today).toString()) }
+    var dayText by rememberSaveable { mutableStateOf((ownDay ?: newDay).toString()) }
     var startMinute by rememberSaveable {
         mutableIntStateOf(startAt?.let { it.hour * 60 + it.minute } ?: WORK_TYPED_START)
     }
     var endMinute by rememberSaveable { mutableIntStateOf(endAt?.let { it.hour * 60 + it.minute } ?: WORK_TYPED_END) }
     var busy by remember { mutableStateOf(false) }
     val day = LocalDate.parse(dayText)
-    val (startMs, endMs) = workEpochRange(day, startMinute, endMinute, zone)
-    val kept = if (original == null) listOf(WorkSegment(startMs, endMs)) else reshapeSegments(segments, startMs, endMs)
-    val net = kept.sumOf { it.length }
-    val pauses = (kept.size - 1).coerceAtLeast(0)
-    val dayFormat = remember(locale) { localizedDatePattern(locale, "EEEMMMd", "EEE d MMM") }
-    val offered = workDayChoices(today, ownDay, day)
     // Read again every so often, so an end that was still to come when the page opened is allowed
     // once it has passed, without the dial having to be touched.
     val now by produceState(System.currentTimeMillis()) {
@@ -811,7 +835,18 @@ private fun WorkSessionForm(
             value = System.currentTimeMillis()
         }
     }
-    val problem = workSaveProblem(kept, original?.id, work, live, now)
+    val kept = workPageSegments(segments, day, startMinute, endMinute, zone, now)
+    val net = kept.sumOf { it.length }
+    val pauses = (kept.size - 1).coerceAtLeast(0)
+    val dayFormat = remember(locale) { localizedDatePattern(locale, "EEEMMMd", "EEE d MMM") }
+    val offered = workDayChoices(today, ownDay ?: newDay, day)
+    // Only the sessions that could reach this day, whatever its age: the check runs at every move of the dial,
+    // and reads each one's stretches out of its payload. Null until read, and nothing is saved before that.
+    val near by remember(day) {
+        val from = day.minusDays(WORK_REACH_DAYS).toString()
+        db.dao().journalOfKindBetween(KIND_WORK, from, day.plusDays(2).toString())
+    }.collectAsStateWithLifecycle<List<JournalEntry>?>(null)
+    val problem = near?.let { workSaveProblem(kept, original?.id, it, live, now) }
 
     Column(Modifier.fillMaxSize()) {
         PwnTopBar(
@@ -871,6 +906,8 @@ private fun WorkSessionForm(
                         ),
                         startIcon = ImageVector.vectorResource(R.drawable.ic_work_play),
                         endIcon = ImageVector.vectorResource(R.drawable.ic_work_stop),
+                        // The night the clocks change is an hour longer or shorter than the dial's own sum.
+                        endDay = if (endMinute < startMinute) day.plusDays(1) else day,
                     )
                     // The dial is the gesture, not the only door: it snaps to five minutes, a screen
                     // reader moves it a quarter of an hour at a time and a keyboard not at all, so both
@@ -923,7 +960,7 @@ private fun WorkSessionForm(
                 )
             }
             Button(
-                enabled = !busy && net >= WORK_MIN_ROW_MS && problem == null,
+                enabled = !busy && net >= WORK_MIN_ROW_MS && near != null && problem == null,
                 onClick = {
                     busy = true
                     scope.launch {
@@ -933,7 +970,7 @@ private fun WorkSessionForm(
                             val typed = original == null || workFlag(original, WORK_TYPED)
                             workEntry(kept, resources.getString(R.string.work_title), zone, typed = typed)
                                 ?.let { entry -> original?.let { entry.copy(id = it.id, note = it.note) } ?: entry }
-                                ?.let { db.saveJournalEvent(it) }
+                                ?.let { db.saveJournalEvent(it, zone) }
                         }
                         onDone(resources.getString(R.string.work_flash_saved))
                     }
@@ -989,7 +1026,7 @@ internal fun workOwnDay(original: JournalEntry?, segments: List<WorkSegment>, zo
 
 /**
  * The days a session's page offers, newest first: the last [WORK_TYPED_DAYS], the day the session
- * started on ([original], none for a new one) and the one [chosen] now. The session's own day stays
+ * started on or the page was opened for ([original]) and the one [chosen] now. The session's own day stays
  * on offer after another is tapped — the history opens sessions months old, and a slip onto today
  * must not leave leaving without saving the only way back.
  */
@@ -1011,14 +1048,14 @@ internal fun workEpochRange(day: LocalDate, startMinute: Int, endMinute: Int, zo
         endDay.atTime(end / 60, end % 60).atZone(zone).toInstant().toEpochMilli()
 }
 
-/** "Stopped · 7 h 12 min", "Paused" — the word the flash says for a transition. */
-internal fun workFlashWord(resources: Resources, from: WorkState, to: WorkState, step: WorkStep): String = when {
-    to == WorkState.IDLE ->
+/** "Stopped · 7 h 12 min", "Paused" — the word the flash says for what a tap did, which past the cap is a stop. */
+internal fun workFlashWord(resources: Resources, from: WorkState, step: WorkStep): String = when {
+    step.session.state == WorkState.IDLE ->
         step.entry?.durationMinutes
             ?.let { resources.getString(R.string.work_flash_stopped, workDurationText(resources, it.toInt())) }
             ?: resources.getString(R.string.work_flash_too_short)
 
-    to == WorkState.PAUSED -> resources.getString(R.string.work_flash_paused)
+    step.session.state == WorkState.PAUSED -> resources.getString(R.string.work_flash_paused)
 
     // A session resumed has the stretch its pause closed. With none, the Resume came after a pause
     // too long to be one ([WORK_PAUSE_MAX_MS]) and began a new session: that is a start.

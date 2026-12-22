@@ -306,7 +306,7 @@ private fun List<ProblemArea>.areasBesides(area: ProblemArea): List<ProblemArea>
 
 private fun courseOf(told: SymptomReport, earlier: EarlierChat?): ProblemCourse {
     val start = if (told.has(SymptomStep.SAME, SymptomOption.SAME_AS_BEFORE)) {
-        earlier?.onset
+        told.startedAt() ?: earlier?.onset
     } else {
         (told.answers[SymptomStep.ONSET].orEmpty() + told.answers[SymptomStep.HOW_LONG].orEmpty()).firstOrNull()
     }

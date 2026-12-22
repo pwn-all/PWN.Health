@@ -3,6 +3,7 @@ package com.pwnall.health
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -346,7 +347,7 @@ internal fun nightMinutesByDay(entries: List<JournalEntry>): Map<LocalDate, Int>
  * promise it cannot support is worse than no sentence at all.
  */
 fun shortNightsAdvice(entries: List<JournalEntry>, today: LocalDate): Advice? {
-    val run = shortNightRun(nightMinutesByDay(entries), today)
+    val run = shortNightRun(nightEndingOn(entries.withoutLoneNaps(ZoneId.systemDefault())), today)
     if (run < SHORT_NIGHT_RUN) return null
     return Advice(
         topic = AdviceTopic.SLEEP,
@@ -416,6 +417,9 @@ fun sleepAdvice(entries: List<JournalEntry>, ageYears: Int, today: LocalDate): A
 
 // One early return per reason the record cannot support a statement yet.
 fun activityAdvice(days: List<DaySteps>, ageYears: Int, today: LocalDate): Advice? {
+    // Both references are cohorts of adults; a child's own goal is another figure altogether. An unread age, which
+    // is 0, has the adult's.
+    if (ageYears in 1 until ADULT_SLEEP_AGE) return null
     val reference = if (ageYears >= OLDER_ADULT_AGE) STEP_REFERENCE_OLDER else STEP_REFERENCE
     // Today's count is still being written, so averaging it in would flag every morning as a quiet
     // week.
@@ -467,15 +471,18 @@ fun moodAdvice(entries: List<JournalEntry>, today: LocalDate): Advice? {
     // The body counts the low days, and a tense fortnight can hold none: with none to name there
     // is no statement to make.
     if (lowDays == 0) return null
+    // The lowest band is the one WHO-5 says to screen for depression in, so it is sent to a person, not to a
+    // breathing exercise.
+    val low = summary.state == MoodState.LOW
     return Advice(
         topic = AdviceTopic.MOOD,
-        level = AdviceLevel.ATTENTION,
+        level = if (low) AdviceLevel.CLINICIAN else AdviceLevel.ATTENTION,
         titleRes = R.string.advice_mood_title,
-        bodyRes = R.string.advice_mood_body,
+        bodyRes = if (low) R.string.advice_mood_low_body else R.string.advice_mood_body,
         args = listOf(lowDays, Counted(MOOD_WINDOW_DAYS, R.plurals.count_days)),
         sourceRes = R.string.advice_source_who5,
         windowDays = MOOD_WINDOW_DAYS,
-        id = "mood-low",
+        id = if (low) "mood-lowest" else "mood-low",
     )
 }
 
@@ -642,8 +649,9 @@ private const val PERIOD_MIN_FOR_PROLONGED = 2
  * Whether the week's record matches the mode the profile asks for.
  *
  * "Just tracking" says nothing at all — someone who did not ask to change their weight does not need
- * to be told their intake matched it. The comparison is the same one the day budget card makes:
- * what was eaten, minus what movement paid for, against the target the goal already shifted.
+ * to be told their intake matched it. What was eaten, minus what movement paid for, is set against
+ * [sedentaryMaintenanceKcal]: a week of a smaller deficit than the target asks for is a deficit all the same, and
+ * "the deficit is not showing" would send somebody who is losing weight to eat less still.
  */
 // One early return per reason the record cannot support a statement yet.
 fun energyAdvice(
@@ -651,11 +659,10 @@ fun energyAdvice(
     journal: List<JournalEntry>,
     profile: UserProfile,
     today: LocalDate,
-    currentYear: Int,
 ): Advice? {
     // The goal the budget itself was built on: a minor's is not acted on, and a week measured
     // against a target nothing shifted has no "weight-loss target" to be over.
-    val goal = coachedEnergyGoal(profile, currentYear)
+    val goal = coachedEnergyGoal(profile, today)
     if (goal !in setOf("LOSE", "GAIN")) return null
     // Today is still being eaten, the way [activityAdvice]'s today is still being walked: a small
     // breakfast averaged in as a whole day would make the deficit look on track every morning.
@@ -668,27 +675,33 @@ fun energyAdvice(
     // dialog adds its energy, but a day of nothing else is not a day of eating ([countsAsMeal]).
     val eatenPerDay = inWindow.filter { it.kind == KIND_EAT }
         .groupBy(JournalEntry::day)
-        .filterValues { it.any(JournalEntry::countsAsMeal) }
+        // One meal is a breakfast logged and the rest of the day not, as the nutrient table has it.
+        .filterValues { it.count(JournalEntry::countsAsMeal) >= FOOD_MICROS_MIN_MEALS_PER_DAY }
         .mapValues { (_, entries) -> entries.sumOf(JournalEntry::calories) }
     if (eatenPerDay.size < ENERGY_MIN_LOGGED_DAYS) return null
 
     val stepsPerDay = daysIn(days, lastFullDay, ENERGY_WINDOW_DAYS).associate { it.day to it.steps }
     val workoutsPerDay = inWindow.filter { it.kind == KIND_ACTIVITY }.groupBy(JournalEntry::day)
+    // Each day's walking at that day's body, as its workouts are.
+    val bodies = BodyOverTime(
+        profile,
+        journal.filter { it.kind == KIND_MEASUREMENT }
+            .map { BodyMeasurement(it.occurredAt, it.measurementWeightKg, it.measurementHeightCm) },
+    )
     val net = eatenPerDay.map { (day, eaten) ->
+        val walker = bodies.on(LocalDate.parse(day))
         val moved = movedCalories(
             workoutsPerDay[day].orEmpty(),
-            stepCalories(stepsPerDay[day] ?: 0L, profile.weightKg, profile.heightCm),
+            stepCalories(stepsPerDay[day] ?: 0L, walker.weightKg, walker.heightCm),
         )
         eaten - moved
     }.average()
-    val target = energyBudget(profile, currentYear).targetKcal
+    val target = energyBudget(profile, today).targetKcal
 
     val losing = goal == "LOSE"
-    // Inclusive on both sides, because the day budget card this quotes is: [remainingKcal] leaves
-    // the budget only below zero, so landing on the target is meeting it. Read strictly, a week
-    // landing on the target would be both too much food for a losing goal and too little for a
-    // gaining one.
-    val onTrack = if (losing) net <= target else net >= target
+    val maintenance = sedentaryMaintenanceKcal(profile, today)
+    // A target the floor holds at maintenance is met by eating it: the card asks for no less.
+    val onTrack = if (losing) net < maintenance || net <= target else net > maintenance
     if (onTrack) return null
     return Advice(
         topic = AdviceTopic.ENERGY,
@@ -699,6 +712,7 @@ fun energyAdvice(
             Counted(eatenPerDay.size, R.plurals.count_days),
             net.roundToLong().formatted(),
             target.roundToLong().formatted(),
+            maintenance.roundToLong().formatted(),
         ),
         sourceRes = R.string.advice_source_energy,
         windowDays = ENERGY_WINDOW_DAYS,
@@ -736,7 +750,7 @@ fun allAdvice(
             shortNightsAdvice(journal, today),
             activityAdvice(days, age, today),
             moodAdvice(journal, today),
-            energyAdvice(days, journal, profile, today, currentYear),
+            energyAdvice(days, journal, profile, today),
             cycleAdvice(journal, age, today, body).takeIf { topicOffered(AdviceTopic.CYCLE, profile, today) },
             hydrationAdvice(journal, today, profile.imperial),
             bowelAdvice(journal, today),
@@ -747,7 +761,7 @@ fun allAdvice(
             // switched-off list beside this one cannot answer it differently.
             tobaccoAdvice(journal, today).takeIf { topicOffered(AdviceTopic.TOBACCO, profile, today) },
             sexualAdvice(journal, profile, today).takeIf { topicOffered(AdviceTopic.SEXUAL, profile, today) },
-        ) + labsSectionAdvice(labs, journal, days, profile, currentYear, today)
+        ) + labsSectionAdvice(labs, journal, days, profile, currentYear, today, body)
         ).filterNot { it.topic.name in hidden }
         .sortedByDescending { it.level.ordinal }
 }

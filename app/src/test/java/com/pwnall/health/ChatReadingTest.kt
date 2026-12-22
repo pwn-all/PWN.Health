@@ -8,6 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.random.Random
 
 /**
  * From the encoder's logits to a [ChatReading], with logits written by hand: how windows combine,
@@ -228,6 +230,44 @@ class ChatReadingTest {
         rows[tags.indexOf("B-PLACE")] = -1.9397399425506592f
         rows[tags.size + tags.indexOf("I-PLACE")] = 1.9397404193878174f
         assertEquals(listOf("B-PLACE", "I-PLACE"), viterbiBio(rows, 2, tags).map { tags[it] })
+    }
+
+    /** The path a scan of every tag before every other finds, the lowest index of equals, on any rows. */
+    @Test
+    fun bioIsDecodedAsAScanOfEveryPairOfTagsDecodesIt() {
+        val random = Random(7)
+        for (tags in listOf(schema.tags, listOf("I-A", "B-B", "I-C", "O", "B-A", "I-B"))) {
+            repeat(200) { round ->
+                val n = 1 + random.nextInt(10)
+                // Every other round of a few whole numbers, so that many a sum is a tie.
+                val rows = FloatArray(n * tags.size) {
+                    if (round % 2 == 0) random.nextInt(3).toFloat() else random.nextFloat() * 10 - 5
+                }
+                assertEquals("$tags $round", scannedBio(rows, n, tags), viterbiBio(rows, n, tags).toList())
+            }
+        }
+    }
+
+    private fun scannedBio(rows: FloatArray, n: Int, tags: List<String>): List<Int> {
+        val never = -1e30
+        val logp = List(n) { at ->
+            val row = tags.indices.map { rows[at * tags.size + it].toDouble() }
+            val top = row.max()
+            val norm = top + ln(row.sumOf { exp(it - top) })
+            row.map { it - norm }
+        }
+        fun follows(before: Int, tag: Int) =
+            !tags[tag].startsWith("I-") || (tags[before] != "O" && tags[before].drop(2) == tags[tag].drop(2))
+        var score = tags.indices.map { if (tags[it].startsWith("I-")) never else logp[0][it] }
+        val back = (1 until n).map { at ->
+            val best = tags.indices.map { tag ->
+                tags.indices.map { it to if (follows(it, tag)) score[it] else never }.maxBy { it.second }
+            }
+            score = best.mapIndexed { tag, (_, from) -> from + logp[at][tag] }
+            best.map { it.first }
+        }
+        val last = score.indices.maxBy { score[it] }
+        return back.foldRight(listOf(last)) { step, path -> listOf(step[path.first()]) + path }
     }
 
     /**

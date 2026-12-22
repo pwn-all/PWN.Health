@@ -47,7 +47,7 @@
     <string name="burn_total_note">Aktivität und geschätzte Ruheenergie für den bisher vergangenen Teil des Tages.</string>
     <string name="burn_daily_estimate">In Ruhe über 24 Stunden: ≈ %1$s kcal</string>
     <string name="burn_explanation_title">Wie die Ruheenergie berechnet wird</string>
-    <string name="burn_explanation_body">Die Tagesschätzung nutzt die Formel Mifflin–St Jeor und Ihr Profil: Gewicht, Größe, Alter und Geschlecht. Sie schätzt die Energie, die der Körper in Ruhe braucht, ohne Gehen und Training.\n\nRuheenergie bisher = Tagesschätzung × Minuten seit Mitternacht ÷ 1.440. Nur dieser vergangene Teil geht in den heutigen Gesamtwert ein; die Aktivität kommt getrennt dazu. Die Schätzung für den ganzen Tag wird nicht noch einmal addiert. Der tatsächliche Verbrauch kann abweichen.</string>
+    <string name="burn_explanation_body">Die Tagesschätzung nutzt die Formel Mifflin–St Jeor, unter 18 die von Schofield, und Ihr Profil: Gewicht, Größe, Alter und Geschlecht. Sie schätzt die Energie, die der Körper in Ruhe braucht, ohne Gehen und Training.\n\nRuheenergie bisher = Tagesschätzung × vergangener Anteil des Tages. Nur dieser vergangene Teil geht in den heutigen Gesamtwert ein; die Aktivität kommt getrennt dazu. Die Schätzung für den ganzen Tag wird nicht noch einmal addiert. Der tatsächliche Verbrauch kann abweichen.</string>
     <string name="home_good_morning">Guten Morgen</string>
     <string name="home_good_afternoon">Guten Tag</string>
     <string name="home_good_evening">Guten Abend</string>

@@ -122,7 +122,7 @@ class ScreenTimeTest {
         val sessions = feedSessions(spans)
         assertEquals(2, sessions.size)
         assertEquals(34 * min, sessions[0].activeMs)
-        assertEquals(TrackedApp.TIKTOK, sessions[0].mainApp)
+        assertEquals(setOf(TrackedApp.TIKTOK, TrackedApp.INSTAGRAM), sessions[0].byApp.keys)
     }
 
     @Test
@@ -212,7 +212,7 @@ class ScreenTimeTest {
             ForegroundSpan(TrackedApp.TIKTOK, 0, 20 * min),
             ForegroundSpan(TrackedApp.PUBG, 20 * min, 50 * min),
         )
-        assertEquals(TrackedApp.TIKTOK, latestFeedSitting(spans)?.mainApp)
+        assertEquals(setOf(TrackedApp.TIKTOK), latestFeedSitting(spans)?.byApp?.keys)
         assertEquals(20 * min, latestFeedSitting(spans)?.activeMs)
         assertNull(latestFeedSitting(emptyList()))
     }
@@ -335,7 +335,45 @@ class ScreenTimeTest {
         assertEquals(120 * min, today.longestOf(AppKind.VIDEO))
         val settings = ScreenTimeSettings(eyesOn = true, brainOn = true, brainMinutes = 60)
         val due = screenTimeDue(215 * min, today, settings, ScreenTimeMarks())
-        assertEquals(TrackedApp.YOUTUBE, due.eyes?.mainApp)
+        assertEquals(setOf(TrackedApp.YOUTUBE), due.eyes?.byApp?.keys)
         assertEquals(0, due.brainLevel)
+    }
+
+    /** A reply opened from a post is the same activity again: its first instance stops after the second resumed. */
+    @Test
+    fun `an activity that opens itself again goes on`() {
+        val events = listOf(
+            resumed(tiktok, 0, "Post"),
+            paused(tiktok, 10, "Post"),
+            resumed(tiktok, 10, "Post"),
+            stopped(tiktok, 10, "Post"),
+            paused(tiktok, 30, "Post"),
+        )
+        assertEquals(30 * min, foregroundSpans(events, from = 0, now = 60 * min).sumOf(ForegroundSpan::durationMs))
+    }
+
+    /** Android keeps a few days of the log: what it let go of is left out, not counted as days of nothing open. */
+    @Test
+    fun `days the log no longer holds are not days without a screen`() {
+        val zone = ZoneOffset.UTC
+        val first = day.minusDays(6)
+        val now = day.atStartOfDay(zone).plusHours(12).toInstant().toEpochMilli()
+        val week = feedDays(emptyList(), first, days = 7, zone = zone, now = now)
+        val from = day.minusDays(3).atStartOfDay(zone).plusHours(9).toInstant().toEpochMilli()
+
+        assertEquals(listOf(day.minusDays(2), day.minusDays(1), day), daysOnLog(week, from, zone).map(FeedDay::day))
+        assertEquals(listOf(day), daysOnLog(week, now, zone).map(FeedDay::day))
+        assertEquals(emptyList<FeedDay>(), daysOnLog(week, null, zone))
+    }
+
+    @Test
+    fun `today's few minutes do not lower the mean of a day`() {
+        fun of(
+            date: LocalDate,
+            minutes: Long,
+        ) = feedDay(date, listOf(ForegroundSpan(TrackedApp.TIKTOK, 0, minutes * min)))
+        val days = listOf(of(day.minusDays(2), 60), of(day.minusDays(1), 120), of(day, 3))
+        assertEquals(90 * min, days.dailyMean(FeedDay::totalMs))
+        assertEquals(3 * min, days.takeLast(1).dailyMean(FeedDay::totalMs))
     }
 }

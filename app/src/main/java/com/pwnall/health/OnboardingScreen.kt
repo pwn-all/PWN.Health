@@ -3,6 +3,7 @@ package com.pwnall.health
 import android.content.Context
 import android.content.res.Resources
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
@@ -51,6 +52,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -118,6 +120,8 @@ fun OnboardingScreen(onComplete: suspend (UserProfile) -> Unit) {
     // "never tested" is: see [allergyAnswerOf].
     var allergies by rememberSaveable { mutableStateOf("") }
     var finishing by remember { mutableStateOf(false) }
+    // Counted up when the answers could not be saved: the finish, played out by then, is drawn afresh.
+    var refused by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // Kilograms or pounds starts from the phone, and the height and weight pages carry the switch:
@@ -140,7 +144,7 @@ fun OnboardingScreen(onComplete: suspend (UserProfile) -> Unit) {
         unitSystem = unitSystem,
         allergies = allergies,
     )
-    val suggestedSteps = recommendedStepGoal(draft, today.year)
+    val suggestedSteps = recommendedStepGoal(draft, today)
     // Asked for after both wheels rather than before them, so this is not a prefill: the
     // answers are already given. What it is for is the finish — it decides whether the values
     // about to be recorded are news to Health Connect or its own numbers handed back to it, and it
@@ -266,37 +270,50 @@ fun OnboardingScreen(onComplete: suspend (UserProfile) -> Unit) {
 
                         8 -> OnboardingAccessScreen(onNext = requestHealthAccess)
 
-                        READY_PAGE -> OnboardingReadyScreen(
-                            summary = readySummary(draft.copy(dailyStepGoal = stepGoal ?: suggestedSteps), today),
-                            onBack = { page = READY_PAGE - 1 },
-                            onStart = {
-                                // Once: the screen stays up until the saved profile emits, and a second tap
-                                // would record the body measurement all over again.
-                                if (finishing) return@OnboardingReadyScreen
-                                // The age page is the only road here and it does not open until a date is
-                                // entered, so this is unreachable — and it is the profile's one required
-                                // field, which makes "unreachable" the wrong thing to prove with a default.
-                                val born = birthDate ?: return@OnboardingReadyScreen
-                                finishing = true
-                                // The goal the person chose on the steps page, which starts on the age
-                                // band's suggestion: a goal they set themselves is the one the ENGAGE
-                                // trial found people keep walking to.
-                                val profile = draft.copy(
-                                    sex = sex,
-                                    birthDate = born,
-                                    dailyStepGoal = stepGoal ?: suggestedSteps,
-                                )
-                                val weight = weightKg.takeIf { weightSet }
-                                val height = heightCm.takeIf { heightSet }
-                                val prefill = HealthConnectBody(prefillWeightKg, prefillHeightCm)
-                                scope.launch {
-                                    finishOnboarding(
-                                        saveProfile = { onComplete(profile) },
-                                        logBody = { logInitialBody(context, weight, height, prefill) },
+                        READY_PAGE -> key(refused) {
+                            OnboardingReadyScreen(
+                                summary = readySummary(draft.copy(dailyStepGoal = stepGoal ?: suggestedSteps), today),
+                                onBack = { page = READY_PAGE - 1 },
+                                onStart = {
+                                    // Once: the screen stays up until the saved profile emits, and a second tap
+                                    // would record the body measurement all over again.
+                                    if (finishing) return@OnboardingReadyScreen
+                                    // The age page is the only road here and it does not open until a date is
+                                    // entered, so this is unreachable — and it is the profile's one required
+                                    // field, which makes "unreachable" the wrong thing to prove with a default.
+                                    val born = birthDate ?: return@OnboardingReadyScreen
+                                    finishing = true
+                                    // The goal the person chose on the steps page, which starts on the age
+                                    // band's suggestion: a goal they set themselves is the one the ENGAGE
+                                    // trial found people keep walking to.
+                                    val profile = draft.copy(
+                                        sex = sex,
+                                        birthDate = born,
+                                        dailyStepGoal = stepGoal ?: suggestedSteps,
                                     )
-                                }
-                            },
-                        )
+                                    val weight = weightKg.takeIf { weightSet }
+                                    val height = heightCm.takeIf { heightSet }
+                                    val prefill = HealthConnectBody(prefillWeightKg, prefillHeightCm)
+                                    scope.launch {
+                                        val written = runCatchingCancellable {
+                                            finishOnboarding(
+                                                saveProfile = { onComplete(profile) },
+                                                logBody = { logInitialBody(context, weight, height, prefill) },
+                                            )
+                                        }
+                                        if (written.isFailure) {
+                                            finishing = false
+                                            refused++
+                                            Toast.makeText(
+                                                context,
+                                                R.string.quick_log_not_saved,
+                                                Toast.LENGTH_LONG,
+                                            ).show()
+                                        }
+                                    }
+                                },
+                            )
+                        }
 
                         // The finish is the page that saves, so it is drawn for its own number and for
                         // no other: a number nobody meant lands on the greeting, where nothing is kept.
@@ -324,7 +341,7 @@ internal fun readySummary(profile: UserProfile, today: LocalDate): ReadySummary 
     val index = bmi(profile.weightKg, profile.heightCm)
     return ReadySummary(
         stepGoal = profile.dailyStepGoal,
-        restingKcal = restingCaloriesPerDay(profile, today.year).roundToInt().coerceAtLeast(0),
+        restingKcal = restingCaloriesPerDay(profile, today).roundToInt().coerceAtLeast(0),
         bmi = index,
         bmiLabel = bmiLabelRes(index, profile.birthDate, today),
     )
@@ -1288,15 +1305,19 @@ private fun StepGoalScreen(
             color = PwnMuted,
         )
         Spacer(Modifier.height(16.dp))
-        RulerPicker(
-            values = remember { (STEP_GOAL_MIN..STEP_GOAL_MAX step STEP_GOAL_STEP).toList() },
-            value = goal.toInt().coerceIn(STEP_GOAL_MIN, STEP_GOAL_MAX),
-            onValue = { onGoal(it.toLong()) },
-            label = { grouped(it.toLong()) },
-            height = ONBOARDING_RULER_HEIGHT,
-            spacing = ONBOARDING_TICK_SPACING,
-            name = stringResource(R.string.onboarding_steps_title),
-        )
+        // A ruler still coasting would run on over the suggestion taken with the button below: a new one stands.
+        var taken by remember { mutableIntStateOf(0) }
+        key(taken) {
+            RulerPicker(
+                values = remember { (STEP_GOAL_MIN..STEP_GOAL_MAX step STEP_GOAL_STEP).toList() },
+                value = goal.toInt().coerceIn(STEP_GOAL_MIN, STEP_GOAL_MAX),
+                onValue = { onGoal(it.toLong()) },
+                label = { grouped(it.toLong()) },
+                height = ONBOARDING_RULER_HEIGHT,
+                spacing = ONBOARDING_TICK_SPACING,
+                name = stringResource(R.string.onboarding_steps_title),
+            )
+        }
         Spacer(Modifier.height(20.dp))
         // The suggestion stays in sight once the ruler has left it, with a way straight back to it.
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1307,7 +1328,10 @@ private fun StepGoalScreen(
                 color = PwnMuted,
             )
             if (goal != suggested) {
-                androidx.compose.material3.TextButton(onClick = { onGoal(suggested) }) {
+                androidx.compose.material3.TextButton(onClick = {
+                    taken++
+                    onGoal(suggested)
+                }) {
                     Text(stringResource(R.string.onboarding_steps_use_suggested))
                 }
             }
@@ -1321,7 +1345,9 @@ private val ONBOARDING_TICK_SPACING = 16.dp
 
 private const val STEP_GOAL_MIN = 2_000
 private const val STEP_GOAL_MAX = 25_000
-private const val STEP_GOAL_STEP = 250
+
+/** The step the goal is chosen by, here and in the settings, which would round this one's answer otherwise. */
+internal const val STEP_GOAL_STEP = 250
 
 /** The profile's own measurement switch, over the ruler: the choice goes into the profile it starts. */
 @Composable

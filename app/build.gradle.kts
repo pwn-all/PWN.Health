@@ -631,7 +631,6 @@ dependencies {
     testImplementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
 
     implementation("androidx.room:room-runtime:2.8.5")
-    implementation("androidx.room:room-ktx:2.8.5")
     // Room's own open-helper layer, declared because Data.kt calls it directly: the wrapper that
     // moves a corrupt database aside instead of letting Room delete it is written against
     // SupportSQLiteOpenHelper and builds the framework helper Room would have built itself.

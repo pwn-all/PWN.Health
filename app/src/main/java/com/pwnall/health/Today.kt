@@ -13,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDate
@@ -41,6 +43,9 @@ private const val DAY_RECHECK_MS = 60_000L
 @Composable
 internal fun rememberToday(): LocalDate {
     var today by remember { mutableStateOf(LocalDate.now()) }
+    // The wait below stands still while the phone sleeps: a page that comes back lit in the morning reads
+    // the date at once, before a tap can file anything under the day before.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { today = LocalDate.now() }
     LaunchedEffect(Unit) {
         while (true) {
             delay(millisUntilNextDay(ZonedDateTime.now()).coerceAtMost(DAY_RECHECK_MS))

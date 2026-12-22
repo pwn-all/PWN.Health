@@ -368,6 +368,86 @@ class ChatFilingActsTest {
         assertEquals(row, store.db.journal.values.single())
     }
 
+    /** A pain takes the day's "no pain" away and Undo writes it back; not beside another pain of the day. */
+    @Test
+    fun undoOfAPainWritesBackTheNoPainItTookAway() {
+        listOf(false, true).forEach { another ->
+            val store = MemoryChatStore()
+            val key = chatKey()
+            val none = store.db.put(
+                JournalEntry(
+                    day = CHAT_TODAY.toString(),
+                    occurredAt = CHAT_NOW - 3_600_000,
+                    kind = KIND_PAIN,
+                    title = "No pain",
+                    calories = 0.0,
+                    note = "slept well",
+                    measurementPayloadJson = encodePainPayload(PainReport(none = true)),
+                ),
+            )
+            val filing = ChatFiling(store, key, painPlans())
+            val log = logOf(pain)
+            persist(filing, log, key)
+            assertTrue(store.db.pains().none { it.occurredAt == none.occurredAt })
+            // The link keeps it over a rewrite and over the chat's row read back.
+            val changed = log.copy(threads = listOf(pain.revalued(SymptomStep.PAIN_NRS, "7")), rev = 2)
+            persist(filing, changed, key)
+            val other = JournalEntry(
+                day = none.day,
+                occurredAt = CHAT_NOW + 1,
+                kind = KIND_PAIN,
+                title = "Pain",
+                calories = 0.0,
+            )
+            if (another) store.db.put(painRow(other, nrs = 2))
+
+            val undone = runBlocking {
+                checkNotNull(ChatFiling(store, key, painPlans()).undo(0, "", filingContext(stored(store, key), key)))
+            }
+
+            assertEquals(LinkState.UNDONE, linkOf(undone).state)
+            val left = store.db.pains().map { it.copy(id = 0) }
+            if (another) {
+                assertEquals(listOf(CHAT_NOW + 1), left.map { it.occurredAt })
+            } else {
+                assertEquals(listOf(none.copy(id = 0)), left)
+            }
+        }
+    }
+
+    /** Two pains of one chat undone in either order: the day's "no pain" is back with the last of them. */
+    @Test
+    fun theNoPainComesBackWhicheverPainIsUndoneLast() {
+        for (order in listOf(listOf(0, 1), listOf(1, 0))) {
+            val store = MemoryChatStore()
+            val key = chatKey()
+            val none = store.db.put(
+                JournalEntry(
+                    day = CHAT_TODAY.toString(),
+                    occurredAt = CHAT_NOW - 3_600_000,
+                    kind = KIND_PAIN,
+                    title = "No pain",
+                    calories = 0.0,
+                    note = "slept well",
+                    measurementPayloadJson = encodePainPayload(PainReport(none = true)),
+                ),
+            )
+            val second = valuedThread(1, Symptom.PAIN, SymptomStep.PAIN_NRS to "3")
+            persist(ChatFiling(store, key, painPlans()), logOf(pain, second), key)
+            assertEquals(2, store.db.pains().size)
+            for ((undone, thread) in order.withIndex()) {
+                assertNotNull(
+                    runBlocking {
+                        ChatFiling(store, key, painPlans()).undo(thread, "", filingContext(stored(store, key), key))
+                    },
+                )
+                assertEquals(1, store.db.pains().size)
+                assertEquals("$order", undone == 1, store.db.pains().single().note == none.note)
+            }
+            assertEquals(none.copy(id = 0), store.db.pains().single().copy(id = 0))
+        }
+    }
+
     /** Undo puts a changed mood back as it was, and the card's link reads "Not saved". */
     @Test
     fun undoOfAnUpdatePutsTheRowBack() {
@@ -394,6 +474,61 @@ class ChatFilingActsTest {
         assertEquals(original, store.db.journal.getValue(original.id))
         assertEquals(LinkState.UNDONE, linkOf(undone).state)
         assertNull(linkOf(undone).prior)
+    }
+
+    /** Changed again by a later thread and that one taken back, the first change can still be undone. */
+    @Test
+    fun aChangeTakenOverAndGivenBackCanStillBeUndone() {
+        val store = MemoryChatStore()
+        val key = chatKey()
+        val original = store.db.put(moodRow(CHAT_NOW - 600_000, score = 4))
+        val plans = TestPlans({ thread ->
+            val change = { row: JournalEntry -> row.copy(moodScore = 1 + thread.id) }
+            mapOf("" to RecordWant.File(RecordDraft.Update(KIND_MOOD, original.occurredAt, change = change)))
+        })
+        val filing = ChatFiling(store, key, plans)
+        val first = valuedThread(0, Symptom.MOOD, SymptomStep.PAIN_NRS to "1")
+        val second = valuedThread(1, Symptom.MOOD, SymptomStep.PAIN_NRS to "2")
+        persist(filing, logOf(first), key)
+        persist(filing, logOf(first, second, rev = 2), key, now = CHAT_NOW + 60_000)
+        val back = logOf(first, rev = 3)
+        assertEquals(LinkState.FILED, linkOf(persist(filing, back, key, now = CHAT_NOW + 120_000)).state)
+        assertEquals(1, store.db.journal.getValue(original.id).moodScore)
+
+        val _ = runBlocking { checkNotNull(filing.undo(0, "", filingContext(back, key))) }
+
+        assertEquals(original, store.db.journal.getValue(original.id))
+    }
+
+    /** Of three changes on one record, taking the last back gives the record to the second alone. */
+    @Test
+    fun aChangeTakenBackGivesTheRecordToTheOneBeforeIt() {
+        val store = MemoryChatStore()
+        val key = chatKey()
+        val original = store.db.put(moodRow(CHAT_NOW - 600_000, score = 5))
+        val plans = TestPlans({ thread ->
+            val change = { row: JournalEntry -> row.copy(moodScore = 1 + thread.id) }
+            mapOf("" to RecordWant.File(RecordDraft.Update(KIND_MOOD, original.occurredAt, change = change)))
+        })
+        val filing = ChatFiling(store, key, plans)
+        val threads = (0..2).map { valuedThread(it, Symptom.MOOD, SymptomStep.PAIN_NRS to "$it") }
+        for (told in 1..3) {
+            val log = logOf(*threads.take(told).toTypedArray(), rev = told)
+            persist(filing, log, key, now = CHAT_NOW + told * 60_000)
+        }
+        fun score() = store.db.journal.getValue(original.id).moodScore
+        fun states() = stored(store, key).threads.map { it.filed.single().state }
+        fun undo(thread: Int) = runBlocking { val _ = filing.undo(thread, "", filingContext(stored(store, key), key)) }
+
+        undo(2)
+        assertEquals(2, score())
+        assertEquals(listOf(LinkState.SUPERSEDED, LinkState.FILED, LinkState.UNDONE), states())
+        undo(0)
+        assertEquals(2, score())
+        undo(1)
+        assertEquals(1, score())
+        undo(0)
+        assertEquals(original, store.db.journal.getValue(original.id))
     }
 
     /** A sealed chat keeps no way back: every prior goes. */

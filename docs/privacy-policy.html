@@ -414,8 +414,8 @@ is missing and then switches the estimate on.</p>
     location and after the app has said what it is for. With it, the app checks whether your phone
     is at the workplace you saved, so that the work timer starts when you arrive and a session it
     started stops when you leave — with the app closed. A check is one position from Android's own
-    location service, taken by a foreground service that runs for at most half a minute; if Android
-    already holds a position under two minutes old, that one may stand in. The position is compared
+    location service, asked for by a foreground service for up to half a minute, with a little longer to
+    finish the check; if Android already holds a position under two minutes old, that one may stand in. The position is compared
     with the saved point on the phone and forgotten; it is never stored, never written to Health
     Connect and never sent anywhere. Checks run every ten minutes, and only on your working days,
     inside a window: from when you wake — read from your sleep record or, with Usage access, from
@@ -423,9 +423,11 @@ is missing and then switches the estimate on.</p>
     sleep record shows an earlier wake or your usual hours start earlier; with Usage access and no wake seen yet, from ten in
     the morning at the latest; with neither, from seven — and, once
     your recent work sessions show your usual hours, from an hour before your usual start to an hour
-    after your usual end; until then, to nine in the evening. Before the window opens the app only
+    after your usual end; until then, to nine in the evening. With usual hours known, a wake the app has
+    not seen is waited for until your usual start at the latest. Before the window opens the app only
     looks at whether you are up, which takes no position. While a session the app started is running,
-    the checks continue past the window, to midnight at the latest. No position is taken for this
+    the checks continue past the window, past midnight and into a day off too, until that session ends.
+    No position is taken for this
     while the switch is off, and taking the permission back in Android Settings ends the checks.</td></tr>
   <tr><td>Nearby devices (Bluetooth scan)</td><td>Finding health and fitness equipment when you open
     the device list. Declared &ldquo;never for location&rdquo;. While a search runs,
@@ -461,7 +463,7 @@ is missing and then switches the estimate on.</p>
     and keeps it declared until the service stops. Declaring it is not taking a position: the step
     counter's service asks for positions only while a recording runs, and stops the moment it ends.
     The Work screen's <em>Start by location</em> has a service of its own of this type, which runs
-    for one check — at most half a minute — and stops.</td></tr>
+    for one check — up to half a minute for the position and a little longer to finish — and stops.</td></tr>
   <tr><td>Run at startup</td><td>Starting the step counter again after a reboot, so steps taken
     before you next open the app are still credited — only if you have already allowed physical
     activity — and putting the medicine alarms and, with <em>Start by location</em> on, the workplace
@@ -851,10 +853,10 @@ location</em> switched on, an automatic start or stop of the work timer is repor
 with an Undo button, on a quiet channel of its own, <em>Automatic work timer</em>, so that muting the
 reminders does not take the Undo away with them; it gives the time, never the place. The Undo on a
 start holds until the end of that day while the session is still the one the app started, and the
-Undo on a stop for an hour while the timer stays stopped; after that the notice goes by itself. While a check
-runs, Android may show a notification saying that the app is checking whether you are at work, on a
-channel of its own at the lowest importance, <em>Workplace checks</em>; it goes when the check ends, at
-most half a minute later, and it names neither the place nor the time.</p>
+Undo on a stop for an hour, until midnight at the latest, while the timer stays stopped and no session is added
+over that time; after that the notice goes by itself. While a check runs, Android may show a notification saying that the app is checking whether you are at work, on a
+channel of its own at the lowest importance, <em>Workplace checks</em>; it goes when the check ends, after
+up to half a minute for the position and a little longer to finish, and it names neither the place nor the time.</p>
 <p>The nudges to eat and to drink are counted from the clock, not read out of what you logged: four
 hours after the last meal you recorded or the last such nudge, two hours after the last water or its
 own last nudge, and never counting from earlier than nine in the morning — something recorded before

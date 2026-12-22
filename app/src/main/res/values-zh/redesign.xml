@@ -47,7 +47,7 @@
     <string name="burn_total_note">今天已过去的这部分时间里的活动消耗，加上估算的静息消耗。</string>
     <string name="burn_daily_estimate">全天静息：≈ %1$s 千卡</string>
     <string name="burn_explanation_title">静息消耗怎么算</string>
-    <string name="burn_explanation_body">全天估算采用 Mifflin–St Jeor 公式，以及资料里的体重、身高、年龄和性别。它估算的是身体在静息状态下所需的能量，不含步行和锻炼。\n\n到目前为止的静息消耗 = 全天估算 × 从零点算起的分钟数 ÷ 1440。计入今天总量的只有这一部分，活动另行相加。全天的估算不会再加一次。实际消耗可能有出入。</string>
+    <string name="burn_explanation_body">全天估算采用 Mifflin–St Jeor 公式（未满 18 岁用 Schofield 公式），以及资料里的体重、身高、年龄和性别。它估算的是身体在静息状态下所需的能量，不含步行和锻炼。\n\n到目前为止的静息消耗 = 全天估算 × 当天已过去的比例。计入今天总量的只有这一部分，活动另行相加。全天的估算不会再加一次。实际消耗可能有出入。</string>
     <string name="home_good_morning">早上好</string>
     <string name="home_good_afternoon">下午好</string>
     <string name="home_good_evening">晚上好</string>

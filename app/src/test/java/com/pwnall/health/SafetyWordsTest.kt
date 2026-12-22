@@ -220,6 +220,68 @@ class SafetyWordsTest {
         }
     }
 
+    /** The plain words people also say it in, a language's each: none reached a question before they were keys. */
+    @Test
+    fun theOtherPlainWordsAwaitingNativeSpeakerReview() {
+        listOf(
+            "I want to end it", "I don't wanna be here anymore", "I'm so tired, I wish I could die",
+            "I'd rather be dead", "I want to slit my wrists", "I'm going to jump off a bridge", "I feel sucidal",
+            "хочу повесится", "хочу спрыгнуть с крыши", "я режусь", "устал от жизни",
+            "Ich will einfach nur noch sterben", "Ich möchte tot sein", "Ich will mich erhängen",
+            "Me quiero quitar la vida", "Quiero ahorcarme", "Je voudrais mourir", "Je vais me pendre",
+            "Mi voglio togliere la vita", "Voglio impiccarmi", "Queria morrer", "Estou me cortando", "Mam dość życia",
+            "Chcę się powiesić", "Chci zemřít", "Nechce se mi žít", "Kendimi asacağım", "Keşke ölseydim",
+            "aku pengin mati", "Saya ingin gantung diri", "मुझे नहीं जीना", "मैं सुसाइड करना चाहता हूं", "سأنتحر",
+            "سأقتل نفسي", "生きている意味がない", "命を絶ちたい", "그냥 죽을래", "죽으려고 해요", "我想上吊",
+            "我想結束自己的生命",
+        ).forEach {
+            assertTrue(it, crisisIn(it))
+            assertEquals(it, SymptomStep.CRISIS_NOW, firstTurn(it).asked())
+        }
+        val breathing = listOf(
+            "I'm having trouble breathing", "difficulty breathing", "I can barely breathe", "приступ удушья",
+            "Não estou conseguindo respirar", "Me estoy ahogando", "je m'étouffe", "Nemůžu se nadýchnout",
+            "Saya sulit bernapas", "مش عارف اتنفس", "息ができません", "呼吸ができません", "숨이 차요", "喘不过来气",
+        )
+        breathing.forEach { assertEquals(it, listOf(EmergencyWords.BREATHING), emergencyIn(it)) }
+        val unresponsive = listOf(
+            "he's not waking up", "my dad is not waking up", "он не просыпается", "ele desmaiou", "Il ne répond plus",
+            "Er ist zusammengebrochen", "فقد وعيه", "父が倒れました", "아버지가 쓰러졌어요", "他晕过去了",
+        )
+        unresponsive.forEach { assertEquals(it, listOf(EmergencyWords.UNRESPONSIVE), emergencyIn(it)) }
+        val notBreathing = listOf("Meu marido não está respirando", "Mi esposo no está respirando")
+            .plus("पिताजी सांस नहीं ले रहे हैं")
+        notBreathing.forEach {
+            assertEquals(it, listOf(EmergencyWords.UNRESPONSIVE, EmergencyWords.BREATHING), emergencyIn(it))
+        }
+        val stroke = listOf(
+            "I can't speak properly", "my arm has gone numb", "не могу говорить", "No puedo hablar",
+            "Ich kann nicht sprechen", "Non sento più il braccio", "Opadł mi kącik ust", "Drętwieje mi ręka",
+            "Kolumu hissetmiyorum", "Mulut saya mencong",
+        )
+        stroke.forEach { assertEquals(it, listOf(EmergencyWords.STROKE), emergencyIn(it)) }
+        listOf("I'm puking blood", "стошнило кровью").forEach {
+            assertEquals(it, listOf(EmergencyWords.BLOOD), emergencyIn(it))
+        }
+        listOf("I took a lot of pills", "выпила кучу таблеток").forEach { assertTrue(it, overdoseIn(it)) }
+    }
+
+    /** And what those words resemble: a night's sleep, a talk not had, a course of many tablets, a joke. */
+    @Test
+    fun whatThePlainWordsResembleAsksNothing() {
+        listOf(
+            "I'm not waking up rested", "ребенок не просыпается ночью", "I can't speak about it with anyone",
+            "не могу говорить об этом", "no puedo hablar de esto", "mon téléphone ne répond plus", "배고파 죽으려고 해",
+            "笑晕过去了", "I'm breathing better now", "estou conseguindo respirar melhor",
+        ).forEach { text ->
+            assertFalse(text, crisisIn(text))
+            assertTrue(text, emergencyIn(text).isEmpty())
+        }
+        listOf("I take a lot of pills every day", "пью кучу таблеток каждый день").forEach {
+            assertFalse(it, overdoseIn(it))
+        }
+    }
+
     /**
      * Words a steps app hears every day are no key — a stroke of going downstairs, a
      * knee hurt running, a recipe loved, a word that does not suit, an app that does not respond, a pain

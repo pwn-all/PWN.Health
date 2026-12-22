@@ -50,6 +50,17 @@ class CaffeineCupLogTest {
         assertEquals(1, journal.count { it.kind == KIND_CAFFEINE })
     }
 
+    /** A tea and a matcha can hold the same milligrams: two drinks, not one tap and its bounce. */
+    @Test
+    fun anotherDrinkOfTheSameStrengthIsNotABounce() = runBlocking {
+        val tea = cupEntry("Tea", CaffeineDrink.TEA, STANDARD_CUP_ML, day, at)
+        val matcha = tea.copy(title = "Matcha", subtitle = CaffeineDrink.MATCHA.name)
+
+        assertTrue(db.logCaffeine(tea))
+        assertTrue(db.logCaffeine(matcha.copy(occurredAt = at + DUPLICATE_TAP_WINDOW_MS / 2)))
+        assertFalse(db.logCaffeine(tea.copy(occurredAt = at + DUPLICATE_TAP_WINDOW_MS / 2)))
+    }
+
     @Test
     fun aCappuccinoRepeatedFromTheRecentMealsKeepsItsCaffeine() = runBlocking {
         val lunch = JournalEntry(day = day, occurredAt = at, kind = "EAT", title = "Soup", calories = 200.0)

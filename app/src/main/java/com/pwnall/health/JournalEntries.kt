@@ -2,7 +2,9 @@ package com.pwnall.health
 
 import android.content.res.Resources
 import java.text.NumberFormat
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeParseException
@@ -271,11 +273,35 @@ internal fun waterEntry(resources: Resources, millilitres: Int, day: String) = J
 internal fun moodEntry(resources: Resources, mood: Mood, energy: Energy?, day: LocalDate) =
     moodEntry(resources::getString, mood, energy, day)
 
+/** The payload key of a mood written in for an earlier day: which day it was is known, and its hour is not. */
+private const val MOOD_DAY_ONLY = "dayOnly"
+
+/**
+ * The mood page's row as filed on [day]: today's at the moment it is, an earlier day's at the same hour of that
+ * day, which only keeps two of them apart, and marked so that nothing reads an hour out of it.
+ */
+internal fun JournalEntry.moodFiledOn(day: LocalDate, now: ZonedDateTime = ZonedDateTime.now()): JournalEntry = copy(
+    occurredAt = dayClockInstant(day.toString(), now),
+    measurementPayloadJson = if (day == now.toLocalDate()) {
+        measurementPayloadJson
+    } else {
+        "{\"schema\":1,\"$MOOD_DAY_ONLY\":true}"
+    },
+)
+
+/**
+ * Whether the mood's moment says when it was felt: not on a row marked as written in for an earlier day, nor on
+ * one at midday to the millisecond, which is where a chat about an earlier day files its own.
+ */
+internal fun JournalEntry.moodHourKnown(zone: ZoneId): Boolean =
+    !workPayloadFlag(measurementPayloadJson, MOOD_DAY_ONLY) &&
+        Instant.ofEpochMilli(occurredAt).atZone(clockZone(zone)).toLocalTime() != LocalTime.NOON
+
 /**
  * The mood row, as this page writes it: the face, the tension when it was answered, and the two
  * words of them as its note, in the language [strings] gives. The chat writes its mood through the
  * same factory, at the moment its dial was taken ([at]) and with what the mood was about ([payload],
- * [encodeMoodPayload]); the page's own rows carry none.
+ * [encodeMoodPayload]); the page's own rows carry none, but for an earlier day's ([moodFiledOn]).
  */
 internal fun moodEntry(
     strings: (Int) -> String,

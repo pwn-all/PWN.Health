@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">إرشادات NHS</string>
+    <string name="advice_loose_run_body">%1$s خلال %2$s، في كل يوم منها. استمرار ذلك أكثر من أسبوع يستدعي الطبيب: اتصل الآن. وحتى ذلك الحين اشرب أكثر من المعتاد، ويفضَّل مع أملاح الإماهة.</string>
+    <string name="advice_blood_stool_title">دم في البراز</string>
+    <string name="advice_blood_stool_body">سُجل %1$s خلال %2$s. اعرض الأمر على طبيب، ولو حدث مرة واحدة. ومع الإسهال أو براز أسود كالقطران، اطلب المساعدة الطبية اليوم. وإذا كان الدم كثيرًا أو لا يتوقف، فاتصل بالطوارئ.</string>
+    <string name="advice_blood_urine_title">دم في البول</string>
+    <string name="advice_blood_urine_body">سُجل %1$s خلال %2$s. ما لم يكن من الدورة الشهرية، اطلب موعدًا عاجلًا مع الطبيب، ولو حدث مرة واحدة ومن دون ألم.</string>
+    <string name="vitals_act_pressure">اجلس بهدوء خمس دقائق ثم قِس من جديد. إن بقي بهذا الارتفاع فتحدث إلى طبيب اليوم. ومع ألم في الصدر أو ضيق في التنفس أو تشوش أو صعوبة في الرؤية أو الكلام أو صداع شديد، اتصل بالطوارئ الآن.</string>
+    <string name="vitals_act_pressure_pregnancy">ضغط بهذا الارتفاع أثناء الحمل يجب أن يُفحص اليوم، حتى مع الشعور بأنك بخير: الاتصال الآن بقسم الولادة أو بالطبيب ضروري. ومع صداع شديد أو صعوبة في الرؤية أو ألم تحت الأضلاع أو ضيق في التنفس، يجب الاتصال بالطوارئ.</string>
+    <string name="vitals_act_oxygen">دفّئ يدك واجلس ساكنًا ثم قِس من جديد. إن بقيت القراءة دون 90 فاطلب المساعدة الطبية الآن؛ واتصل بالطوارئ عند ضيق التنفس أو التشوش أو ازرقاق الشفتين. وإن حدد لك طبيب قيمة أدنى فاعتمدها.</string>
+    <string name="mood_low_talk">إن استمرت الأيام بهذه الصعوبة، فتحدث إلى طبيب أو إلى شخص تثق به. وإن كنت قد لا تكون في أمان، فاتصل بالطوارئ الآن.</string>
+    <string name="mood_widget_next">التسجيل التالي عند %1$s</string>
+    <string name="goal_on_hold">موقوف مؤقتًا: لا يُطبَّق هذا الوضع أثناء الحمل أو الرضاعة أو عندما يكون الوزن منخفضًا أصلًا. الهدف هو هدف «متابعة فقط»، واختيارك محفوظ.</string>
+    <string name="screen_time_since">منذ %1$s</string>
+    <string name="screen_time_category_since">%1$s: %2$s، بمتوسط %3$s في اليوم (دون احتساب اليوم)</string>
+</resources>

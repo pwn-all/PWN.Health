@@ -47,7 +47,7 @@
     <string name="burn_total_note">Actividad y gasto estimado en reposo de la parte de hoy ya transcurrida.</string>
     <string name="burn_daily_estimate">En reposo en 24 h: ≈ %1$s kcal</string>
     <string name="burn_explanation_title">Cómo se calcula el gasto en reposo</string>
-    <string name="burn_explanation_body">La estimación diaria usa la fórmula Mifflin–St Jeor y tu perfil: peso, estatura, edad y sexo. Calcula la energía que el cuerpo necesita en reposo, sin caminar ni entrenar.\n\nGasto en reposo hasta ahora = estimación diaria × minutos desde medianoche ÷ 1 440. Al total de hoy solo entra esa parte transcurrida; la actividad se suma aparte. La previsión del día completo no se vuelve a sumar. El gasto real puede ser distinto.</string>
+    <string name="burn_explanation_body">La estimación diaria usa la fórmula Mifflin–St Jeor, o la de Schofield antes de los 18, y tu perfil: peso, estatura, edad y sexo. Calcula la energía que el cuerpo necesita en reposo, sin caminar ni entrenar.\n\nGasto en reposo hasta ahora = estimación diaria × parte transcurrida del día. Al total de hoy solo entra esa parte transcurrida; la actividad se suma aparte. La previsión del día completo no se vuelve a sumar. El gasto real puede ser distinto.</string>
     <string name="home_good_morning">Buenos días</string>
     <string name="home_good_afternoon">Buenas tardes</string>
     <string name="home_good_evening">Buenas noches</string>

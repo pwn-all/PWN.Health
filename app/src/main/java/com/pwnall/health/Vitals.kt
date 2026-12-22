@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -86,17 +87,18 @@ enum class Vital(
      * thing [HEART_RATE]'s one sample of the day can never say about itself.
      *
      * Kept apart from that series for exactly that reason: mixed in, a 52 measured asleep and a 96
-     * sampled on the stairs would be averaged into a resting pulse neither of them was. The band is
-     * the same AHA one, because it is the range that body wrote for a resting adult; and this is the
-     * figure it was written for. The app never computes it, so it only ever arrives from Health
-     * Connect or an export file.
+     * sampled on the stairs would be averaged into a resting pulse neither of them was. The top of the
+     * band is the same AHA one. Its bottom is not here: that range is of an adult awake, the same page
+     * calls a rate under 60 common in sleep, and a ring's 54 of every night is nothing below anything —
+     * what a low one means is said by the person's own usual ([vitalBaseline]). The app never computes
+     * it, so it only ever arrives from Health Connect or an export file.
      */
     RESTING_HEART_RATE(
         titleRes = R.string.vital_resting_heart_rate_title,
         unitRes = R.string.unit_bpm,
         key = "restingHeartRateBpm",
         valid = 25.0..200.0,
-        band = LabBand(high = 101.0, low = 60.0),
+        band = LabBand(high = 101.0),
         sourceRes = R.string.vitals_source_heart_rate,
     ),
 
@@ -233,8 +235,8 @@ enum class Vital(
      *
      * WHO's 2008 expert consultation on waist circumference and waist–hip ratio, which the IDF and
      * NICE both restate: risk of metabolic complications is raised from 94 cm in men and 80 cm in
-     * women, and substantially raised from 102 cm and 88 cm. The first value outside each band is
-     * therefore the cut-off itself, as everywhere else here.
+     * women, and substantially raised above 102 cm and 88 cm, so a tape's 40 inches, kept as 102 cm,
+     * is not yet the second.
      *
      * Those thresholds were derived in European adults and the same report says so, which is why
      * the band is withheld from anybody under [ADULT_BAND_AGE] and why the source line names who
@@ -245,8 +247,8 @@ enum class Vital(
         unitRes = R.string.unit_cm,
         key = "waistCircumferenceCm",
         valid = 30.0..250.0,
-        band = LabBand(high = 94.0, veryHigh = 102.0),
-        femaleBand = LabBand(high = 80.0, veryHigh = 88.0),
+        band = LabBand(high = 94.0, veryHigh = 103.0),
+        femaleBand = LabBand(high = 80.0, veryHigh = 89.0),
         sourceRes = R.string.vitals_source_waist,
     ),
 
@@ -354,7 +356,16 @@ data class VitalReading(
      * and is not turned into it here.
      */
     val source: String? = null,
+    /** Whether it was taken in a pregnancy, which moves some bands and withholds others — see [bandFor]. */
+    val pregnant: Boolean = false,
 )
+
+/** What a pregnancy is severe from: ESH 2023's 160 over 110. */
+private const val PREGNANCY_SEVERE_SYSTOLIC = 160.0
+private const val PREGNANCY_SEVERE_DIASTOLIC = 110.0
+
+/** The bands of a body that is not carrying another. */
+internal val NOT_IN_PREGNANCY = setOf(Vital.WAIST, Vital.BODY_FAT)
 
 /**
  * What a series says taken together.
@@ -384,13 +395,20 @@ data class VitalStats(
  * [UserProfile.sex] spells it, and the birth date the age on the day of each reading comes from.
  */
 fun vitalSeries(entries: List<JournalEntry>, vital: Vital, profile: UserProfile): List<VitalReading> =
-    entries.sortedBy(JournalEntry::occurredAt).mapNotNull { it.reading(vital, profile) }
+    entries.sortedBy(JournalEntry::occurredAt).mapNotNull { it.reading(vital, profile, CycleBody()) }
 
-/** The same, for every vital at once, sorting the rows once. A vital with no reading is absent. */
-fun vitalHistory(entries: List<JournalEntry>, profile: UserProfile): Map<Vital, List<VitalReading>> {
+/**
+ * The same, for every vital at once, sorting the rows once, with [body] for the days of a pregnancy. A vital with no
+ * reading is absent.
+ */
+fun vitalHistory(
+    entries: List<JournalEntry>,
+    profile: UserProfile,
+    body: CycleBody = CycleBody(),
+): Map<Vital, List<VitalReading>> {
     val sorted = entries.sortedBy(JournalEntry::occurredAt)
     return Vital.entries.mapNotNull { vital ->
-        sorted.mapNotNull { it.reading(vital, profile) }
+        deduplicated(sorted.mapNotNull { it.reading(vital, profile, body) })
             .takeIf { it.isNotEmpty() }
             ?.let { vital to it }
     }.toMap()
@@ -435,7 +453,8 @@ fun vitalStats(readings: List<VitalReading>): VitalStats? {
  *
  * [median] is taken over the readings dated in the [BASELINE_DAYS] days before the latest one's
  * day — that day itself excluded, so the reading being judged is never part of what it is judged
- * against — and [count] is how many there were. [delta] is the latest minus the median.
+ * against — and [count] is how many there were. [delta] is the latest minus the median, both as they are printed:
+ * a median of 52.5 beats is shown as 53, and beside it a 53 is not "1 above"; milliseconds keep their tenth.
  */
 data class VitalBaseline(val median: Double, val count: Int, val delta: Double)
 
@@ -464,8 +483,12 @@ fun vitalBaseline(readings: List<VitalReading>): VitalBaseline? {
     }.sorted()
     if (prior.size < BASELINE_MIN_READINGS) return null
     val middle = prior.size / 2
-    val median = if (prior.size % 2 == 1) prior[middle] else (prior[middle - 1] + prior[middle]) / 2.0
-    return VitalBaseline(median = median, count = prior.size, delta = latest.value - median)
+    val exact = if (prior.size % 2 == 1) prior[middle] else (prior[middle - 1] + prior[middle]) / 2.0
+    fun shown(figure: Double) =
+        if (latest.vital.banded) figure.roundToInt().toDouble() else (figure * 10).roundToInt() / 10.0
+    val median = shown(exact)
+    val delta = shown(shown(latest.vital.atStep(latest.value)) - median)
+    return VitalBaseline(median = median, count = prior.size, delta = delta)
 }
 
 /** Four weeks: long enough to hold a training block's ups and downs, short enough to follow a season. */
@@ -484,10 +507,16 @@ internal const val BASELINE_MIN_READINGS = 5
  * comfortably inside the adult band, so the reading is shown with no verdict instead: the percentile
  * of age, sex and height a child's pressure is really read against is not something this app holds,
  * and inventing it would be worse than saying nothing.
+ *
+ * [pregnant] is on the day of the reading too: there 160 over 110 is the pressure to be seen about the same day
+ * (ESH 2023, as ACOG has it), and the grade that says so begins at it rather than at 180. The waist's and the body
+ * fat's bands are not written for a pregnancy at all.
  */
-fun Vital.bandFor(sex: String, ageYears: Int): LabBand? = when {
+fun Vital.bandFor(sex: String, ageYears: Int, pregnant: Boolean = false): LabBand? = when {
     !banded -> null
     adultOnly && ageYears < ADULT_BAND_AGE -> null
+    pregnant && this in NOT_IN_PREGNANCY -> null
+    pregnant && this == Vital.BLOOD_PRESSURE -> band.copy(veryHigh = PREGNANCY_SEVERE_SYSTOLIC)
     sex == "FEMALE" && femaleBand != null -> femaleBand
     else -> band
 }
@@ -507,10 +536,11 @@ fun Vital.status(
     sex: String,
     ageYears: Int,
     siteName: String? = null,
+    pregnant: Boolean = false,
 ): LabStatus? {
     // A thermometer that says it read an armpit has said this band is not the one to read it by,
     // and the honest answer about a reading nobody can grade is no answer.
-    val band = bandFor(sex, ageYears)?.takeIf { temperatureBandApplies(siteName) } ?: return null
+    val band = bandFor(sex, ageYears, pregnant)?.takeIf { temperatureBandApplies(siteName) } ?: return null
     val pairBand = secondaryBand
     val pair = if (pairBand != null && secondary != null) {
         pairBand.statusOf(secondary)
@@ -530,6 +560,48 @@ fun Vital.status(
  * then be grading against one number while naming another.
  */
 fun Vital.insideTop(edge: Double): Double = edge - step
+
+/**
+ * [insideTop] on the scale it is read on. In Fahrenheit it is the last tenth under the edge, 100.3: 37.9 °C comes
+ * to 100.2, and a 37.94 graded inside the band is read out as 100.3.
+ */
+internal fun Vital.displayTop(edge: Double, imperial: Boolean): Double =
+    if (imperial && this == Vital.BODY_TEMPERATURE) {
+        temperatureValue(edge, true) - step
+    } else {
+        displayValue(insideTop(edge), imperial)
+    }
+
+/** [displayTop] as it is printed, with the other half's of a pressure. */
+internal fun Vital.printedTop(edge: Double, pairEdge: Double?, imperial: Boolean, locale: Locale = Locale.US): String =
+    if (this == Vital.BODY_TEMPERATURE) {
+        displayTop(edge, imperial).pretty(locale)
+    } else {
+        printed(insideTop(edge), pairEdge?.let(::insideTop), imperial, locale)
+    }
+
+/**
+ * What to do about [latest] now, or null where its band has said enough. A pressure past the second edge is measured
+ * again and seen about the same day (ESH 2023), at once in a pregnancy (NICE NG201 1.3: severe hypertension the same
+ * day); an oxygen under 90 % is an emergency where it holds (WHO). Said of the last few days only: what a year-old
+ * reading asked for is not asked today. The pregnancy's two figures are read themselves and not off the grade,
+ * which nobody under eighteen is given.
+ */
+internal fun vitalActionRes(latest: VitalReading, today: LocalDate): Int? {
+    val recent = latest.day.toLocalDateOrNull()?.let { it >= today.minusDays(ACT_WITHIN_DAYS) } == true
+    return when {
+        !recent -> null
+        latest.severeInPregnancy() -> R.string.vitals_act_pressure_pregnancy
+        latest.vital == Vital.BLOOD_PRESSURE && latest.status == LabStatus.FAR_ABOVE -> R.string.vitals_act_pressure
+        latest.vital == Vital.OXYGEN_SATURATION && latest.status == LabStatus.FAR_BELOW -> R.string.vitals_act_oxygen
+        else -> null
+    }
+}
+
+private fun VitalReading.severeInPregnancy(): Boolean = pregnant && vital == Vital.BLOOD_PRESSURE &&
+    (value >= PREGNANCY_SEVERE_SYSTOLIC || (secondary ?: 0.0) >= PREGNANCY_SEVERE_DIASTOLIC)
+
+private const val ACT_WITHIN_DAYS = 7L
 
 /**
  * The smallest reading still inside a band whose lower edge is [edge]: the edge itself, since below
@@ -624,6 +696,9 @@ internal fun Vital.printed(value: Double, secondary: Double?, imperial: Boolean,
  * The card and the doctor's report both print through this, [printed] and [atStep], so a figure on
  * the sheet a doctor is handed cannot disagree with the same figure on the phone it came from — a
  * temperature in Fahrenheit on one and in Celsius on the other.
+ *
+ * A temperature read in Fahrenheit is rounded there instead ([shownFahrenheit]): a tenth of a degree of it is less
+ * than a tenth of Celsius, and floored in Celsius first, a thermometer's 102.0 would be read out as 101.8.
  */
 internal fun readingText(
     vital: Vital,
@@ -631,7 +706,21 @@ internal fun readingText(
     secondary: Double?,
     imperial: Boolean,
     locale: Locale = Locale.US,
-): String = vital.printed(vital.atStep(value), secondary?.let(vital::atStep), imperial, locale)
+): String = if (imperial && vital == Vital.BODY_TEMPERATURE) {
+    shownFahrenheit(value).pretty(locale)
+} else {
+    vital.printed(vital.atStep(value), secondary?.let(vital::atStep), imperial, locale)
+}
+
+/** [celsius] at the nearest tenth of a Fahrenheit degree, and never rounded up on to an edge it was graded under. */
+private fun shownFahrenheit(celsius: Double): Double {
+    val exact = BigDecimal.valueOf(temperatureValue(celsius, true))
+    val near = exact.setScale(1, RoundingMode.HALF_UP)
+    val band = Vital.BODY_TEMPERATURE.band
+    val crosses = listOfNotNull(band.veryLow, band.low, band.high)
+        .any { celsius < it && near.toDouble() >= temperatureValue(it, true) }
+    return (if (crosses) exact.setScale(1, RoundingMode.FLOOR) else near).toDouble()
+}
 
 /**
  * An average as it is printed: to the nearest step rather than down to one, since no verdict stands beside it. The
@@ -752,7 +841,7 @@ private fun LabBand.statusOf(value: Double): LabStatus = when {
 }
 
 /** The reading this row holds for one vital, or null when it holds none the band can be read on. */
-private fun JournalEntry.reading(vital: Vital, profile: UserProfile): VitalReading? {
+private fun JournalEntry.reading(vital: Vital, profile: UserProfile, body: CycleBody): VitalReading? {
     val value = vital.valueIn(this)?.takeIf { it in vital.valid } ?: return null
     val secondary = vital.secondaryKey?.let { key ->
         payloadNumber(key)?.takeIf { it in (vital.secondaryValid ?: vital.valid) }
@@ -770,6 +859,7 @@ private fun JournalEntry.reading(vital: Vital, profile: UserProfile): VitalReadi
     } else {
         val siteName = if (vital == Vital.BODY_TEMPERATURE) payloadSiteName() else null
         val site = siteName?.let(::temperatureSite)
+        val pregnant = localDay()?.let(body::pregnantOn) == true
         VitalReading(
             vital = vital,
             value = value,
@@ -781,8 +871,9 @@ private fun JournalEntry.reading(vital: Vital, profile: UserProfile): VitalReadi
             siteName = siteName,
             // The age on the day of the reading rather than today's, the same way [labHistory]
             // reads a panel: a measurement from four years ago belongs to who gave it.
-            status = vital.status(value, secondary, profile.sex, ageOn(day, profile.birthDate), siteName),
+            status = vital.status(value, secondary, profile.sex, ageOn(day, profile.birthDate), siteName, pregnant),
             source = measurementSource,
+            pregnant = pregnant,
         )
     }
 }

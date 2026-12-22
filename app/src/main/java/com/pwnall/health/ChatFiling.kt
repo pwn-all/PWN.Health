@@ -280,7 +280,9 @@ internal class ChatFiling(
      * A record card's [row] saved from the card, at the first moment of its kind free from the one it
      * stands at ([ChatDoors.freeMoment]), and the chat [marked] for it with the row's id and moment — one
      * act, behind the chat's lock. Three steps apart, a row whose mark then failed would stand in the
-     * journal with its card still offering Add, and the tap that tried again would save it twice.
+     * journal with its card still offering Add, and the tap that tried again would save it twice. A moment
+     * another card of the chat was saved at is never given again, though its row is deleted: a card opens what
+     * stands there.
      * When the database holds a newer chat than the one [marked] gives, the act is rolled back, the
      * row with it, and the newer chat handed over ([FilingResult.newer]). Null once the chat was
      * deleted.
@@ -294,7 +296,11 @@ internal class ChatFiling(
         if (gone()) return@withLock null
         try {
             store.act { doors ->
-                val at = doors.freeMoment(row.kind, row.occurredAt, backDated)
+                val cards = doors.port.chat(key)?.payload?.let(::decodeChatLog)?.threads.orEmpty()
+                    .flatMap { it.cards.values }
+                val named = cards.filterIsInstance<CardMark.Added>().filter { it.kind == row.kind }
+                    .mapTo(HashSet()) { it.at }
+                val at = doors.freeMoment(row.kind, row.occurredAt, backDated, named)
                 val log = marked(doors.writeRow(row.copy(occurredAt = at)), at)
                 FilingAct(doors, key, ctx(log), plans).persist(log).also { result ->
                     if (result.newer != null) throw StaleCard(result)
@@ -703,7 +709,8 @@ private class FilingAct(
         return when (val result = doors.write(built, draft.door, first = true)) {
             is DoorResult.Written -> {
                 ids[thread.id to role] = result.id
-                link.copy(wsig = rowSig(built)).also { firsts += thread.id to it }
+                link.copy(prior = result.overruled?.let(::overruledPrior), wsig = rowSig(built))
+                    .also { firsts += thread.id to it }
             }
 
             is DoorResult.Refused -> {
@@ -825,13 +832,22 @@ private class FilingAct(
         val tried = runCatching { draft.build(shell, idsOf(thread.id)) }
         // Not built, the record stands as it was; a builder that had nothing to write leaves no failure on it.
         val made = tried.getOrNull()?.takeIf { it.kind == kind } ?: return link.copy(err = !declined(tried))
-        // Its id, moment and title stay; its day too, unless the moment moved and the builder chose one.
-        val day = if (moved != null) made.day else found.day
-        val built = made.copy(id = found.id, day = day, occurredAt = at, title = found.title)
+        // Its id, moment and title stay; its day too, unless the moment moved and the builder chose one. A dose's
+        // day is its slot's, whatever minute it was taken at, and a course's own mark goes by the course's name.
+        val day = if (moved != null || draft.door == JournalDoor.DOSE) made.day else found.day
+        val title = if (role.startsWith(DOSE_ROLE_PREFIX)) made.title else found.title
+        val built = made.copy(id = found.id, day = day, occurredAt = at, title = title)
         return when (val result = doors.write(built, draft.door, first = false)) {
             is DoorResult.Written -> {
                 ids[thread.id to role] = found.id
-                link.copy(at = at, sig = sig, wsig = rowSig(built), err = false)
+                link.copy(
+                    at = at,
+                    title = title,
+                    prior = result.overruled?.let(::overruledPrior) ?: link.prior,
+                    sig = sig,
+                    wsig = rowSig(built),
+                    err = false,
+                )
             }
 
             // A dose moved onto a slot another mark holds: the old mark goes, and the card says why.
@@ -845,28 +861,57 @@ private class FilingAct(
 
     /**
      * A record its thread no longer wants, taken back: deleted when the chat made it — a course with
-     * it — or put back as it was when the chat changed it. One edited on its page, or one that cannot
-     * be told from another on its moment, is left as it stands.
+     * it — or put back as it was when the chat changed it. A pain deleted leaves its day the "no pain"
+     * it had taken away ([noneGivenBack]). One edited on its page, or one that cannot be told from another
+     * on its moment, is left as it stands.
      */
     private suspend fun takeBack(link: FiledLink) {
         if (link.state != LinkState.FILED) return
         val found = (doors.resolve(link, key) as? Resolved.Found)?.record ?: return
         when {
             found is FoundRecord.Course -> doors.deleteCourse(found.course)
-            found is FoundRecord.Row && link.made -> doors.delete(found.entry)
+
+            found is FoundRecord.Row && link.made -> {
+                doors.delete(found.entry)
+                link.prior?.let { noneGivenBack(it) }
+            }
+
             found is FoundRecord.Row -> putBack(link, found.entry)
         }
     }
 
-    /** A changed record put back from its link's [FiledLink.prior]; the link that change superseded is filed again. */
+    /**
+     * The day's "no pain" of [prior] ([overruledPrior]) written again once no pain stands on it. Beside another
+     * pain this chat filed it is kept on that one's link instead: undone in any order, the last gives it back.
+     */
+    private suspend fun noneGivenBack(prior: String) {
+        val none = overruledNone(prior) ?: return
+        val pains = doors.port.journalOnNow(none.day).filter { it.kind == KIND_PAIN }.map { it.occurredAt }
+        if (pains.isEmpty()) {
+            val _ = doors.writeRow(none)
+            return
+        }
+        val standing = setOf(LinkState.FILED, LinkState.SUPERSEDED)
+        for ((threadId, own) in links) {
+            val made = own.filter { it.kind == KIND_PAIN && it.made }
+            val next = made.firstOrNull { it.at in pains && it.state in standing } ?: continue
+            return replace(threadId, next.copy(prior = next.prior ?: prior))
+        }
+    }
+
+    /**
+     * A changed record put back from its link's [FiledLink.prior]; the link that change superseded is filed
+     * again, and no older one: that one's own change is still under it.
+     */
     private suspend fun putBack(link: FiledLink, row: JournalEntry) {
         val prior = link.prior ?: return
         val restored = restoredRow(row, prior).inPlaceOf(row)
         doors.writeRow(restored)
-        links.forEach { (threadId, own) ->
-            own.toList().filter { it.state == LinkState.SUPERSEDED && it.kind == link.kind && it.at == link.at }
-                .forEach { replace(threadId, it.copy(state = LinkState.FILED, wsig = rowSig(restored))) }
-        }
+        val sig = rowSig(restored)
+        val under = links.flatMap { (threadId, own) -> own.map { threadId to it } }
+            .filter { (_, it) -> it.state == LinkState.SUPERSEDED && it.kind == link.kind && it.at == link.at }
+        val (threadId, last) = under.lastOrNull { (_, it) -> it.wsig == sig } ?: under.lastOrNull() ?: return
+        replace(threadId, last.copy(state = LinkState.FILED, wsig = sig))
     }
 
     /** Undo of a filed record: deleted, or put back; [LinkState.UNDONE] unless it was changed or deleted meanwhile. */
@@ -899,9 +944,13 @@ private class FilingAct(
             }
         }
 
+    /**
+     * [target] changed by a later thread. What it had taken the place of stays with it: it may be filed
+     * again ([putBack]).
+     */
     private fun supersede(target: FiledLink) {
         links.forEach { (threadId, own) ->
-            if (target in own) replace(threadId, target.copy(state = LinkState.SUPERSEDED, prior = null))
+            if (target in own) replace(threadId, target.copy(state = LinkState.SUPERSEDED))
         }
     }
 
@@ -998,7 +1047,7 @@ private fun earlierChatOf(report: SymptomReport, rows: List<JournalEntry>, zone:
     val row = rows.firstOrNull { it.kind == KIND_SYMPTOM && it.occurredAt == at } ?: return null
     val day = row.day.toLocalDateOrNull()
         ?: Instant.ofEpochMilli(row.occurredAt).atZone(zone).toLocalDate()
-    val onset = decodeSymptomPayload(row.measurementPayloadJson).answers[SymptomStep.ONSET]?.firstOrNull()
+    val onset = decodeSymptomPayload(row.measurementPayloadJson).startedAt()
     return EarlierChat(topic, day, at, onset)
 }
 
@@ -1021,6 +1070,19 @@ internal fun rowPrior(row: JournalEntry): String {
     row.moodScore?.let { fields += "\"mood\":$it" }
     row.energyScore?.let { fields += "\"energy\":$it" }
     return fields.joinToString(",", "{", "}")
+}
+
+/** The day's "no pain" a filed pain took away, kept on the pain's link: its columns, its day and its moment. */
+internal fun overruledPrior(none: JournalEntry): String =
+    rowPrior(none).dropLast(1) + ",\"day\":" + JSONObject.quote(none.day) + ",\"at\":${none.occurredAt}}"
+
+/** The "no pain" of [prior], to be written again; null for a prior that is none. */
+internal fun overruledNone(prior: String): JournalEntry? {
+    val json = runCatching { JSONObject(prior) }.getOrNull()
+    val day = json?.opt("day") as? String ?: return null
+    val at = (json.opt("at") as? Number)?.toLong() ?: return null
+    val shell = JournalEntry(day = day, occurredAt = at, kind = KIND_PAIN, title = "", calories = 0.0)
+    return restoredRow(shell, prior)
 }
 
 /** [row] with [rowPrior]'s columns put back; a prior this build cannot read changes nothing. */

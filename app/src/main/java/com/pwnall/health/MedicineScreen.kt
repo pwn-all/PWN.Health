@@ -75,6 +75,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -662,7 +663,7 @@ fun MedicineScreen(
                 onSave = {
                     write("history${record.editingKey}") {
                         dao.saveMedicalHistoryRow(record.toRow(System.currentTimeMillis()))
-                        refreshWidgets(context, KIND_CYCLE)
+                        refreshWidgets(context, WIDGETS_OF_HISTORY)
                         page = MedPage.HISTORY
                     }
                 },
@@ -809,7 +810,7 @@ fun MedicineScreen(
                 deletingHistoryKey = null
                 write("historyDelete$key") {
                     db.deleteMedicalHistory(key)
-                    refreshWidgets(context, KIND_CYCLE)
+                    refreshWidgets(context, WIDGETS_OF_HISTORY)
                     page = MedPage.HISTORY
                 }
             },
@@ -3387,10 +3388,18 @@ internal fun LocalDate.formatLongDay(): String {
     return format(remember(locale) { localizedDatePattern(locale, "yMMMMEEEd", "d MMMM yyyy, EEE") })
 }
 
-/** A day in the past or the future: a course can have started last week and end next month. */
+/**
+ * A day in the past or the future, from [earliest] on where one is given: a course can have started last week and
+ * end next month.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DayPickerDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+internal fun DayPickerDialog(
+    initial: LocalDate,
+    onDismiss: () -> Unit,
+    earliest: LocalDate? = null,
+    onPick: (LocalDate) -> Unit,
+) {
     val today = rememberToday()
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.toPickerMillis(),
@@ -3399,6 +3408,10 @@ internal fun DayPickerDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: 
         // shows nothing and OK never lights, and a long-term prescription started three years ago
         // is exactly the row someone comes back to correct.
         yearRange = minOf(initial.year, today.year - 2)..maxOf(initial.year, today.year + 5),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) =
+                earliest == null || utcTimeMillis >= earliest.toPickerMillis()
+        },
     )
     LocalDateDialog(state, onDismiss, onPick)
 }

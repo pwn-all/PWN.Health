@@ -6,8 +6,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 
 class ActivityHealthTest {
+    private val day = LocalDate.of(2026, 12, 31)
+
     private val loggedAt = Instant.parse("2026-08-01T12:00:00Z")
     private val now = Instant.parse("2026-08-01T12:30:00Z")
     private val profile = UserProfile(sex = "MALE", weightKg = 80.0, heightCm = 180, birthDate = "1996-06-15")
@@ -68,19 +71,19 @@ class ActivityHealthTest {
         val walk = session("WALK", 60.0).copy(calories = 224.0)
         val pushups = session("PUSHUPS", 15.0).copy(calories = 80.0)
 
-        val total = dayTotalCalories(profile, 2026, listOf(walk, pushups), steps = 10_000, coveredShare = 1.0)
+        val total = dayTotalCalories(profile, day, listOf(walk, pushups), steps = 10_000, coveredShare = 1.0)
 
         // 10,000 steps are worth 298 kcal, more than the walk's own estimate of the same outing.
-        assertEquals(restingCaloriesPerDay(profile, 2026) + 298.08 + 80.0, total, 0.01)
+        assertEquals(restingCaloriesPerDay(profile, day) + 298.08 + 80.0, total, 0.01)
     }
 
     /** Today's record stops at the moment of the sync, and resting energy is spent by the clock. */
     @Test
     fun aPartialDayIsChargedOnlyTheRestingEnergyItCovers() {
-        val resting = restingCaloriesPerDay(profile, 2026)
+        val resting = restingCaloriesPerDay(profile, day)
 
-        assertEquals(resting / 4.0, dayTotalCalories(profile, 2026, emptyList(), steps = 0, coveredShare = 0.25), 0.001)
-        assertEquals(resting, dayTotalCalories(profile, 2026, emptyList(), steps = 0, coveredShare = 1.0), 0.001)
+        assertEquals(resting / 4.0, dayTotalCalories(profile, day, emptyList(), steps = 0, coveredShare = 0.25), 0.001)
+        assertEquals(resting, dayTotalCalories(profile, day, emptyList(), steps = 0, coveredShare = 1.0), 0.001)
     }
 
     /**
@@ -129,6 +132,12 @@ class ActivityHealthTest {
         assertEquals(100.0, unanswered.calories, 0.0)
         assertEquals(100.0, imported.withMeasuredEnergy(0.4).calories, 0.0)
         assertFalse(unanswered.owesMeasuredEnergy(weekLater))
+        // Its figure is this app's own, and goes with a weight or a height corrected later; a measured one stays.
+        val heavier = UserProfile(sex = "MALE", weightKg = 120.0, heightCm = 180, birthDate = "1990-01-01")
+        val estimate = unanswered.copy(met = 5.0)
+        assertTrue(recalculatedActivityTimeline(listOf(estimate), heavier).single().calories > 100.0)
+        val measured = estimate.withMeasuredEnergy(245.0)
+        assertEquals(245.0, recalculatedActivityTimeline(listOf(measured), heavier).single().calories, 0.0)
         assertEquals(1, org.json.JSONObject(unanswered.measurementPayloadJson!!).getInt("schema"))
     }
 }

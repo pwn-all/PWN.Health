@@ -232,6 +232,7 @@ internal fun Resources.personText(inputs: TurnInputs, item: ChatItem.Person, loc
         item.text != null -> item.text
         item.end -> getString(R.string.symptom_chat_that_is_all)
         item.narrowed != null -> getString(item.narrowed.labelRes)
+        item.was != null -> getString(item.was.labelRes)
         index < 0 || step == null -> null
         else -> answerWords(inputs, index, step, locale)
     }
@@ -1294,6 +1295,7 @@ private fun ValuesReply(reply: ChatReply.Values, report: SymptomReport, actions:
 
         ValuePicker.DAY -> DayPickerDialog(
             initial = chip.value.toLocalDateOrNull() ?: LocalDate.now(),
+            earliest = chip.earliest,
             onDismiss = { picking = null },
             onPick = { day ->
                 picking = null
@@ -1533,30 +1535,32 @@ internal fun ChatLog.noteCards(text: String = note): List<Pair<Int, Int?>> =
  * The safety cards a note calls for — each its words and where they come from — as a message's words
  * would: where help is for words of suicide; the line to call for an emergency's; for words of too
  * much of a medicine ([overdoseIn]), which no question can follow once the chat is over, to get advice
- * now. None for anything else. The rules' card first, as their words call for it; then the one
- * [read]'s flags call for, by the same order, when it is another — a flag only adds a card, never
- * puts one of the rules' words in its place.
+ * now. None for anything else. Every card the words call for, in that order, then those [read]'s flags add.
+ * Suicide and too much of a medicine together are one emergency, with one thing to do first: "a helpline may
+ * send you on" would stand against it ([NOTE_OVERDOSE]).
  */
 internal fun noteSafety(note: String, read: ChatRead?): List<Pair<Int, Int?>> {
-    val rules = when {
-        crisisIn(note) -> NOTE_CRISIS
-        emergencyIn(note).isNotEmpty() -> NOTE_EMERGENCY
-        overdoseIn(note) -> NOTE_TOO_MUCH
-        else -> null
-    }
+    fun cards(crisis: Boolean, emergency: Boolean, tooMuch: Boolean) = listOfNotNull(
+        NOTE_CRISIS.takeIf { crisis },
+        NOTE_EMERGENCY.takeIf { emergency },
+        NOTE_TOO_MUCH.takeIf { tooMuch },
+    )
     val flags = read?.takeIf { it.routes }?.safety.orEmpty()
-    val flagged = when {
-        SymptomStep.CRISIS_NOW in flags -> NOTE_CRISIS
-        flags.any { it in EMERGENCY_STEPS } -> NOTE_EMERGENCY
-        SymptomStep.MED_MAX_WORDS in flags -> NOTE_TOO_MUCH
-        else -> null
-    }
-    return listOfNotNull(rules, flagged.takeIf { it != rules })
+    val rules = cards(crisisIn(note), emergencyIn(note).isNotEmpty(), overdoseIn(note))
+    val flagged = cards(
+        SymptomStep.CRISIS_NOW in flags,
+        flags.any { it in EMERGENCY_STEPS },
+        SymptomStep.MED_MAX_WORDS in flags,
+    )
+    val called = (rules + flagged).distinct()
+    return if (called.containsAll(listOf(NOTE_CRISIS, NOTE_TOO_MUCH))) NOTE_OVERDOSE else called
 }
 
 private val NOTE_CRISIS: Pair<Int, Int?> = ChatLine.CRISIS_SUPPORT.textRes to ChatLine.CRISIS_SUPPORT.sourceRes
 private val NOTE_EMERGENCY: Pair<Int, Int?> = ChatLine.SAFETY.textRes to ChatLine.SAFETY.sourceRes
 private val NOTE_TOO_MUCH: Pair<Int, Int?> = R.string.med_chat_alert_too_much to R.string.med_chat_source_too_much
-
-/** The questions of the emergencies' words ([EmergencyWords]). */
-private val EMERGENCY_STEPS: Set<SymptomStep> by lazy { EmergencyWords.entries.mapTo(HashSet()) { it.step } }
+private val NOTE_OVERDOSE: List<Pair<Int, Int?>> = listOf(
+    R.string.symptom_alert_emergency_mind to null,
+    NOTE_CRISIS,
+    R.string.med_chat_take_packet to R.string.med_chat_source_too_much,
+)

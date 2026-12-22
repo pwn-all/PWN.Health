@@ -17,27 +17,10 @@ class MoodWidgetTest {
     private val logged = 1_785_400_000_000L
     private val minute = 60_000L
 
-    /** Logged at 22:30 and looked at 00:15: two hours and a quarter to go, whatever the date says. */
+    /** Logged at 22:30 and looked at 00:15: the pause ends at 02:30, whatever the date says. */
     @Test
     fun thePauseRunsOnAcrossMidnight() {
-        assertEquals(135L, moodWidgetWaitMinutes(logged, logged + 105 * minute))
-    }
-
-    /** The faces are shown — null — with no mood on file, and from the moment the four hours are up. */
-    @Test
-    fun theFacesComeBackWhenThePauseIsOver() {
-        assertNull(moodWidgetWaitMinutes(null, logged))
-        assertEquals(240L, moodWidgetWaitMinutes(logged, logged))
-        assertNull(moodWidgetWaitMinutes(logged, logged + MOOD_COOLDOWN_MS))
-        assertNull(moodWidgetWaitMinutes(logged, logged + MOOD_COOLDOWN_MS + minute))
-    }
-
-    /** Rounded up, as the mood page counts: the last minute of the pause is a minute, not "0h 00m". */
-    @Test
-    fun theMinutesAreRoundedUpAsTheMoodPageRoundsThem() {
-        assertEquals(1L, moodWidgetWaitMinutes(logged, logged + MOOD_COOLDOWN_MS - 1))
-        assertEquals(1L, moodWidgetWaitMinutes(logged, logged + MOOD_COOLDOWN_MS - minute))
-        assertEquals(2L, moodWidgetWaitMinutes(logged, logged + MOOD_COOLDOWN_MS - minute - 1))
+        assertEquals(logged + 240 * minute, moodPauseEndsAt(logged, logged + 105 * minute))
     }
 
     /** The widget asks the question logMood answers by, over the last four hours and not over today. */
@@ -62,7 +45,7 @@ class MoodWidgetTest {
         assertNull(moodPauseEndsAt(logged, logged + MOOD_COOLDOWN_MS))
         assertNull(moodPauseEndsAt(null, logged))
         val widgets = File("src/main/java/com/pwnall/health/Widgets.kt").readText()
-        assertTrue("moodPauseEndsAt(last, now)?.let { WidgetClock.redrawAt(context, KIND_MOOD, it) }" in widgets)
+        assertTrue("moodPauseEndsAt(last, now)?.also { WidgetClock.redrawAt(context, KIND_MOOD, it) }" in widgets)
     }
 
     /**

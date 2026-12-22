@@ -446,6 +446,18 @@ class DoctorReportPatternsTest {
         assertNotNull(section.row(res(R.string.report_work_evenings)))
     }
 
+    /** A day whose work is not over, today or a shift's still on the clock, is in none of the section's counts. */
+    @Test
+    fun aDayStillBeingWorkedIsNotCounted() {
+        val request = ReportRequest(from = d(3, 1), to = d(3, 31))
+        val sources = ReportSources(man, weekdays(), emptyList(), workUnfinished = setOf(d(3, 31)))
+        val section = doctorReport(sources, request, d(3, 31), zone = zone).present(ReportPart.WORK)!!
+        assertEquals(
+            ReportText.Quantity(R.plurals.count_days, 22),
+            section.row(res(R.string.report_work_days_tracked))!!.value,
+        )
+    }
+
     @Test
     fun noSessionNoWorkSection() {
         assertNull(report((1..31).map { kept(d(3, it)) }).present(ReportPart.WORK))

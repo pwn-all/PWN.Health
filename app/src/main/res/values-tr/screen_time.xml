@@ -10,7 +10,7 @@
     <string name="screen_time_longest">Arasız en uzun oturum: %1$s</string>
     <string name="screen_time_over">%1$s aşıldı</string>
     <string name="screen_time_week">Son 7 gün</string>
-    <string name="screen_time_week_average">Günlük ortalama: %1$s</string>
+    <string name="screen_time_week_average">Günlük ortalama: %1$s (bugün hariç)</string>
     <string name="screen_time_eyes_switch">Göz yorgunluğunu hatırlat</string>
     <string name="screen_time_eyes_switch_body">Akışta ara vermeden uzun süre kaldıktan sonra</string>
     <string name="screen_time_brain_switch">Zihinsel yük uyarısı</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">Mesajlaşma</string>
     <string name="screen_time_games_title">Oyunlar</string>
     <string name="screen_time_category_longest">En uzun oturum: %1$s</string>
-    <string name="screen_time_category_week">Son 7 gün: %1$s, günde ortalama %2$s</string>
+    <string name="screen_time_category_week">Son 7 gün: %1$s, günde ortalama %2$s (bugün hariç)</string>
     <string name="screen_time_tracked_note">Yalnızca sayılır, hatırlatma yok.</string>
     <string name="screen_time_none_today">Bugün açılmadı</string>
 </resources>

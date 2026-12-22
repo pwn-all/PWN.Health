@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">每日步数目标</string>
     <string name="onboarding_ready_resting">静息能量</string>
     <string name="onboarding_ready_kcal_day">每天 %1$s 千卡</string>
-    <string name="onboarding_ready_local">根据你的回答在这台手机上算出：静息能量用 Mifflin–St Jeor 公式，BMI 按世卫组织成人区间。没有发送到任何地方。</string>
+    <string name="onboarding_ready_local">根据你的回答在这台手机上算出：静息能量用 Mifflin–St Jeor 公式（未满 18 岁用 Schofield 公式），BMI 按世卫组织成人区间。没有发送到任何地方。</string>
 </resources>

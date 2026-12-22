@@ -244,7 +244,7 @@ internal val ChatTurn.routingRead: ChatRead?
     get() = when (this) {
         is ChatTurn.Wrote -> read
         is ChatTurn.Asked -> read
-        is ChatTurn.Said, is ChatTurn.Narrowed -> null
+        is ChatTurn.Said, is ChatTurn.Narrowed, is ChatTurn.AskedBefore -> null
     }?.takeIf { it.routes }
 
 /** The safety questions the readings of [this] chat's messages added, each once. */
@@ -297,7 +297,7 @@ private fun ChatTurn.keptRead(): ChatRead? = (this as? ChatTurn.Wrote)?.read ?: 
 private fun ChatTurn.withoutRead(): ChatTurn = when (this) {
     is ChatTurn.Wrote -> if (read == null) this else copy(read = null)
     is ChatTurn.Asked -> if (read == null) this else copy(read = null)
-    is ChatTurn.Said, is ChatTurn.Narrowed -> this
+    is ChatTurn.Said, is ChatTurn.Narrowed, is ChatTurn.AskedBefore -> this
 }
 
 /** Whether the message at turn [at] of [this] thread had its reading add the safety question [step]. */

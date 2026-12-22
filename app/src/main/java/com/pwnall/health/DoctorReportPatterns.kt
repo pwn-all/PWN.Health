@@ -214,7 +214,14 @@ private val PainGroup.sheetLabelRes: Int
  * person's settings; the long-day row says the threshold is theirs.
  */
 internal fun workSection(sources: ReportSources, period: ClosedRange<LocalDate>, zone: ZoneId): ReportSection? {
-    val summary = workSummary(sources.entries, period, zone, sources.workDaysOff, sources.longDayMinutes)
+    val summary = workSummary(
+        sources.entries,
+        period,
+        zone,
+        sources.workDaysOff,
+        sources.longDayMinutes,
+        unfinished = sources.workUnfinished,
+    )
     val sessions = summary.timedSessions + summary.typedSessions + summary.cappedSessions
     // A shift begun the night before the period has its hours in it, and no session of its own.
     if (sessions == 0 && summary.workDays == 0) return null
@@ -247,7 +254,8 @@ internal fun workSection(sources: ReportSources, period: ClosedRange<LocalDate>,
         part = ReportPart.WORK,
         rows = rows,
         completeness = Completeness(summary.workDays, dayCount(period), sessions).takeIf { sessions > 0 },
-        provenance = listOf(Provenance(ProvenanceCategory.MANUAL)),
+        // No source line: the caveat says how the hours were kept, by the timer or typed in, and "entered by hand"
+        // would be untrue of most.
         caveatRes = R.string.report_caveat_work,
         charts = listOfNotNull(workWeekChart(summary, period).takeIf { weekly }, workDayChart(summary, period))
             .sideBySide(),

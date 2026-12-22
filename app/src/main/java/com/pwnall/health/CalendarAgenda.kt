@@ -68,7 +68,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
 
@@ -391,7 +390,7 @@ internal fun CalendarAgenda(
             Text(stringResource(R.string.calendar_empty), Modifier.padding(24.dp), color = PwnMuted)
         }
     }
-    val zone = ZoneId.systemDefault()
+    val zone = rememberZone()
 
     // Filed for a day gone by, a row stands at a midday nobody gave ([untimedAct]).
     fun clockOf(item: AgendaItem): String = when {

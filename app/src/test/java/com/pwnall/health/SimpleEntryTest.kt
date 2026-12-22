@@ -209,6 +209,15 @@ class SimpleEntryTest {
         assertEquals("mood_bad", fixed.note)
     }
 
+    /** A file's glass of 236.6 ml saved as it was stays 236.6; another portion chosen is that portion. */
+    @Test
+    fun aGlassSavedAsItWasKeepsItsOwnFigure() {
+        val glass = row(KIND_WATER, servingG = 236.6)
+        val kept = checkNotNull(rebuiltSimpleEntry(NamedStrings(), glass, simpleValueOf(glass)))
+        assertEquals(236.6, kept.servingG, 1e-9)
+        assertEquals(500.0, checkNotNull(rebuiltSimpleEntry(NamedStrings(), glass, "500")).servingG, 1e-9)
+    }
+
     /** A morning answered with a word this build does not know offers no option, so Save stays dark. */
     @Test
     fun aMorningFromANewerBuildOffersNoOption() {

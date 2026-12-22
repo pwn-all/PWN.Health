@@ -380,12 +380,10 @@ private fun decodeSpans(
     val tags = schema.tags.size
     val attrs = schema.outputSizes.getValue(SPAN_LOGITS)
     val slotRows = FloatArray(n * tags)
-    val spanRows = FloatArray(n * attrs)
     for (t in 0 until n) {
         val w = ownerWindow(windows, t)
         val at = windows[w].positionOf(t)
         logits[w].slot.copyInto(slotRows, t * tags, at * tags, (at + 1) * tags)
-        logits[w].span.copyInto(spanRows, t * attrs, at * attrs, (at + 1) * attrs)
     }
     val path = viterbiBio(slotRows, n, schema.tags)
     return bioSpans(path, schema.tags).map { (kind, a, b) ->
@@ -393,7 +391,11 @@ private fun decodeSpans(
         val real = (a until b).filter { encoding.starts[it] < encoding.ends[it] }.ifEmpty { (a until b).toList() }
         val start = real.minOf { encoding.starts[it] }
         val end = real.maxOf { encoding.ends[it] }
-        val mean = DoubleArray(attrs) { j -> (a until b).sumOf { spanRows[it * attrs + j].toDouble() } / (b - a) }
+        val rows = (a until b).map { t ->
+            val w = ownerWindow(windows, t)
+            logits[w].span to windows[w].positionOf(t) * attrs
+        }
+        val mean = DoubleArray(attrs) { j -> rows.sumOf { (row, from) -> row[from + j].toDouble() } / (b - a) }
         val attributes = schema.spanHeads.filter { kind in it.appliesTo }.associate { head ->
             val p = activate(mean, head, calibration.temperature(head.name, null))
             head.name to head.labels.indices.associate { head.labels[it] to p[it] }
@@ -409,6 +411,33 @@ private fun decodeSpans(
 internal fun viterbiBio(rows: FloatArray, n: Int, tags: List<String>): IntArray {
     if (n == 0) return IntArray(0)
     val k = tags.size
+    val logp = logSoftmax(rows, n, k)
+    val inside = tags.map { if (it.startsWith("I-")) it.substring(2) else null }
+    val kindOf = tags.map { if (it != "O") it.substring(2) else null }
+    // The tags each may follow, the lowest index first: one inside a span its own kind's two, any other every one.
+    val every = IntArray(k) { it }
+    val before = inside.map { kind -> if (kind == null) every else every.filter { kindOf[it] == kind }.toIntArray() }
+    var score = DoubleArray(k) { if (inside[it] == null) logp[it] else IMPOSSIBLE }
+    var next = DoubleArray(k)
+    val back = IntArray(n * k)
+    for (i in 1 until n) {
+        // Every tag not inside a span may follow any: they share one best before them.
+        val best = bestPrevious(score, every)
+        for (cur in 0 until k) {
+            val prev = if (inside[cur] == null) best else bestPrevious(score, before[cur])
+            back[i * k + cur] = maxOf(prev, 0)
+            next[cur] = (if (prev < 0) IMPOSSIBLE else score[prev]) + logp[i * k + cur]
+        }
+        score = next.also { next = score }
+    }
+    val path = IntArray(n)
+    path[n - 1] = score.indices.maxBy { score[it] }
+    for (i in n - 1 downTo 1) path[i - 1] = back[i * k + path[i]]
+    return path
+}
+
+/** The log-softmax of each of the [n] rows of [k]. */
+private fun logSoftmax(rows: FloatArray, n: Int, k: Int): DoubleArray {
     val logp = DoubleArray(n * k)
     for (i in 0 until n) {
         var top = Double.NEGATIVE_INFINITY
@@ -418,34 +447,16 @@ internal fun viterbiBio(rows: FloatArray, n: Int, tags: List<String>): IntArray 
         val norm = top + ln(sum)
         for (j in 0 until k) logp[i * k + j] = rows[i * k + j] - norm
     }
-    val inside = tags.map { if (it.startsWith("I-")) it.substring(2) else null }
-    val kindOf = tags.map { if (it != "O") it.substring(2) else null }
-    val allowed = Array(k) { prev -> BooleanArray(k) { cur -> inside[cur] == null || kindOf[prev] == inside[cur] } }
-    var score = DoubleArray(k) { if (inside[it] == null) logp[it] else IMPOSSIBLE }
-    val back = IntArray(n * k)
-    for (i in 1 until n) {
-        val next = DoubleArray(k)
-        for (cur in 0 until k) {
-            val prev = bestPrevious(score, allowed, cur)
-            back[i * k + cur] = prev
-            next[cur] = (if (allowed[prev][cur]) score[prev] else IMPOSSIBLE) + logp[i * k + cur]
-        }
-        score = next
-    }
-    val path = IntArray(n)
-    path[n - 1] = score.indices.maxBy { score[it] }
-    for (i in n - 1 downTo 1) path[i - 1] = back[i * k + path[i]]
-    return path
+    return logp
 }
 
-/** The best tag before [cur] — a disallowed one scoring [IMPOSSIBLE] — the lowest index of equals. */
-private fun bestPrevious(score: DoubleArray, allowed: Array<BooleanArray>, cur: Int): Int {
-    var best = 0
-    var bestScore = Double.NEGATIVE_INFINITY
-    for (prev in score.indices) {
-        val candidate = if (allowed[prev][cur]) score[prev] else IMPOSSIBLE
-        if (candidate > bestScore) {
-            bestScore = candidate
+/** The best of the tags [before] one, the lowest index of equals; none, -1, where each is [IMPOSSIBLE]. */
+private fun bestPrevious(score: DoubleArray, before: IntArray): Int {
+    var best = -1
+    var bestScore = IMPOSSIBLE
+    for (prev in before) {
+        if (score[prev] > bestScore) {
+            bestScore = score[prev]
             best = prev
         }
     }

@@ -210,7 +210,7 @@ class ChatJournalCardTest {
         assertTrue(!water.addable(JournalDraft(millilitres = "")))
 
         val meal = "I ate 200 g of rice"
-        val rice = proposal(ChatJournalType.FOOD_LOG, meal, "rice").copy(sourceText = meal)
+        val rice = proposal(ChatJournalType.FOOD_LOG, meal, "200 g of rice").copy(sourceText = "$meal, slept badly")
         // No food picked: the form opens, with nothing saved from the card.
         assertEquals(null, cardRow(rice, JournalDraft(grams = "200"), day, ::waterRow, ::cupRow))
         assertTrue(rice.addable(JournalDraft()))
@@ -222,7 +222,8 @@ class ChatJournalCardTest {
         assertEquals(150.0, row.servingG, 0.001)
         assertEquals(top.nutrition.kcal * 1.5, row.calories, 0.5)
         assertEquals("${top.id}=150.0", row.foodSource)
-        assertEquals(meal, row.note)
+        // The words of the meal, and not of the night told beside it.
+        assertEquals("200 g of rice", row.note)
         assertEquals(day.toString(), row.day)
 
         val weight = proposal(ChatJournalType.WEIGHT_LOG, "I weigh 70 kg", "weigh").copy(sourceText = "I weigh 70 kg")

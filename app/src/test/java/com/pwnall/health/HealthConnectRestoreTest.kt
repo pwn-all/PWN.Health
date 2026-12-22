@@ -573,4 +573,11 @@ class HealthConnectRestoreTest {
         )
         assertEquals(R.string.sync_unavailable, syncUnavailableText(HealthConnectClient.SDK_UNAVAILABLE))
     }
+
+    /** A studio class of another app's is not a skipping rope, which only this app says that way. */
+    @Test
+    fun anotherAppsClassHasNoNameOfOurs() {
+        assertNull(foreignActivity(ExerciseSessionRecord.EXERCISE_TYPE_EXERCISE_CLASS))
+        assertEquals("YOGA", foreignActivity(ExerciseSessionRecord.EXERCISE_TYPE_YOGA)?.code)
+    }
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">NHS-Leitlinien</string>
+    <string name="advice_loose_run_body">%1$s in %2$s, an jedem dieser Tage. Mehr als eine Woche davon gehört ärztlich abgeklärt: Rufen Sie jetzt in einer Praxis an. Trinken Sie bis dahin mehr als sonst, am besten mit Elektrolytlösung.</string>
+    <string name="advice_blood_stool_title">Blut im Stuhl</string>
+    <string name="advice_blood_stool_body">%1$s in %2$s notiert. Lassen Sie das ärztlich abklären, auch wenn es nur einmal war. Bei Durchfall oder schwarzem, teerartigem Stuhl holen Sie noch heute ärztliche Hilfe. Bei viel Blut oder einer Blutung, die nicht aufhört, wählen Sie den Notruf.</string>
+    <string name="advice_blood_urine_title">Blut im Urin</string>
+    <string name="advice_blood_urine_body">%1$s in %2$s notiert. Falls es nicht von der Regelblutung kommt, lassen Sie sich dringend einen Arzttermin geben, auch wenn es nur einmal war und nichts wehtut.</string>
+    <string name="vitals_act_pressure">Setzen Sie sich fünf Minuten ruhig hin und messen Sie noch einmal. Ist der Wert weiter so hoch, sprechen Sie heute mit einer Ärztin oder einem Arzt. Bei Brustschmerz, Atemnot, Verwirrtheit, Seh- oder Sprachstörungen oder starken Kopfschmerzen rufen Sie sofort den Notruf.</string>
+    <string name="vitals_act_pressure_pregnancy">Ein so hoher Blutdruck in der Schwangerschaft muss heute noch abgeklärt werden, auch wenn Sie sich wohlfühlen: Rufen Sie jetzt Ihre Geburtsklinik oder Praxis an. Bei starken Kopfschmerzen, Sehstörungen, Schmerzen unter den Rippen oder Atemnot rufen Sie den Notruf.</string>
+    <string name="vitals_act_oxygen">Wärmen Sie die Hand, sitzen Sie still und messen Sie noch einmal. Bleibt der Wert unter 90, holen Sie jetzt ärztliche Hilfe; rufen Sie den Notruf bei Atemnot, Verwirrtheit oder bläulichen Lippen. Wurde Ihnen ärztlich ein niedrigerer Zielwert genannt, gilt dieser.</string>
+    <string name="mood_low_talk">Wenn die Tage weiter so schwer bleiben, sprechen Sie mit einer Ärztin, einem Arzt oder jemandem, dem Sie vertrauen. Wenn Sie in Gefahr sein könnten, rufen Sie sofort den Notruf.</string>
+    <string name="mood_widget_next">Nächster Eintrag um %1$s</string>
+    <string name="goal_on_hold">Vorerst ausgesetzt: Dieser Modus gilt nicht in der Schwangerschaft, in der Stillzeit oder bei bereits niedrigem Gewicht. Das Ziel ist das von „Nur erfassen“; Ihre Auswahl bleibt gespeichert.</string>
+    <string name="screen_time_since">Seit %1$s</string>
+    <string name="screen_time_category_since">%1$s: %2$s, im Schnitt %3$s pro Tag (ohne heute)</string>
+</resources>

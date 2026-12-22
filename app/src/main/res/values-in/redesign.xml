@@ -47,7 +47,7 @@
     <string name="burn_total_note">Aktivitas dan perkiraan energi istirahat untuk bagian hari yang sudah berlalu.</string>
     <string name="burn_daily_estimate">Saat istirahat selama 24 jam: ≈ %1$s kkal</string>
     <string name="burn_explanation_title">Cara menghitung energi istirahat</string>
-    <string name="burn_explanation_body">Perkiraan harian memakai rumus Mifflin–St Jeor dan data profil Anda: berat, tinggi, usia, dan jenis kelamin. Angka ini memperkirakan energi yang dibutuhkan saat istirahat, tanpa jalan kaki atau latihan.\n\nEnergi istirahat sejak awal hari = perkiraan harian × menit sejak tengah malam ÷ 1.440. Hanya bagian yang sudah berlalu ini yang masuk ke total hari ini; aktivitas ditambahkan terpisah. Perkiraan untuk sehari penuh tidak ditambahkan lagi. Pengeluaran sebenarnya bisa berbeda.</string>
+    <string name="burn_explanation_body">Perkiraan harian memakai rumus Mifflin–St Jeor, atau Schofield di bawah 18 tahun, dan data profil Anda: berat, tinggi, usia, dan jenis kelamin. Angka ini memperkirakan energi yang dibutuhkan saat istirahat, tanpa jalan kaki atau latihan.\n\nEnergi istirahat sejak awal hari = perkiraan harian × bagian hari yang sudah berlalu. Hanya bagian yang sudah berlalu ini yang masuk ke total hari ini; aktivitas ditambahkan terpisah. Perkiraan untuk sehari penuh tidak ditambahkan lagi. Pengeluaran sebenarnya bisa berbeda.</string>
     <string name="home_good_morning">Selamat pagi</string>
     <string name="home_good_afternoon">Selamat siang</string>
     <string name="home_good_evening">Selamat malam</string>

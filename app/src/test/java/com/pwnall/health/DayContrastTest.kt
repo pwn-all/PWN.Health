@@ -71,7 +71,7 @@ class DayContrastTest {
         val (a, b) = interleaved(List(10) { true }, List(10) { false })
         val contrast = dayShareContrast(a, b)
         assertEquals(ContrastVerdict.NOTABLE, contrast.verdict)
-        assertEquals(0.6075, contrast.interval!!.start, 0.0001)
+        assertEquals(0.4359, contrast.interval!!.start, 0.0001)
     }
 
     /** 65% against 50% is fifteen points exactly and passes; 64.5% is fourteen and a half and does not. */
@@ -81,7 +81,7 @@ class DayContrastTest {
         assertEquals(ContrastVerdict.NOTABLE, dayShareContrast(a, b).verdict)
         val (c, d) = interleaved(spread(200, 129), spread(200, 100))
         val under = dayShareContrast(c, d)
-        // The interval still leaves nought out (0.048 to 0.238): only the line refuses it.
+        // The interval still leaves nought out (0.018 to 0.266): only the line refuses it.
         assertTrue(under.interval!!.start > 0.0)
         assertEquals(ContrastVerdict.NO_CLEAR_DIFFERENCE, under.verdict)
     }
@@ -95,12 +95,12 @@ class DayContrastTest {
         assertEquals(ContrastVerdict.NO_CLEAR_DIFFERENCE, sheet.verdict)
     }
 
-    /** 5 of 10 against 3 of 10 is twenty points, and its range (-0.20 to 0.53) still reaches nought. */
+    /** 5 of 10 against 3 of 10 is twenty points, and its range (-0.29 to 0.59) still reaches nought. */
     @Test
     fun aRangeThatReachesNoughtIsNoClearDifference() {
         val (a, b) = interleaved(spread(10, 5), spread(10, 3))
         val contrast = dayShareContrast(a, b)
-        assertEquals(-0.2017, contrast.interval!!.start, 0.0001)
+        assertEquals(-0.2941, contrast.interval!!.start, 0.0001)
         assertEquals(ContrastVerdict.NO_CLEAR_DIFFERENCE, contrast.verdict)
     }
 
@@ -149,20 +149,20 @@ class DayContrastTest {
     @Test
     fun welchsIntervalMatchesTheTextbook() {
         // 1..10 against 3..12: a difference of -2, a standard error of 1.3540 on 18 degrees of
-        // freedom, and t(18) = 2.1009 from the tables.
+        // freedom, and t(18) = 2.8784 at 99 per cent from the tables.
         val interval = welchInterval((1..10).map(Int::toDouble), (3..12).map(Int::toDouble))
-        assertEquals(-4.8447, interval.start, 0.001)
-        assertEquals(0.8447, interval.endInclusive, 0.001)
+        assertEquals(-5.8974, interval.start, 0.001)
+        assertEquals(1.8974, interval.endInclusive, 0.001)
         // Nothing varies: the difference itself.
         assertEquals(1.0..1.0, welchInterval(listOf(2.0, 2.0), listOf(1.0, 1.0, 1.0)))
     }
 
     @Test
     fun theTQuantileIsWithinTheTablesFromNineDegreesUp() {
-        assertEquals(2.262157, studentT975(9.0), 0.0005)
-        assertEquals(2.100922, studentT975(18.0), 0.0005)
-        assertEquals(2.042272, studentT975(30.0), 0.0005)
-        assertEquals(1.983972, studentT975(100.0), 0.0005)
+        assertEquals(3.249836, studentT995(9.0), 0.0005)
+        assertEquals(2.878440, studentT995(18.0), 0.0005)
+        assertEquals(2.749996, studentT995(30.0), 0.0005)
+        assertEquals(2.625891, studentT995(100.0), 0.0005)
     }
 
     /** Mood 3.5 against 3.0 is half a point and passes; against 3.01 it is 0.49 and does not. */

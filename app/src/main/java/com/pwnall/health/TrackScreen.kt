@@ -156,10 +156,13 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
     // fix re-materialises the whole set, and by the end of a long route that would be tens of
     // thousands of rows walked three times over on the thread that draws the screen.
     // Each answer with the walk it was read for, an empty one too: the map waits for the recording's.
-    val read by remember(shown?.id, profile) {
+    // At the body and the age of the walk's own day, as the page of a saved one has it.
+    val walker = rememberBodyAt(profile, shown?.startedAt)
+    val read by remember(shown?.id, walker) {
         val id = shown?.id
+        val rest = shown?.let { walker.restingKcalPerHourAt(it.startedAt) } ?: 0.0
         (id?.let { dao.trackPoints(it) } ?: flowOf(emptyList()))
-            .map { id to routeFixes(it, profile.weightKg, profile.heightCm, profile.restingKcalPerHour()) }
+            .map { id to routeFixes(it, walker.weightKg, walker.heightCm, rest) }
             .flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(null to NO_FIXES)
     val fixes = read.second
@@ -446,6 +449,16 @@ internal fun routeFixes(
         stops = accepted.stopCount(),
         altitudes = if (read.isEmpty()) null else Triple(read.last(), read.min(), read.max()),
     )
+}
+
+/** The [profile] as the body was at [millis], and as it stands where there is no such moment. */
+@Composable
+internal fun rememberBodyAt(profile: UserProfile, millis: Long?): UserProfile {
+    val context = LocalContext.current
+    val body by produceState(profile, profile, millis) {
+        value = millis?.let { StepsDb.get(context).dao().profileAt(it) } ?: profile
+    }
+    return body
 }
 
 /** Before Room first answers, and for no route at all. */

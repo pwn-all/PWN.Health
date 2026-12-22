@@ -113,21 +113,28 @@ const val CAPPUCCINO_FOOD_ID = "coffee_cappuccino"
 
 /**
  * EFSA 2015's daily figure for adults. Shown as context next to the total, never enforced. The same
- * opinion puts a single dose at 200 mg and the day in pregnancy at 200 mg; neither has a line on
- * screen to sit in, so neither is stated here.
+ * opinion puts a single dose at 200 mg, which has no line on screen to sit in, so it is not stated here.
  */
 const val CAFFEINE_DAILY_LIMIT_MG = 400
+
+/** The same opinion's day in a pregnancy and while breastfeeding. */
+private const val CAFFEINE_TWO_LIMIT_MG = 200
 
 /** The same opinion's day for children and adolescents: 3 mg per kilogram of body weight. */
 private const val CAFFEINE_MINOR_MG_PER_KG = 3.0
 
-/** The daily figure for somebody of [ageYears] and [weightKg]; an unread age, which is 0, has the adult's. */
-internal fun caffeineDailyMg(ageYears: Int, weightKg: Double): Int =
-    if (ageYears in 1 until ADULT_AGE && weightKg > 0.0) {
-        minOf(CAFFEINE_DAILY_LIMIT_MG, (CAFFEINE_MINOR_MG_PER_KG * weightKg).roundToInt())
+/**
+ * The daily figure for somebody of [ageYears] and [weightKg], [forTwo] in a pregnancy or breastfeeding; an unread
+ * age, which is 0, has the adult's.
+ */
+internal fun caffeineDailyMg(ageYears: Int, weightKg: Double, forTwo: Boolean = false): Int {
+    val most = if (forTwo) CAFFEINE_TWO_LIMIT_MG else CAFFEINE_DAILY_LIMIT_MG
+    return if (ageYears in 1 until ADULT_AGE && weightKg > 0.0) {
+        minOf(most, (CAFFEINE_MINOR_MG_PER_KG * weightKg).roundToInt())
     } else {
-        CAFFEINE_DAILY_LIMIT_MG
+        most
     }
+}
 
 private const val ADULT_AGE = 18
 

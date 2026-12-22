@@ -461,8 +461,45 @@ class ChatJournalPrefillTest {
         val seed = event("вчера спал 7 часов", ChatJournalType.SLEEP_LOG, "TIME" to "вчера", "DURATION" to "7 часов")
         assertEquals(LocalDate.of(2026, 10, 9), seed.prefillDay(LocalDate.of(2026, 10, 10)))
         assertEquals(420.0, seed.prefillQuantity("DURATION", "duration")!!, 0.0)
-        assertNull(seed.prefillClock("START_TIME"))
-        assertNull(seed.prefillClock("END_TIME"))
+        assertEquals(null to null, seed.prefillNight(7 * 60))
+    }
+
+    /** «С 11 до 7» names no half of the day: the night it makes is the short one, never the twenty hours from noon. */
+    @Test
+    fun aNightsClocksAreReadWithTheHalfOfTheDayTheyMean() {
+        fun night(start: String?, end: String?): Pair<Int?, Int?> {
+            val said = listOfNotNull(start?.let { "START_TIME" to it }, end?.let { "END_TIME" to it })
+            val text = "slept " + said.joinToString(" ") { it.second }
+            return event(text, ChatJournalType.SLEEP_LOG, *said.toTypedArray()).prefillNight(7 * 60)
+        }
+        assertEquals(23 * 60 + 30 to 7 * 60, night("11:30 pm", "7:00 am"))
+        assertEquals(23 * 60 to 7 * 60, night("11", "7"))
+        assertEquals(0 to 8 * 60, night("12", "8"))
+        assertEquals(60 to 9 * 60, night("1", "9"))
+        assertEquals(13 * 60 to 15 * 60, night("13:00", "3"))
+        assertEquals(23 * 60 to 7 * 60, night("23:00", "07:00"))
+        assertEquals(23 * 60 to null, night("11", null))
+        assertEquals(null to 6 * 60 + 40, night(null, "6:40"))
+        assertEquals(null to 7 * 60, night("from 11 to 12", "7"))
+    }
+
+    /** What else the person was telling stays in the chat: a night's note goes on to Health Connect. */
+    @Test
+    fun theNoteHoldsTheWordsOfTheEventAlone() {
+        val text = "Hi. I slept from 23:00 to 07:00. I'm worried about my HIV test."
+        val seed = event(text, ChatJournalType.SLEEP_LOG, "START_TIME" to "23:00", "END_TIME" to "07:00")
+            .copy(anchor = ChatJournalSpan(6, 11, "slept"), sourceText = text)
+        assertEquals("slept from 23:00 to 07:00", seed.prefillNote())
+        // Said between the event's own words, it stays out too.
+        val between = "I slept, despite worrying about my HIV test, from 23:00 to 07:00"
+        val apart = event(between, ChatJournalType.SLEEP_LOG, "START_TIME" to "23:00", "END_TIME" to "07:00")
+            .copy(anchor = ChatJournalSpan(0, 7, "I slept"), sourceText = between)
+        assertEquals("I slept · 23:00 to 07:00", apart.prefillNote())
+        // A sign that is no word is no joint either.
+        val drawn = "I slept 💊🍷 from 23:00 to 07:00"
+        val signs = event(drawn, ChatJournalType.SLEEP_LOG, "START_TIME" to "23:00", "END_TIME" to "07:00")
+            .copy(anchor = ChatJournalSpan(0, 7, "I slept"), sourceText = drawn)
+        assertEquals("I slept · 23:00 to 07:00", signs.prefillNote())
     }
 
     /**

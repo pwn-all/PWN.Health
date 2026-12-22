@@ -4,11 +4,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -342,7 +344,13 @@ internal fun Wheel(
             }
     }
 
-    Box(Modifier.fillMaxWidth().height(itemHeight * 5), contentAlignment = Alignment.Center) {
+    // Two rows over the chosen one and two under it, or as many as a short window leaves room for: the list's
+    // own padding is what puts a row in the middle, so it follows the height there really is.
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().heightIn(max = itemHeight * 5),
+        contentAlignment = Alignment.Center,
+    ) {
+        val wheelHeight = minOf(maxHeight, itemHeight * 5)
         // The band that frames the value. Its tonal fill is a step away from the dialog it sits on,
         // too slight to see in daylight, so an outline draws its edge: 3.61:1 on the dialog in
         // daylight and 4.32:1 by night, and more on the onboarding page.
@@ -357,8 +365,8 @@ internal fun Wheel(
         LazyColumn(
             state = state,
             flingBehavior = fling,
-            contentPadding = PaddingValues(vertical = itemHeight * 2),
-            modifier = Modifier.fillMaxWidth().height(itemHeight * 5).selectableGroup(),
+            contentPadding = PaddingValues(vertical = ((wheelHeight - itemHeight) / 2).coerceAtLeast(0.dp)),
+            modifier = Modifier.fillMaxWidth().height(wheelHeight).selectableGroup(),
         ) {
             itemsIndexed(values) { index, item ->
                 val chosen = item == selected

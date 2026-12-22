@@ -4,6 +4,7 @@ import android.content.res.Resources
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 // A symptom or a worry, told as a chat: "What is bothering you?", then one question at a time, each
 // answer a tap — or several, taken three seconds after the last — with the safety lines where the
@@ -58,6 +59,13 @@ sealed interface ChatTurn {
      * nothing and files nothing.
      */
     data class Narrowed(val narrow: ChatNarrow) : ChatTurn
+
+    /**
+     * An emergency's question or suicide's, [step], answered [answer] — "no", "safe" — until message [by] of the
+     * thread, counted from 0, told otherwise and had it asked again: drawn where it was, with no pencil, and
+     * the thread's answer only as the thread stood before that message.
+     */
+    data class AskedBefore(val step: SymptomStep, val answer: SymptomOption, val by: Int) : ChatTurn
 }
 
 /** The chat part of an entry. [sameAs] is the moment of the earlier chat this one continues. */
@@ -66,14 +74,32 @@ data class SymptomChat(
     val sameAs: Long? = null,
     val ended: Boolean = false,
 ) {
-    fun askedSteps(): Set<SymptomStep> = turns.filterIsInstance<ChatTurn.Asked>().map { it.step }.toSet()
+    fun askedSteps(): Set<SymptomStep> =
+        turns.filterIsInstance<ChatTurn.Asked>().mapTo(LinkedHashSet()) { it.step } + stoodBefore().keys
+
+    /** The answers of [ChatTurn.AskedBefore] that still stand: the message that asks them again is not here yet. */
+    fun stoodBefore(): Map<SymptomStep, List<SymptomOption>> {
+        val before = turns.filterIsInstance<ChatTurn.AskedBefore>()
+        if (before.isEmpty()) return emptyMap()
+        val wrote = turns.count { it is ChatTurn.Wrote }
+        return before.filter { wrote <= it.by }.associate { it.step to listOf(it.answer) }
+    }
 
     /** Everything the person wrote, one message after another. */
     fun words(): String = turns.filterIsInstance<ChatTurn.Wrote>().joinToString("\n") { it.text }
 }
 
-/** An earlier chat about the same topic in the last [EARLIER_CHAT_DAYS] days, offered as "the same, or new?". */
-data class EarlierChat(val topic: Symptom, val day: LocalDate, val occurredAt: Long, val onset: SymptomOption?)
+/**
+ * An earlier chat about the same topic in the last [EARLIER_CHAT_DAYS] days, offered as "the same, or new?":
+ * its trouble's [onset] as today would answer it, and the day it [began], counted on from chat to chat.
+ */
+data class EarlierChat(
+    val topic: Symptom,
+    val day: LocalDate,
+    val occurredAt: Long,
+    val onset: SymptomOption?,
+    val began: LocalDate? = null,
+)
 
 /**
  * Everything a responder may read: the report so far as it was told ([asTold]), whether the profile
@@ -286,12 +312,15 @@ data class MedicineChoice(
     val slotLabel: ChatText? = null,
 )
 
-/** A chip whose answer is [value]; [picker] opens the app's own time or day picker for it. */
+/**
+ * A chip whose answer is [value]; [picker] opens the app's own time or day picker for it, a day's from [earliest] on.
+ */
 data class ValueChip(
     val value: String,
     val label: ChatText,
     val accent: Boolean = false,
     val picker: ValuePicker? = null,
+    val earliest: LocalDate? = null,
 )
 
 enum class ValuePicker { CLOCK, DAY }
@@ -423,7 +452,7 @@ sealed interface ChatItem {
     /**
      * The person's side: an answer to [step] (its words resolved where it is drawn) or [text];
      * [position] is its turn in [thread] (the thread's id). [end] is "That is all for now", [narrowed]
-     * a narrowing chip tapped ("Physically").
+     * a narrowing chip tapped ("Physically"), [was] an answer asked for again since ([ChatTurn.AskedBefore]).
      */
     data class Person(
         val position: Int,
@@ -432,6 +461,7 @@ sealed interface ChatItem {
         val thread: Int = 0,
         val end: Boolean = false,
         val narrowed: ChatNarrow? = null,
+        val was: SymptomOption? = null,
     ) : ChatItem
 }
 
@@ -594,6 +624,8 @@ private val STEP_OPTIONS: Map<SymptomStep, List<SymptomOption>> = mapOf(
     SymptomStep.CHEST_SPREAD to YES_FIRST,
     SymptomStep.PALP_NOW to YES_FIRST,
     SymptomStep.BREATH_NOW to YES_FIRST,
+    SymptomStep.SWELLING_NOW to YES_FIRST,
+    SymptomStep.HEAT_SIGNS to YES_FIRST,
     SymptomStep.STROKE_SIGNS to YES_FIRST,
     SymptomStep.UNRESPONSIVE to YES_FIRST,
     SymptomStep.BLOOD to listOf(SymptomOption.NO, SymptomOption.YES),
@@ -829,7 +861,10 @@ private val CHAT_ASKS: Map<Symptom, List<ChatAsk>> = mapOf(
  * the chat does not put them down to the worry.
  */
 private val CHAT_CONDITIONS: Map<SymptomStep, (Symptom, SymptomReport) -> Boolean> = mapOf(
-    SymptomStep.ONSET to { _, report -> !report.has(SymptomStep.SAME, SymptomOption.SAME_AS_BEFORE) },
+    // "The same as before" keeps the earlier one's start; one that never said it is asked.
+    SymptomStep.ONSET to { _, report ->
+        !report.has(SymptomStep.SAME, SymptomOption.SAME_AS_BEFORE) || SAME_ONSET !in report.meta
+    },
     SymptomStep.HOW_OFTEN to { _, report -> report.has(SymptomStep.PATTERN, SymptomOption.COMES_AND_GOES) },
     SymptomStep.DURATION to { _, report ->
         report.has(SymptomStep.PATTERN, SymptomOption.COMES_AND_GOES, SymptomOption.JUST_ONCE)
@@ -1134,6 +1169,9 @@ private fun leadPieces(state: ChatState, step: SymptomStep): List<BotPiece> {
         is ChatTurn.Said, is ChatTurn.Narrowed -> emptyList()
 
         is ChatTurn.Asked -> (state.report.symptom?.script ?: SymptomScript).lead(state, last, step)
+
+        is ChatTurn.AskedBefore ->
+            (state.report.symptom?.script ?: SymptomScript).lead(state, ChatTurn.Asked(last.step), step)
     }
 }
 
@@ -1595,11 +1633,12 @@ internal fun SymptomReport.realerted(previous: SymptomReport): SymptomReport {
 /**
  * Whether [step] has something to be taken as its answer: a tick when it takes several, a value when
  * it holds one. A step whose answer is a value is taken by that value alone, whether or not its
- * widget lets several be picked: its options are never where it keeps them.
+ * widget lets several be picked: its options are never where it keeps them. A course's last day before its start
+ * is no answer ([endsBeforeStart]).
  */
 private fun SymptomReport.takeable(step: SymptomStep): Boolean = when (step.kind.holds) {
     StepHolds.OPTIONS -> !step.multi || !answers[step].isNullOrEmpty()
-    StepHolds.VALUE, StepHolds.PAINTING -> holdsAnswer(step)
+    StepHolds.VALUE, StepHolds.PAINTING -> holdsAnswer(step) && !endsBeforeStart(step)
 }
 
 /**
@@ -1623,12 +1662,35 @@ internal fun SymptomReport.tapped(step: SymptomStep, option: SymptomOption, earl
     } else {
         told.sameAs
     }
+    // When the earlier one started, kept with "the same as before", which asks for no start of its own.
+    val start = earlier?.takeIf { option == SymptomOption.SAME_AS_BEFORE }
+    val carried = listOfNotNull(
+        start?.onset?.let { SAME_ONSET to it.name },
+        start?.began?.let { SAME_BEGAN to it.toString() },
+    )
     return copy(
         answers = answers + (step to listOf(option)),
         values = if (step.kind.holds == StepHolds.OPTIONS) values - step else values,
+        meta = if (step ==
+            SymptomStep.SAME
+        ) {
+            meta - setOf(SAME_ONSET, SAME_BEGAN) + carried
+        } else {
+            meta
+        },
         chat = told.copy(sameAs = same),
     ).answered(step)
 }
+
+/** The fact of [SymptomStep.SAME]: when the earlier chat's trouble started, by the day of this one. */
+private const val SAME_ONSET = SAME_FACTS + "onset"
+
+/** The fact beside it: the day that trouble began, which the next "same as before" counts from. */
+private const val SAME_BEGAN = SAME_FACTS + "began"
+
+/** When it started: as answered, or for "the same as before" when the earlier one did, counted to this day. */
+internal fun SymptomReport.startedAt(): SymptomOption? = answers[SymptomStep.ONSET]?.firstOrNull()
+    ?: meta[SAME_ONSET]?.let { name -> SymptomOption.entries.firstOrNull { it.name == name } }
 
 /** How bad, tapped. */
 internal fun SymptomReport.rated(severity: SymptomSeverity): SymptomReport =
@@ -1637,8 +1699,53 @@ internal fun SymptomReport.rated(severity: SymptomSeverity): SymptomReport =
 /** A message, kept as written up to [SYMPTOM_TEXT_MAX] with what its [read] decided; a blank one is nothing. */
 internal fun SymptomReport.wrote(text: String, read: ChatRead? = null): SymptomReport {
     val kept = text.trim().take(SYMPTOM_TEXT_MAX)
-    return if (kept.isEmpty()) this else withTurn(ChatTurn.Wrote(kept, read))
+    return if (kept.isEmpty()) this else reopenedBy(kept, read).withTurn(ChatTurn.Wrote(kept, read))
 }
+
+/**
+ * [this] with the questions of an emergency or of suicide that [text], or its [read]'s flags, name asked
+ * again where they were answered "no" or "safe": what was not so then may be so now — "I just vomited
+ * blood", after a "no" — and a question answered once would never be asked again.
+ */
+private fun SymptomReport.reopenedBy(text: String, read: ChatRead?): SymptomReport {
+    val told = chat ?: return this
+    if (told.askedSteps().none(::saidCalm)) return this
+    val named = emergencyIn(text).mapTo(HashSet()) { it.step }
+    if (crisisIn(text)) named += SymptomStep.CRISIS_NOW
+    return reopened(named + flaggedSteps(read), told.turns.size, messagesOf(told).size)
+}
+
+/** [this] thread with [read], the reading of its message [ordinal] at turn [at], come after answers were given. */
+internal fun SymptomReport.reopenedByRead(read: ChatRead, at: Int, ordinal: Int): SymptomReport =
+    if (chat?.ended == true) this else reopened(flaggedSteps(read), at, ordinal)
+
+private fun flaggedSteps(read: ChatRead?): Set<SymptomStep> =
+    REOPENED_STEPS.filterTo(HashSet()) { read?.raises(it) == true }
+
+/** Whether [step], suicide's question or an emergency's, was answered "no" or "safe". */
+internal fun SymptomReport.saidCalm(step: SymptomStep): Boolean =
+    step in REOPENED_STEPS && answers[step]?.let(CALM_ANSWERS::containsAll) == true
+
+/** [steps] answered calmly before turn [at] taken back for message [by], each drawn on ([ChatTurn.AskedBefore]). */
+private fun SymptomReport.reopened(steps: Set<SymptomStep>, at: Int, by: Int): SymptomReport {
+    val told = chat ?: return this
+    val again = told.turns.take(at).filterIsInstance<ChatTurn.Asked>().map { it.step }
+        .filterTo(HashSet()) { it in steps && saidCalm(it) }
+    if (again.isEmpty()) return this
+    val turns = told.turns.mapNotNull { turn ->
+        when {
+            turn !is ChatTurn.Asked || turn.step !in again -> turn
+            turn.routed -> null
+            else -> ChatTurn.AskedBefore(turn.step, answers.getValue(turn.step).first(), by)
+        }
+    }
+    return copy(answers = answers - again, values = values - again, chat = told.copy(turns = turns))
+}
+
+private val CALM_ANSWERS = setOf(SymptomOption.NO, SymptomOption.NO_SUCH_THOUGHTS, SymptomOption.SAFE_NOW)
+
+/** The questions of suicide and of the emergencies, which a flag of the model's asks as the words do. */
+private val REOPENED_STEPS: Set<SymptomStep> by lazy { EMERGENCY_STEPS + SymptomStep.CRISIS_NOW }
 
 /**
  * A value for [step] that is not an option — a dial, a ruler, areas tapped — waiting for the clock
@@ -1799,9 +1906,36 @@ internal fun earlierChatFor(
         .filter { (_, _, report) -> report.symptom == topic }
         .maxByOrNull { (row, _, _) -> row.occurredAt }
         ?.let { (row, day, report) ->
-            EarlierChat(topic, day, row.occurredAt, report.answers[SymptomStep.ONSET]?.firstOrNull())
+            val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+            val began = report.beganOn(day)
+            val onset = began?.let { startedDaysAgo(ChronoUnit.DAYS.between(it, today)) } ?: report.startedAt()
+            EarlierChat(topic, day, row.occurredAt, onset, began)
         }
 }
+
+/** The day the trouble of [this] entry of [day] began: as answered then, or as carried from the chat before it. */
+private fun SymptomReport.beganOn(day: LocalDate): LocalDate? =
+    answers[SymptomStep.ONSET]?.firstOrNull()?.let(ONSET_DAYS::get)?.let(day::minusDays)
+        ?: meta[SAME_BEGAN]?.toLocalDateOrNull()
+
+/** "When did it start?" answered for a start [days] days ago; null for one of today, which its own answer says. */
+private fun startedDaysAgo(days: Long): SymptomOption? = when {
+    days >= ONSET_DAYS.getValue(SymptomOption.STARTED_A_MONTH) -> SymptomOption.STARTED_A_MONTH
+    days >= ONSET_DAYS.getValue(SymptomOption.STARTED_A_WEEK) -> SymptomOption.STARTED_A_WEEK
+    days > 1 -> SymptomOption.STARTED_2_3_DAYS
+    days == 1L -> SymptomOption.STARTED_YESTERDAY
+    else -> null
+}
+
+/** How many days ago each answer to "when did it start?" says at the least; "longer" stays longer. */
+private val ONSET_DAYS: Map<SymptomOption, Long> = mapOf(
+    SymptomOption.STARTED_NOW to 0,
+    SymptomOption.STARTED_TODAY to 0,
+    SymptomOption.STARTED_YESTERDAY to 1,
+    SymptomOption.STARTED_2_3_DAYS to 3,
+    SymptomOption.STARTED_A_WEEK to 7,
+    SymptomOption.STARTED_A_MONTH to 30,
+)
 
 /** A doctor's visit offered from a chat: [specialty] a [Checkup] name, [note] one line of the chat. */
 data class VisitDraft(val specialty: String, val note: String)

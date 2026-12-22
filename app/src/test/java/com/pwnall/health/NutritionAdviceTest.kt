@@ -170,7 +170,7 @@ class NutritionAdviceTest {
     private fun advice(goal: String, rows: List<JournalEntry>, hour: Int = 19) =
         dailyNutritionAdvice(rows, adult.copy(energyGoal = goal), now.withHour(hour))
 
-    private fun target(goal: String) = energyBudget(adult.copy(energyGoal = goal), now.year).targetKcal
+    private fun target(goal: String) = energyBudget(adult.copy(energyGoal = goal), now.toLocalDate()).targetKcal
 
     private fun meal(calories: Double) =
         JournalEntry(

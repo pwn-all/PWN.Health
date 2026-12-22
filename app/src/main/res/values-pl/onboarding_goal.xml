@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">Dzienny cel kroków</string>
     <string name="onboarding_ready_resting">Energia spoczynkowa</string>
     <string name="onboarding_ready_kcal_day">%1$s kcal dziennie</string>
-    <string name="onboarding_ready_local">Obliczone na tym telefonie z Twoich odpowiedzi: energia spoczynkowa wg Mifflina–St Jeora, BMI wg zakresów WHO dla dorosłych. Nic nie zostało nigdzie wysłane.</string>
+    <string name="onboarding_ready_local">Obliczone na tym telefonie z Twoich odpowiedzi: energia spoczynkowa wg Mifflina–St Jeora (przed 18. rokiem życia wg Schofielda), BMI wg zakresów WHO dla dorosłych. Nic nie zostało nigdzie wysłane.</string>
 </resources>

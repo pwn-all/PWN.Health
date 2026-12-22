@@ -128,7 +128,7 @@ class PatternCardsTest {
                     mean(ContrastVerdict.NO_CLEAR_DIFFERENCE),
                     mean(ContrastVerdict.NO_CLEAR_DIFFERENCE),
                 ),
-                drinkEvenings = evenings,
+                drinkDays = evenings,
                 drinkGrams = grams,
                 daysOff = WorkDaysOff(none, none, DayShare(0, 0), none, DayShare(0, 0), none),
             )

@@ -81,7 +81,10 @@ internal suspend fun exportSessionRecords(
     }
     if (client.supportsFeature(HealthConnectFeatures.FEATURE_PLANNED_EXERCISE)) {
         val planRecords = plannedSessionRecords(db, localEvents, version, journalGeneration(context))
-        client.insertChanged(planRecords)
+        // A plan of a day gone by stays as it was published: its template may have been rewritten since, and the
+        // steps are read off the template as it is now.
+        val midnight = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
+        client.insertChanged(planRecords.filter { it.startTime >= midnight })
         removeStalePwnFitRecords(
             context,
             client,
@@ -126,7 +129,7 @@ private suspend fun plannedSessionRecords(
             val day = entry.day.toLocalDateOrNull() ?: return@healthRecords null
             val routineId = entry.planRoutineId() ?: return@healthRecords null
             val exercises = exercisesOf[routineId].orEmpty().ifEmpty { return@healthRecords null }
-            val blocks = routineBlocks(exercises).map(::plannedExerciseBlock)
+            val blocks = plannedExerciseBlocks(routineBlocks(exercises))
             PlannedExerciseSessionRecord(
                 metadata = Metadata.manualEntry(
                     clientRecordId = publishedClientId(PLAN_CLIENT_ID_PREFIX, generation, entry.id),
@@ -149,6 +152,16 @@ internal fun JournalEntry.planRoutineId(): Long? {
     val json = measurementPayloadJson ?: return null
     return runCatching { JSONObject(json).optLong(PLAN_ROUTINE_KEY) }.getOrNull()?.takeIf { it > 0 }
 }
+
+/** A template's steps as blocks, the rest after each but the last a block of its own, as the player has it. */
+internal fun plannedExerciseBlocks(blocks: List<RoutineBlock>): List<PlannedExerciseBlock> =
+    blocks.flatMapIndexed { step, block ->
+        val rest = block.restSeconds.takeIf { step < blocks.lastIndex && it > 0 }
+        listOfNotNull(
+            plannedExerciseBlock(block),
+            rest?.let { PlannedExerciseBlock(1, listOf(restStep(it)), description = null) },
+        )
+    }
 
 /**
  * One step of a template as a Health Connect [PlannedExerciseBlock]: an exercise of so many equal sets of reps is its
@@ -282,18 +295,19 @@ internal suspend fun importSessionRecords(context: Context, imports: HealthImpor
             now.plus(Duration.ofDays(PLAN_IMPORT_FUTURE_DAYS)),
         ),
     ) { record, marker ->
-        val title = record.title?.takeIf { it.isNotBlank() }
-        if (record.metadata.dataOrigin.packageName == context.packageName || title == null) {
+        if (record.metadata.dataOrigin.packageName == context.packageName) {
             null
         } else {
             JournalEntry(
                 day = importedDay(record.startTime, record.startZoneOffset, zone).toString(),
                 occurredAt = record.startTime.toEpochMilli(),
                 kind = KIND_PLAN,
-                title = title,
+                // A plan need not have a title: it is named by what is to be done.
+                title = record.title?.takeIf { it.isNotBlank() }
+                    ?: context.getString(foreignActivity(record.exerciseType)?.titleRes ?: R.string.activity_synced),
                 calories = 0.0,
-                durationMinutes = Duration.between(record.startTime, record.endTime)
-                    .toMinutes().toDouble().takeIf { it > 0.0 },
+                durationMinutes = (Duration.between(record.startTime, record.endTime).toMillis() / 60_000.0)
+                    .takeIf { it > 0.0 },
                 measurementSource = "HEALTH_CONNECT",
                 healthConnectRecordKey = marker,
                 zoneOffsetSeconds = record.startZoneOffset?.totalSeconds,

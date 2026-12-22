@@ -1,6 +1,7 @@
 package com.pwnall.health
 
 import java.time.LocalDate
+import java.time.ZoneId
 
 // Turning the journal into one number a day, which is the shape [Insights] works in.
 //
@@ -29,11 +30,12 @@ fun stepSeries(days: List<DaySteps>): DailySeries = DailySeries(
 )
 
 /**
- * A day's total of some nutrient, over the days that actually carry the column.
+ * A day's total of some nutrient, over the days every meal of which carries the column.
  *
- * A day whose meals never mention the column is absent, not zero — averaging those in would invent
- * a diet nobody ate. A day with a single meal row is absent too: that is somebody who logged
- * breakfast and got on with their morning, and counting it as a light day drags every mean down.
+ * A day with a meal that never mentions it is absent: the rest of it is no total, and ranked as one it sets days out,
+ * whose dinner was typed in, against days at home picked from the catalogue. A day with a single meal row is absent
+ * too: that is somebody who logged breakfast and got on with their morning, and counting it as a light day drags
+ * every mean down.
  */
 fun nutrientSeries(entries: List<JournalEntry>, of: (JournalEntry) -> Double?): DailySeries {
     val byDay = entries.filter { it.kind == KIND_EAT }
@@ -42,8 +44,8 @@ fun nutrientSeries(entries: List<JournalEntry>, of: (JournalEntry) -> Double?): 
         .filterValues { meals -> meals.count(JournalEntry::countsAsMeal) >= MIN_MEALS_FOR_A_DAY }
     return DailySeries(
         byDay.mapNotNull { (day, meals) ->
-            val carried = meals.mapNotNull(of)
-            if (carried.isEmpty()) null else day to carried.sum()
+            val known = meals.filter(JournalEntry::countsAsMeal).all { of(it) != null }
+            if (known) day to meals.mapNotNull(of).sum() else null
         }.toMap(),
     )
 }
@@ -58,9 +60,9 @@ fun ethanolSeries(entries: List<JournalEntry>): DailySeries = DailySeries(
         .mapValues { (_, ofDay) -> ofDay.sum() },
 )
 
-/** Minutes asleep a day, summed the way [sleepSummary] sums them: a day is a night. */
+/** Minutes of the night that ended on each day: an afternoon's nap comes after the mood of its morning. */
 fun sleepMinuteSeries(entries: List<JournalEntry>): DailySeries =
-    DailySeries(nightMinutesByDay(entries).mapValues { it.value.toDouble() })
+    DailySeries(nightEndingOn(entries.withoutLoneNaps(ZoneId.systemDefault())).mapValues { it.value.toDouble() })
 
 /**
  * A yes-or-no exposure as a series of ones and zeroes, over a stated stretch of days.

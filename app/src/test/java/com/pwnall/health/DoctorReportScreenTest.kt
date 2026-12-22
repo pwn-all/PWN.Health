@@ -29,7 +29,7 @@ import java.util.Locale
 class DoctorReportScreenTest {
     private val today: LocalDate = LocalDate.of(2026, 9, 5)
     private val profile = UserProfile(sex = "FEMALE", weightKg = 68.0, heightCm = 168, birthDate = "1990-04-10")
-    private val work: Pair<Set<DayOfWeek>, Int> = setOf(DayOfWeek.FRIDAY) to 540
+    private val work: Triple<Set<DayOfWeek>, Int, Set<LocalDate>> = Triple(setOf(DayOfWeek.FRIDAY), 540, setOf(today))
 
     private fun sources(
         journal: List<JournalEntry>? = emptyList(),
@@ -37,7 +37,7 @@ class DoctorReportScreenTest {
         medications: List<Medication>? = emptyList(),
         visits: List<Appointment>? = emptyList(),
         history: List<MedicalHistoryRow>? = emptyList(),
-        work: Pair<Set<DayOfWeek>, Int>? = this.work,
+        work: Triple<Set<DayOfWeek>, Int, Set<LocalDate>>? = this.work,
     ) = reportSources(profile, journal, days, medications, visits, history, work)
 
     /** One source still unread is no sheet: an empty list in its place would print "nothing recorded". */
@@ -63,6 +63,7 @@ class DoctorReportScreenTest {
         assertTrue(built.entries.isEmpty())
         assertEquals(work.first, built.workDaysOff)
         assertEquals(work.second, built.longDayMinutes)
+        assertEquals(work.third, built.workUnfinished)
     }
 
     /**

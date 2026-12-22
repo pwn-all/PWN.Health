@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">1日の歩数目標</string>
     <string name="onboarding_ready_resting">安静時エネルギー</string>
     <string name="onboarding_ready_kcal_day">1日 %1$s kcal</string>
-    <string name="onboarding_ready_local">あなたの回答からこの端末で計算しました。安静時エネルギーは Mifflin–St Jeor 式、BMI は WHO の成人区分によります。どこにも送信していません。</string>
+    <string name="onboarding_ready_local">あなたの回答からこの端末で計算しました。安静時エネルギーは Mifflin–St Jeor 式（18 歳未満は Schofield 式）、BMI は WHO の成人区分によります。どこにも送信していません。</string>
 </resources>

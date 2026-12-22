@@ -74,6 +74,38 @@ class SupplementIntakeTest {
         assertEquals(NutrientDay(marked = 0.0, planned = 25.0), days[today.minusDays(1)])
     }
 
+    /** One tablet taken of the two due is half of what was due, and not all of it. */
+    @Test
+    fun aPartOfADoseIsCountedAgainstTheWholeOfIt() {
+        val iron = course(contents = "IRON=28")
+        val day = today.minusDays(1)
+        val dose = plannedDoses(listOf(iron), emptyList(), day).single().copy(contents = "IRON=14", due = "IRON=28")
+        val taken = medTakenEntry(dose, day, minutesOn(day, 490)).copy(id = 1)
+        val days = intake(listOf(iron), listOf(taken), from = day)
+
+        assertEquals(NutrientDay(marked = 14.0, planned = 28.0), days[Nutrient.IRON]!![day])
+        assertEquals(0.5, supplementWindow(days).getValue(Nutrient.IRON).markedShare, 1e-9)
+    }
+
+    /** A dose taken in an amount nobody can count was still due: the figure is a floor then, with no share. */
+    @Test
+    fun aDoseOfAnUnknownAmountWasStillDue() {
+        val iron = course(contents = "IRON=14")
+        val whole = marked(iron, today.minusDays(2), id = 1)
+        val dose = plannedDoses(listOf(iron), emptyList(), today.minusDays(1)).single().copy(due = "IRON=14")
+        val other = medTakenEntry(dose, today.minusDays(1), minutesOn(today.minusDays(1), 490), unmeasured = true)
+            .copy(id = 2)
+        fun window(vararg rows: JournalEntry) =
+            supplementWindow(intake(listOf(iron), rows.toList())).getValue(Nutrient.IRON)
+        fun textOf(window: IntakeWindow) = (window.markedText(Nutrient.IRON) as ReportText.Res).id
+
+        assertEquals(IntakeWindow(7.0, 2, 0.5, unknown = true), window(whole, other))
+        assertEquals(R.string.nutrient_at_least_per_day, textOf(window(whole, other)))
+        assertEquals(ReportText.Quantity(R.plurals.nutrient_days_with_dose, 2), window(whole, other).markedNote())
+        assertEquals(R.string.report_lab_context_not_recorded, textOf(window(other)))
+        assertEquals(R.string.nutrient_supplement_none_marked, textOf(window()))
+    }
+
     /**
      * A course entered with a start a week back was asking nothing before the day it was written
      * down, and nothing before its first day: those days are missing from the map, not zeros in it.

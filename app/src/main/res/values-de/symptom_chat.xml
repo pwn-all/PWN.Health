@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">Sind die Schmerzen jetzt da und gehen nicht weg?</string>
     <string name="symptom_ask_palp_now">Passiert es gerade jetzt und hört nicht auf?</string>
     <string name="symptom_ask_breath_now">Fällt das Atmen gerade sehr schwer, sodass Sie nach Luft schnappen, ein Erstickungsgefühl haben oder keine Worte herausbekommen?</string>
-    <string name="symptom_ask_stroke">Ist jetzt oder in den letzten 24 Stunden eine Gesichtshälfte herabgesunken, ein Arm schwach oder taub geworden oder die Sprache verwaschen oder wirr geworden, auch wenn es wieder vorbei ist?</string>
+    <string name="symptom_ask_stroke">Ist jetzt oder in den letzten 24 Stunden eine Gesichtshälfte herabgesunken, das Gesicht, ein Arm oder eine Körperhälfte plötzlich schwach oder taub geworden oder die Sprache verwaschen oder wirr geworden, auch wenn es wieder vorbei ist?</string>
     <string name="symptom_ask_unresponsive">Ist gerade jemand bewusstlos, reagiert nicht oder atmet nicht?</string>
+    <string name="symptom_ask_swelling">Schwellen gerade plötzlich Lippen, Mund, Rachen oder Zunge an, ist der Hals wie zugeschnürt, oder fällt das Schlucken oder Atmen sehr schwer?</string>
+    <string name="symptom_ask_heat">Ist jetzt etwas davon da: sehr hohe Temperatur, Verwirrtheit oder schlechte Koordination, ein Krampfanfall, Ohnmacht, heiße Haut ohne Schweiß, schneller Herzschlag, schnelle Atmung oder Atemnot oder keine Besserung nach 30 Minuten Abkühlung?</string>
     <string name="symptom_ask_about">Worum geht es vor allem?</string>
     <string name="symptom_ask_how_long">Wie lange fühlen Sie sich schon so?</string>
     <string name="symptom_ask_mind_often">Wie häufig fühlen Sie sich so?</string>

@@ -86,6 +86,7 @@
     <!-- %1$s the time, %2$s how much -->
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Please get medical advice now from an urgent medical helpline, even if you feel well. If you are told to go to an emergency department, do not drive: ask someone to take you, or call emergency services. Take the packet or leaflet with you, and any other medicines you take.</string>
+    <string name="med_chat_take_packet">Take the packet or leaflet with you, and any other medicines you take.</string>
     <string name="med_chat_ask_signs_tca">Do you have any of these now: a fast or uneven heartbeat, a fit, feeling very drowsy or passing out, difficulty breathing, or sudden confusion?</string>
     <string name="med_chat_ask_signs_opioid">Do you have any of these now: difficulty breathing or short, shallow breathing, a fit, or feeling so sleepy it is hard to stay awake?</string>
     <string name="med_chat_ask_signs_any">Do you have any of these now: difficulty breathing or short, shallow breathing; a fit; feeling very drowsy or passing out; a fast or uneven heartbeat; sudden confusion?</string>

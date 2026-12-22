@@ -78,7 +78,9 @@ internal fun RecordAppOpenDays() {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             recordOpenDays({ LocalDate.now() }) { day ->
                 withContext(Dispatchers.IO) {
-                    StepsDb.get(context).dao().recordAppOpen(AppOpenDay(day.toString()))
+                    // A day opened for the first time moves the streak and the year's points, which a widget shows.
+                    val first = StepsDb.get(context).dao().recordAppOpen(AppOpenDay(day.toString())) != -1L
+                    if (first) refreshWidgets(context, WIDGETS_OF_LEVEL)
                 }
             }
         }

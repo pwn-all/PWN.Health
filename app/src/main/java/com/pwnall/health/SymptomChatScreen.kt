@@ -74,6 +74,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -336,6 +337,9 @@ private fun ChatPages(
     val firstPast = (opened as? Opened.Past)?.source
     val firstLive = opened as? Opened.Live
     val touchExploration = rememberTouchExploration()
+    // Whichever page read the person's words, a past chat's too: none stay in memory once the last is closed.
+    val activity = LocalActivity.current
+    DisposableEffect(Unit) { onDispose { if (activity?.isChangingConfigurations != true) forgetWordsRead() } }
     var page by rememberSaveable(stateSaver = SYMPTOM_PAGE_SAVER) {
         mutableStateOf(if (startsLive) SymptomPage.CHAT else SymptomPage.PAST)
     }
@@ -1303,13 +1307,14 @@ private fun SymptomConversation(
         )
     }
 
+    val openRecord = hosts.onOpenRecord?.let { host -> db.opening(pageScope, chatKey, { log }, host) }
     val inputs = TurnInputs(
         log = told,
         setting = setting,
         imperial = profile.imperial,
         today = today,
         record = { thread, role -> records[thread to role] },
-        open = hosts.onOpenRecord,
+        open = openRecord,
         cards = CardActions(
             onUndo = { thread, role -> undoOrSave(thread, role, again = false) },
             onSaveAgain = { thread, role -> undoOrSave(thread, role, again = true) },
@@ -1431,18 +1436,11 @@ private fun SymptomConversation(
                 touches++
             }
         },
-        onSend = { _ -> log.mapSent(mapFor, setting)?.let { commit(it) } },
+        onSend = { log.mapSent(mapFor, setting)?.let { commit(it) } },
         // Words typed for a question no longer waiting are a message: never lost, never a second answer.
         onText = { step, text -> if (log.awaits(askedThread, step)) typed(step, text) else send(text) },
         onHeld = { held = it },
-        // A record named by its moment alone — "Open that entry" — is found by this chat's link to it.
-        onOpen = { ref ->
-            if (ref.id != null) {
-                hosts.onOpenRecord?.invoke(ref)
-            } else {
-                pageScope.launch { db.openedRef(ref, log, chatKey)?.let { hosts.onOpenRecord?.invoke(it) } }
-            }
-        },
+        onOpen = { ref -> openRecord?.invoke(ref) },
     )
 
     // The question the clock waits on now, whatever the screen shows over it — the dots after a
@@ -1708,7 +1706,9 @@ private fun SymptomConversation(
                 armed = waiting != null &&
                     autoTakeArmed(
                         AnswerKind.SETTLE,
-                        holds = log.threads.lastOrNull()?.report?.holdsAnswer(waiting) == true,
+                        holds = log.threads.lastOrNull()?.report?.let {
+                            it.holdsAnswer(waiting) && !(waiting == SymptomStep.COURSE_TIMES && timesDiffer(it))
+                        } == true,
                         touched = waiting.name in touched,
                         answered = waiting.name in reopened,
                     ),
@@ -1734,13 +1734,31 @@ private fun SymptomConversation(
 }
 
 /**
+ * The host's [open] for a record a card or a turn names. One named by its moment alone — "Open that entry", a
+ * card's row — is found again there first: a restore gives every row another id.
+ */
+internal fun StepsDb.opening(
+    scope: CoroutineScope,
+    chatKey: String,
+    log: () -> ChatLog,
+    open: (ChatRecordRef) -> Unit,
+): (ChatRecordRef) -> Unit = { ref ->
+    if (ref.id != null) open(ref) else scope.launch { openedRef(ref, log(), chatKey)?.let(open) }
+}
+
+/**
  * [ref] with the id of the row this chat's link names at its moment — the record "Open that entry"
- * points at, found as the card finds its own; null when it is no longer there.
+ * points at, found as the card finds its own — or, where no link names it, of the one row of its kind
+ * there: what a journal card added. Null when it is no longer there.
  */
 private suspend fun StepsDb.openedRef(ref: ChatRecordRef, log: ChatLog, chatKey: String): ChatRecordRef? {
     val link = log.threads.flatMap { it.filed }
-        .firstOrNull { it.kind == ref.kind && it.at == ref.at && it.state == LinkState.FILED } ?: return null
-    val row = ((resolveLink(link, chatKey) as? Resolved.Found)?.record as? FoundRecord.Row)?.entry ?: return null
+        .firstOrNull { it.kind == ref.kind && it.at == ref.at && it.state == LinkState.FILED }
+    val row = if (link == null) {
+        dao().journalAt(ref.kind, ref.at).singleOrNull()
+    } else {
+        ((resolveLink(link, chatKey) as? Resolved.Found)?.record as? FoundRecord.Row)?.entry
+    } ?: return null
     return ref.copy(id = row.id)
 }
 
@@ -1924,6 +1942,7 @@ private fun SymptomPastChat(
     val db = remember(app) { StepsDb.get(app) }
     val locale = LocalLocale.current.platformLocale
     val scope = rememberAutoTakeScope()
+    val pageScope = rememberCoroutineScope()
     val notDeleted = stringResource(R.string.pain_not_deleted)
     val today = rememberToday()
     val zone = rememberZone()
@@ -1991,7 +2010,9 @@ private fun SymptomPastChat(
             imperial = profile.imperial,
             today = today,
             record = { thread, role -> records[thread to role] ?: past.row?.let { CardRecord(null, it, null, null) } },
-            open = onOpenRecord,
+            open = onOpenRecord?.let { host ->
+                db.opening(pageScope, (source as? PastSource.Chat)?.key.orEmpty(), { past.log }, host)
+            },
             cards = null,
             offers = null,
             busy = true,

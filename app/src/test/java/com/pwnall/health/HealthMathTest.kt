@@ -8,6 +8,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 class HealthMathTest {
+    /** Every birthday of the year is past on it, so an age is the difference of the years. */
+    private val endOf2026 = LocalDate.of(2026, 12, 31)
+
     private val male = UserProfile(
         sex = "MALE",
         weightKg = 80.0,
@@ -38,12 +41,12 @@ class HealthMathTest {
      */
     @Test
     fun oneMetIsTheProfilesOwnRestingRate() {
-        assertEquals(1_780.0 / 24, male.restingKcalPerHour(year = 2026), 1e-9)
-        assertEquals(1_980.0 / 24, male.restingKcalPerHour(weightKg = 100.0, year = 2026), 1e-9)
-        assertEquals(1_730.0 / 24, male.restingKcalPerHour(year = 2036), 1e-9)
-        assertEquals(0.0, male.restingKcalPerHour(weightKg = 0.0, year = 2026), 0.0)
+        assertEquals(1_780.0 / 24, male.restingKcalPerHour(day = endOf2026), 1e-9)
+        assertEquals(1_980.0 / 24, male.restingKcalPerHour(weightKg = 100.0, day = endOf2026), 1e-9)
+        assertEquals(1_730.0 / 24, male.restingKcalPerHour(day = LocalDate.of(2036, 12, 31)), 1e-9)
+        assertEquals(0.0, male.restingKcalPerHour(weightKg = 0.0, day = endOf2026), 0.0)
         // An hour's walk at 3.8 MET: 2.8 of the person's resting hours, not 2.8 × 80 kcal.
-        assertEquals(2.8 * 1_780.0 / 24, netActivityCalories(3.8, male.restingKcalPerHour(year = 2026), 60.0), 1e-9)
+        assertEquals(2.8 * 1_780.0 / 24, netActivityCalories(3.8, male.restingKcalPerHour(day = endOf2026), 60.0), 1e-9)
     }
 
     /**
@@ -74,7 +77,7 @@ class HealthMathTest {
             durationMinutes = 60.0,
             loadKg = 20.0,
         )
-        val recalculated = recalculatedActivityTimeline(listOf(vest), baselineWeightKg = 80.0, profile = male)
+        val recalculated = recalculatedActivityTimeline(listOf(vest), male.copy(weightKg = 80.0))
         assertEquals(2.8 * 1.25 * 1_780.0 / 24, recalculated.single().calories, 0.001)
     }
 
@@ -97,9 +100,9 @@ class HealthMathTest {
     fun theBudgetIsMaintenanceShiftedByTheGoal() {
         // Resting 1780 x 1.2 = 2136 kcal sedentary maintenance for this profile. Sedentary, not
         // 1.55: steps and workouts are credited separately, in remainingKcal.
-        val maintain = energyBudget(male, currentYear = 2026)
-        val lose = energyBudget(male.copy(energyGoal = "LOSE"), currentYear = 2026)
-        val gain = energyBudget(male.copy(energyGoal = "GAIN"), currentYear = 2026)
+        val maintain = energyBudget(male, endOf2026)
+        val lose = energyBudget(male.copy(energyGoal = "LOSE"), endOf2026)
+        val gain = energyBudget(male.copy(energyGoal = "GAIN"), endOf2026)
 
         assertEquals(2136.0, maintain.targetKcal, 0.001)
         assertEquals(1636.0, lose.targetKcal, 0.001)
@@ -110,15 +113,15 @@ class HealthMathTest {
     fun anActivityLevelFromAnOldBackupDoesNotMoveTheBudget() {
         // The budget is sedentary on purpose: movement is credited once, in remainingKcal. A
         // restored HIGH profile must not quietly hand out a second helping of the same walk.
-        val moderate = energyBudget(male.copy(activityLevel = "MODERATE"), currentYear = 2026)
-        val high = energyBudget(male.copy(activityLevel = "HIGH"), currentYear = 2026)
+        val moderate = energyBudget(male.copy(activityLevel = "MODERATE"), endOf2026)
+        val high = energyBudget(male.copy(activityLevel = "HIGH"), endOf2026)
 
         assertEquals(moderate.targetKcal, high.targetKcal, 0.001)
     }
 
     @Test
     fun macrosSplitTheBudgetAndAddBackUpToIt() {
-        val budget = energyBudget(male, currentYear = 2026)
+        val budget = energyBudget(male, endOf2026)
 
         assertEquals(128.0, budget.proteinG, 0.001) // 1.6 g per kg at 80 kg
         assertEquals(budget.targetKcal * 0.25 / 9.0, budget.fatG, 0.001)
@@ -148,29 +151,29 @@ class HealthMathTest {
         val tiny = woman.copy(weightKg = 45.0, heightCm = 155, birthDate = "1956-06-15")
 
         // 1464 kcal of maintenance for her, 1544 for him: a flat deficit would prescribe 964 and 1044.
-        assertEquals(1_200.0, energyBudget(woman, currentYear = 2026).targetKcal, 0.001)
-        assertEquals(1_500.0, energyBudget(man, currentYear = 2026).targetKcal, 0.001)
+        assertEquals(1_200.0, energyBudget(woman, endOf2026).targetKcal, 0.001)
+        assertEquals(1_500.0, energyBudget(man, endOf2026).targetKcal, 0.001)
         assertEquals(
-            energyBudget(tiny.copy(energyGoal = "MAINTAIN"), currentYear = 2026).targetKcal,
-            energyBudget(tiny, currentYear = 2026).targetKcal,
+            energyBudget(tiny.copy(energyGoal = "MAINTAIN"), endOf2026).targetKcal,
+            energyBudget(tiny, endOf2026).targetKcal,
             0.001,
         )
     }
 
     /**
      * A goal is an adult's to set. A fourteen-year-old who picked "lose weight" would otherwise be
-     * handed 1,200 kcal — the floor published for adults dieting unsupervised, under an adult
-     * equation's estimate of a body still growing — while the day's food advice answers her as "just tracking".
+     * handed 1,200 kcal — the floor published for adults dieting unsupervised — while the day's food
+     * advice answers her as "just tracking".
      */
     @Test
     fun aMinorsGoalDoesNotMoveTheBudget() {
         val girl = male.copy(sex = "FEMALE", weightKg = 45.0, heightCm = 155, birthDate = "2012-03-01")
-        val maintenance = energyBudget(girl, currentYear = 2026).targetKcal
+        val maintenance = energyBudget(girl, endOf2026).targetKcal
 
-        // Resting 1187.75 at fourteen, times the sedentary 1.2.
-        assertEquals(1_425.3, maintenance, 0.001)
-        assertEquals(maintenance, energyBudget(girl.copy(energyGoal = "LOSE"), currentYear = 2026).targetKcal, 0.001)
-        assertEquals(maintenance, energyBudget(girl.copy(energyGoal = "GAIN"), currentYear = 2026).targetKcal, 0.001)
+        // Resting 1294.88 at fourteen by the children's equation, times the sedentary 1.2.
+        assertEquals(1_553.856, maintenance, 0.001)
+        assertEquals(maintenance, energyBudget(girl.copy(energyGoal = "LOSE"), endOf2026).targetKcal, 0.001)
+        assertEquals(maintenance, energyBudget(girl.copy(energyGoal = "GAIN"), endOf2026).targetKcal, 0.001)
     }
 
     /**
@@ -179,21 +182,20 @@ class HealthMathTest {
      */
     @Test
     fun aGoalIsActedOnFromTheYearThatOpensAtEighteen() {
-        assertFalse("seventeen until June", energyGoalOffered("2008-06-15", currentYear = 2026))
-        assertTrue(energyGoalOffered("2008-06-15", currentYear = 2027))
-        assertTrue("eighteen on the day itself", energyGoalOffered("2008-01-01", currentYear = 2026))
-        assertFalse(energyGoalOffered("", currentYear = 2026))
+        assertFalse("seventeen until June", energyGoalOffered("2008-06-15", LocalDate.of(2026, 6, 14)))
+        assertTrue("eighteen on the day itself", energyGoalOffered("2008-06-15", LocalDate.of(2026, 6, 15)))
+        assertFalse(energyGoalOffered("", endOf2026))
 
-        assertEquals("LOSE", coachedEnergyGoal(male.copy(energyGoal = "LOSE"), currentYear = 2026))
-        assertEquals("MAINTAIN", coachedEnergyGoal(male.copy(birthDate = "", energyGoal = "LOSE"), currentYear = 2026))
-        assertEquals("MAINTAIN", coachedEnergyGoal(male.copy(energyGoal = "BULK"), currentYear = 2026))
+        assertEquals("LOSE", coachedEnergyGoal(male.copy(energyGoal = "LOSE"), endOf2026))
+        assertEquals("MAINTAIN", coachedEnergyGoal(male.copy(birthDate = "", energyGoal = "LOSE"), endOf2026))
+        assertEquals("MAINTAIN", coachedEnergyGoal(male.copy(energyGoal = "BULK"), endOf2026))
     }
 
     @Test
     fun anImplausiblyLowBudgetStillLeavesNoNegativeCarbs() {
         val tiny = male.copy(weightKg = 200.0, heightCm = 50, birthDate = "1900-06-15", energyGoal = "LOSE")
 
-        assertTrue(energyBudget(tiny, currentYear = 2026).carbsG >= 0.0)
+        assertTrue(energyBudget(tiny, endOf2026).carbsG >= 0.0)
     }
 
     @Test
@@ -291,17 +293,17 @@ class HealthMathTest {
 
     @Test
     fun mifflinMaleEquation() {
-        assertEquals(1780.0, restingCaloriesPerDay(male, currentYear = 2026), 0.001)
+        assertEquals(1780.0, restingCaloriesPerDay(male, endOf2026), 0.001)
     }
 
     @Test
     fun mifflinFemaleEquationUsesItsOwnOffset() {
-        assertEquals(1614.0, restingCaloriesPerDay(male.copy(sex = "FEMALE"), currentYear = 2026), 0.001)
+        assertEquals(1614.0, restingCaloriesPerDay(male.copy(sex = "FEMALE"), endOf2026), 0.001)
     }
 
     @Test
     fun yearBeforeBirthYearCountsAsAgeZero() {
-        assertEquals(1930.0, restingCaloriesPerDay(male, currentYear = 1990), 0.001)
+        assertEquals(22.706 * 80.0 + 504.3, restingCaloriesPerDay(male, LocalDate.of(1990, 12, 31)), 0.001)
     }
 
     @Test
@@ -312,29 +314,46 @@ class HealthMathTest {
 
     @Test
     fun stepGoalFollowsAgeAndMode() {
-        assertEquals(8_000L, recommendedStepGoal(male, currentYear = 2026)) // age 30
-        assertEquals(7_000L, recommendedStepGoal(male.copy(birthDate = "1950-06-15"), currentYear = 2026))
-        assertEquals(12_000L, recommendedStepGoal(male.copy(birthDate = "2012-06-15"), currentYear = 2026))
-        assertEquals(10_000L, recommendedStepGoal(male.copy(energyGoal = "LOSE"), currentYear = 2026))
-        assertEquals(8_000L, recommendedStepGoal(male.copy(energyGoal = "GAIN"), currentYear = 2026))
+        val today = LocalDate.of(2026, 7, 30)
+        assertEquals(8_000L, recommendedStepGoal(male, today)) // age 30
+        assertEquals(7_000L, recommendedStepGoal(male.copy(birthDate = "1950-06-15"), today))
+        assertEquals(12_000L, recommendedStepGoal(male.copy(birthDate = "2012-06-15"), today))
+        assertEquals(10_000L, recommendedStepGoal(male.copy(energyGoal = "LOSE"), today))
+        assertEquals(8_000L, recommendedStepGoal(male.copy(energyGoal = "GAIN"), today))
         // A minor's goal is not acted on: the budget takes no food away, and this adds no walking.
         val minor = male.copy(birthDate = "2012-06-15", energyGoal = "LOSE")
-        assertEquals(12_000L, recommendedStepGoal(minor, currentYear = 2026))
+        assertEquals(12_000L, recommendedStepGoal(minor, today))
     }
 
-    /**
-     * Onboarding hands over the goal the age band recommends rather than the constructor's 8,000, which
-     * a seventy-year-old would see while the burn goal beneath it is derived from 7,000. Only
-     * the goal moves, and only there — a goal edited later is never touched by this.
-     */
+    /** Born in December, a person is seventeen until then, whatever the year says; an unread date is an adult's. */
     @Test
-    fun onboardingHandsOverTheRecommendedStepGoal() {
-        val older = male.copy(birthDate = "1956-06-15")
-        assertEquals(8_000L, older.dailyStepGoal)
-        assertEquals(older.copy(dailyStepGoal = 7_000L), older.withRecommendedStepGoal(2026))
-        assertEquals(12_000L, male.copy(birthDate = "2012-06-15").withRecommendedStepGoal(2026).dailyStepGoal)
-        assertEquals(10_000L, male.copy(energyGoal = "LOSE").withRecommendedStepGoal(2026).dailyStepGoal)
-        assertEquals(8_000L, male.withRecommendedStepGoal(2026).dailyStepGoal)
+    fun stepGoalGoesByTheBirthdayRatherThanTheYear() {
+        val born = male.copy(birthDate = "2008-12-15")
+        assertEquals(12_000L, recommendedStepGoal(born, LocalDate.of(2026, 1, 10)))
+        assertEquals(8_000L, recommendedStepGoal(born, LocalDate.of(2026, 12, 15)))
+        assertEquals(8_000L, recommendedStepGoal(male.copy(birthDate = ""), LocalDate.of(2026, 1, 10)))
+    }
+
+    /** Under a body mass index of 18.5 there is no weight to coach off, whatever goal was picked. */
+    @Test
+    fun losingIsNotActedOnWhereThereIsNothingToLose() {
+        val thin = male.copy(weightKg = 55.0, energyGoal = "LOSE")
+        assertEquals(
+            coachedEnergyGoal(thin.copy(energyGoal = "MAINTAIN"), endOf2026),
+            coachedEnergyGoal(thin, endOf2026),
+        )
+        assertEquals(8_000L, recommendedStepGoal(thin, LocalDate.of(2026, 7, 30)))
+        assertEquals("LOSE", coachedEnergyGoal(thin.copy(weightKg = 80.0), endOf2026))
+        assertEquals("GAIN", coachedEnergyGoal(thin.copy(energyGoal = "GAIN"), endOf2026))
+    }
+
+    /** A six-year-old girl of twenty kilograms rests at 890 kcal by the children's equation, not at 730. */
+    @Test
+    fun aChildRestsByTheChildrensEquation() {
+        val girl = male.copy(sex = "FEMALE", weightKg = 20.0, heightCm = 115, birthDate = "2020-06-15")
+        assertEquals(892.2, restingCaloriesPerDay(girl, endOf2026), 0.001)
+        val boy = male.copy(weightKg = 60.0, birthDate = "2011-06-15")
+        assertEquals(17.686 * 60.0 + 658.2, restingCaloriesPerDay(boy, endOf2026), 0.001)
     }
 
     @Test
@@ -348,7 +367,7 @@ class HealthMathTest {
         // The losing mode's whole movement ask arrives through the raised step goal — no second
         // bonus — and it reaches the burn goal the way the home screen shows it: through the goal
         // stored on the profile, which is where onboarding writes the recommendation.
-        val losing = male.copy(energyGoal = "LOSE").withRecommendedStepGoal(2026)
+        val losing = male.copy(energyGoal = "LOSE", dailyStepGoal = 10_000)
         val over = burnGoal(losing, eatenKcal = 2_000.0, foodTargetKcal = 1_636.0)
         assertEquals(10_000L, over.goalSteps)
         assertEquals(stepCalories(10_000, weightKg = 80.0, heightCm = 180), over.baseKcal, 0.001)
@@ -364,7 +383,7 @@ class HealthMathTest {
     @Test
     fun burnGoalPricesTheStoredStepGoalRatherThanTheRecommendation() {
         val edited = male.copy(dailyStepGoal = 15_000)
-        assertEquals(8_000L, recommendedStepGoal(edited, 2026))
+        assertEquals(8_000L, recommendedStepGoal(edited, LocalDate.of(2026, 7, 30)))
         assertEquals(15_000L, burnGoal(edited, eatenKcal = 0.0, foodTargetKcal = 2_136.0).goalSteps)
         assertEquals(
             stepCalories(15_000, weightKg = 80.0, heightCm = 180),
@@ -474,8 +493,7 @@ class HealthMathTest {
 
         val result = recalculatedActivityTimeline(
             listOf(after, measurement, before),
-            baselineWeightKg = 80.0,
-            profile = male,
+            male.copy(weightKg = 80.0),
         ).associateBy(JournalEntry::id)
 
         // (3 − 1) MET × Mifflin–St Jeor's hour at 80 kg, then at the 100 kg weighed in between.
@@ -507,8 +525,7 @@ class HealthMathTest {
 
         val result = recalculatedActivityTimeline(
             listOf(measurement, activity),
-            baselineWeightKg = 80.0,
-            profile = male,
+            male.copy(weightKg = 80.0),
         ).associateBy(JournalEntry::id)
 
         assertEquals(2 * 1_780.0 / 24, result.getValue(2).calories, 0.001)
@@ -533,7 +550,7 @@ class HealthMathTest {
             durationMinutes = 60.0,
         )
 
-        val result = recalculatedActivityTimeline(listOf(rowing), baselineWeightKg = 80.0, profile = male)
+        val result = recalculatedActivityTimeline(listOf(rowing), male.copy(weightKg = 80.0))
 
         assertEquals(412.0, result.single().calories, 0.001)
     }
@@ -551,7 +568,7 @@ class HealthMathTest {
             durationMinutes = 60.0,
         )
 
-        val result = recalculatedActivityTimeline(listOf(activity), baselineWeightKg = 80.0, profile = male)
+        val result = recalculatedActivityTimeline(listOf(activity), male.copy(weightKg = 80.0))
 
         assertEquals(2 * 1_780.0 / 24, result.single().calories, 0.001)
     }
@@ -562,5 +579,49 @@ class HealthMathTest {
         assertEquals(25.0, bmi(64.0, 160), 0.0)
         assertEquals(30.0, bmi(76.8, 160), 0.0)
         assertEquals(25.0, shownBmi(bmi(64.0, 160)), 0.0)
+    }
+
+    /** An activity is counted at the height known by then, as at the weight; and a birthday counts from its day. */
+    @Test
+    fun aHeightMeasuredChangesTheActivitiesAfterIt() {
+        fun entry(id: Long, kind: String) =
+            JournalEntry(id = id, day = "2026-07-30", occurredAt = id, kind = kind, title = "", calories = 0.0)
+        val walk = entry(1, KIND_ACTIVITY).copy(met = 3.0, durationMinutes = 60.0)
+        val taller = entry(2, KIND_MEASUREMENT).copy(measurementHeightCm = 190)
+
+        val counted = recalculatedActivityTimeline(listOf(walk, taller, walk.copy(id = 3, occurredAt = 3)), male)
+            .associate { it.id to it.calories }
+
+        val hour = { height: Int ->
+            2 * male.copy(heightCm = height).restingKcalPerHour(day = LocalDate.of(2026, 7, 30))
+        }
+        assertEquals(hour(180), counted.getValue(1), 1e-9)
+        assertEquals(hour(190), counted.getValue(3), 1e-9)
+
+        val born = male.copy(birthDate = "1996-06-15")
+        val eve = restingCaloriesPerDay(born, LocalDate.of(2026, 6, 14))
+        assertEquals(
+            "a year older on the day itself",
+            eve - 5.0,
+            restingCaloriesPerDay(born, LocalDate.of(2026, 6, 15)),
+            1e-9,
+        )
+    }
+
+    /** Each day is read in the body it ended in; before the first measurement stand the profile's own answers. */
+    @Test
+    fun aDayIsReadInTheBodyItEndedIn() {
+        val zone = java.time.ZoneOffset.UTC
+        fun noon(day: Int) = LocalDate.of(2026, 8, day).atTime(12, 0).toInstant(zone).toEpochMilli()
+        val bodies = BodyOverTime(
+            male,
+            listOf(
+                BodyMeasurement(noon(2), 90.0, null),
+                BodyMeasurement(noon(4), null, 175),
+                BodyMeasurement(noon(5), 900.0, null),
+            ),
+        )
+        val read = (1..5).map { bodies.on(LocalDate.of(2026, 8, it), zone).run { weightKg to heightCm } }
+        assertEquals(listOf(80.0 to 180, 90.0 to 180, 90.0 to 180, 90.0 to 175, 90.0 to 175), read)
     }
 }

@@ -3,6 +3,7 @@ package com.pwnall.health
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.abs
 import kotlin.math.ceil
 
 // The week-by-week series the Work charts page draws, worked out with no canvas in sight.
@@ -27,12 +28,17 @@ internal enum class WorkOutcome { MOOD, WOUND_UP, SLEEP, ALCOHOL }
  * each bar does. Null with no such week.
  */
 internal data class WeekLine(val points: List<Double?>) {
-    val average: Double? get() = points.filterNotNull().takeIf { it.isNotEmpty() }?.average()
+    val average: Double? = points.filterNotNull().takeIf { it.isNotEmpty() }?.average()
 
-    /** Each point's distance from [average]: above zero a week higher than the average, below lower. */
-    val fromAverage: List<Double?> get() = average.let { mean ->
-        points.map { point -> if (point == null || mean == null) null else point - mean }
-    }
+    /**
+     * Each point's distance from [average]: above zero a week higher than the average, below lower. Kept, and
+     * [swing] with it: the chart asks for both on every frame a line rises.
+     */
+    val fromAverage: List<Double?> =
+        points.map { point -> if (point == null || average == null) null else point - average }
+
+    /** The farthest a point lies from [average], either way. */
+    val swing: Double = fromAverage.maxOfOrNull { abs(it ?: 0.0) } ?: 0.0
 }
 
 /** One comparison: the hours' bars are the page's own, so a chart carries only its line. */
@@ -105,8 +111,9 @@ internal fun workChartsData(
     longDayMinutes: Int,
     alcohol: Boolean,
     firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+    unfinished: Set<LocalDate> = emptySet(),
 ): WorkChartsData {
-    val insights = workInsights(journal, today, zone, daysOff, longDayMinutes, firstDayOfWeek)
+    val insights = workInsights(journal, today, zone, daysOff, longDayMinutes, firstDayOfWeek, unfinished)
     val weeks = wholeWorkWeeks(workInsightWindow(today), firstDayOfWeek)
     val counted = insights.summary.weeks.associate { it.monday to it.hours }
     val hours = weeks.map { counted[it.start] }

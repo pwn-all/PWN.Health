@@ -938,7 +938,7 @@ internal fun sessionRows(
                 kind = KIND_ACTIVITY,
                 title = title,
                 subtitle = subtitle,
-                calories = netActivityCalories(costedMet, profile.restingKcalPerHour(year = day.year), minutes),
+                calories = netActivityCalories(costedMet, profile.restingKcalPerHour(day = day), minutes),
                 activityCode = spec.code,
                 met = spec.met,
                 durationMinutes = minutes,

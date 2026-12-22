@@ -67,5 +67,43 @@ class BackupMergeExtraTest {
             listOf(evening, water),
             withoutOverlappingWork(listOf(old, evening, water), here = listOf(corrected)),
         )
+        // The session on the clock has no row yet, and holds its hours all the same.
+        val working = listOf(WorkSegment(tapped + 9 * hour, tapped + 10 * hour))
+        assertEquals(
+            listOf(water),
+            withoutOverlappingWork(listOf(old, evening, water), here = listOf(corrected), working),
+        )
+    }
+
+    /**
+     * Two sessions of one file that share minutes, as an end rounded up past the next Start left them: both
+     * come in, and the time both cover is counted once.
+     */
+    @Test
+    fun `sessions of one file that overlap keep all their hours once`() {
+        val minute = 60 * 1000L
+        val morning = work(7, tapped, 240.0)
+        val afternoon = work(8, tapped + 237 * minute, 180.0)
+        val inside = work(9, tapped + 60 * minute, 30.0)
+
+        val kept = withoutOverlappingWork(listOf(morning, afternoon, inside), here = emptyList())
+
+        assertEquals(listOf(7L, 8L, 9L), kept.map { it.id })
+        assertEquals(listOf(207.0, 180.0, 30.0), kept.map { it.durationMinutes })
+        assertEquals(
+            listOf(
+                WorkSegment(tapped, tapped + 60 * minute),
+                WorkSegment(tapped + 90 * minute, tapped + 237 * minute),
+            ),
+            workSegmentsOf(kept.first()),
+        )
+        assertEquals(listOf(afternoon, inside), kept.drop(1))
+        // The same session twice in the file is one session.
+        assertEquals(
+            listOf(8L),
+            withoutOverlappingWork(listOf(afternoon, afternoon.copy(id = 10)), emptyList()).map {
+                it.id
+            },
+        )
     }
 }

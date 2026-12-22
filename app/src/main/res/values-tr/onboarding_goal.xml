@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">Günlük adım hedefi</string>
     <string name="onboarding_ready_resting">Dinlenme enerjisi</string>
     <string name="onboarding_ready_kcal_day">Günde %1$s kcal</string>
-    <string name="onboarding_ready_local">Yanıtlarınızdan bu telefonda hesaplandı: dinlenme enerjisi Mifflin–St Jeor ile, VKİ DSÖ yetişkin aralıklarına göre. Hiçbir şey hiçbir yere gönderilmedi.</string>
+    <string name="onboarding_ready_local">Yanıtlarınızdan bu telefonda hesaplandı: dinlenme enerjisi Mifflin–St Jeor ile (18 yaş altında Schofield), VKİ DSÖ yetişkin aralıklarına göre. Hiçbir şey hiçbir yere gönderilmedi.</string>
 </resources>

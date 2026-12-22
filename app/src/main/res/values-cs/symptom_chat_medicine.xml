@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">Zapsáno za posledních 24 hodin</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">Prosím, ihned vyhledejte lékařskou radu: obraťte se na pohotovost, i když se cítíte dobře. Pokud vás pošlou na pohotovost do nemocnice, za volant si nesedejte: požádejte někoho, ať vás odveze, nebo volejte záchrannou službu. Vezměte s sebou obal nebo příbalový leták a také všechny další léky, které užíváte.</string>
+    <string name="med_chat_take_packet">Vezměte s sebou obal nebo příbalový leták a také všechny další léky, které užíváte.</string>
     <string name="med_chat_ask_signs_tca">Máte teď něco z tohoto: rychlý nebo nepravidelný tep, záchvat křečí, silnou ospalost nebo ztrátu vědomí, potíže s dýcháním, nebo náhlou zmatenost?</string>
     <string name="med_chat_ask_signs_opioid">Máte teď něco z tohoto: potíže s dýcháním nebo krátký, mělký dech, záchvat křečí, nebo takovou ospalost, že je těžké zůstat vzhůru?</string>
     <string name="med_chat_ask_signs_any">Máte teď něco z tohoto: potíže s dýcháním nebo krátký, mělký dech; záchvat křečí; silnou ospalost nebo ztrátu vědomí; rychlý nebo nepravidelný tep; náhlou zmatenost?</string>

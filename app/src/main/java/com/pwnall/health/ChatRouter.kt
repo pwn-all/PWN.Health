@@ -165,7 +165,7 @@ private fun ChatLog.settleLast(setting: ChatSetting): ChatLog {
  * A thread begun with words and no topic yet, once the questions the words asked first are answered:
  * closed after an answer about suicide other than "no" — the prompt offers to talk about it — and
  * otherwise given the topic its words leave no doubt about: chest pain for any pain the words put in
- * the chest ([chestWordsIn]: the ribs, a breast, the breastbone too), else the one record the words
+ * their own chest ([ownChestWordsIn]: the ribs, a breast, the breastbone too), else the one record the words
  * named and nothing else. The topic turn is the chat's ([ChatTurn.Asked.routed]):
  * no bubble, no pencil, and "Another topic" leaves it ([leftRoute]).
  *
@@ -182,7 +182,7 @@ private fun ChatLog.routeLast(setting: ChatSetting): ChatLog {
     return when {
         crisisAnswered(state.report) -> updateLast { it.copy(chat = it.chat?.copy(ended = true)) }
 
-        chestWordsIn(words) -> routed(Symptom.CHEST_PAIN, ROUTE_WORDS, setting)
+        ownChestWordsIn(words) -> routed(Symptom.CHEST_PAIN, ROUTE_WORDS, setting)
 
         conversationLines(this, last) != null -> this
 
@@ -249,7 +249,7 @@ private fun ChatLog.appendDue(setting: ChatSetting, closedNow: Boolean): ChatLog
     val state = threadState(index, setting)
     val handover = last.topic?.script?.handover(state)
     val from = last.from.orEmpty()
-    val chestWords = last.topic != Symptom.CHEST_PAIN && chestWordsIn(last.report.chat?.words().orEmpty())
+    val chestWords = last.topic != Symptom.CHEST_PAIN && ownChestWordsIn(last.report.chat?.words().orEmpty())
     return when {
         handover != null -> appendRouted(handover, ROUTE_HANDOVER + last.id, setting)
 
@@ -610,7 +610,8 @@ private fun exitOffered(thread: ChatThread): Boolean {
     val turns = thread.report.chat?.turns.orEmpty()
     val topicAt = turns.indexOfFirst { it is ChatTurn.Asked && it.step == SymptomStep.SYMPTOM }
     val topicTurn = turns.getOrNull(topicAt) as? ChatTurn.Asked ?: return false
-    val answered = turns.drop(topicAt + 1).any { it is ChatTurn.Asked && !it.routed }
+    val answered = turns.drop(topicAt + 1)
+        .any { it is ChatTurn.AskedBefore || (it is ChatTurn.Asked && !it.routed) }
     return !chatStarted && topicTurn.routed && !answered
 }
 
@@ -1006,6 +1007,11 @@ private fun threadItems(
                 if (!turn.routed) items += ChatItem.Person(position, turn.step, null, thread.id)
             }
 
+            is ChatTurn.AskedBefore -> {
+                if (first) before?.let(::bot) else bot(turnAt(log, index, position, turn.step, setting))
+                items += ChatItem.Person(position, null, null, thread.id, was = turn.answer)
+            }
+
             is ChatTurn.Wrote, is ChatTurn.Narrowed -> {
                 if (first) {
                     before?.let(::bot)
@@ -1053,14 +1059,19 @@ private fun prefixState(log: ChatLog, index: Int, position: Int, setting: ChatSe
 
 /**
  * The question that was waiting when the message at [position] was written: the next one answered
- * after it, unless that is one the message itself — or a later one — brought on by its words.
+ * after it, unless that is one the message itself — or a later one — brought on by its words, or asks
+ * again after a calm answer given before it ([ChatTurn.AskedBefore]).
  */
 private fun pendingAt(report: SymptomReport, position: Int, courses: List<Medication>): SymptomStep? {
     val chat = report.chat ?: return null
-    val before = wordSteps(chat.copy(turns = chat.turns.take(position)), report, courses).toSet()
-    val brought = wordSteps(chat, report, courses).toSet() - before
+    val told = chat.turns.take(position)
+    val messages = told.count { it is ChatTurn.Wrote }
+    val again = told.filterIsInstance<ChatTurn.AskedBefore>().filter { it.by >= messages }.map { it.step }
+    val brought = wordSteps(chat, report, courses).toSet() -
+        wordSteps(chat.copy(turns = told), report, courses).toSet() + again
     return chat.turns.drop(position).firstNotNullOfOrNull { turn ->
-        (turn as? ChatTurn.Asked)?.step?.takeIf { it !in brought && !turn.routed }
+        val step = (turn as? ChatTurn.Asked)?.takeUnless { it.routed }?.step ?: (turn as? ChatTurn.AskedBefore)?.step
+        step?.takeIf { it !in brought }
     }
 }
 
@@ -1173,7 +1184,8 @@ internal fun ChatLog.tickedLast(
  * message, and their question comes first, the answer asked for again after it. So are words of too
  * much of a medicine ([toldTooMuch]) — "I took all my pills" as what a low mood is about — wherever
  * their own reading never reaches: never in an amount or a course's dose, which are amounts and
- * which their "more than it says?" follows, nor in a name or who prescribed it, whose words the
+ * which their "more than it says?" follows, unless a course's dose is told as taken ("I took all my
+ * pills" is no prescription), nor in a name or who prescribed it, whose words the
  * medicine's questions read as typed ([TYPED_READ_STEPS]). Anything else is the answer, kept as typed.
  *
  * [read] is what the model's reading of the words decided, made as they were sent,
@@ -1187,9 +1199,10 @@ internal fun ChatLog.tickedLast(
  */
 internal fun ChatLog.typedLast(step: SymptomStep, text: String, setting: ChatSetting, read: ChatRead? = null): ChatLog {
     val report = threads.lastOrNull()?.report
-    val readsTooMuch = step !in TYPED_AMOUNT_STEPS && step !in TYPED_READ_STEPS
+    val readsTooMuch = (step !in TYPED_AMOUNT_STEPS && step !in TYPED_READ_STEPS) ||
+        (step == SymptomStep.COURSE_DOSE && noPrescriptionIn(text))
     val tooMuch = report != null && readsTooMuch && toldTooMuch(text, report, setting.env.courses)
-    val due = read?.takeIf { it.routes }?.safety.orEmpty().filter { report?.flagDue(it) != false }
+    val due = read?.takeIf { it.routes }?.safety.orEmpty().filter { report?.flagDue(it, text) != false }
     val flagged = due.any { it != SymptomStep.MED_MAX_WORDS || readsTooMuch }
     val urgent = crisisIn(text) || emergencyIn(text).isNotEmpty()
     return if (urgent || tooMuch || flagged) {
@@ -1201,13 +1214,14 @@ internal fun ChatLog.typedLast(step: SymptomStep, text: String, setting: ChatSet
 }
 
 /**
- * Whether a reading's flag of [step] still brings its question in [this] thread: one not asked yet,
- * or for too much of a medicine, "more than it says?" answered "no" with its second asking still to
- * come ([wordsQuestions]).
+ * Whether a reading's flag of [step] in [text] still brings its question in [this] thread: one not asked
+ * yet, or answered "no" before these words were ever written ([saidCalm]), or for too much of a medicine,
+ * "more than it says?" answered "no" with its second asking still to come ([wordsQuestions]).
  */
-private fun SymptomReport.flagDue(step: SymptomStep): Boolean {
+private fun SymptomReport.flagDue(step: SymptomStep, text: String): Boolean {
     val asked = chat?.askedSteps().orEmpty()
-    return step !in asked ||
+    val kept = text.trim().take(SYMPTOM_TEXT_MAX)
+    return step !in asked || (saidCalm(step) && messagesOf(chat).none { it.text == kept }) ||
         (
             step == SymptomStep.MED_MAX_WORDS && has(SymptomStep.MED_MAX_WORDS, SymptomOption.NO) &&
                 SymptomStep.MED_MAX_AGAIN !in asked

@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import androidx.health.connect.client.records.ExerciseCompletionGoal
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.PlannedExerciseStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -289,5 +290,20 @@ class WorkoutTwiceTest {
         assertEquals(stairs.met, importedMet(stairs, "Stairs"), 0.0)
         val row = ACTIVITY_CATALOG.first { it.code == "ROWING_MACHINE" }
         assertEquals(row.met, importedMet(row, "Stairmaster and row"), 0.0)
+    }
+
+    /** Between two steps of a template stands the rest the player counts, and none after the last. */
+    @Test
+    fun aPlanKeepsTheRestBetweenItsSteps() {
+        fun step(code: String, rest: Int) = RoutineBlock(
+            listOf(RoutineExercise(routineId = 1, position = 0, activityCode = code, durationMinutes = 5.0, sets = 1)),
+            restSeconds = rest,
+        )
+        val blocks = plannedExerciseBlocks(listOf(step("BENCH_PRESS", 90), step("SQUATS", 0), step("BARBELL_ROW", 60)))
+
+        assertEquals(4, blocks.size)
+        val rest = blocks[1].steps.single()
+        assertEquals(PlannedExerciseStep.EXERCISE_PHASE_REST, rest.exercisePhase)
+        assertEquals(90L, (rest.completionGoal as ExerciseCompletionGoal.DurationGoal).duration.seconds)
     }
 }

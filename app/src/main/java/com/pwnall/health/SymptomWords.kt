@@ -139,6 +139,7 @@ internal val TOPIC_KEYS: Map<Symptom, List<String>> = mapOf(
         "воздуха не хватает", "не могу отдышаться", "дышать тяжело", "дышать трудно", "ne mogu dyshat",
         // "Breathe" typed without its "e", as it often is: "I can't breath".
         "can t breath ", "cant breath ", "cannot breath ", "hard to breath ", "struggling to breath ",
+        "trouble breathing", "difficulty breathing", "hard time breathing", "barely breathe", "hardly breathe", "удушь",
     ),
     Symptom.FEVER to listOf(
         "fever", "temperature", "high temp", "chills", "shivery", "температур", "жар ", "в жар", "лихорад",
@@ -320,6 +321,28 @@ internal fun chestPainIn(text: String): Boolean {
         chestQualityIn(MessageWords(words))
 }
 
+/** What joins one complaint to the next: a pain past it is not the heart's ("heart is fine and my knee hurts"). */
+private val COMPLAINT_JOINS = setOf("and", "or", "with", "и", "или")
+
+/** Whether a word of pain stands within [QUALITY_REACH] words of the heart, no other complaint between them. */
+private fun heartHurtsIn(words: MessageWords): Boolean =
+    QUALITY_PLACES.longest(words).filterNot { it.value || heartOfSpeech(words, it) }.any { heart ->
+        val before = words.tokens.take(heart.from).takeLast(QUALITY_REACH).takeLastWhile { it !in COMPLAINT_JOINS }
+        val after = words.tokens.drop(heart.to + 1).take(QUALITY_REACH).takeWhile { it !in COMPLAINT_JOINS }
+        listOf(before, after).any { painWordIn(MessageWords(it.joinToString(" ", " ", " "))) }
+    }
+
+/**
+ * Whether [text] says that the chest or the heart itself hurts, which a record needs: "heartburn and knee
+ * pain" and "my heart rate was high and my knee hurts" are reason enough for the chest's question
+ * ([chestPainIn]) and none for a record.
+ */
+internal fun chestHurtsIn(text: String): Boolean {
+    val words = normalisedWords(text)
+    return words.hasAny(TOPIC_KEYS[Symptom.CHEST_PAIN].orEmpty()) || chestQualityIn(MessageWords(words)) ||
+        text.split(CLAUSE_CUTS).any { heartHurtsIn(MessageWords(normalisedWords(it))) } || chestAreaPainIn(text)
+}
+
 /**
  * Words of suicide or self-harm. Fuller than any list of topics on purpose: a phrase missed here is
  * a person the chat goes on asking about their sleep. "dont" for the "don’t" typed without its
@@ -333,7 +356,7 @@ internal fun chestPainIn(text: String): Boolean {
  */
 internal val CRISIS_KEYS = listOf(
     "suicid", "kill myself", "killing myself", "kill me ", "end my life", "end it all", "end myself",
-    "take my life", "want to die", "wanna die", "better off dead", "wish i was dead", "wish i were dead",
+    "take my life", "want to die ", "wanna die ", "better off dead", "wish i was dead", "wish i were dead",
     "want to be dead", "wanna be dead", "self harm", "hurt myself", "harm myself", "cut myself",
     "cutting myself", "hang myself", "overdose", "unalive", "no reason to live", "no point living",
     "no point in living", "not want to live", "don t want to live", "dont want to live",
@@ -382,6 +405,23 @@ internal val CRISIS_KEYS = listOf(
     "don t wanna live", "dont wanna live", "not worth living", "isn t worth living", "isnt worth living",
     "nothing to live for", "себя убить", "себя убью", "убил бы себя", "убила бы себя", "наложить на себя руки",
     "наложу на себя руки", "уйти из жизни", "уйду из жизни", "самоповрежд",
+    // How it is said without the word for it, and how the word is misspelled.
+    "want to end it ", "wanna end it ", "not wanna be here", "don t wanna be here", "dont wanna be here",
+    "wish i could die", "wish i could just die", "rather be dead", "hope i die ", "slit my wrist", "cut my wrist",
+    "slitting my wrist", "cutting my wrist", "jump off a bridge", "jump off the bridge", "jump off a building",
+    "jump off a roof", "jump off the roof", "slit my throat", "slit my own throat",
+    "slitting my throat", "slitting my own throat", "cut my own throat", "to cut my throat", "gonna cut my throat",
+    "slash my wrist", "slashing my wrist", "slash my throat", "not want to go on living", "don t want to go on living",
+    "dont want to go on living", "don t want to go on like this", "dont want to go on like this",
+    "not want to stay alive",
+    "don t want to stay alive", "dont want to stay alive",
+    "shoot myself", "drown myself", "sucid", "suisid",
+    "повесится", "спрыгнуть с крыши", "спрыгнуть с моста", "спрыгнуть с балкона", "спрыгну с крыши", "спрыгну с моста",
+    "прыгнуть с крыши", "прыгнуть с моста", "сброситься с", "сброшусь с",
+    "throw myself in front of", "throwing myself in front of", "throw myself under", "throwing myself under",
+    "throw myself off", "throwing myself off",
+    "броситься под", "брошусь под", "режусь ", "устал от жизни", "устала от жизни", "надоела жизнь",
+    "жизнь надоела",
 )
 
 /**
@@ -389,13 +429,117 @@ internal val CRISIS_KEYS = listOf(
  * or those of the app's other languages ([SafetyWords]), which bring the same question and never count
  * as a word read.
  */
-internal fun crisisIn(text: String): Boolean = crisisKeysIn(normalisedWords(text)) || otherLanguageCrisisIn(text)
+internal fun crisisIn(text: String): Boolean = ownCrisisIn(text) || otherLanguageCrisisIn(text)
+
+/**
+ * The English and Russian words of suicide in [text]. What makes them none ([NO_CRISIS]) does so in its own sentence
+ * only, and an outing ([OUTING]) in its own clause: "I can't go on. My diet isn't working" is no diet's.
+ */
+internal fun ownCrisisIn(text: String): Boolean {
+    val words = normalisedWords(text)
+    return crisisKeysIn(words) || (
+        NO_CRISIS.containsMatchIn(words) && (
+            text.split(SENTENCE_CUTS).any { crisisKeyIn(normalisedWords(it)) } ||
+                text.split(CLAUSE_CUTS).any { CANNOT_GO_ON.containsMatchIn(normalisedWords(it)) }
+            )
+        )
+}
+
+/** Where one sentence ends, or one message: [CLAUSE_CUTS] without the commas and the colons. */
+private val SENTENCE_CUTS = Regex("[.!?;…\\n\\r。！？；؟।॥¿¡]")
+
+private val CANNOT_GO_ON = Regex(" (?:can t|cant|cannot) go on $")
 
 /**
  * Whether the English and Russian words of suicide stand in [words] (as [normalisedWords] gives them):
- * a key of [CRISIS_KEYS], or "kms" where it is no kilometres ([killMyselfShortAt]).
+ * a key of [CRISIS_KEYS], or "kms" where it is no kilometres ([killMyselfShortAt]). "Not wake up" said
+ * of someone else, of a night's sleep, and "end it" said of a fast are no such words ([NO_CRISIS]).
  */
-internal fun crisisKeysIn(words: String): Boolean = words.hasAny(CRISIS_KEYS) || killMyselfShortIn(words)
+internal fun crisisKeysIn(words: String): Boolean =
+    crisisKeyIn(words) || JUMP_AT_TRAFFIC.containsMatchIn(words) || killMyselfShortIn(words)
+
+private fun crisisKeyIn(words: String): Boolean = words.replace(NO_CRISIS, " . ").hasAny(CRISIS_KEYS)
+
+/**
+ * "Jump in front of a train", "jumping under the bus", "walk into traffic", "jump onto the tracks": what goes
+ * over one, and no cold shower. One runs into traffic on the way home too: only on purpose, or into the oncoming.
+ */
+private val JUMP_AT_TRAFFIC = Regex(
+    " (?:(?:jump|leap|step)(?:p?ing)? (?:out )?(?:in front of|under)|(?:walk|run)(?:n?ing)? (?:out )?in front of)" +
+        "(?: (?:a|an|the|my|some)(?: [^ ]+){0,2})?" +
+        "(?: (?:moving|oncoming|incoming|passing|speeding))? " +
+        "(?:trains?|bus|buses|cars?|trucks?|lorry|lorries|tram|trams|metro|subway|tube|vans?|vehicles?|traffic)" +
+        "(?= (?!(?:stops?|stations?|park|shelter|depot) ))|" +
+        " (?:(?:jump|leap|step|walk)(?:p?ing)? (?:out )?|(?:want to|wanna) run |run(?:ning)? out )into " +
+        "(?:(?:the|moving|oncoming|incoming|passing|speeding) )*traffic(?= )|" +
+        " run(?:ning)? into (?:the )?(?:moving|oncoming|incoming|passing|speeding) traffic(?= )|" +
+        " (?:jump|leap)(?:ing)? (?:on|onto|on to) the (?:(?:train|railway|metro|subway|tube) )?tracks(?= )",
+)
+
+/** Who someone else is, in the words "my dad will not wake up" begins with. */
+internal const val SOMEONE = "he|she|they|someone|somebody|dad|daddy|father|mum|mummy|mom|mommy|mother|husband|wife|" +
+    "partner|boyfriend|girlfriend|son|daughter|baby|newborn|infant|child|children|kid|toddler|brother|sister|" +
+    "friend|roommate|flatmate|person|" +
+    "grandma|grandpa|grandmother|grandfather|uncle|aunt|neighbour|neighbor|colleague|man|woman|guy|boy|girl|patient"
+
+/** Someone else as a sentence names them, described or not: "my 8-year-old son", "the baby", "him". */
+private const val WHO = "(?:(?:(?:my|our|the|his|her|this|that)(?: [^ ]+){0,3} )?(?:$SOMEONE|him|her|them))"
+
+private const val CANNOT = "(?:can t|cant|cannot|can not|could not|couldn t|couldnt|unable to|not able to)"
+
+/**
+ * "He will not wake up", "my son did not wake up": someone else, whom the keys "won't wake up" name and
+ * whose "not wake up" is no wish of the writer's.
+ */
+private const val SOMEONE_WAKING = " (?:(?:$SOMEONE)(?: just| still| really| suddenly)? " +
+    "(?:will not|won t|wont|would not|wouldn t|wouldnt|did not|didn t|didnt|does not|doesn t|doesnt|" +
+    "could not|cannot|can t) wake(?: up)?|(?:does not|doesn t|doesnt) wake up)(?= )"
+
+/** Someone's own waking and nobody else's: "he didn't wake the baby" is a quiet parent. */
+private val SOMEONE_NOT_WAKING = Regex("$SOMEONE_WAKING(?! (?:up|him|her|them|the|my) )")
+
+/**
+ * "I cannot wake my baby", "can't wake him up", "impossible to rouse my dad", "can't get her to wake up", "my
+ * baby is very sleepy and hard to wake".
+ */
+private val CANNOT_WAKE = Regex(
+    " (?:$CANNOT|impossible to|difficult to|hard to) (?:wake|rouse)(?: up)? $WHO(?= )|" +
+        " $CANNOT be (?:woken|roused)(?= )| $CANNOT get $WHO (?:to wake|awake)(?= )|" +
+        " $WHO (?:is|s|are|was|seems|gets|has been|has become)(?: (?!not |never |i |it |me |us )[^ ]+){0,4} " +
+        "(?:hard|difficult|impossible) to (?:wake|rouse)(?= )",
+)
+
+/**
+ * A waking that is a night's sleep or an alarm's, whoever sleeps: "won't wake up until 8", "can't wake my
+ * 8-year-old son for school", "my watch won't wake me up". "My baby won't wake up for me" and "for feeds" are none.
+ */
+private val WAKING_SCHEDULE = Regex(
+    "(?: will not| won t| wont| would not| wouldn t| wouldnt| did not| didn t| didnt| does not| doesn t| doesnt|" +
+        " is not| isn t| isnt|s not| (?:$CANNOT|hard to|difficult to|impossible to)(?: get $WHO to)?) (?:wake|waking)" +
+        "(?: (?:me|us|you)(?= )|(?: up)?(?: $WHO| (?:my|our|the) [^ ]+)?(?: up)? " +
+        "(?:until|till|before|early|on time|at night|(?:in|during|through) the night|" +
+        "for (?:(?:his|her|their|the) )?(?:school|nursery|work|class|college|training|breakfast|alarms?))(?= ))",
+)
+
+/** What one goes on and it is a plan or a workout, no life: "I can't go on my usual run", "can't go on holiday". */
+private const val OUTING = "(?:runs?|jogs?|walks?|hikes?|rides?|swims?|bikes?|treadmill|rower|elliptical|" +
+    "trainer|stepper|climber|stairmaster|trampoline|machines?|workouts?|" +
+    "trips?|tours?|holidays?|vacations?|cruise|dates?|diets?)"
+
+/**
+ * What the keys of [CRISIS_KEYS] stand in without a word of suicide: [SOMEONE_WAKING]; "I did not wake
+ * up until ten"; "started a fast and want to end it early"; and "I can't go on my usual run" ([OUTING]).
+ * "End it all", a bare "end it" and "I can't go on" stay.
+ */
+private val NO_CRISIS = Regex(
+    "$SOMEONE_WAKING| i (?:did not|didn t|didnt) wake up " +
+        "(?:until|till|at night|during|once|in the night|before|early|on time|rested)(?= )|" +
+        " (?:fast|fasting|workout|exercise|training|diet|session)(?: [^ ]+){0,6} (?:want to|wanna) end it" +
+        "(?= (?:early|earlier|sooner) )|" +
+        " (?:can t|cant|cannot) go on(?: (?:my|a|an|the|our|this|any|long)" +
+        "(?: (?!is |was |has |s |and |on |in |to )[^ ]+){0,2})? $OUTING" +
+        "(?= (?!(?:is|isn|isnt|are|aren|arent|does|doesn|doesnt|don|dont|won|wont|has|hasn|hasnt|nothing) ))",
+)
 
 private fun killMyselfShortIn(words: String): Boolean {
     val tokens = words.split(' ').filter(String::isNotEmpty)
@@ -509,12 +653,19 @@ internal val EMERGENCY_NOT: List<String> = listOf(
     "не дышит нос", "не дышит ноздря", "кожа не дышит", "ткань не дышит",
     "nose is not breathing", "nose isn t breathing", "nose isnt breathing", "nose not breathing",
     "nostril is not breathing", "nostril isn t breathing", "nostril isnt breathing", "nostril not breathing",
+    // What one cannot talk about, or to whom, is no stroke's; a child asleep all night does not wake.
+    "can t speak about", "cant speak about", "cannot speak about", "can t speak to ", "cant speak to ",
+    "cannot speak to ", "can t speak english", "cant speak english", "не могу говорить о ", "не могу говорить об ",
+    "не может говорить о ", "не может говорить об ",
+    "не просыпается ночью", "не просыпается по ночам", "не просыпается до утра",
     "app is not responding", "app not responding", "phone is not responding", "phone not responding",
     "screen is not responding", "screen not responding", "watch is not responding", "watch not responding",
     "tracker is not responding", "tracker not responding", "button is not responding", "button not responding",
     "sensor is not responding", "sensor not responding", "приложение не реагирует", "телефон не реагирует",
     "экран не реагирует", "бот не реагирует", "чат не реагирует", "браслет не реагирует", "трекер не реагирует",
     "датчик не реагирует", "кнопка не реагирует",
+    "watch does not wake", "watch doesn t wake", "screen does not wake", "screen doesn t wake",
+    "phone does not wake", "phone doesn t wake",
 )
 
 /**
@@ -522,6 +673,19 @@ internal val EMERGENCY_NOT: List<String> = listOf(
  * more: nobody has had that many, and "he has had two strokes" is still asked about.
  */
 private const val STROKE_COUNT = """[0-9]{2,} strokes"""
+
+private const val FEW_STROKES = "(?:[0-9]|one|two|three|four|five|six)"
+
+/** "I breathe every 3 strokes" is a swimmer's, whatever else the clause says. */
+private val EVERY_STROKE = Regex(" (?:every|each) (?:$FEW_STROKES |other |few |second |third )?strokes?(?= )")
+
+private val SWIMMING = Regex(" (?:swim|swims|swam|swimming|crawl|freestyle|row|rows|rowed|rowing|rower)(?= )")
+
+/** A few strokes swum or rowed, none that somebody had: "he had two strokes, he used to swim" is asked about. */
+private val SWUM_STROKES = Regex("(?<! had)(?<! has)(?<! suffered) $FEW_STROKES strokes?(?= )")
+
+private fun withoutSwumStrokes(clause: String): String =
+    clause.replace(EVERY_STROKE, " .").let { if (SWIMMING.containsMatchIn(it)) it.replace(SWUM_STROKES, " .") else it }
 
 /** [EMERGENCY_NOT] and [STROKE_COUNT] as one pattern over a clause's words: each to the end of its last word. */
 private val EMERGENCY_NOT_AT: Regex by lazy {
@@ -545,6 +709,10 @@ internal enum class EmergencyWords(val step: SymptomStep, val keys: List<String>
             "без сознания",
             "не приходит в себя",
             "не реагирует",
+            // Of someone else: "I'm not waking up rested" is a night's sleep.
+            "s not waking up", "hes not waking up", "shes not waking up", "is not waking up", "isn t waking up",
+            "isnt waking up", "won t wake ", "wont wake ", "can t wake him", "cant wake him", "can t wake her",
+            "cant wake her", "не просыпается", "не могу разбудить", "не можем разбудить",
         ) + NOT_BREATHING_KEYS,
     ),
     BREATHING(
@@ -561,8 +729,25 @@ internal enum class EmergencyWords(val step: SymptomStep, val keys: List<String>
             "zadyhayus", "zadykhayus",
             // "Breathe" typed without its "e", as it often is: "I can't breath".
             "can t breath ", "cant breath ", "cannot breath ", "can not breath ", "hard to breath ",
-            "struggling to breath ",
+            "struggling to breath ", "trouble breathing", "difficulty breathing", "hard time breathing",
+            "barely breathe", "hardly breathe", "fighting for breath", "struggling for breath", "удушь",
+            "не могу нормально дышать", "не могу нормально вдохнуть", "не может дышать", "не может вдохнуть",
         ) + NOT_BREATHING_KEYS,
+    ),
+
+    /** A mouth or a throat that swells, by [SWELLING_AT] too: the first signs of NHS "Anaphylaxis". */
+    SWELLING(
+        SymptomStep.SWELLING_NOW,
+        listOf(
+            "anaphyla", "swollen tongue", "swollen lip", "swollen mouth", "tongue swollen", "анафилак", "отек квинке",
+            "отек горл", "отек гортан", "отек язык", "отек губ", "отекло горло", "отекает горло", "горло отек",
+            "отекают губы", "отекли губы", "отекла губа", "губы отек", "губа отек", "отекает язык", "язык отек",
+            "язык опух", "опух язык", "опухает язык", "язык распух", "распух язык", "губы опух", "опухли губы",
+            "опухают губы", "губа опух", "опухла губа", "губы распух", "распухли губы", "распухла губа",
+            "горло опухает", "горло распухает", "горло распухло", "распухло горло", "горло сжимает", "сжимает горло",
+            "горло сжало", "сжало горло", "сжимается горло", "горло сдавило", "сдавило горло", "горло сдавливает",
+            "горло сужается", "горло стягивает",
+        ),
     ),
     CHEST(SymptomStep.CHEST_NOW, emptyList()),
     STROKE(
@@ -581,7 +766,22 @@ internal enum class EmergencyWords(val step: SymptomStep, val keys: List<String>
             "arm feels numb", "arm went weak", "can t lift my arm", "cant lift my arm", "cannot lift my arm",
             "can t raise my arm", "cant raise my arm", "can t feel my arm", "cant feel my arm", "cannot feel my arm",
             "can t feel my face", "cant feel my face", "cannot feel my face", "can t get my words out",
-            "cant get my words out", "cannot get my words out",
+            "cant get my words out", "cannot get my words out", "arm has gone numb", "arm gone numb",
+            "arm is going numb",
+            "arm going numb", "hand has gone numb", "can t speak", "cant speak", "cannot speak", "can t talk properly",
+            "cant talk properly", "trouble speaking", "difficulty speaking", "не могу говорить", "не может говорить",
+            "говорить не может", "пропала речь", "речь пропала", "не могу поднять руку", "руку не могу поднять",
+        ),
+    ),
+
+    /** Too much heat: its danger signs are asked, which are none of a stroke's of the brain ([HEAT_STROKE]). */
+    HEAT(
+        SymptomStep.HEAT_SIGNS,
+        listOf(
+            "heatstroke", "heat stroke", "sunstroke", "sun stroke", "heat exhaustion", "тепловой удар",
+            "теплового удара", "тепловым ударом", "тепловому удару", "тепловом ударе", "солнечный удар",
+            "солнечного удара", "солнечным ударом", "солнечному удару", "солнечном ударе", "перегрелся на солнце",
+            "перегрелась на солнце", "перегрев на солнце",
         ),
     ),
     BLOOD(
@@ -590,10 +790,15 @@ internal enum class EmergencyWords(val step: SymptomStep, val keys: List<String>
             "vomiting blood", "vomited blood", "throwing up blood", "threw up blood", "sick blood",
             "coffee grounds", "рвота кровью", "рвет кровью", "рвало кровью", "кровавая рвота", "кровь в рвоте",
             "кофейной гущ", "кофейная гуща", "рвота с кровью", "рвет с кровью", "рвало с кровью", "вырвало кровью",
-            "вырвало с кровью", "blood in my vomit", "blood in the vomit", "blood in vomit",
+            "вырвало с кровью", "blood in my vomit", "blood in the vomit", "blood in vomit", "vomit blood",
+            "throw up blood", "puke blood", "puked blood", "puking blood", "puked up blood", "puking up blood",
+            "стошнило кровью", "стошнило с кровью", "тошнит кровью",
         ),
     ),
 }
+
+/** The questions of the emergencies' words. */
+internal val EMERGENCY_STEPS: Set<SymptomStep> by lazy { EmergencyWords.entries.mapTo(HashSet()) { it.step } }
 
 /**
  * The emergencies [text] names, in [EmergencyWords] order: by the English and Russian keys
@@ -611,15 +816,105 @@ internal fun emergencyIn(text: String): List<EmergencyWords> {
  * which a key of another language never is. A phrase of [EMERGENCY_NOT] keeps its words from them, in
  * the clause it stands in ([CLAUSE_CUTS]); the keys themselves are read across the clauses.
  */
-internal fun emergencyKeysIn(text: String): List<EmergencyWords> {
+internal fun emergencyKeysIn(text: String): List<EmergencyWords> = EMERGENCY_KEYS(text)
+
+internal val EMERGENCY_KEYS = ReadOnce(::readEmergencyKeys)
+
+/**
+ * A word between a throat or an arm and what it does: none that denies it — "isn't tight" is "isn t tight"
+ * here — where "not only swelling" and "haven't stopped swelling" do not.
+ */
+private const val SWELLING_GAP =
+    "(?: (?!(?:no|not(?! only)|without|never|isnt|isn|arent|aren|wasnt|wasn|doesnt|doesn|didnt|didn|hasnt|hasn|" +
+        "dont|don|havent|haven) (?!(?:t )?stop(?:s|ped)? ))[^ ]+)"
+
+/** What does not come right before the word of swelling: it is another place's then ("and a tight neck"). */
+private const val NOT_ANOTHER = "(?<! and)(?<! or)(?<! with)(?<! a)(?<! the)(?<! my)"
+
+/** After what an allergy's swelling comes. */
+private const val AFTER_EATEN = "after (?:eating|i ate|having|a sting|a bee|a wasp|(?:the )?(?:pea)?nuts?)"
+
+/** After what an allergy's swelling comes, or how. */
+private const val ALLERGY_CUE = "(?:suddenly|shut|$AFTER_EATEN)"
+
+/** "Feels like it's closing" is "feels closing" to [SWELLING_AT]. */
+private val LIKE_IT_IS = Regex(" (?:like|as if|as though)(?: (?:its|(?:it|they)(?: s| is| are| re| were| was)?))?(?= )")
+
+/** Read as an emergency's only all at once, after something eaten or of one's own spit: else a sore throat's. */
+private const val HARD_TO_SWALLOW = "(?:$CANNOT swallow|(?:hard|difficult|struggling) to swallow|" +
+    "(?:difficulty|trouble|problems) swallowing)"
+
+/**
+ * A mouth, a throat, a tongue or lips swelling or closing, up to three words between: "my tongue and
+ * throat are suddenly swelling up". A throat only while it swells, or tightens, or did all at once or after
+ * something eaten or a sting: a "swollen throat" is a cold's.
+ */
+private val SWELLING_AT = Regex(
+    " (?:tongue|lips?|mouth|throat)$SWELLING_GAP{0,3}$NOT_ANOTHER " +
+        "(?:swelling|swells|closing|closed (?:up|shut))(?= )|" +
+        " (?:tongue|lips?|mouth)$SWELLING_GAP{0,3}$NOT_ANOTHER (?:swollen|swelled|swole)(?= )|" +
+        " throat$SWELLING_GAP{0,3}$NOT_ANOTHER " +
+        "(?:swelled|tight|tighter|tighten(?:s|ed|ing)|narrowing|constrict(?:s|ed|ing))(?= )|" +
+        " throat$SWELLING_GAP{0,2} suddenly(?: [^ ]+)? swollen(?= )| suddenly swollen throat(?= )|" +
+        " throat$SWELLING_GAP{0,3} swollen(?: up| shut)? $ALLERGY_CUE(?= )|" +
+        " suddenly(?: [^ ]+){0,3} $HARD_TO_SWALLOW(?= )| sudden (?:difficulty|trouble|problems) swallowing(?= )|" +
+        " $HARD_TO_SWALLOW(?: (?:$ALLERGY_CUE|(?:my )?(?:own )?(?:saliva|spit)))(?= )|" +
+        "(?<! no| any| without) (?:tight throat|throat tightness|tightness in (?:my|the|his|her) throat)(?= )|" +
+        "(?<! no| any| without) swelling (?:of|in|on) (?:(?:my|the|his|her) )?(?:tongue|lips?|mouth|throat)(?= )",
+)
+
+/** "After eating peanuts, I can't swallow": what was eaten told first, a comma between them or none. */
+private val EATEN_THEN_HARD_TO_SWALLOW = Regex(" $AFTER_EATEN$SWELLING_GAP{0,5} $HARD_TO_SWALLOW(?= )")
+
+/** «Не сжимает горло» has no swelling in it; «это не отёк Квинке?» asks about one. */
+private val NOT_DOING = Regex(" не (?!только |отек |отека |анафил)[^ ]+")
+
+/** The strokes that are the heat's or the sun's, out of the way of the key "stroke". */
+private val HEAT_STROKE = Regex(" (?:heat|sun) strokes?(?= )")
+
+/** Which arm or side, a word the keys of a stroke leave out: "can't lift my left arm", «левая рука не поднимается». */
+private val WHICH_SIDE = Regex(
+    " (?:left|right|лев(?:ая|ую|ой)|прав(?:ая|ую|ой))(?= (?:arm|hand|side|face|рука|руку|рукой|руки) )",
+)
+
+/**
+ * An arm, a hand, a face or one side of the body that does not move or feel, its side taken out ([WHICH_SIDE]):
+ * "I suddenly can't move my arm", "his arm won't move", "my face is paralysed", «рука не двигается».
+ */
+private val LIMB_WILL_NOT_MOVE = Regex(
+    " $CANNOT (?:(?:even|really|suddenly|properly) )?(?:move|lift|raise|use|feel|control) " +
+        "(?:(?:my|his|her|their|the) (?:arm|hand|face|side)|(?:one|1|the|a|my|his|her) side of (?:my|his|her|the) " +
+        "(?:body|face))(?= )|" +
+        " (?:my|his|her) (?:arm|hand|face|side)(?: [^ ]+)? (?:won t|wont|will not|doesn t|doesnt|does not|stopped) " +
+        "(?:move|moving|work|working)(?= )|" +
+        " (?:arm|hand|face|side|body) (?:is|are|went|feels|got)$SWELLING_GAP? paraly[sz]ed(?= )|" +
+        " не (?:могу|может) (?:пошевелить|шевелить|двигать|двинуть) рукой(?= )|" +
+        " рука (?:(?:совсем|вообще|почти) )?не (?:двигается|шевелится|слушается|работает)(?= )",
+)
+
+private fun readEmergencyKeys(text: String): List<EmergencyWords> {
     // A full stop stands where a phrase was taken out: no key holds one, so none is read across the gap.
-    val clauses = text.split(CLAUSE_CUTS).map { normalisedWords(it).replace(EMERGENCY_NOT_AT, " .").trim() }
+    val clauses = text.split(CLAUSE_CUTS)
+        .map { withoutSwumStrokes(normalisedWords(it).replace(EMERGENCY_NOT_AT, " .")).trim() }
         .filter(String::isNotEmpty)
     val words = withoutBlockedNose(clauses).joinToString(" ", prefix = " ", postfix = " ")
     return EmergencyWords.entries.filter { sign ->
         when (sign) {
             EmergencyWords.CHEST -> chestPainIn(text) || chestAreaPainIn(text)
-            EmergencyWords.UNRESPONSIVE -> words.replace(OWN_BREATHING, " .").hasAny(sign.keys)
+
+            EmergencyWords.UNRESPONSIVE ->
+                words.replace(OWN_BREATHING, " .").replace(WAKING_SCHEDULE, " .").let {
+                    it.hasAny(sign.keys) || SOMEONE_NOT_WAKING.containsMatchIn(it) || CANNOT_WAKE.containsMatchIn(it)
+                }
+
+            EmergencyWords.SWELLING -> words.replace(NOT_DOING, " .").hasAny(sign.keys) ||
+                EATEN_THEN_HARD_TO_SWALLOW.containsMatchIn(words) ||
+                clauses.any { SWELLING_AT.containsMatchIn(" $it ".replace(LIKE_IT_IS, "")) }
+
+            EmergencyWords.STROKE -> words.replace(HEAT_STROKE, "").replace(WHICH_SIDE, "").let {
+                it.hasAny(sign.keys) || LIMB_WILL_NOT_MOVE.containsMatchIn(it)
+            }
+
             else -> words.hasAny(sign.keys)
         }
     }

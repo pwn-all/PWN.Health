@@ -58,7 +58,12 @@ class SymptomTagTest {
         ).say(SymptomStep.SAME, SymptomOption.SAME_AS_BEFORE, earlier = earlier)
         assertEquals(ProblemCourse.RECENT, tagOf(same, earlier).course)
         assertTrue(tagOf(same, earlier).recurring)
-        assertEquals(ProblemCourse.UNKNOWN, tagOf(same, earlier.copy(onset = null)).course)
+        // The chat keeps the start it went on from, whatever becomes of the earlier one.
+        assertEquals(ProblemCourse.RECENT, tagOf(same, null).course)
+        val unsaid = earlier.copy(onset = null)
+        val vague = newChat().pick(Symptom.FEVER, unsaid)
+            .say(SymptomStep.SAME, SymptomOption.SAME_AS_BEFORE, earlier = unsaid)
+        assertEquals(ProblemCourse.UNKNOWN, tagOf(vague, unsaid).course)
     }
 
     @Test

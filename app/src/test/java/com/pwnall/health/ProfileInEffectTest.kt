@@ -22,6 +22,14 @@ class ProfileInEffectTest {
         assertEquals(stored.copy(weightKg = 80.0, heightCm = 180), measured)
     }
 
+    /** Whatever goal was picked before it, a pregnancy is counted at what the day costs; the goal comes back after. */
+    @Test
+    fun aPregnancyIsNotCoachedToLoseWeight() {
+        val losing = stored.copy(sex = "FEMALE", energyGoal = "LOSE")
+        assertEquals("MAINTAIN", losing.inEffect(null, null, forTwo = true).energyGoal)
+        assertEquals("LOSE", losing.inEffect(null, null).energyGoal)
+    }
+
     @Test
     fun withNothingMeasuredTheStoredAnswersStand() {
         assertEquals(stored, stored.inEffect(measuredWeightKg = null, measuredHeightCm = null))

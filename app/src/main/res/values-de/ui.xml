@@ -827,7 +827,7 @@
     <string name="profile_with_steps">mit Schritten</string>
     <string name="profile_energy_guide">Energierichtwert</string>
     <string name="profile_energy_value">%1$.0f kcal / Tag</string>
-    <string name="profile_energy_note">Ruheenergie (Mifflin–St Jeor) × 1,2 für einen sitzenden Tag, verschoben durch das gewählte Ziel; Schritte und Trainings werden obendrauf gutgeschrieben, sobald sie anfallen. Das ist eine Schätzung.</string>
+    <string name="profile_energy_note">Ruheenergie (Mifflin–St Jeor; unter 18 Schofield) × 1,2 für einen sitzenden Tag, verschoben durch das gewählte Ziel; Schritte und Trainings werden obendrauf gutgeschrieben, sobald sie anfallen. Das ist eine Schätzung.</string>
     <string name="profile_settings">Einstellungen</string>
     <string name="profile_step_goal">Schrittziel</string>
     <string name="profile_auto_sleep_title">Schlaf aus der Telefonnutzung schätzen</string>
@@ -915,7 +915,7 @@
     <string name="about_use_chat_training">Die Texte, aus denen der Leser des Chats gelernt hat; keiner davon wird mitgeliefert</string>
     <string name="about_use_photo_training">Die Fotos, aus denen das Modell zur Essenserkennung gelernt hat; keines davon wird mitgeliefert</string>
     <string name="profile_calorie_method">Wie die Kalorien geschätzt werden</string>
-    <string name="profile_calorie_method_body">Aktivität: (MET − 1) × Ruheenergie pro Stunde × Stunden, mit MET-Werten aus dem Adult Compendium 2024 — ein MET ist die Ruheenergie, die getrennt gezählt wird. Ruheenergie: Mifflin–St Jeor aus Gewicht, Größe, Alter und Geschlecht. Schätzungen ersetzen keine medizinischen Messungen.</string>
+    <string name="profile_calorie_method_body">Aktivität: (MET − 1) × Ruheenergie pro Stunde × Stunden, mit MET-Werten aus dem Adult Compendium 2024 — ein MET ist die Ruheenergie, die getrennt gezählt wird. Ruheenergie: Mifflin–St Jeor (unter 18 Schofield) aus Gewicht, Größe, Alter und Geschlecht. Schätzungen ersetzen keine medizinischen Messungen.</string>
     <string name="bmi_no_data">Keine Daten</string>
     <string name="bmi_under">Unter dem Bereich</string>
     <string name="bmi_normal">Normalbereich</string>
@@ -1322,6 +1322,7 @@
     <string name="vitals_no_verdict_site">Ohne Bewertung angezeigt: Die Schwellenwerte für Fieber und Hypothermie sind für diese Messstelle nicht festgelegt.</string>
     <string name="vitals_no_verdict_age">Ohne Bewertung angezeigt: Dieser Bereich ist für Erwachsene veröffentlicht und wird unter 18 Jahren nicht angewendet.</string>
     <string name="vitals_no_verdict_birthdate">Ohne Bewertung angezeigt: Dieser Bereich ist für Erwachsene veröffentlicht, und es ist kein Geburtsdatum hinterlegt.</string>
+    <string name="vitals_no_verdict_pregnancy">Ohne Bewertung angezeigt: Dieser Bereich wird in der Schwangerschaft nicht angewendet.</string>
     <string name="vitals_site_measured_at">Messstelle: %1$s</string>
     <string name="vitals_site_armpit">Achsel</string>
     <string name="vitals_site_body">Körper (allgemein)</string>
@@ -1593,10 +1594,10 @@
     <string name="caffeine_espresso">Espresso</string>
     <string name="caffeine_coffee">Kaffee</string>
     <string name="advice_energy_lose_title">Das Defizit zeigt sich nicht</string>
-    <string name="advice_energy_lose_body">Über %1$s mit erfasstem Essen lagen Sie nach Abzug der Bewegung im Mittel bei %2$s kcal pro Tag, gegenüber einem Ziel von %3$s zum Abnehmen. Zum Abnehmen muss diese Zahl unter dem Ziel liegen.</string>
+    <string name="advice_energy_lose_body">Über %1$s mit erfasstem Essen lagen Sie nach Abzug der Bewegung im Mittel bei %2$s kcal pro Tag, gegenüber einem Ziel von %3$s zum Abnehmen. Das Gewicht sinkt nur, solange diese Zahl unter dem liegt, was ein Tag ohne Bewegung verbraucht, etwa %4$s.</string>
     <string name="advice_energy_gain_title">Der Überschuss zeigt sich nicht</string>
-    <string name="advice_energy_gain_body">Über %1$s mit erfasstem Essen lagen Sie nach Abzug der Bewegung im Mittel bei %2$s kcal pro Tag, gegenüber einem Ziel von %3$s zum Zunehmen. Zum Zunehmen muss diese Zahl über dem Ziel liegen.</string>
-    <string name="advice_source_energy">Mifflin–St Jeor und Ihre eigenen Aufzeichnungen</string>
+    <string name="advice_energy_gain_body">Über %1$s mit erfasstem Essen lagen Sie nach Abzug der Bewegung im Mittel bei %2$s kcal pro Tag, gegenüber einem Ziel von %3$s zum Zunehmen. Das Gewicht steigt nur, solange diese Zahl über dem liegt, was ein Tag ohne Bewegung verbraucht, etwa %4$s.</string>
+    <string name="advice_source_energy">Mifflin–St Jeor (unter 18 Schofield) und Ihre eigenen Aufzeichnungen</string>
     <string name="goal_energy">Modus</string>
     <string name="goal_maintain">Nur erfassen</string>
     <string name="goal_lose">Abnehmen</string>
@@ -1729,7 +1730,6 @@
     <string name="direct_bluetooth_heart_rate">Herzfrequenzgurt</string>
     <string name="direct_bluetooth_rr">Letztes RR-Intervall</string>
     <string name="body_fat_title">Körperfett</string>
-    <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">Aus der Impedanzmessung der Waage geschätzt. Der Wert schwankt mit dem Flüssigkeitshaushalt und der Tageszeit – lesen Sie den Verlauf, nicht die Zahl.</string>
     <string name="cycle_nudge_open">Die erfasste Periode ist noch offen</string>
     <string name="cycle_nudge_late">Keine neue Periode erfasst seit %1$s</string>
@@ -1957,7 +1957,7 @@
     <string name="insight_sleep_title">Schlaf und der Tag danach</string>
     <string name="insight_sleep_body">%1$s nach einer Nacht mit mehr Schlaf als sonst: Ihre Stimmung bewerteten Sie dabei mit %2$s von 5. %3$s nach einer kürzeren Nacht: %4$s. Um Wochentag und langsame Veränderungen bereinigt ein Unterschied von %5$s — irgendwo zwischen %6$s und %7$s. Grundlage sind %8$s, an denen beides erfasst ist. %9$s</string>
     <string name="insight_intimacy_title">Intimität und der Tag danach</string>
-    <string name="insight_intimacy_body">%1$s nach einem Tag mit erfasster Intimität: Ihre Stimmung bewerteten Sie dabei mit %2$s von 5. %3$s nach einem Tag ohne: %4$s. Um Wochentag und langsame Veränderungen bereinigt ein Unterschied von %5$s — irgendwo zwischen %6$s und %7$s. Grundlage sind %8$s, an denen beides erfasst ist. %9$s</string>
+    <string name="insight_intimacy_body">%1$s nach einem Tag mit erfasster Intimität: Ihre Stimmung bewerteten Sie dabei mit %2$s von 5. %3$s nach einem Tag ohne einen solchen Eintrag: %4$s. Um Wochentag und langsame Veränderungen bereinigt ein Unterschied von %5$s — irgendwo zwischen %6$s und %7$s. Grundlage sind %8$s, an denen beides erfasst ist. %9$s</string>
     <string name="insight_sugar_title">Süßes und wie Sie sich fühlten</string>
     <string name="insight_sugar_body">%1$s mit mehr Zucker als sonst: Ihre Stimmung bewerteten Sie dabei mit %2$s von 5. %3$s mit weniger Zucker: %4$s. Um Wochentag und langsame Veränderungen bereinigt ein Unterschied von %5$s — irgendwo zwischen %6$s und %7$s. Grundlage sind %8$s, an denen beides erfasst ist. %9$s</string>
     <string name="insight_direction_followed_sleep">In Tagebuchstudien zeigte sich dieselbe Reihenfolge, und deutlicher als umgekehrt.</string>
@@ -2027,6 +2027,7 @@
 
     <string name="advice_mood_title">Eine schwere Strecke</string>
     <string name="advice_mood_body">Gedrückte Stimmung an %1$d der letzten %2$s. Schlaf, Tageslicht, Bewegung und Gesellschaft bewegen das alle, und ein paar langsame Atemzüge bewegen es sofort – die Atemübung dauert zwei Minuten. Seien Sie so freundlich zu sich, wie Sie es zu einer Freundin oder einem Freund mit denselben zwei Wochen wären.</string>
+    <string name="advice_mood_low_body">Gedrückte Stimmung an %1$d der letzten %2$s. Zwei so schwere Wochen sind ein Gespräch wert – ärztlich oder mit jemandem, dem Sie vertrauen. Wenn Sie möglicherweise nicht in Sicherheit sind, rufen Sie jetzt den Notruf.</string>
 
     <string name="advice_cycle_long_title">Längere Zyklen als der Referenzbereich</string>
     <string name="advice_cycle_long_body">%1$s erfasst, im Median %2$s. Veröffentlichte Referenzbereiche sehen die meisten Zyklen in Ihrem Alter bei %3$s Tagen. Zyklen unterscheiden sich von Mensch zu Mensch, aber solche Muster hören Ärztinnen und Ärzte gern – beim nächsten Termin erwähnenswert.</string>
@@ -2439,7 +2440,7 @@
     <string name="measurement_hrv_title">Herzfrequenzvariabilität</string>
     <string name="measurement_girth_untouched">Nicht gemessen</string>
     <string name="measurement_tip_girth">Auf der bloßen Haut messen, beim Ausatmen, das Band waagerecht: die Taille mittig zwischen unterster Rippe und Beckenkamm, die Hüfte an der breitesten Stelle.</string>
-    <string name="vitals_source_waist">WHO 2008: erhöhtes Risiko ab 94 cm bei Männern und 80 cm bei Frauen, deutlich erhöht ab 102 cm und 88 cm. Die Werte stammen von europäischen Erwachsenen.</string>
+    <string name="vitals_source_waist">WHO 2008: erhöhtes Risiko ab 94 cm bei Männern und 80 cm bei Frauen, deutlich erhöht über 102 cm und 88 cm. Die Werte stammen von europäischen Erwachsenen.</string>
     <string name="direct_bluetooth_hrv">Variabilität (RMSSD)</string>
     <string name="history_title">Krankengeschichte</string>
     <string name="history_card_body">Diagnosen, Operationen, Impfungen — wonach in der Praxis vor jeder Verordnung gefragt wird.</string>
@@ -2842,12 +2843,12 @@
     <string name="report_work_weeks_55">Wochen mit 55 Std. oder mehr</string>
     <string name="report_work_weeks_no_day_off">Wochen mit Arbeit an allen 7 Tagen</string>
     <string name="report_work_not_shown">Nicht angezeigt: %1$s (nötig: %2$d)</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Eine Woche wird gezählt, wenn an mindestens %1$d ihrer 7 Tage etwas von Hand eingetragen wurde oder ein Zeiteintrag vorliegt</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Eine Woche wird gezählt, wenn an mindestens %1$d ihrer 7 Tage etwas von Hand eingetragen wurde oder ein Zeiteintrag vorliegt und kein Zeiteintrag darin vom Timer selbst gestoppt wurde</string>
     <string name="report_work_longest_day">Längster Tag</string>
     <string name="report_work_long_days">Lange Tage</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">ab %1$d Std., eigene Einstellung der Person</string>
-    <string name="report_work_evenings">Arbeit nach 20:00</string>
-    <string name="report_work_days_off">Übliche freie Tage mit Arbeit</string>
+    <string name="report_work_evenings">Mindestens 15 Min. Arbeit nach 20:00</string>
+    <string name="report_work_days_off">Übliche freie Tage mit Arbeit, von allen seit Beginn der Erfassung</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">%1$d Min. oder mehr an einem Tag, den die Person als üblicherweise frei festgelegt hat</string>
     <string name="report_work_run">Längste Folge von Tagen mit Arbeit</string>
     <string name="report_work_at_least">mindestens %1$s</string>
@@ -2858,7 +2859,7 @@
     <string name="report_work_typed_note">in den Stunden enthalten; bei den Abschnitten ohne Pause nicht berücksichtigt, da sie niemand live gemessen hat</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">Zeiteinträge, die der Timer nach %1$d Std. selbst beendet hat, Ende nicht eingetragen</string>
     <string name="report_work_capped_note">ihre Tage fehlen in allen Werten oben</string>
-    <string name="report_caveat_work">Nur Zeit, die mit dem Arbeitstimer erfasst oder nachträglich eingetragen wurde: von Start bis Stopp, abzüglich der gedrückten Pausen, um Mitternacht aufgeteilt. Ein Tag ohne Zeiteintrag gilt nur dann als freier Tag, wenn an diesem Tag etwas anderes von Hand eingetragen wurde; andernfalls bleibt er unberücksichtigt. Die Stunden zeigen nicht, wie schwer sich die Arbeit anfühlte. 48 und 55 Std. sind die Kategorien, in denen die Forschung zu Arbeitszeiten zählt, keine Grenzen, die die App anwendet.</string>
+    <string name="report_caveat_work">Nur Zeit, die mit dem Arbeitstimer erfasst oder nachträglich eingetragen wurde: von Start bis Stopp, abzüglich der gedrückten Pausen, um Mitternacht aufgeteilt. Ein Tag ohne Zeiteintrag gilt nur dann als freier Tag, wenn an diesem Tag etwas anderes von Hand eingetragen wurde; andernfalls bleibt er unberücksichtigt. Der laufende Tag bleibt außen vor, und übliche freie Tage zählen, ob etwas eingetragen wurde oder nicht. Die Stunden zeigen nicht, wie schwer sich die Arbeit anfühlte. 48 und 55 Std. sind die Kategorien, in denen die Forschung zu Arbeitszeiten zählt, keine Grenzen, die die App anwendet.</string>
     <string name="report_chart_hours">Stunden</string>
     <string name="report_chart_work_weeks">Nettostunden jeder gezählten Woche</string>
     <string name="report_chart_work_days">Nettostunden jedes Tages mit Arbeit</string>
@@ -2920,21 +2921,21 @@
     <string name="insight_no_clear">Noch kein klarer Unterschied</string>
     <string name="insight_notable">Ein klarer Unterschied, nach der App-eigenen Regel</string>
     <string name="insight_notable_same_days">Ein klarer Unterschied an denselben Tagen, nach der App-eigenen Regel</string>
-    <string name="insight_notable_days_after">Ein klarer Unterschied an den Tagen danach, nach der App-eigenen Regel, und keiner in umgekehrter Richtung</string>
+    <string name="insight_notable_days_after">Ein klarer Unterschied an den Tagen danach, nach der App-eigenen Regel, und kein klarer in umgekehrter Richtung</string>
     <string name="insight_notable_no_order">Ein klarer Unterschied nach der App-eigenen Regel, in keiner Reihenfolge, die die Aufzeichnung zeigen kann: Umgekehrt zeigte er sich ebenfalls</string>
     <string name="insight_notable_reverse_unchecked">Ein klarer Unterschied nach der App-eigenen Regel, in keiner Reihenfolge, die die Aufzeichnung schon zeigen kann: Für die umgekehrte Richtung gibt es noch zu wenige Werte, um sie zu prüfen</string>
     <string name="insight_not_enough">Noch nicht genug Tage: %1$d und %2$d (je %3$d nötig)</string>
     <string name="insight_not_enough_mornings">Noch nicht genug Morgen: %1$d und %2$d (je %3$d nötig)</string>
     <string name="insight_not_enough_starts">Noch nicht genug Tage mit Schmerzbeginn: %1$d mit Beginn und %2$d andere Tage (je %3$d nötig)</string>
     <plurals name="insight_rule_shares">
-        <item quantity="one">Die App-eigene Regel: mindestens %1$d Tag pro Gruppe, ein Abstand von %2$d Prozentpunkten oder mehr, ein 95-Prozent-Intervall, das die Null ausschließt, und beide Hälften des Zeitraums weisen in dieselbe Richtung.</item>
-        <item quantity="other">Die App-eigene Regel: mindestens %1$d Tage pro Gruppe, ein Abstand von %2$d Prozentpunkten oder mehr, ein 95-Prozent-Intervall, das die Null ausschließt, und beide Hälften des Zeitraums weisen in dieselbe Richtung.</item>
+        <item quantity="one">Die App-eigene Regel: mindestens %1$d Tag pro Gruppe, ein Abstand von %2$d Prozentpunkten oder mehr, ein 99-Prozent-Intervall, das die Null ausschließt, und beide Hälften des Zeitraums weisen in dieselbe Richtung.</item>
+        <item quantity="other">Die App-eigene Regel: mindestens %1$d Tage pro Gruppe, ein Abstand von %2$d Prozentpunkten oder mehr, ein 99-Prozent-Intervall, das die Null ausschließt, und beide Hälften des Zeitraums weisen in dieselbe Richtung.</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="one">Die App-eigene Regel: mindestens %1$d Tag pro Gruppe; ein Abstand von einem halben Punkt bei der Stimmung, von 30 Minuten und 8 Prozent beim Schlaf oder von %2$d Prozentpunkten beim Anteil der Tage; ein 95-Prozent-Intervall, das die Null ausschließt; und beide Hälften des Zeitraums weisen in dieselbe Richtung.</item>
-        <item quantity="other">Die App-eigene Regel: mindestens %1$d Tage pro Gruppe; ein Abstand von einem halben Punkt bei der Stimmung, von 30 Minuten und 8 Prozent beim Schlaf oder von %2$d Prozentpunkten beim Anteil der Tage; ein 95-Prozent-Intervall, das die Null ausschließt; und beide Hälften des Zeitraums weisen in dieselbe Richtung.</item>
+        <item quantity="one">Die App-eigene Regel: mindestens %1$d Tag pro Gruppe; ein Abstand von einem halben Punkt bei der Stimmung, von 30 Minuten und 8 Prozent beim Schlaf oder von %2$d Prozentpunkten beim Anteil der Tage; ein 99-Prozent-Intervall, das die Null ausschließt; und beide Hälften des Zeitraums weisen in dieselbe Richtung.</item>
+        <item quantity="other">Die App-eigene Regel: mindestens %1$d Tage pro Gruppe; ein Abstand von einem halben Punkt bei der Stimmung, von 30 Minuten und 8 Prozent beim Schlaf oder von %2$d Prozentpunkten beim Anteil der Tage; ein 99-Prozent-Intervall, das die Null ausschließt; und beide Hälften des Zeitraums weisen in dieselbe Richtung.</item>
     </plurals>
-    <string name="insight_rule_drinks">Bei Abenden mit Alkohol zählt auch ein Abstand von 10 g Alkohol pro Tag.</string>
+    <string name="insight_rule_drinks">Bei Tagen mit Alkohol zählt auch ein Abstand von 10 g Alkohol pro Tag.</string>
     <string name="insight_disclaimer">Eine Korrelation, keine Ursache: Was nebeneinander erfasst wird, kann gemeinsame Gründe haben, die diese App nie gemessen hat.</string>
     <string name="insight_count_of">%1$d von %2$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -2998,7 +2999,7 @@
     <string name="insight_work_weeks_need">Noch nicht angezeigt: gezählte Wochen %1$d (%2$d nötig)</string>
     <string name="insight_work_weeks_median">Ihr Median: %1$s pro Woche · kürzeste %2$s, längste %3$s</string>
     <string name="insight_work_weeks_bands">Wochen mit %1$d Std. oder mehr: %2$d von %5$d · mit %3$d Std. oder mehr: %4$d von %5$d</string>
-    <string name="insight_work_weeks_note">Nur gezählte Wochen: Montag bis Sonntag, mit einem Zeiteintrag oder etwas von Hand Eingetragenem an 5 der 7 Tage. Es zählt nur erfasste Zeit, und die laufende Woche wartet, bis sie vorbei ist.</string>
+    <string name="insight_work_weeks_note">Nur gezählte Wochen: ganze Wochen mit einem Zeiteintrag oder etwas von Hand Eingetragenem an 5 der 7 Tage und ohne Zeiteintrag, den der Timer selbst stoppen musste. Es zählt nur erfasste Zeit, und die laufende Woche wartet, bis sie vorbei ist.</string>
     <string name="insight_work_weeks_median_line">Die gestrichelte Linie ist Ihr eigener Median.</string>
     <string name="insight_work_weeks_research">Die Kategorie ab 55 Stunden pro Woche ist die, mit der WHO und ILO lange Arbeitszeiten erfassen; 2016 fielen 488 Millionen Menschen darunter, 8,9 Prozent der Weltbevölkerung.</string>
     <string name="insight_work_recall_research">Nach ihrer üblichen Woche gefragt, nannten Menschen 5 bis 12 Prozent mehr Stunden, als ihre Zeittagebücher zeigten, und die Differenz wuchs mit den genannten Stunden. Der Timer erfasst Zeiteinträge, während sie stattfinden; nachträglich eingegebene sind gekennzeichnet.</string>
@@ -3012,12 +3013,13 @@
     <string name="insight_work_rest_research">In 22 Studien an Schichtarbeitenden gingen 11 Stunden oder weniger zwischen zwei Schichten mit kürzerem Schlaf und mehr Schläfrigkeit einher; Befunde zur längerfristigen Gesundheit waren nicht eindeutig. Die EU-Arbeitszeitregeln sehen 11 Stunden ununterbrochene tägliche Ruhezeit vor.</string>
     <string name="insight_work_long_title">Lange Arbeitstage und was mit ihnen einherging</string>
     <string name="insight_work_long_counts">Lange Arbeitstage (%1$s oder mehr): %2$d · andere Arbeitstage: %3$d · freie Tage: %4$d</string>
+    <string name="insight_work_long_next">Der nächste Tag und die nächste Nacht werden nur verglichen, wenn auch dieser Tag ein Arbeitstag ist. Stunden nach Mitternacht gehören zu dem Tag, auf den sie fallen, daher ist eine Schicht über Mitternacht selten ein einziger langer Tag. Der Abend beginnt an jedem verglichenen Tag zu der Stunde, zu der die Arbeit an einem langen Tag gewöhnlich endet, und nie, bevor die Arbeit des Tages selbst zu Ende ist. Von mehreren Antworten auf die Frage nach der Anspannung an einem Tag zählt die letzte.</string>
     <string name="insight_work_long_none">In den letzten 13 Wochen noch keine Arbeitstage erfasst.</string>
     <string name="insight_work_mood_evening">Stimmung am selben Abend, nach Arbeitsende</string>
     <string name="insight_work_mood_next">Stimmung am nächsten Tag</string>
     <string name="insight_work_wound_up">Angespannt oder unruhig</string>
     <string name="insight_work_sleep_next">Schlaf in der nächsten Nacht</string>
-    <string name="insight_work_drinks">Abende mit Alkohol, an Tagen mit Einträgen von Hand</string>
+    <string name="insight_work_drinks">Tage mit Alkohol, von den Tagen mit Einträgen von Hand</string>
     <string name="insight_work_grams">Alkohol pro Tag, Mittelwert: lange Arbeitstage %1$s · andere Arbeitstage %2$s</string>
     <string name="insight_work_research">In sechs Studien, die dieselben Menschen immer wieder erfassten, war die Schwankung innerhalb einer Person zwei- bis viermal größer als über die Gruppe hinweg. Die Forschung zu Arbeitszeiten beschreibt Gruppen von Beschäftigten, nicht dieses Tagebuch.</string>
     <string name="insight_morning_title">Morgens</string>

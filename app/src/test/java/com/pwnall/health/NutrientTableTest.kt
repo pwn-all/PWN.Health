@@ -348,4 +348,49 @@ class NutrientTableTest {
         assertEquals("0.046", nutrientFigure(0.0456))
         assertEquals("0", nutrientFigure(0.0))
     }
+
+    /** One day of oranges reaches vitamin C's figure for that day, and says nothing of the month. */
+    @Test
+    fun aFewLoggedDaysDoNotReachTheFigureForTheWindow() {
+        val once = table(days(1, "orange=100.0")).row(Nutrient.VITAMIN_C)
+        assertTrue(once.foodLowerBound!! >= once.reference!!.amount)
+        assertEquals(NutrientVerdict.CANNOT_SAY, once.verdict)
+        assertEquals(NutrientVerdict.AT_OR_ABOVE, table(days(14, "orange=100.0")).row(Nutrient.VITAMIN_C).verdict)
+        // Nor does one plate of liver put the month over retinol's level.
+        assertFalse(table(days(1, "beef_liver=100.0")).row(Nutrient.VITAMIN_A).upperLevels.single().above)
+    }
+
+    /** One day of salmon in thirty of a course is a thirtieth of it a day, as the doses are counted. */
+    @Test
+    fun theFoodBesideACourseIsSpreadOverTheCoursesDays() {
+        val d3 = course("VITAMIN_D=90")
+        val row = table(days(1, "salmon=100.0") + marks(d3, 30), listOf(d3)).row(Nutrient.VITAMIN_D)
+        val salmon = 2 * per100("salmon", FoodMicro.VITAMIN_D)
+        assertTrue("two plates hold $salmon µg", 90.0 + salmon > 100.0)
+        row.upperLevels.forEach {
+            assertEquals(90.0 + salmon / 30, it.counted, 1e-9)
+            assertFalse(it.above)
+        }
+    }
+
+    /** 12.4 mg is over a level of 12, and is not printed as the 12 it is over. */
+    @Test
+    fun aLevelIsPassedByTheFigureCountedAndItReadsSo() {
+        val b6 = course("VITAMIN_B6=12.4")
+        val over = table(marks(b6, 30), listOf(b6), food = false).row(Nutrient.VITAMIN_B6)
+        assertTrue(over.upperLevels.first { it.level.amount == 12.0 }.above)
+        assertEquals(12.0, over.levelMarkedPast, 0.0)
+        assertEquals("12.4", nutrientFigure(12.4, above = over.levelMarkedPast))
+        assertEquals("12", nutrientFigure(12.4))
+        // The verdict says what was counted: of food and doses added, neither line alone is over.
+        assertTrue("12.4" in over.statusText().toString())
+        // On the level is not over it, and a sum of thirds is on it for all the noise of its last digit.
+        val same = course("VITAMIN_B6=12")
+        assertFalse(
+            table(marks(same, 30), listOf(same), food = false).row(Nutrient.VITAMIN_B6).upperLevels.any {
+                it.above &&
+                    it.level.amount == 12.0
+            },
+        )
+    }
 }

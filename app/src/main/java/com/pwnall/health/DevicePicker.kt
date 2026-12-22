@@ -40,10 +40,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /**
  * The two runtime permissions a scan and a link need.
@@ -58,8 +55,6 @@ internal val BLUETOOTH_PERMISSIONS = arrayOf(
     Manifest.permission.BLUETOOTH_SCAN,
     Manifest.permission.BLUETOOTH_CONNECT,
 )
-
-private const val ADAPTER_POLL_MS = 2_000L
 
 /**
  * Choosing a device, as one modal question with one answer.
@@ -85,22 +80,11 @@ internal fun DevicePickerDialog(
     }
 
     var granted by remember { mutableStateOf(permissionsGranted()) }
-    var enabled by remember { mutableStateOf(manager.bluetoothEnabled) }
-    // The permission is granted in a different app and reports through no observable this screen
-    // can subscribe to, so it is polled. The radio is read in the same pass, although
-    // manager.bluetoothEnabled is snapshot state and could be read directly. The route-recording
-    // screen watches the location switch by polling as well, and only while the app can be seen,
-    // as here: a dialog left open would otherwise go on polling behind the home screen for as long
-    // as the process lived.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                enabled = manager.bluetoothEnabled
-                granted = permissionsGranted()
-                delay(ADAPTER_POLL_MS)
-            }
-        }
+    val enabled = manager.bluetoothEnabled
+    // Granted in the phone's settings, and so only while this dialog is not the one in front.
+    LifecycleResumeEffect(Unit) {
+        granted = permissionsGranted()
+        onPauseOrDispose { }
     }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),

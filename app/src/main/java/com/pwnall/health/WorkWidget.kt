@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -47,7 +48,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 private val WORK_FROM = ActionParameters.Key<String>("workFrom")
 private val WORK_TO = ActionParameters.Key<String>("workTo")
@@ -79,7 +79,7 @@ private const val WORK_WIDGET_FLASH_MS = 1_800L
  *
  * No chronometer: a ticking view redraws the launcher every second for a number glanced at once an
  * hour. The wide face prints when the session began, which is never wrong, and the net time as it
- * stood when the face was last drawn.
+ * stood when the face was last drawn: while a session runs, some minutes ago at the most.
  */
 class WorkWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(WORK_COMPACT, WORK_WIDE))
@@ -91,12 +91,36 @@ class WorkWidget : GlanceAppWidget() {
         provideContent {
             val initial = remember { WorkClock.snapshot(app) }
             val clock by remember { WorkClock.flow(app) }.collectAsState(initial)
+            // Read here so that a redraw asked for inside a session draws the face by the clock again.
+            val refreshes by widgetRefreshes.collectAsState()
+            KeepWorkFaceFresh(app, clock, refreshes[javaClass] ?: 0)
             val today = LocalDate.now()
             // Yesterday too: a session that began before midnight counts partly to today.
             val rows by remember(today) {
                 dao.journalOfKindBetween(KIND_WORK, today.minusDays(1).toString(), today.toString())
             }.collectAsState(emptyList())
             WorkFace(app, clock, rows, today, System.currentTimeMillis())
+        }
+    }
+}
+
+/** How soon a running session's face is drawn again. The alarm wakes nothing: it waits for a phone in use. */
+private const val WORK_WIDGET_FRESH_MS = 10 * 60_000L
+
+/**
+ * Asks for the face of a session that runs to be drawn again, its net time moving on. Not while the flash of a
+ * tap stands: the widget has one alarm, and it is what brings the buttons back. So this asks from inside the
+ * composition, where it asks again once the flash has gone, when the timer changes and at every one of
+ * [refreshes]: the redraw it asked for the last time is one of those.
+ */
+@Composable
+internal fun KeepWorkFaceFresh(app: Context, clock: WorkClockState, refreshes: Int) {
+    LaunchedEffect(clock.session.state, clock.flashUntil, refreshes) {
+        val now = System.currentTimeMillis()
+        // As it is stored by now: a flash put up since this face was composed has its own redraw to come.
+        val stored = WorkClock.snapshot(app)
+        if (stored.session.state == WorkState.RUNNING && stored.flashUntil <= now) {
+            WidgetClock.redrawAt(app, KIND_WORK, now + WORK_WIDGET_FRESH_MS)
         }
     }
 }
@@ -123,7 +147,7 @@ class WorkTapAction : ActionCallback {
         // Counted from now, not from the tap: a Stop on a cold process can take longer than the
         // flash to write its row, and a deadline already past would never show the flash at all.
         val until = System.currentTimeMillis() + WORK_WIDGET_FLASH_MS
-        WorkClock.showFlash(context, workFlashWord(context.resources, from, to, step), until)
+        WorkClock.showFlash(context, workFlashWord(context.resources, from, step), until)
         // The face has no buttons while the flash stands, so a process killed before the redraw
         // below would leave it without any until the launcher's half-hourly update. An alarm redraws
         // it too: the stored flash has run out by then, and the buttons come back.
@@ -174,7 +198,7 @@ private fun WorkFace(
                 }
 
                 wide -> {
-                    WorkFigures(context, session, rows, today, now, GlanceModifier.defaultWeight())
+                    WorkFigures(context, clock, rows, today, now, GlanceModifier.defaultWeight())
                     Spacer(GlanceModifier.width(8.dp))
                     PrimaryButton(context, session.state)
                     Spacer(GlanceModifier.width(8.dp))
@@ -204,24 +228,25 @@ private fun RowScope.Cell(content: @Composable () -> Unit) {
 @Composable
 private fun WorkFigures(
     context: Context,
-    session: WorkSession,
+    clock: WorkClockState,
     rows: List<JournalEntry>,
     today: LocalDate,
     now: Long,
     modifier: GlanceModifier,
 ) {
     val resources = context.resources
-    val zone = ZoneId.systemDefault()
-    val todayMinutes = workMinutesByDay(rows, zone, session.liveSegments(now))[today] ?: 0.0
+    val session = clock.session
+    val live = session.liveSegments(now)
+    val todayMinutes = workMinutesByDay(rows, live = live, liveZone = clock.zone)[today] ?: 0.0
     Column(modifier.clickable(actionStartActivity(openAppIntent(context, WidgetRoute.WORK)))) {
         Text(resources.getString(workStateWord(session.state)), style = workValueStyle(), maxLines = 1)
         if (session.state != WorkState.IDLE) {
-            val started = Instant.ofEpochMilli(session.sessionStart).atZone(zone).toLocalTime()
+            val started = Instant.ofEpochMilli(session.sessionStart).atZone(clock.zone).toLocalTime()
             Text(
                 resources.getString(
                     R.string.work_widget_since,
                     clockText(started.hour * 60 + started.minute),
-                    workShortDuration(resources, (session.liveSegments(now).sumOf { it.length } / 60_000L).toInt()),
+                    workShortDuration(resources, (live.sumOf { it.length } / 60_000L).toInt()),
                 ),
                 style = workCaptionStyle(),
                 maxLines = 1,

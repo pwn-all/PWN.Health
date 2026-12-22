@@ -11,7 +11,7 @@
     <string name="screen_time_longest">Longest sitting without a break: %1$s</string>
     <string name="screen_time_over">Over %1$s</string>
     <string name="screen_time_week">Last 7 days</string>
-    <string name="screen_time_week_average">Average per day: %1$s</string>
+    <string name="screen_time_week_average">Average per day: %1$s (today not counted)</string>
     <string name="screen_time_eyes_switch">Eye strain reminder</string>
     <string name="screen_time_eyes_switch_body">After a long sitting in a feed without a break</string>
     <string name="screen_time_brain_switch">Brain load warning</string>
@@ -31,7 +31,7 @@
     <string name="screen_time_messengers_title">Messengers</string>
     <string name="screen_time_games_title">Games</string>
     <string name="screen_time_category_longest">Longest session: %1$s</string>
-    <string name="screen_time_category_week">Last 7 days: %1$s, %2$s a day on average</string>
+    <string name="screen_time_category_week">Last 7 days: %1$s, %2$s a day on average (today not counted)</string>
     <string name="screen_time_tracked_note">Only counted, no reminders.</string>
     <string name="screen_time_none_today">Not opened today</string>
 </resources>

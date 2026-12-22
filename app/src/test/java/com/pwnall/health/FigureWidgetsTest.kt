@@ -255,11 +255,11 @@ class FigureWidgetsTest {
         val walked = stepCalories(6_000, 80.0, 180)
         assertTrue("the steps outweigh the logged walk: $walked", walked > 50.0)
 
-        val day = energyDay(weighed, journal, steps = 6_000, year = today.year)
+        val day = energyDay(weighed, journal, steps = 6_000, day = today)
 
         assertEquals(900.0, day.eatenKcal, 1e-9)
-        assertEquals(energyBudget(weighed, today.year).targetKcal + 200.0 + walked, day.limitKcal, 1e-9)
+        assertEquals(energyBudget(weighed, today).targetKcal + 200.0 + walked, day.limitKcal, 1e-9)
         assertEquals(day.limitKcal - day.eatenKcal, day.remainingKcal, 1e-9)
-        assertNotEquals(day.limitKcal, energyDay(stored, journal, steps = 6_000, year = today.year).limitKcal, 1.0)
+        assertNotEquals(day.limitKcal, energyDay(stored, journal, steps = 6_000, day = today).limitKcal, 1.0)
     }
 }

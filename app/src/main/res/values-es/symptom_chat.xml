@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">¿El dolor está presente ahora y no se va?</string>
     <string name="symptom_ask_palp_now">¿Está ocurriendo ahora y no se detiene?</string>
     <string name="symptom_ask_breath_now">¿Te cuesta mucho respirar ahora mismo, hasta el punto de jadear, ahogarte o no poder hablar?</string>
-    <string name="symptom_ask_stroke">Ahora o en las últimas 24 horas, ¿se ha caído un lado de la cara, se ha debilitado o entumecido un brazo, o el habla se ha vuelto torpe o confusa, aunque ya haya pasado?</string>
+    <string name="symptom_ask_stroke">Ahora o en las últimas 24 horas, ¿se ha caído un lado de la cara, se han debilitado o entumecido de repente la cara, un brazo o un lado del cuerpo, o el habla se ha vuelto torpe o confusa, aunque ya haya pasado?</string>
     <string name="symptom_ask_unresponsive">¿Hay alguien inconsciente, que no responde o que no respira, ahora mismo?</string>
+    <string name="symptom_ask_swelling">¿Hay ahora mismo una hinchazón repentina de los labios, la boca, la garganta o la lengua, opresión en la garganta, o cuesta mucho tragar o respirar?</string>
+    <string name="symptom_ask_heat">¿Hay ahora algo de esto: temperatura muy alta, confusión o mala coordinación, una convulsión, un desmayo, piel caliente que no suda, latidos rápidos, respiración rápida o falta de aire, o no hay mejoría tras 30 minutos refrescándose?</string>
     <string name="symptom_ask_about">¿Con qué tiene que ver sobre todo?</string>
     <string name="symptom_ask_how_long">¿Desde cuándo te sientes así?</string>
     <string name="symptom_ask_mind_often">¿Con qué frecuencia te sientes así?</string>

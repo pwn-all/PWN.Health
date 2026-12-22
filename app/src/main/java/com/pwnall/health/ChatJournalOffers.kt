@@ -375,17 +375,22 @@ private fun JournalCardButtons(piece: BotPiece.Journal, draft: JournalDraft, act
     }
 }
 
-/** A card done with: Open for the record it saved, or for the form it opened, while the chat is live. */
+/**
+ * A card done with: Open for the record it saved, or for the form it opened, while the chat is live. A chat read
+ * back, which has no [actions], opens its records all the same: only what would change it is held there.
+ */
 @Composable
 private fun JournalCardDone(piece: BotPiece.Journal, mark: CardMark, actions: JournalActions?, inputs: TurnInputs) {
     val open: (() -> Unit)? = when (mark) {
-        is CardMark.Added -> inputs.open?.let { open -> { open(ChatRecordRef(mark.kind, mark.at, mark.id)) } }
+        is CardMark.Added -> inputs.open?.let { open -> { open(ChatRecordRef(mark.kind, mark.at, null)) } }
         CardMark.Opened -> actions?.let { { it.onReopen(piece) } }
         CardMark.Declined -> null
     }
     if (open == null) return
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        PwnOutlinedButton(onClick = open, enabled = !inputs.busy) { Text(stringResource(R.string.history_open)) }
+        PwnOutlinedButton(onClick = open, enabled = actions == null || !inputs.busy) {
+            Text(stringResource(R.string.history_open))
+        }
     }
 }
 
@@ -442,7 +447,7 @@ private fun ChatJournalEvent.initialMillilitres(): String? =
  * the record's own form is opened instead: water ([water] builds it as the water widget does), a cup
  * of the drink its words named ([cup] builds it as the caffeine dialog does, [cupEntry]), and a meal
  * of the one catalogue food picked, its columns as the food page writes them ([mealEntry]), noted
- * with the message as the form notes it.
+ * with the words the meal was read from as the form notes it.
  */
 internal fun cardRow(
     event: ChatJournalEvent,

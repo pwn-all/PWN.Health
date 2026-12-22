@@ -1749,26 +1749,31 @@ fun activityLabAdvice(
  *
  * This is the one place in the labs section where losing weight is named as a treatment, because it
  * is the one place the evidence supports it: 7–10% of body mass moves the transaminases of fatty
- * liver more reliably than anything else that can be recommended by an app.
+ * liver more reliably than anything else that can be recommended by an app. It is not named to a body that feeds
+ * two ([body]) nor to one with no weight to lose, whatever a scale's impedance says of its fat.
  */
 fun weightLiverAdvice(
     readings: List<LabReading>,
     journal: List<JournalEntry>,
     profile: UserProfile,
     today: LocalDate,
+    body: CycleBody = CycleBody(),
 ): Advice? {
     val enzyme = readings.raisedAmong(LIVER_ENZYMES, today) ?: return null
     // Both yardsticks below are adult ones — WHO's BMI cut-points and AACE's body-fat cut-offs — and
     // a child's BMI is a percentile of age and sex this app does not hold. A raised enzyme in a
     // fourteen-year-old at a BMI of 24.5 is not "extra weight"; it is a reading with no advice here.
     val age = ageOn(today.toString(), profile.birthDate)
-    if (age < ADULT_BMI_AGE) return null
     val bodyMass = bmi(profile.weightKg, profile.heightCm)
-    val bodyFat = journal.filter { it.bodyFatPercent != null }.maxByOrNull { it.occurredAt }
-        ?.bodyFatPercent
+    // Nor to anybody the loss would leave underweight.
+    val tooLight = bodyMass * (1 - LIVER_WEIGHT_LOSS_SHARE) < BMI_CUTS.first()
+    if (age < ADULT_BMI_AGE || tooLight || body.nourishesTwoOn(today)) return null
+    val scale = journal.filter { it.bodyFatPercent != null }.maxByOrNull { it.occurredAt }
+    val pregnant = scale?.localDay()?.let(body::pregnantOn) == true
     // The same AACE band the vitals card grades body fat against — above 25% for men, 35% for women
     // — rather than a second pair of figures kept here.
-    val fatOverBand = bodyFat?.let { Vital.BODY_FAT.status(it, null, profile.sex, age) }
+    val fatOverBand = scale?.bodyFatPercent
+        ?.let { Vital.BODY_FAT.status(it, null, profile.sex, age, pregnant = pregnant) }
     val fatty = bodyMass >= OVERWEIGHT_BMI || fatOverBand in setOf(LabStatus.ABOVE, LabStatus.FAR_ABOVE)
     if (!fatty) return null
     // In the unit the profile weighs in: "lose about 7 kg" means little to somebody whose scale reads pounds.
@@ -1973,13 +1978,14 @@ fun labsSectionAdvice(
     profile: UserProfile,
     currentYear: Int,
     today: LocalDate,
+    body: CycleBody = CycleBody(),
 ): List<Advice> {
     val imperial = profile.imperial
     return listOfNotNull(
         labsAdvice(readings, profile.sex, imperial, today),
-        sugarLabAdvice(readings, journal, imperial, today, energyBudget(profile, currentYear).targetKcal),
+        sugarLabAdvice(readings, journal, imperial, today, energyBudget(profile, today).targetKcal),
         alcoholLabAdvice(readings, journal, today).takeIf { habitsOffered(profile.birthDate, today) },
-        weightLiverAdvice(readings, journal, profile, today),
+        weightLiverAdvice(readings, journal, profile, today, body),
         sampleContextAdvice(readings, journal, profile, today),
         ferritinCycleAdvice(readings, journal, profile, today),
         lipidDietAdvice(readings, journal, today),

@@ -54,7 +54,7 @@ import java.time.ZoneId
 
 /**
  * The person's medicines to pick from ([ChatReply.MedicinePick]): each a radio with its picture or
- * glyph, its name, and its dose or the one open dose's time; past [PICK_ALL_AT] the first [PICK_FIRST]
+ * glyph, its name, its dose and the one open dose's time; past [PICK_ALL_AT] the first [PICK_FIRST]
  * and "All my medicines", which unfolds the rest in place; then the words' proposals and "Another medicine".
  */
 @Composable
@@ -71,7 +71,9 @@ internal fun MedicinePickReply(reply: ChatReply.MedicinePick, report: SymptomRep
     ) {
         (if (folded) reply.choices.take(PICK_FIRST) else reply.choices).forEach { choice ->
             val value = MED_COURSE_PREFIX + choice.createdAt + choice.slot?.let { "@$it" }.orEmpty()
-            val detail = choice.slotLabel?.let { resources.render(it, locale, ZoneId.systemDefault()) } ?: choice.dose
+            // Both, where a tap marks that dose: two courses of one name differ in their strength alone.
+            val slot = choice.slotLabel?.let { resources.render(it, locale, ZoneId.systemDefault()) }
+            val detail = listOfNotNull(choice.dose.ifBlank { null }, slot).joinToString(" · ")
             MedicineChoiceChip(choice, detail, held == value) { actions.onValue(reply.step, value) }
         }
         if (folded) {
@@ -122,7 +124,9 @@ private val CHOICE_GLYPH = 36.dp
 
 /**
  * The times of a new course ([ChatReply.TimesPick]): the proposals unticked, the times added ticked,
- * and "Add a time" with the app's own clock; the ticks are taken by the clock once one stands.
+ * and "Add a time" with the app's own clock; the ticks are taken by the clock once they are as many as
+ * the medicine is taken a day, "Done" standing out of reach until then ([timesDiffer]). Fewer or more are
+ * another answer to "how often?", which its pencil changes.
  */
 @Composable
 internal fun TimesPickReply(reply: ChatReply.TimesPick, report: SymptomReport, actions: ReplyActions) {
@@ -138,6 +142,11 @@ internal fun TimesPickReply(reply: ChatReply.TimesPick, report: SymptomReport, a
             )
         }
         PwnOutlinedButton(onClick = { adding = true }) { Text(stringResource(R.string.med_add_time)) }
+        if (held.isNotEmpty() && timesDiffer(report)) {
+            PwnOutlinedButton(onClick = {}, enabled = false) {
+                Text(stringResource(R.string.med_chat_alarm_done))
+            }
+        }
     }
     if (adding) {
         ClockTimePickerDialog(

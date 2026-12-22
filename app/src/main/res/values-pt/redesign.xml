@@ -47,7 +47,7 @@
     <string name="burn_total_note">Atividade e gasto estimado em repouso na parte do dia que já passou.</string>
     <string name="burn_daily_estimate">Em repouso em 24 h: ≈ %1$s kcal</string>
     <string name="burn_explanation_title">Como calculamos o gasto em repouso</string>
-    <string name="burn_explanation_body">A estimativa diária usa a fórmula de Mifflin–St Jeor e o seu perfil: peso, altura, idade e sexo. É a energia que o corpo gasta em repouso, sem caminhadas nem treinos.\n\nGasto em repouso até agora = estimativa diária × minutos desde a meia-noite ÷ 1.440. No total de hoje entra só essa parte já decorrida; a atividade é somada à parte. A previsão do dia inteiro não é somada de novo. O gasto real pode ser diferente.</string>
+    <string name="burn_explanation_body">A estimativa diária usa a fórmula de Mifflin–St Jeor, ou a de Schofield antes dos 18 anos, e o seu perfil: peso, altura, idade e sexo. É a energia que o corpo gasta em repouso, sem caminhadas nem treinos.\n\nGasto em repouso até agora = estimativa diária × parte do dia já decorrida. No total de hoje entra só essa parte já decorrida; a atividade é somada à parte. A previsão do dia inteiro não é somada de novo. O gasto real pode ser diferente.</string>
     <string name="home_good_morning">Bom dia</string>
     <string name="home_good_afternoon">Boa tarde</string>
     <string name="home_good_evening">Boa noite</string>

@@ -636,8 +636,11 @@ private fun medicineMentions(kept: List<WordMatch>, clauses: List<Clause>, setti
         else -> read.names.distinctBy { (match, _) -> nameKey(match) }.flatMap { (match, at) ->
             val hit = match.match.payload as? MedicineHit
             val written = writtenName(match, clauses)
+            // «Выпила нурофен, а парацетамол забыла»: each by its own word.
+            val missed =
+                toldMissed(clauses.joinToString(". ") { it.words }, written, setting.env.courses) ?: read.missed
             listOfNotNull(
-                MedicineWordMention(at, TopicMention(Symptom.DOSE, written, read.missed), hit?.medicine)
+                MedicineWordMention(at, TopicMention(Symptom.DOSE, written, missed), hit?.medicine)
                     .takeIf { read.dose },
                 MedicineWordMention(at, TopicMention(Symptom.COURSE, written), hit?.medicine).takeIf { read.course },
             )

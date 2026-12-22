@@ -187,6 +187,8 @@ data class PlannedDose(
      * mark that kept no copy. Empty for a course nobody described that way.
      */
     val contents: String = "",
+    /** What the course's own dose holds, where another amount was taken; null where [contents] is that. */
+    val due: String? = null,
 ) {
     val taken: Boolean get() = takenAtMs != null
 }
@@ -194,6 +196,11 @@ data class PlannedDose(
 private val MED_COURSE_PATTERN = Regex(""""$MED_COURSE_KEY"$SPACE*:$SPACE*([0-9]+)""")
 private val MED_SLOT_PATTERN = Regex(""""$MED_SLOT_KEY"$SPACE*:$SPACE*"([^"]*)"""")
 private val MED_CONTENTS_PATTERN = Regex(""""$MED_CONTENTS_KEY"$SPACE*:$SPACE*"([A-Z0-9_=.;]*)"""")
+
+/** Payload key on a dose of another amount than the course's: what the whole of the course's dose holds. */
+private const val MED_DUE_KEY = "due"
+
+private val MED_DUE_PATTERN = Regex(""""$MED_DUE_KEY"$SPACE*:$SPACE*"([A-Z0-9_=.;]*)"""")
 
 /** The characters [Medication.contents] is written in: enum names, digits, '=', '.' and ';'. */
 private fun Char.isContentsChar(): Boolean = this in 'A'..'Z' || this in '0'..'9' || this in "_=.;"
@@ -284,7 +291,8 @@ fun plannedDoses(
                 PlannedDose(
                     medicationId = medication.id,
                     name = medication.name,
-                    dose = medication.dose,
+                    // A dose marked with another amount than the course's shows what was taken.
+                    dose = marked?.subtitle?.takeIf(String::isNotBlank) ?: medication.dose,
                     food = medication.foodRelation(),
                     slot = slot,
                     minuteOfDay = slot.toIntOrNull() ?: wakeMinute,
@@ -294,6 +302,8 @@ fun plannedDoses(
                     contents = marked?.measurementPayloadJson
                         ?.let { MED_CONTENTS_PATTERN.find(it)?.groupValues?.get(1) }
                         ?: medication.contents,
+                    due = marked?.measurementPayloadJson
+                        ?.let { MED_DUE_PATTERN.find(it)?.groupValues?.get(1) },
                 )
             }
         }
@@ -454,8 +464,11 @@ fun medAdherence(
     }
 }
 
-/** One nutrient on one day: what the doses marked as taken held, and what every dose asked for held. */
-data class NutrientDay(val marked: Double, val planned: Double)
+/**
+ * One nutrient on one day: what the doses marked as taken held, and what every dose asked for held. [unknown]: one
+ * of the marked was of an amount nobody can count in the course's doses, so [marked] is what is known of it only.
+ */
+data class NutrientDay(val marked: Double, val planned: Double, val unknown: Boolean = false)
 
 /**
  * Per nutrient, per day from [from] to [to]: how much the doses marked as taken held, and how much
@@ -469,8 +482,9 @@ data class NutrientDay(val marked: Double, val planned: Double)
  *
  * A marked dose counts what it held when it was marked, where the mark kept a copy (see
  * [medTakenEntry]); a mark without one, and every unmarked dose, counts what the course holds now,
- * because nothing else was written down. A mark whose course was deleted counts for nothing, as it
- * does on the chart: without the course there is no dose it settled.
+ * because nothing else was written down. Half of a dose taken is marked as the half and planned as the
+ * whole ([PlannedDose.due]). A mark whose course was deleted counts for nothing, as it does on the chart:
+ * without the course there is no dose it settled.
  *
  * The figures are the label as the person typed it, times the doses ticked: not what was absorbed,
  * and nothing from food.
@@ -493,8 +507,12 @@ fun supplementIntake(
         .takeWhile { it <= to }
         .flatMap { day ->
             askedDoses(medications, byDay[day.toString()].orEmpty(), day, today, nowMinute, zone).flatMap { dose ->
-                contentsOf(dose.contents).map { (nutrient, amount) ->
-                    Triple(nutrient, day, NutrientDay(if (dose.taken) amount else 0.0, amount))
+                val held = contentsOf(dose.contents)
+                val due = dose.due?.let(::contentsOf) ?: held
+                val unknown = dose.taken && held.isEmpty()
+                (due.keys + held.keys).map { nutrient ->
+                    val marked = held[nutrient].takeIf { dose.taken } ?: 0.0
+                    Triple(nutrient, day, NutrientDay(marked, due[nutrient] ?: 0.0, unknown))
                 }
             }
         }
@@ -502,7 +520,11 @@ fun supplementIntake(
         .mapValues { (_, doses) ->
             doses.groupBy({ it.first }, { it.second })
                 .mapValues { (_, shares) ->
-                    NutrientDay(shares.sumOf(NutrientDay::marked), shares.sumOf(NutrientDay::planned))
+                    NutrientDay(
+                        shares.sumOf(NutrientDay::marked),
+                        shares.sumOf(NutrientDay::planned),
+                        shares.any(NutrientDay::unknown),
+                    )
                 }
         }
 }
@@ -513,9 +535,15 @@ fun supplementIntake(
  * [meanMarked] is the amount marked, averaged over the [askedDays] on which some course holding it
  * asked for a dose — not over the calendar, so a course that ran for a month of a two-year report
  * reads as what it was during that month. [markedShare] is what was marked of what was asked, by
- * amount; it belongs beside the mean, because a mean from half the doses ticked is not an intake.
+ * amount; it belongs beside the mean, because a mean from half the doses ticked is not an intake. With a
+ * dose of an amount not known among them ([NutrientDay.unknown]) the mean is a floor, and there is no share.
  */
-data class IntakeWindow(val meanMarked: Double, val askedDays: Int, val markedShare: Double)
+data class IntakeWindow(
+    val meanMarked: Double,
+    val askedDays: Int,
+    val markedShare: Double,
+    val unknown: Boolean = false,
+)
 
 /** [supplementIntake] folded to one [IntakeWindow] a nutrient. */
 fun supplementWindow(intake: Map<Nutrient, Map<LocalDate, NutrientDay>>): Map<Nutrient, IntakeWindow> = intake
@@ -526,6 +554,7 @@ fun supplementWindow(intake: Map<Nutrient, Map<LocalDate, NutrientDay>>): Map<Nu
             meanMarked = marked / days.size,
             askedDays = days.size,
             markedShare = marked / days.values.sumOf(NutrientDay::planned),
+            unknown = days.values.any(NutrientDay::unknown),
         )
     }
 
@@ -587,11 +616,21 @@ fun lastMealMinuteOf(journal: List<JournalEntry>, day: LocalDate, zone: ZoneId, 
  * A dose whose course says what it holds keeps a copy of that under [MED_CONTENTS_KEY], the way the
  * row already keeps the name and the dose as its title and subtitle: raising vitamin D from 1000 to
  * 2000 IU next month must not double every dose taken before it. The copy is cut to the characters
- * the format is written in, so a hand-edited backup cannot put a quote inside the payload.
+ * the format is written in, so a hand-edited backup cannot put a quote inside the payload. [unmeasured]:
+ * another amount than the course's was taken, and how much that holds is not known — kept as an empty copy,
+ * since a row with none is read with what the course holds. What was due is kept beside either.
  */
-fun medTakenEntry(dose: PlannedDose, day: LocalDate, atMs: Long, noTime: Boolean = false): JournalEntry {
-    val held = dose.contents.filter { it.isContentsChar() }
-    val per = if (held.isEmpty()) "" else ",\"$MED_CONTENTS_KEY\":\"$held\""
+fun medTakenEntry(
+    dose: PlannedDose,
+    day: LocalDate,
+    atMs: Long,
+    noTime: Boolean = false,
+    unmeasured: Boolean = false,
+): JournalEntry {
+    val held = if (unmeasured) "" else dose.contents.filter { it.isContentsChar() }
+    val per = if (held.isEmpty() && !unmeasured) "" else ",\"$MED_CONTENTS_KEY\":\"$held\""
+    val whole = dose.due.orEmpty().filter { it.isContentsChar() }
+    val due = if (whole.isEmpty()) "" else ",\"$MED_DUE_KEY\":\"$whole\""
     return JournalEntry(
         day = day.toString(),
         occurredAt = atMs,
@@ -600,7 +639,7 @@ fun medTakenEntry(dose: PlannedDose, day: LocalDate, atMs: Long, noTime: Boolean
         subtitle = dose.dose,
         calories = 0.0,
         measurementPayloadJson =
-        """{"$MED_COURSE_KEY":${dose.medicationId},"$MED_SLOT_KEY":"${dose.slot}"$per${noTimeField(noTime)}}""",
+        """{"$MED_COURSE_KEY":${dose.medicationId},"$MED_SLOT_KEY":"${dose.slot}"$per$due${noTimeField(noTime)}}""",
     )
 }
 
@@ -778,6 +817,13 @@ fun plainAmount(amount: Double): String = amount.toBigDecimal().stripTrailingZer
 /** A course's stored contents as form lines, each in the nutrient's own unit. */
 fun contentLinesOf(contents: String): List<ContentLine> =
     contentsOf(contents).map { (nutrient, amount) -> ContentLine(nutrient, plainAmount(amount)) }
+
+/** What [doses] of a dose that holds [contents] hold. */
+internal fun scaledContents(contents: String, doses: Double): String =
+    contents.split(';').joinToString(";") { entry ->
+        val amount = entry.substringAfter('=').toDoubleOrNull()?.times(doses)?.takeIf { doses != 1.0 && it.isFinite() }
+        if (amount == null) entry else entry.substringBefore('=') + "=" + plainAmount(amount)
+    }
 
 private val CONTENTS_ENTRY = Regex("""[A-Z0-9_]+=[0-9]+(?:\.[0-9]+)?""")
 

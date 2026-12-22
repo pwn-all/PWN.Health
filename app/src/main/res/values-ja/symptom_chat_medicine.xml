@@ -64,6 +64,7 @@
     <string name="med_chat_earlier_title">過去 24 時間の記録</string>
     <string name="med_chat_earlier_row">%1$s · %2$s</string>
     <string name="med_chat_alert_too_much">体調がよいと感じていても、今すぐ急病の医療相談窓口に連絡して、医療の助言を受けてください。救急外来へ行くように言われたら、自分で運転しないでください：誰かに連れて行ってもらうか、救急車を呼んでください。薬の箱か説明書と、ほかに飲んでいる薬も持って行ってください。</string>
+    <string name="med_chat_take_packet">薬の箱か説明書と、ほかに飲んでいる薬も持って行ってください。</string>
     <string name="med_chat_ask_signs_tca">今、次のどれかがありますか？鼓動が速いか不規則、けいれん発作、ひどく眠いか気を失う、呼吸が苦しい、または急に混乱する。</string>
     <string name="med_chat_ask_signs_opioid">今、次のどれかがありますか？呼吸が苦しいか浅く短い、けいれん発作、または起きているのが難しいほど眠い。</string>
     <string name="med_chat_ask_signs_any">今、次のどれかがありますか？呼吸が苦しいか浅く短い、けいれん発作、ひどく眠いか気を失う、鼓動が速いか不規則、急に混乱する。</string>

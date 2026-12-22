@@ -804,7 +804,7 @@
     <string name="profile_with_steps">dengan langkah</string>
     <string name="profile_energy_guide">Panduan energi</string>
     <string name="profile_energy_value">%1$.0f kkal / hari</string>
-    <string name="profile_energy_note">Energi istirahat (Mifflin–St Jeor) × 1,2 untuk hari yang banyak duduk, digeser oleh target yang dipilih; langkah dan latihan ditambahkan di atasnya saat terjadi. Ini sebuah perkiraan.</string>
+    <string name="profile_energy_note">Energi istirahat (Mifflin–St Jeor; Schofield di bawah 18 tahun) × 1,2 untuk hari yang banyak duduk, digeser oleh target yang dipilih; langkah dan latihan ditambahkan di atasnya saat terjadi. Ini sebuah perkiraan.</string>
     <string name="profile_settings">Pengaturan</string>
     <string name="profile_step_goal">Target langkah</string>
     <string name="profile_auto_sleep_title">Perkirakan tidur dari pemakaian ponsel</string>
@@ -890,7 +890,7 @@
     <string name="about_use_chat_training">Teks yang dipelajari pembaca obrolan; tidak satu pun disertakan dalam aplikasi</string>
     <string name="about_use_photo_training">Foto yang dipelajari model pengenal makanan; tidak satu pun disertakan dalam aplikasi</string>
     <string name="profile_calorie_method">Cara kalori diperkirakan</string>
-    <string name="profile_calorie_method_body">Aktivitas: (MET − 1) × energi istirahat per jam × jam, dengan nilai MET dari Adult Compendium 2024 — satu MET adalah energi istirahat, yang dihitung terpisah. Energi istirahat: Mifflin–St Jeor dari berat, tinggi, usia, dan jenis kelamin. Perkiraan tidak menggantikan pengukuran medis.</string>
+    <string name="profile_calorie_method_body">Aktivitas: (MET − 1) × energi istirahat per jam × jam, dengan nilai MET dari Adult Compendium 2024 — satu MET adalah energi istirahat, yang dihitung terpisah. Energi istirahat: Mifflin–St Jeor (Schofield di bawah 18 tahun) dari berat, tinggi, usia, dan jenis kelamin. Perkiraan tidak menggantikan pengukuran medis.</string>
     <string name="bmi_no_data">Tidak ada data</string>
     <string name="bmi_under">Di bawah rentang</string>
     <string name="bmi_normal">Rentang normal</string>
@@ -1278,6 +1278,7 @@
     <string name="vitals_no_verdict_site">Ditampilkan tanpa penilaian: ambang demam dan hipotermia tidak ditulis untuk lokasi pengukuran ini.</string>
     <string name="vitals_no_verdict_age">Ditampilkan tanpa penilaian: rentang ini dipublikasikan untuk orang dewasa dan tidak diterapkan di bawah 18 tahun.</string>
     <string name="vitals_no_verdict_birthdate">Ditampilkan tanpa penilaian: rentang ini dipublikasikan untuk orang dewasa, dan tanggal lahir Anda tidak tercatat.</string>
+    <string name="vitals_no_verdict_pregnancy">Ditampilkan tanpa penilaian: rentang ini tidak diterapkan selama kehamilan.</string>
     <string name="vitals_site_measured_at">Diukur di: %1$s</string>
     <string name="vitals_site_armpit">Ketiak</string>
     <string name="vitals_site_body">Tubuh (umum)</string>
@@ -1526,10 +1527,10 @@
     <string name="caffeine_espresso">Espresso</string>
     <string name="caffeine_coffee">Kopi</string>
     <string name="advice_energy_lose_title">Defisitnya belum terlihat</string>
-    <string name="advice_energy_lose_body">Selama %1$s dengan makanan tercatat, rata-rata Anda %2$s kkal sehari setelah dikurangi gerak, terhadap target penurunan berat badan %3$s. Menurunkan berat badan menuntut angka itu berada di bawah target.</string>
+    <string name="advice_energy_lose_body">Selama %1$s dengan makanan tercatat, rata-rata Anda %2$s kkal sehari setelah dikurangi gerak, terhadap target penurunan berat badan %3$s. Berat badan hanya turun selama angka itu di bawah yang terbakar pada hari tanpa gerak, sekitar %4$s.</string>
     <string name="advice_energy_gain_title">Surplusnya belum terlihat</string>
-    <string name="advice_energy_gain_body">Selama %1$s dengan makanan tercatat, rata-rata Anda %2$s kkal sehari setelah dikurangi gerak, terhadap target penambahan berat badan %3$s. Menambah berat badan menuntut angka itu berada di atas target.</string>
-    <string name="advice_source_energy">Mifflin–St Jeor dan catatan Anda sendiri</string>
+    <string name="advice_energy_gain_body">Selama %1$s dengan makanan tercatat, rata-rata Anda %2$s kkal sehari setelah dikurangi gerak, terhadap target penambahan berat badan %3$s. Berat badan hanya naik selama angka itu di atas yang terbakar pada hari tanpa gerak, sekitar %4$s.</string>
+    <string name="advice_source_energy">Mifflin–St Jeor (Schofield di bawah 18 tahun) dan catatan Anda sendiri</string>
     <string name="goal_energy">Mode</string>
     <string name="goal_maintain">Sekadar mencatat</string>
     <string name="goal_lose">Turunkan berat badan</string>
@@ -1661,7 +1662,6 @@
     <string name="direct_bluetooth_heart_rate">Sabuk denyut jantung</string>
     <string name="direct_bluetooth_rr">Interval RR terakhir</string>
     <string name="body_fat_title">Lemak tubuh</string>
-    <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">Diperkirakan dari pembacaan impedansi timbangan. Angkanya bergerak mengikuti hidrasi dan waktu dalam sehari — bacalah trennya, bukan angkanya.</string>
     <string name="cycle_nudge_open">Periode yang dicatat masih terbuka</string>
     <string name="cycle_nudge_late">Belum ada periode baru yang dicatat sejak %1$s</string>
@@ -1882,7 +1882,7 @@
     <string name="insight_sleep_title">Tidur dan hari sesudahnya</string>
     <string name="insight_sleep_body">Pada %1$s sesudah Anda tidur lebih lama dari biasanya, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s sesudah malam yang lebih singkat, %4$s. Setelah pengaruh hari dan perubahan perlahan disisihkan, selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
     <string name="insight_intimacy_title">Keintiman dan hari sesudahnya</string>
-    <string name="insight_intimacy_body">Pada %1$s sesudah Anda mencatat keintiman, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s sesudah hari tanpa itu, %4$s. Setelah pengaruh hari dan perubahan perlahan disisihkan, selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
+    <string name="insight_intimacy_body">Pada %1$s sesudah Anda mencatat keintiman, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s sesudah hari tanpa catatan itu, %4$s. Setelah pengaruh hari dan perubahan perlahan disisihkan, selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
     <string name="insight_sugar_title">Makanan manis dan bagaimana perasaan Anda</string>
     <string name="insight_sugar_body">Pada %1$s ketika Anda makan lebih banyak gula dari biasanya, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s ketika Anda makan lebih sedikit, %4$s. Setelah pengaruh hari dan perubahan perlahan disisihkan, selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
     <string name="insight_direction_followed_sleep">Dalam studi-studi buku harian urutan yang sama muncul, dan lebih kuat daripada arah sebaliknya.</string>
@@ -1952,6 +1952,7 @@
 
     <string name="advice_mood_title">Rentang hari yang berat</string>
     <string name="advice_mood_body">Suasana hati rendah pada %1$d dari %2$s terakhir. Tidur, cahaya matahari, gerak dan kehadiran orang lain semuanya menggerakkan hal ini, dan beberapa tarikan napas pelan menggerakkannya sekarang juga — latihan pernapasan memakan waktu dua menit. Berbaik hatilah kepada diri sendiri sebagaimana Anda akan berbaik hati kepada teman yang menjalani dua pekan yang sama.</string>
+    <string name="advice_mood_low_body">Suasana hati rendah pada %1$d dari %2$s terakhir. Dua pekan serendah ini patut dibicarakan dengan dokter, atau dengan orang yang Anda percaya. Jika Anda mungkin tidak aman, hubungi layanan gawat darurat sekarang.</string>
 
     <string name="advice_cycle_long_title">Siklus lebih panjang daripada rentang rujukan</string>
     <string name="advice_cycle_long_body">%1$s tercatat, median %2$s. Rentang rujukan yang dipublikasikan menempatkan sebagian besar siklus pada usia Anda di kisaran %3$s hari. Siklus berbeda antarorang, tetapi pola seperti ini termasuk yang ingin diketahui klinisi — layak disebutkan pada kunjungan berikutnya.</string>
@@ -2345,7 +2346,7 @@
     <string name="measurement_hrv_title">Variabilitas detak jantung</string>
     <string name="measurement_girth_untouched">Belum diukur</string>
     <string name="measurement_tip_girth">Ukur di atas kulit, sambil membuang napas, dengan pita mendatar: pinggang di titik tengah antara tulang rusuk terbawah dan tepi atas tulang panggul, pinggul di bagian terlebar.</string>
-    <string name="vitals_source_waist">WHO 2008: risiko meningkat mulai 94 cm pada pria dan 80 cm pada wanita, dan meningkat tajam mulai 102 dan 88 cm. Angkanya berasal dari orang dewasa Eropa.</string>
+    <string name="vitals_source_waist">WHO 2008: risiko meningkat mulai 94 cm pada pria dan 80 cm pada wanita, dan meningkat tajam di atas 102 dan 88 cm. Angkanya berasal dari orang dewasa Eropa.</string>
     <string name="direct_bluetooth_hrv">Variabilitas (RMSSD)</string>
     <string name="history_title">Riwayat medis</string>
     <string name="history_card_body">Diagnosis, operasi, vaksinasi — yang ditanyakan dokter sebelum meresepkan apa pun.</string>
@@ -2735,12 +2736,12 @@
     <string name="report_work_weeks_55">Pekan dengan 55 j atau lebih</string>
     <string name="report_work_weeks_no_day_off">Pekan dengan kerja pada semua 7 harinya</string>
     <string name="report_work_not_shown">Tidak ditampilkan: %1$s (perlu %2$d)</string>
-    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Sebuah pekan dihitung bila sedikitnya %1$d dari 7 harinya memuat isian manual atau sebuah sesi</string>
+    <string name="report_work_counted_week" tools:ignore="PluralsCandidate">Sebuah pekan dihitung bila sedikitnya %1$d dari 7 harinya memuat isian manual atau sebuah sesi, dan tidak ada sesinya yang dihentikan oleh timer sendiri</string>
     <string name="report_work_longest_day">Hari terpanjang</string>
     <string name="report_work_long_days">Hari panjang</string>
     <string name="report_work_long_days_note" tools:ignore="PluralsCandidate">mulai %1$d j, menurut pengaturan yang bersangkutan sendiri</string>
-    <string name="report_work_evenings">Kerja setelah pukul 20.00</string>
-    <string name="report_work_days_off">Hari libur biasa dengan kerja</string>
+    <string name="report_work_evenings">Kerja 15 mnt atau lebih setelah pukul 20.00</string>
+    <string name="report_work_days_off">Hari libur biasa dengan kerja, dari semuanya sejak pencatatan dimulai</string>
     <string name="report_work_days_off_note" tools:ignore="PluralsCandidate">%1$d mnt atau lebih pada hari yang ditetapkan oleh yang bersangkutan sebagai hari libur biasa</string>
     <string name="report_work_run">Rangkaian hari kerja berturut-turut terpanjang</string>
     <string name="report_work_at_least">sedikitnya %1$s</string>
@@ -2751,7 +2752,7 @@
     <string name="report_work_typed_note">dihitung dalam jam; tidak dimasukkan ke rentang tanpa jeda, karena tidak ada yang mengukur waktunya</string>
     <string name="report_work_capped" tools:ignore="PluralsCandidate">Sesi yang dihentikan timer dengan sendirinya pada %1$d j, waktu selesai belum diatur</string>
     <string name="report_work_capped_note">harinya tidak dimasukkan ke angka mana pun di atas</string>
-    <string name="report_caveat_work">Hanya waktu yang dicatat dengan timer kerja atau diketik belakangan: dari Mulai hingga Berhenti, dikurangi jeda yang ditekan, dipotong pada tengah malam. Hari tanpa sesi dihitung sebagai hari libur hanya bila ada hal lain yang dimasukkan secara manual pada hari itu; bila tidak, hari itu tidak disertakan. Jam tidak menunjukkan seberapa berat pekerjaan terasa. 48 dan 55 j adalah jenjang yang dipakai penelitian tentang jam kerja untuk mengelompokkan, bukan batas yang diterapkan aplikasi.</string>
+    <string name="report_caveat_work">Hanya waktu yang dicatat dengan timer kerja atau diketik belakangan: dari Mulai hingga Berhenti, dikurangi jeda yang ditekan, dipotong pada tengah malam. Hari tanpa sesi dihitung sebagai hari libur hanya bila ada hal lain yang dimasukkan secara manual pada hari itu; bila tidak, hari itu tidak disertakan. Hari yang sedang berjalan tidak disertakan, dan hari libur biasa dihitung baik ada isian maupun tidak. Jam tidak menunjukkan seberapa berat pekerjaan terasa. 48 dan 55 j adalah jenjang yang dipakai penelitian tentang jam kerja untuk mengelompokkan, bukan batas yang diterapkan aplikasi.</string>
     <string name="report_chart_hours">jam</string>
     <string name="report_chart_work_weeks">Jam bersih setiap pekan terhitung</string>
     <string name="report_chart_work_days">Jam bersih setiap hari dengan kerja</string>
@@ -2809,19 +2810,19 @@
     <string name="insight_no_clear">Belum ada perbedaan yang jelas</string>
     <string name="insight_notable">Perbedaan yang jelas, menurut aturan milik aplikasi sendiri</string>
     <string name="insight_notable_same_days">Perbedaan yang jelas pada hari yang sama, menurut aturan milik aplikasi sendiri</string>
-    <string name="insight_notable_days_after">Perbedaan yang jelas pada hari-hari sesudahnya, menurut aturan milik aplikasi sendiri, dan tidak ada ke arah sebaliknya</string>
+    <string name="insight_notable_days_after">Perbedaan yang jelas pada hari-hari sesudahnya, menurut aturan milik aplikasi sendiri, dan tidak ada yang jelas ke arah sebaliknya</string>
     <string name="insight_notable_no_order">Perbedaan yang jelas menurut aturan milik aplikasi sendiri, tanpa urutan yang dapat ditunjukkan catatan: arah sebaliknya juga menunjukkannya</string>
     <string name="insight_notable_reverse_unchecked">Perbedaan yang jelas menurut aturan milik aplikasi sendiri, tanpa urutan yang sejauh ini dapat ditunjukkan catatan: data untuk arah sebaliknya masih terlalu sedikit untuk diperiksa</string>
     <string name="insight_not_enough">Belum cukup hari: %1$d dan %2$d (masing-masing perlu %3$d)</string>
     <string name="insight_not_enough_mornings">Belum cukup pagi: %1$d dan %2$d (masing-masing perlu %3$d)</string>
     <string name="insight_not_enough_starts">Belum cukup awal nyeri: %1$d awal nyeri dan %2$d hari lain (masing-masing perlu %3$d)</string>
     <plurals name="insight_rule_shares">
-        <item quantity="other">Aturan milik aplikasi sendiri: sedikitnya %1$d hari per kelompok, berselisih %2$d poin atau lebih, interval 95 persen yang tidak mencakup nol, dan kedua paruh kurun menunjukkan arah yang sama.</item>
+        <item quantity="other">Aturan milik aplikasi sendiri: sedikitnya %1$d hari per kelompok, berselisih %2$d poin atau lebih, interval 99 persen yang tidak mencakup nol, dan kedua paruh kurun menunjukkan arah yang sama.</item>
     </plurals>
     <plurals name="insight_rule_means">
-        <item quantity="other">Aturan milik aplikasi sendiri: sedikitnya %1$d hari per kelompok; berselisih setengah poin untuk suasana hati, 30 menit dan 8 persen untuk tidur, atau %2$d poin untuk proporsi hari; interval 95 persen yang tidak mencakup nol; dan kedua paruh kurun menunjukkan arah yang sama.</item>
+        <item quantity="other">Aturan milik aplikasi sendiri: sedikitnya %1$d hari per kelompok; berselisih setengah poin untuk suasana hati, 30 menit dan 8 persen untuk tidur, atau %2$d poin untuk proporsi hari; interval 99 persen yang tidak mencakup nol; dan kedua paruh kurun menunjukkan arah yang sama.</item>
     </plurals>
-    <string name="insight_rule_drinks">Untuk malam dengan minuman beralkohol, selisih 10 g alkohol sehari juga dihitung.</string>
+    <string name="insight_rule_drinks">Untuk hari dengan minuman beralkohol, selisih 10 g alkohol sehari juga dihitung.</string>
     <string name="insight_disclaimer">Sebuah korelasi, bukan sebab: hal-hal yang dicatat berdampingan bisa memiliki alasan bersama yang tidak pernah diukur aplikasi ini.</string>
     <string name="insight_count_of">%1$d dari %2$d</string>
     <string name="insight_day_range">%1$s – %2$s</string>
@@ -2885,7 +2886,7 @@
     <string name="insight_work_weeks_need">Belum ditampilkan: pekan terhitung %1$d (perlu %2$d)</string>
     <string name="insight_work_weeks_median">Median Anda: %1$s sepekan · terpendek %2$s, terpanjang %3$s</string>
     <string name="insight_work_weeks_bands">Pekan dengan %1$d j atau lebih: %2$d dari %5$d · dengan %3$d j atau lebih: %4$d dari %5$d</string>
-    <string name="insight_work_weeks_note">Hanya pekan terhitung: Senin sampai Minggu, dengan 5 dari 7 harinya memuat sesi atau apa pun yang ditulis secara manual. Hanya waktu yang tercatat yang dihitung, dan pekan yang sedang berjalan menunggu sampai pekan itu selesai.</string>
+    <string name="insight_work_weeks_note">Hanya pekan terhitung: pekan utuh dengan 5 dari 7 harinya memuat sesi atau apa pun yang ditulis secara manual, dan tanpa sesi yang harus dihentikan sendiri oleh timer. Hanya waktu yang tercatat yang dihitung, dan pekan yang sedang berjalan menunggu sampai pekan itu selesai.</string>
     <string name="insight_work_weeks_median_line">Garis putus-putus adalah median Anda sendiri.</string>
     <string name="insight_work_weeks_research">Jenjang 55 jam sepekan adalah yang dipakai WHO dan ILO untuk jam kerja panjang; pada 2016 jenjang ini mencakup 488 juta orang, 8,9 persen penduduk dunia.</string>
     <string name="insight_work_recall_research">Saat ditanya tentang pekan mereka yang biasa, orang menyebut 5 hingga 12 persen lebih banyak jam daripada yang tercatat dalam buku harian waktu mereka, dan selisihnya makin besar seiring makin banyak jam yang disebut. Timer mencatat sesi saat berlangsung; sesi yang diketik belakangan ditandai.</string>
@@ -2899,12 +2900,13 @@
     <string name="insight_work_rest_research">Dalam 22 studi terhadap pekerja sif, jeda 11 jam atau kurang di antara dua sif berjalan bersama tidur yang lebih singkat dan rasa kantuk yang lebih besar; temuan tentang kesehatan jangka panjang tidak meyakinkan. Aturan waktu kerja Uni Eropa (EU) menetapkan istirahat harian 11 jam berturut-turut.</string>
     <string name="insight_work_long_title">Hari kerja panjang dan apa yang menyertainya</string>
     <string name="insight_work_long_counts">Hari kerja panjang (%1$s atau lebih): %2$d · hari kerja lain: %3$d · hari libur: %4$d</string>
+    <string name="insight_work_long_next">Hari dan malam berikutnya dibandingkan hanya bila hari itu juga hari kerja. Jam setelah tengah malam masuk ke hari tempat jam itu jatuh, jadi giliran kerja yang melewati tengah malam jarang menjadi satu hari panjang. Untuk setiap hari yang dibandingkan, malam dimulai pada jam kerja biasanya selesai di hari yang panjang, dan tidak pernah sebelum kerja hari itu sendiri selesai. Dari beberapa jawaban tentang ketegangan dalam sehari, yang dihitung adalah yang terakhir.</string>
     <string name="insight_work_long_none">Belum ada hari kerja yang dicatat dalam 13 pekan terakhir.</string>
     <string name="insight_work_mood_evening">Suasana hati pada malam yang sama, setelah kerja selesai</string>
     <string name="insight_work_mood_next">Suasana hati keesokan harinya</string>
     <string name="insight_work_wound_up">Tegang atau gelisah</string>
     <string name="insight_work_sleep_next">Tidur pada malam berikutnya</string>
-    <string name="insight_work_drinks">Malam dengan minuman beralkohol, pada hari yang diisi secara manual</string>
+    <string name="insight_work_drinks">Hari dengan minuman beralkohol, dari hari yang diisi secara manual</string>
     <string name="insight_work_grams">Alkohol per hari, rata-rata: hari kerja panjang %1$s · hari kerja lain %2$s</string>
     <string name="insight_work_research">Dalam enam studi yang mengukur orang yang sama berulang kali, variasi di dalam diri satu orang dua hingga empat kali lebih besar daripada variasi di seluruh kelompok. Penelitian tentang jam kerja menggambarkan kelompok pekerja, bukan buku harian ini.</string>
     <string name="insight_morning_title">Pagi</string>

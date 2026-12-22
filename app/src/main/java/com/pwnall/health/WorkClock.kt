@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -17,6 +18,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * A stretch of work timed with Start and Stop, written as one journal row when it is stopped.
@@ -75,6 +77,15 @@ internal enum class WorkState { IDLE, RUNNING, PAUSED }
 /** One stretch between a Start (or Resume) and the Pause (or Stop) after it, in epoch ms. */
 internal data class WorkSegment(val from: Long, val to: Long) {
     val length: Long get() = (to - from).coerceAtLeast(0L)
+
+    /** Whether the two share worked time: one ending as the other begins does not. */
+    fun overlaps(other: WorkSegment): Boolean = from < other.to && other.from < to
+
+    /** What is left of this one either side of [other]. */
+    fun without(other: WorkSegment): List<WorkSegment> =
+        listOf(WorkSegment(from, minOf(to, other.from)), WorkSegment(maxOf(from, other.to), to)).filter {
+            it.length > 0L
+        }
 }
 
 /**
@@ -176,14 +187,27 @@ internal fun WorkSession.stop(now: Long, title: String, zone: ZoneId): WorkStep 
         )
     }
 
+private fun WorkSession.pastCap(now: Long): Boolean = state == WorkState.RUNNING && netMs(now) >= WORK_CAP_MS
+
 /** The forgotten-stop rule: a running session that has reached the cap ends itself, at the cap. */
 internal fun WorkSession.stopIfCapped(now: Long, title: String, zone: ZoneId): WorkStep =
-    if (state == WorkState.RUNNING && netMs(now) >= WORK_CAP_MS) stop(now, title, zone) else unchanged()
+    if (pastCap(now)) stopUntapped(now, title, zone) else unchanged()
+
+/** A pause that is no longer one ([pausedTooLong]) ends the session where it was paused, whoever finds it. */
+internal fun WorkSession.stopIfPausedTooLong(now: Long, title: String, zone: ZoneId): WorkStep =
+    if (pausedTooLong(now)) stopUntapped(now, title, zone) else unchanged()
+
+/** [stop] with no finger behind it: the bounce guard has nothing to measure from, or it would eat the next Start. */
+private fun WorkSession.stopUntapped(now: Long, title: String, zone: ZoneId): WorkStep =
+    stop(now, title, zone).copy(session = WorkSession())
 
 /**
  * One tap, from the face it was pressed on. The tap names the state it expects to leave, so a face
  * that is a moment out of date — a widget not yet redrawn, a second tap landing on the button that
  * replaced the first — does nothing instead of flipping the session the wrong way.
+ *
+ * On a session past its cap any tap is the stop that came late, at the cap: paused instead, it would
+ * offer to go on with a session that takes no more time.
  */
 internal fun WorkSession.transition(
     from: WorkState,
@@ -194,6 +218,7 @@ internal fun WorkSession.transition(
 ): WorkStep {
     if (state != from || isDuplicateTap(changedAt.takeIf { it > 0L }, now, WORK_BOUNCE_MS)) return unchanged()
     return when {
+        pastCap(now) -> stop(now, title, zone)
         from == WorkState.IDLE && to == WorkState.RUNNING -> start(now)
         from == WorkState.RUNNING && to == WorkState.PAUSED -> pause(now)
         from == WorkState.PAUSED && to == WorkState.RUNNING -> resumeOrRestart(now, title, zone)
@@ -314,23 +339,31 @@ internal fun workPauseCount(entry: JournalEntry): Int = (workSegmentsOf(entry).s
 /**
  * Minutes of work per local date, each segment split at midnight — 23:00 to 02:00 is an hour on
  * the first day and two on the second — for the week chart, and for anything later counted per day.
- * [live] adds stretches that are not among [entries]: the session still running, which has no row
- * yet, and rows whose stretches the caller has read already, as the Work page holds them.
+ * [live] adds stretches that are not among [entries], by the clock [liveZone]: the session still running,
+ * which has no row yet.
  */
 internal fun workMinutesByDay(
     entries: List<JournalEntry>,
     zone: ZoneId = ZoneId.systemDefault(),
     live: List<WorkSegment> = emptyList(),
+    liveZone: ZoneId = zone,
 ): Map<LocalDate, Double> {
     val totals = sortedMapOf<LocalDate, Double>()
-    val segments = entries.filter { it.kind == KIND_WORK }.flatMap(::workSegmentsOf) + live
-    segments.forEach { segment ->
-        splitAtMidnight(segment, zone).forEach { (day, ms) ->
+    val stretches = entries.filter { it.kind == KIND_WORK }.clockedStretches(zone) + live.map { it to liveZone }
+    stretches.forEach { (segment, clock) ->
+        splitAtMidnight(segment, clock).forEach { (day, ms) ->
             totals[day] = (totals[day] ?: 0.0) + ms / 60_000.0
         }
     }
     return totals
 }
+
+/**
+ * The stretches of the work rows here, each with the clock it was worked by ([clockZone]): after a flight a
+ * Monday from nine to five stays a Monday from nine to five, and not a Tuesday that began at two.
+ */
+internal fun List<JournalEntry>.clockedStretches(zone: ZoneId): List<Pair<WorkSegment, ZoneId>> =
+    flatMap { row -> row.clockZone(zone).let { clock -> workSegmentsOf(row).map { it to clock } } }
 
 /** The part of [segment] that falls on each local date, in ms. */
 internal fun splitAtMidnight(segment: WorkSegment, zone: ZoneId): List<Pair<LocalDate, Long>> {
@@ -345,6 +378,13 @@ internal fun splitAtMidnight(segment: WorkSegment, zone: ZoneId): List<Pair<Loca
     }
     return parts
 }
+
+/**
+ * The dates the session on the clock has time on so far, by [zone], the clock it began on ([WorkClockState.zone])
+ * and its row will be filed by: how long they were worked is known once it ends.
+ */
+internal fun WorkSession.openDays(zone: ZoneId, now: Long = System.currentTimeMillis()): Set<LocalDate> =
+    liveSegments(now).flatMapTo(HashSet()) { segment -> splitAtMidnight(segment, zone).map { it.first } }
 
 /**
  * A session moved to new ends, keeping the pauses that still lie wholly inside them. Editing when
@@ -365,6 +405,49 @@ internal fun reshapeSegments(segments: List<WorkSegment>, start: Long, end: Long
     }
     if (end > cursor) out += WorkSegment(cursor, end)
     return out
+}
+
+/**
+ * What a session's page holds as it stands: [segments] of the saved session, none for a new one, under the
+ * [day] and the two clock times set on the page.
+ *
+ * Moved to another day, the session takes its pauses along, each at the hour it was. A time that was not
+ * touched keeps the moment it had, seconds and all: of an hour the clocks went through twice, the clock
+ * alone would name the first, and saving an untouched night would take an hour off it. On its own day an end
+ * not touched keeps it whatever the dial makes of the two times: a start and an end either side of the clocks
+ * going back can read as an end before the start, which the dial takes for the next morning. A session longer
+ * than the page holds is what the dial says all the same. An end set to a mark the clock has not
+ * quite reached ([WORK_FUTURE_GRACE_MS]) is [now], so that a session started in the minutes between does not
+ * count them twice.
+ */
+internal fun workPageSegments(
+    segments: List<WorkSegment>,
+    day: LocalDate,
+    startMinute: Int,
+    endMinute: Int,
+    zone: ZoneId,
+    now: Long,
+): List<WorkSegment> {
+    val (start, picked) = workEpochRange(day, startMinute, endMinute, zone)
+    val end = if (picked in now..now + WORK_FUTURE_GRACE_MS) maxOf(now, start) else picked
+    if (segments.isEmpty()) return listOf(WorkSegment(start, end))
+
+    fun local(at: Long) = Instant.ofEpochMilli(at).atZone(zone)
+    fun minuteOf(at: Long) = local(at).let { it.hour * 60 + it.minute }
+    val shift = ChronoUnit.DAYS.between(local(segments.minOf { it.from }).toLocalDate(), day)
+    fun moved(at: Long) = if (shift == 0L) at else local(at).plusDays(shift).toInstant().toEpochMilli()
+    val there = segments.map { WorkSegment(moved(it.from), moved(it.to)) }
+    fun kept(was: Long, set: Long) = if (local(was).truncatedTo(ChronoUnit.MINUTES).toLocalDateTime() ==
+        local(set).toLocalDateTime()
+    ) {
+        was
+    } else {
+        set
+    }
+    val first = kept(there.minOf { it.from }, start)
+    val last = there.maxOf { it.to }
+    val untouched = shift == 0L && minuteOf(last) == endMinute && last - first in 1L until WORK_PAGE_SPAN_MS
+    return reshapeSegments(there, first, if (untouched) last else kept(last, end))
 }
 
 /**
@@ -410,9 +493,7 @@ internal fun workSaveProblem(
     if (kept.maxOf { it.to } > now + WORK_FUTURE_GRACE_MS) return WorkSaveProblem.FUTURE
     val others = rows.filter { it.kind == KIND_WORK && it.id != editingId }.flatMap(::workSegmentsOf) +
         live.liveSegments(now)
-    val overlaps = kept.any { mine ->
-        others.any { other -> mine.from < other.to && other.from < mine.to }
-    }
+    val overlaps = kept.any { mine -> others.any(mine::overlaps) }
     return if (overlaps) WorkSaveProblem.OVERLAP else null
 }
 
@@ -428,8 +509,18 @@ internal fun decodeStoredSegments(stored: String?): List<WorkSegment> =
         WorkSegment(from, to).takeIf { to >= from }
     }
 
-/** The stopped sessions still waiting for their rows, as the preferences hold them: a payload a line. */
+/**
+ * The stopped sessions still waiting for their rows, as the preferences hold them: a payload a line, after the
+ * clock its session began on ([pendingLine]).
+ */
 internal fun decodePending(stored: String?): List<String> = stored.orEmpty().split('\n').filter(String::isNotBlank)
+
+/**
+ * A payload as it waits, with the zone the session began in before it: the row goes on the day and the clock
+ * it was worked by, wherever the phone is by then. Not in the payload, whose bytes are the row's identity in
+ * a backup.
+ */
+internal fun pendingLine(payload: String, zone: ZoneId): String = "${zone.id} $payload"
 
 /** The queue with [payload] at its end, which a Stop stores in the same write as the idle state. */
 internal fun pendingWith(stored: String?, payload: String): String =
@@ -444,40 +535,52 @@ internal fun pendingWithout(stored: String?, written: List<String>): List<String
     decodePending(stored).filter { it !in written }
 
 /**
- * The row a waiting payload stands for, built again from its bytes: the day, the start, the minutes
- * and the payload of the row the Stop returned, so one written before a kill is known afterwards.
+ * The row a waiting line stands for, built again from its bytes: the day, the start, the minutes
+ * and the payload of the row the Stop returned, so one written before a kill is known afterwards. With the
+ * session's own clock before the payload ([pendingLine]) the row carries it too; without, it is [zone]'s.
  */
-internal fun pendingWorkEntry(payload: String, title: String, zone: ZoneId): JournalEntry? = workEntry(
-    decodePayloadSegments(payload),
-    title,
-    zone,
-    capped = workPayloadFlag(payload, WORK_CAPPED),
-    typed = workPayloadFlag(payload, WORK_TYPED),
-)
+internal fun pendingWorkEntry(line: String, title: String, zone: ZoneId): JournalEntry? {
+    val payload = line.substring(line.indexOf('{').coerceAtLeast(0))
+    val own = storedZone(line.removeSuffix(payload).trim())
+    return workEntry(
+        decodePayloadSegments(payload),
+        title,
+        own ?: zone,
+        capped = workPayloadFlag(payload, WORK_CAPPED),
+        typed = workPayloadFlag(payload, WORK_TYPED),
+    )?.let { row ->
+        row.copy(zoneOffsetSeconds = own?.rules?.getOffset(Instant.ofEpochMilli(row.occurredAt))?.totalSeconds)
+    }
+}
 
-/** The work row among a day's [rows] that began at [start]: a session is known by its start. */
+/** A zone as the preferences hold it, by its id; null for none, or one this phone does not know. */
+private fun storedZone(id: String?): ZoneId? = id?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+
+/** The work row among [rows] that began at [start]: a session is known by its start. */
 internal fun workRowAt(rows: List<JournalEntry>, start: Long): JournalEntry? =
     rows.firstOrNull { it.kind == KIND_WORK && it.occurredAt == start }
 
 /**
- * Writes the row of each waiting payload the journal does not hold yet. [rowsOn] reads a day's rows
- * and [save] writes one — Room on the phone, a list in a test. A row already there at the same start
+ * Writes the row of each waiting payload the journal does not hold yet. [rowsAt] reads the work rows of a
+ * moment and [save] writes one — Room on the phone, a list in a test. A row already there at the same start
  * with the same stretches is the one an earlier attempt wrote before being killed, and is not written
  * twice. One there with other stretches is the session as it stood before an Undo put it back on the
  * clock, left by a process killed before the Undo could delete it ([WorkClock.reopen]): the waiting
- * row takes its place, under its id, or the time worked since the Undo would be lost.
+ * row takes its place, under its id, or the time worked since the Undo would be lost. Either is found and
+ * left on the day it is filed on, which is not the day a phone taken to another zone since would give it.
  */
 internal suspend fun writePendingRows(
     payloads: List<String>,
     title: String,
     zone: ZoneId,
-    rowsOn: suspend (String) -> List<JournalEntry>,
+    rowsAt: suspend (Long) -> List<JournalEntry>,
     save: suspend (JournalEntry) -> Unit,
 ) {
     payloads.forEach { payload ->
         val entry = pendingWorkEntry(payload, title, zone) ?: return@forEach
-        val there = workRowAt(rowsOn(entry.day), entry.occurredAt)
-        if (there?.measurementPayloadJson != entry.measurementPayloadJson) save(entry.copy(id = there?.id ?: 0L))
+        val there = workRowAt(rowsAt(entry.occurredAt), entry.occurredAt)
+        if (there?.measurementPayloadJson == entry.measurementPayloadJson) return@forEach
+        save(if (there == null) entry else entry.copy(id = there.id, day = there.day))
     }
 }
 
@@ -512,9 +615,23 @@ internal fun decodeDaysOff(stored: String?): Set<DayOfWeek> =
         ?.toSet()
         ?: WORK_DAYS_OFF_DEFAULT
 
+/** What became of an Undo on an automatic stop ([WorkClock.reopen]). */
+internal enum class WorkReopened {
+    /** The session is on the clock again. */
+    BACK,
+
+    /** It stays stopped: a session written since holds some of the time it would count. */
+    OVERLAP,
+
+    /** It stays stopped: its row is gone, or the timer is no longer idle. */
+    GONE,
+}
+
 /** Everything the screen and the widget draw from, read in one go. */
 internal data class WorkClockState(
     val session: WorkSession = WorkSession(),
+    /** The clock the session began on: its days and its start are read on it, as its row's will be. */
+    val zone: ZoneId = ZoneId.systemDefault(),
     /** The widget's confirmation word, shown until [flashUntil]. */
     val flash: String? = null,
     val flashUntil: Long = 0L,
@@ -541,11 +658,14 @@ internal object WorkClock {
     private const val SEGMENTS = "segments"
     private const val OPEN_SINCE = "openSince"
     private const val CHANGED_AT = "changedAt"
+
+    /** The zone the live session began in: the clock its row is filed by, wherever the Stop is pressed. */
+    private const val ZONE = "zone"
     private const val FLASH = "flash"
     private const val FLASH_UNTIL = "flashUntil"
 
     /**
-     * Stopped sessions whose row is not written yet, one payload per line. The Stop commits the
+     * Stopped sessions whose row is not written yet, one per line ([pendingLine]). The Stop commits the
      * idle state and this in one write, so a process killed before Room is reached still has the
      * session to write the next time anything here runs.
      */
@@ -565,6 +685,7 @@ internal object WorkClock {
         val prefs = prefs(context)
         return WorkClockState(
             session = readSession(prefs),
+            zone = sessionZone(prefs),
             flash = prefs.getString(FLASH, null),
             flashUntil = prefs.getLong(FLASH_UNTIL, 0L),
             daysOff = decodeDaysOff(prefs.getString(DAYS_OFF, null)),
@@ -584,6 +705,9 @@ internal object WorkClock {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }.conflate().distinctUntilChanged()
 
+    private fun sessionZone(prefs: SharedPreferences): ZoneId =
+        storedZone(prefs.getString(ZONE, null)) ?: ZoneId.systemDefault()
+
     private fun readSession(prefs: SharedPreferences): WorkSession {
         val state = prefs.getString(STATE, null)
             ?.let { name -> WorkState.entries.firstOrNull { it.name == name } }
@@ -597,20 +721,29 @@ internal object WorkClock {
         )
     }
 
+    /** [change] is handed the clock the session began on, and a session it begins has [began]'s. */
     @Synchronized
-    private fun commit(context: Context, change: (WorkSession) -> WorkStep): WorkStep {
+    private fun commit(
+        context: Context,
+        began: ZoneId = ZoneId.systemDefault(),
+        change: (WorkSession, ZoneId) -> WorkStep,
+    ): WorkStep {
         val prefs = prefs(context)
-        val step = change(readSession(prefs))
+        val before = readSession(prefs)
+        val zone = sessionZone(prefs)
+        val step = change(before, zone)
         if (step.moved) {
             val session = step.session
             val pending = prefs.getString(PENDING, null)
             prefs.edit(commit = true) {
                 putString(STATE, session.state.name)
+                if (session.sessionStart != before.sessionStart) putString(ZONE, began.id)
                 putLong(SESSION_START, session.sessionStart)
                 putString(SEGMENTS, encodeWorkSegments(session.closed))
                 putLong(OPEN_SINCE, session.openSince)
                 putLong(CHANGED_AT, session.changedAt)
-                step.entry?.measurementPayloadJson?.let { putString(PENDING, pendingWith(pending, it)) }
+                step.entry?.measurementPayloadJson
+                    ?.let { putString(PENDING, pendingWith(pending, pendingLine(it, zone))) }
             }
         }
         return step
@@ -618,22 +751,31 @@ internal object WorkClock {
 
     /**
      * One tap from the app, the widget or the notification: the transition, the row a Stop leaves,
-     * the forgotten-stop check moved to fit, and the widget redrawn.
+     * the forgotten-stop check moved to fit, the widget redrawn, and a stop the cap made told
+     * ([WorkOverrun.tellCapped]). [only] is the start of the one session the tap was offered for, where it
+     * was: a question left standing overnight must not stop the next day's.
      */
     suspend fun act(
         context: Context,
         from: WorkState,
         to: WorkState,
         now: Long = System.currentTimeMillis(),
+        only: Long? = null,
     ): WorkStep {
         val app = context.applicationContext
         val title = app.getString(R.string.work_title)
-        val zone = ZoneId.systemDefault()
         // The day handed to the person in the same trip off the main thread, which the Work screen's
         // tap comes from: that memory too is written to disk before the call returns.
         val step = withContext(Dispatchers.IO) {
-            commit(app) { it.transition(from, to, now, title, zone) }
-                .also { if (it.moved) WorkPlaceStore.tapped(app, now) }
+            var began = now
+            commit(app) { session, zone ->
+                if (only != null && session.sessionStart != only) {
+                    session.unchanged()
+                } else {
+                    session.transition(from, to, now, title, zone)
+                        .also { if (it.session.state == WorkState.IDLE) began = session.sessionStart }
+                }
+            }.also { if (it.moved) WorkPlaceStore.tapped(app, began, now) }
         }
         if (!step.moved) return step
         if (step.session.state == WorkState.RUNNING) {
@@ -643,16 +785,31 @@ internal object WorkClock {
         }
         writePending(app)
         refreshWorkWidget(app)
+        if (step.entry?.let { workFlag(it, WORK_CAPPED) } == true) WorkOverrun.tellCapped(app)
         return step
     }
 
     /**
-     * The workplace check's Start. No bounce guard and no tap to name a state: no finger was
-     * involved, and the check runs ten minutes apart. Null when the timer was not idle.
+     * The checks' memory squared with the timer ([WorkPlaceStore.settle]), and the timer as it then stands.
+     * Under the timer's own lock, so that nobody finds [autoStart] or [autoStop] between their two writes.
      */
-    suspend fun autoStart(context: Context, now: Long): WorkSession? {
+    @Synchronized
+    fun withChecks(context: Context, zone: ZoneId): Pair<WorkSession, WorkAutoMemory> =
+        read(context).let { it to WorkPlaceStore.settle(context, it, zone) }
+
+    /**
+     * The workplace check's Start. No bounce guard and no tap to name a state: no finger was
+     * involved, and the check runs ten minutes apart. Null when the timer was not idle, or when [own], which
+     * writes the session down as the app's, was refused.
+     *
+     * [own] is written directly before the timer, and [autoStop]'s `release` too, ahead of everything slower: a
+     * process killed between the two leaves what [WorkAutoMemory.settled] can tell from a session of the person's.
+     */
+    suspend fun autoStart(context: Context, now: Long, own: () -> Boolean): WorkSession? {
         val app = context.applicationContext
-        val step = withContext(Dispatchers.IO) { commit(app) { it.start(now) } }
+        val step = withContext(Dispatchers.IO) {
+            commit(app) { session, _ -> session.start(now).takeIf { it.moved && own() } ?: session.unchanged() }
+        }
         if (!step.moved) return null
         WorkOverrun.schedule(app, step.session, now)
         refreshWorkWidget(app)
@@ -661,18 +818,18 @@ internal object WorkClock {
 
     /**
      * The workplace check's Stop, for the session it started at [sessionStart] and only that one,
-     * ended at [end] — the last check that found the person there, which is in the past.
+     * ended at [end] — the last check that did not find the person away, which is in the past — and only where
+     * [release], which takes the session out of the checks' memory, was not refused.
      */
-    suspend fun autoStop(context: Context, sessionStart: Long, end: Long): WorkStep {
+    suspend fun autoStop(context: Context, sessionStart: Long, end: Long, release: () -> Boolean): WorkStep {
         val app = context.applicationContext
         val title = app.getString(R.string.work_title)
-        val zone = ZoneId.systemDefault()
         val step = withContext(Dispatchers.IO) {
-            commit(app) {
-                if (it.state == WorkState.RUNNING && it.sessionStart == sessionStart) {
-                    it.stop(end, title, zone)
+            commit(app) { session, zone ->
+                if (session.state == WorkState.RUNNING && session.sessionStart == sessionStart && release()) {
+                    session.stop(end, title, zone)
                 } else {
-                    it.unchanged()
+                    session.unchanged()
                 }
             }
         }
@@ -692,11 +849,11 @@ internal object WorkClock {
     suspend fun discard(context: Context, sessionStart: Long, now: Long = System.currentTimeMillis()): Boolean {
         val app = context.applicationContext
         val step = withContext(Dispatchers.IO) {
-            commit(app) {
-                if (it.state != WorkState.IDLE && it.sessionStart == sessionStart) {
+            commit(app) { session, _ ->
+                if (session.state != WorkState.IDLE && session.sessionStart == sessionStart) {
                     WorkStep(WorkSession(changedAt = now), moved = true)
                 } else {
-                    it.unchanged()
+                    session.unchanged()
                 }
             }
         }
@@ -710,56 +867,92 @@ internal object WorkClock {
     /**
      * Undo on an automatic stop: the row the stop wrote goes back on the clock, running again from
      * its last stretch, so the time since the stop counts as it would have. Only while the timer is
-     * idle — a session started since is not replaced.
+     * idle — a session started since is not replaced — and only where nothing typed in since lies in
+     * that time, which would then be counted twice.
      *
      * The session is put back before the row is deleted. Killed between the two, the row is still
      * there and the timer running, which the next Stop sorts out: its row, at the same start, takes
      * the old one's place ([writePendingRows]). The other order would lose the session.
      */
-    suspend fun reopen(context: Context, sessionStart: Long, now: Long = System.currentTimeMillis()): Boolean {
+    suspend fun reopen(
+        context: Context,
+        sessionStart: Long,
+        now: Long = System.currentTimeMillis(),
+        into: StepsDb? = null,
+    ): WorkReopened {
         val app = context.applicationContext
-        writePending(app)
-        val db = StepsDb.getOffMain(app)
-        val day = Instant.ofEpochMilli(sessionStart).atZone(ZoneId.systemDefault()).toLocalDate().toString()
-        val row = workRowAt(db.dao().journalOnNow(day), sessionStart)
-        val open = reopenedSession(row?.let(::workSegmentsOf).orEmpty(), now)
+        writePending(app, into)
+        val db = into ?: StepsDb.getOffMain(app)
+        val zone = ZoneId.systemDefault()
+
+        // A day further either way: the row is filed by the clock the session began on, which may not be this one.
+        fun day(at: Long, off: Long) = Instant.ofEpochMilli(at).atZone(zone).toLocalDate().plusDays(off).toString()
+        val near = db.dao().journalOfKindBetween(KIND_WORK, day(sessionStart, -1), day(now, 1)).first()
+        val row = workRowAt(near, sessionStart) ?: return WorkReopened.GONE
+        val open = reopenedSession(workSegmentsOf(row), now) ?: return WorkReopened.GONE
+        val problem = workSaveProblem(open.segmentsAt(now), row.id, near, WorkSession(), now)
+        if (problem == WorkSaveProblem.OVERLAP) return WorkReopened.OVERLAP
         val step = withContext(Dispatchers.IO) {
-            commit(app) { it.reopenedWith(open) }
+            commit(app, began = row.clockZone(zone)) { session, _ ->
+                session.reopenedWith(open.takeIf { problem == null })
+            }
         }
-        if (step.moved && row != null) {
+        if (step.moved) {
             db.deleteJournalEvent(row.id)
             WorkOverrun.schedule(app, step.session, now)
             refreshWorkWidget(app)
         }
-        return step.moved
+        return if (step.moved) WorkReopened.BACK else WorkReopened.GONE
     }
 
     /**
-     * Ends a session that has run past the cap, without touching the scheduled check: the check is
-     * the usual caller, and cancelling its own unique work from inside it would cancel the check.
+     * Ends a session that has run past the cap and says so ([WorkOverrun.tellCapped]), whoever finds it
+     * first. The scheduled check is left alone: it is the usual caller, and cancelling its own unique work
+     * from inside it would cancel the check. Run later, it finds nothing on the clock.
      */
-    suspend fun stopIfCapped(context: Context, now: Long = System.currentTimeMillis()): WorkStep {
+    suspend fun stopIfCapped(context: Context, now: Long = System.currentTimeMillis(), into: StepsDb? = null) {
         val app = context.applicationContext
         val title = app.getString(R.string.work_title)
-        val zone = ZoneId.systemDefault()
-        val step = withContext(Dispatchers.IO) { commit(app) { it.stopIfCapped(now, title, zone) } }
-        if (step.moved) {
-            writePending(app)
-            refreshWorkWidget(app)
+        val step = withContext(Dispatchers.IO) {
+            commit(app) { session, zone -> session.stopIfCapped(now, title, zone) }
         }
-        return step
+        if (!step.moved) return
+        writePending(app, into)
+        refreshWorkWidget(app)
+        WorkOverrun.tellCapped(app, into)
     }
 
     /**
-     * What opening the screen settles: a session left running past the cap is stopped at it — the
-     * check that should have done so may have been held back by the battery saver — and any row a
-     * killed process left unwritten is written. [into] is the database the rows go to where it is
+     * What opening the screen and each workplace check settle: a session left running past the cap is
+     * stopped at it — the check that should have done so may have been held back by the battery saver —
+     * a session left paused for longer than a pause lasts ends where it was paused, or a Pause pressed
+     * for a Stop would keep the next day's arrivals from starting anything, and any row a killed
+     * process left unwritten is written. [into] is the database the rows go to where it is
      * not the app's own: WorkClockSettleTest's, in memory.
      */
     suspend fun settle(context: Context, into: StepsDb? = null) {
         val app = context.applicationContext
-        if (stopIfCapped(app).moved) WorkOverrun.cancel(app)
+        stopIfCapped(app, into = into)
+        val title = app.getString(R.string.work_title)
+        val ended = withContext(Dispatchers.IO) {
+            commit(app) { session, zone -> session.stopIfPausedTooLong(System.currentTimeMillis(), title, zone) }
+        }
         writePending(app, into)
+        if (ended.moved) refreshWorkWidget(app)
+    }
+
+    /** The stopped sessions whose rows are still to be written, written: a backup reads the journal alone. */
+    suspend fun writeWaiting(context: Context, into: StepsDb) = writePending(context.applicationContext, into)
+
+    /**
+     * What a restore must not bring in a second time: the sessions still waiting are written down, where it
+     * finds them, and the stretches on the clock are returned. The clock is read first, so that a Stop
+     * pressed between the two is held by one or the other.
+     */
+    suspend fun heldForRestore(context: Context, into: StepsDb): List<WorkSegment> {
+        val live = System.currentTimeMillis().let { read(context).liveSegments(it) }
+        writeWaiting(context, into)
+        return live
     }
 
     /**
@@ -775,10 +968,10 @@ internal object WorkClock {
             payloads,
             context.getString(R.string.work_title),
             ZoneId.systemDefault(),
-            rowsOn = { day -> db.dao().journalOnNow(day) },
-            save = { entry -> db.saveJournalEvent(entry) },
+            rowsAt = { at -> db.dao().journalAt(KIND_WORK, at) },
+            save = { entry -> db.saveJournalEvent(entry, entry.clockZone(ZoneId.systemDefault())) },
         )
-        forgetPending(context, payloads)
+        withContext(Dispatchers.IO) { forgetPending(context, payloads) }
     }
 
     @Synchronized
@@ -791,7 +984,7 @@ internal object WorkClock {
     }
 
     fun showFlash(context: Context, text: String, until: Long) {
-        prefs(context).edit(commit = true) {
+        prefs(context).edit {
             putString(FLASH, text)
             putLong(FLASH_UNTIL, until)
         }
@@ -802,7 +995,7 @@ internal object WorkClock {
     fun clearFlash(context: Context, until: Long) {
         val prefs = prefs(context)
         if (prefs.getLong(FLASH_UNTIL, 0L) != until) return
-        prefs.edit(commit = true) {
+        prefs.edit {
             remove(FLASH)
             remove(FLASH_UNTIL)
         }

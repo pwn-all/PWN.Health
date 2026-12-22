@@ -81,6 +81,8 @@ class FoodPortionTest {
         assertEquals(400, caffeineDailyMg(30, 50.0))
         assertEquals(400, caffeineDailyMg(17, 180.0))
         assertEquals("no birth date", 400, caffeineDailyMg(0, 50.0))
+        assertEquals("in a pregnancy and while breastfeeding", 200, caffeineDailyMg(30, 60.0, forTwo = true))
+        assertEquals(150, caffeineDailyMg(16, 50.0, forTwo = true))
     }
 
     @Test
@@ -130,5 +132,22 @@ class FoodPortionTest {
         assertEquals("pasta_cooked", searchTopFoods("पास्ता").first().id)
         Locale.setDefault(Locale.FRENCH)
         assertEquals("oats_dry", searchTopFoods("flocons d'avoine").first().id)
+    }
+
+    /** 0.4 g of 30 is 1.33 g of a hundred, and 0.4 again on the way back, not the 0.3 of a rounded 1.3. */
+    @Test
+    fun aBasisTurnedThereAndBackLeavesTheFiguresAsTyped() {
+        val typed = FoodState(
+            serving = "30",
+            protein = "0.4",
+            fat = "",
+            reportedEnergy = "41",
+            extra = mapOf(ExtraNutrient.SUGAR to "0"),
+            basis = MealBasis.PER_PORTION,
+        )
+        val turned = typed.withBasis(MealBasis.PER_100G)
+        assertEquals("1.33", turned.protein)
+        assertEquals("0", turned.extra[ExtraNutrient.SUGAR])
+        assertEquals(typed, turned.withBasis(MealBasis.PER_PORTION))
     }
 }

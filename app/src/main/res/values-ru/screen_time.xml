@@ -10,7 +10,7 @@
     <string name="screen_time_longest">Самый долгий заход без перерыва: %1$s</string>
     <string name="screen_time_over">Больше %1$s</string>
     <string name="screen_time_week">Последние 7 дней</string>
-    <string name="screen_time_week_average">В среднем за день: %1$s</string>
+    <string name="screen_time_week_average">В среднем за день: %1$s (без сегодняшнего дня)</string>
     <string name="screen_time_eyes_switch">Напоминать об усталости глаз</string>
     <string name="screen_time_eyes_switch_body">После долгого просмотра ленты без перерыва</string>
     <string name="screen_time_brain_switch">Предупреждать о нагрузке на мозг</string>
@@ -30,7 +30,7 @@
     <string name="screen_time_messengers_title">Мессенджеры</string>
     <string name="screen_time_games_title">Игры</string>
     <string name="screen_time_category_longest">Самая долгая сессия: %1$s</string>
-    <string name="screen_time_category_week">За 7 дней: %1$s, в среднем %2$s в день</string>
+    <string name="screen_time_category_week">За 7 дней: %1$s, в среднем %2$s в день (без сегодняшнего дня)</string>
     <string name="screen_time_tracked_note">Только учёт, без напоминаний.</string>
     <string name="screen_time_none_today">Сегодня не открывались</string>
 </resources>

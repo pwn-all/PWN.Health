@@ -10,7 +10,6 @@ import android.content.res.Configuration
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
-import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -181,9 +180,8 @@ internal suspend fun approximateLocation(context: Context): GeoPoint? {
                 }
             }
         }
-        val now = SystemClock.elapsedRealtimeNanos()
         val fix = fresh ?: providers.mapNotNull(manager::getLastKnownLocation)
-            .filter { now - it.elapsedRealtimeNanos <= LAST_KNOWN_MAX_AGE_MS * NANOS_PER_MILLI }
+            .filter { it.elapsedRealtimeAgeMillis <= LAST_KNOWN_MAX_AGE_MS }
             .maxByOrNull(Location::getElapsedRealtimeNanos)
         fix?.let { roughly(GeoPoint(it.latitude, it.longitude)) }
     }.onFailure { if (it is CancellationException) throw it }.getOrNull()
@@ -196,7 +194,6 @@ private val LOCATION_PROVIDERS = listOf(
 )
 private const val LOCATION_TIMEOUT_MS = 10_000L
 private const val LAST_KNOWN_MAX_AGE_MS = 60 * 60 * 1000L
-private const val NANOS_PER_MILLI = 1_000_000L
 
 /**
  * One Place page's "near me": where the phone is once it has been asked, how the asking went, and

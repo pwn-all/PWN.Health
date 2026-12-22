@@ -191,7 +191,7 @@ class RoutineStoreTest {
         assertEquals(30 to 16, shortfall.getInt("plannedReps") to shortfall.getInt("doneReps"))
         assertEquals(3 to 2, shortfall.getInt("plannedSets") to shortfall.getInt("doneSets"))
         val done = first.take(2)
-        val costed = recalculatedActivityTimeline(done, baselineWeightKg = profile.weightKg, profile = profile)
+        val costed = recalculatedActivityTimeline(done, profile)
         assertTrue(done.all { it.calories > 0.0 })
         assertEquals(costed.map { it.calories }, done.map { it.calories })
     }

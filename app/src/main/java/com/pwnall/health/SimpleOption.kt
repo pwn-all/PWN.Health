@@ -130,7 +130,7 @@ internal fun rebuiltSimpleEntry(
 ): JournalEntry? {
     val day = previous.day.toLocalDateOrNull() ?: return null
     val fresh = when (previous.kind) {
-        KIND_WATER -> value.toIntOrNull()?.let { waterEntry(resources, it, previous.day) }
+        KIND_WATER -> value.toIntOrNull()?.let { waterEntry(resources, it, previous.day).inItsOwnPour(previous) }
 
         KIND_ALCOHOL -> AlcoholDrink.entries.firstOrNull { it.name == value }
             ?.let { alcoholEntry(resources, it, day) }
@@ -166,6 +166,10 @@ internal fun rebuiltSimpleEntry(
     // only the kinds that leave it empty inherit.
     return fresh?.rebuiltFrom(previous)
 }
+
+/** A glass left as it was keeps its own figure: an imported 236.6 ml is no portion's whole number. */
+private fun JournalEntry.inItsOwnPour(previous: JournalEntry): JournalEntry =
+    if (simpleValueOf(this) == simpleValueOf(previous)) copy(servingG = previous.servingG) else this
 
 /**
  * [previous]'s identity, time and provenance on a freshly built row, plus whatever the factory left

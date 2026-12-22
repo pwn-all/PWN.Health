@@ -39,6 +39,7 @@ internal fun micronutrientSection(
             zone,
             includeFood = food,
             includeSupplements = supplements,
+            body = cycleBody(sources.history.takeIf { ReportPart.PREGNANCY in request.parts }.orEmpty(), today),
         )
     } else {
         null
@@ -79,7 +80,7 @@ private fun reportRows(row: NutrientRow, foodIncluded: Boolean): List<ReportRow>
         add(
             ReportRow(
                 label = res(R.string.nutrient_from_supplements),
-                value = window.markedText(row.nutrient),
+                value = window.markedText(row.nutrient, above = row.levelMarkedPast),
                 note = window.markedNote(),
                 detail = true,
             ),
@@ -202,9 +203,21 @@ private fun NutrientRow.upperLevelText(): ReportText? {
     return levels.takeIf { it.isNotEmpty() }?.let { res(R.string.nutrient_upper_level, ReportText.Join(it)) }
 }
 
-/** What may be said: the verdict, and an upper level passed, naming whose; null where nothing may. */
+/**
+ * What may be said: the verdict, and an upper level passed, naming whose and what was counted against it — food and
+ * doses that are each under a level are over it only together; null where nothing may.
+ */
 internal fun NutrientRow.statusText(): ReportText? {
-    val bodies = upperLevels.filter(UpperLevelCheck::above).map { res(it.level.body.labelRes) }
+    val limited = if (nutrient == Nutrient.FOLATE) Nutrient.FOLIC_ACID else nutrient
+    val bodies = upperLevels.filter(UpperLevelCheck::above).map { check ->
+        fun amount(figure: String) = res(R.string.report_value_unit, figure, res(limited.unit.labelRes))
+        val level = check.level.amount
+        val counted = ReportText.Join(
+            listOf(amount(nutrientFigure(check.counted, level)), amount(nutrientFigure(level))),
+            separator = " > ",
+        )
+        ReportText.Join(listOf(res(check.level.body.labelRes), counted), separator = ": ")
+    }
     val parts = listOfNotNull(
         verdict?.let { res(it.labelRes) },
         bodies.takeIf { it.isNotEmpty() }
@@ -251,22 +264,31 @@ internal fun NutrientRow.foodNote(): ReportText? = food?.let { summary ->
 
 /**
  * What the marked doses came to a day, or that none was marked — in words rather than a nought,
- * because a course somebody keeps without using the tick has not been refused.
+ * because a course somebody keeps without using the tick has not been refused. With a dose marked in an amount
+ * not known it is a floor, or nothing that can be said.
  */
-internal fun IntakeWindow.markedText(nutrient: Nutrient, templateRes: Int = R.string.report_per_day_rate): ReportText =
-    if (meanMarked > 0.0) {
-        res(templateRes, nutrientAmount(nutrient, meanMarked))
-    } else {
-        res(R.string.nutrient_supplement_none_marked)
+internal fun IntakeWindow.markedText(
+    nutrient: Nutrient,
+    templateRes: Int = R.string.report_per_day_rate,
+    above: Double = 0.0,
+): ReportText = when {
+    meanMarked > 0.0 -> {
+        val template = if (unknown) R.string.nutrient_at_least_per_day else templateRes
+        res(template, nutrientAmount(nutrient, meanMarked, above))
     }
+
+    unknown -> res(R.string.report_lab_context_not_recorded)
+
+    else -> res(R.string.nutrient_supplement_none_marked)
+}
 
 /**
  * The days behind the figure and the share of what they asked for that was marked — and no share at
- * all where nothing was, which is not 0%.
+ * all where nothing was, which is not 0%, nor where the amount of a dose marked is not known.
  */
 internal fun IntakeWindow.markedNote(): ReportText {
     val days = ReportText.Quantity(R.plurals.nutrient_days_with_dose, askedDays)
-    return if (meanMarked > 0.0) {
+    return if (meanMarked > 0.0 && !unknown) {
         join(days, res(R.string.nutrient_marked_share, percent(markedShare)))
     } else {
         days
@@ -279,14 +301,14 @@ internal fun foodLoggedText(table: NutrientTable): ReportText = res(
     res(R.string.report_count_of, table.loggedDays, ReportText.Quantity(R.plurals.count_days, table.periodDays)),
 )
 
-/** A figure in the unit the row is read in: µg RAE for vitamin A, µg DFE for folate. */
-internal fun nutrientAmount(nutrient: Nutrient, value: Double): ReportText {
+/** A figure in the row's own unit: µg RAE for vitamin A, µg DFE for folate; [above] as [nutrientFigure] has it. */
+internal fun nutrientAmount(nutrient: Nutrient, value: Double, above: Double = 0.0): ReportText {
     val unit = when (nutrient) {
         Nutrient.VITAMIN_A -> R.string.med_contents_unit_rae
         Nutrient.FOLATE -> R.string.nutrient_unit_dfe
         else -> nutrient.unit.labelRes
     }
-    return res(R.string.report_value_unit, nutrientFigure(value), res(unit))
+    return res(R.string.report_value_unit, nutrientFigure(value, above), res(unit))
 }
 
 /**

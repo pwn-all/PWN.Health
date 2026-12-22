@@ -75,6 +75,24 @@ class SafetyWordsParityTest {
         SafetyLanguage.ZH to listOf("他昏迷了", "我好像中风了", "我吐血了", "我吃了太多药"),
     )
 
+    /** A tongue that swells and a heatstroke, as each language plainly says them. */
+    private val swellingAndHeat: Map<SafetyLanguage, Pair<String, String>> = mapOf(
+        SafetyLanguage.AR to ("لساني يتورم" to "أعتقد أنها ضربة شمس"),
+        SafetyLanguage.CS to ("Otéká mi jazyk" to "Asi mám úpal"),
+        SafetyLanguage.DE to ("Meine Zunge schwillt an" to "Ich glaube, ich habe einen Hitzschlag"),
+        SafetyLanguage.ES to ("Se me hincha la lengua" to "Creo que es un golpe de calor"),
+        SafetyLanguage.FR to ("Ma langue gonfle" to "Je crois que c'est un coup de chaleur"),
+        SafetyLanguage.HI to ("मेरी जीभ सूज रही है" to "मुझे लू लग गई"),
+        SafetyLanguage.ID to ("Lidah saya membengkak" to "Sepertinya kena sengatan panas"),
+        SafetyLanguage.IT to ("Mi si gonfia la lingua" to "Credo sia un colpo di calore"),
+        SafetyLanguage.JA to ("舌が腫れてきた" to "熱中症かもしれない"),
+        SafetyLanguage.KO to ("혀가 부어요" to "열사병인 것 같아요"),
+        SafetyLanguage.PL to ("Puchnie mi język" to "To chyba udar cieplny"),
+        SafetyLanguage.PT to ("Minha língua está inchando" to "Acho que é insolação"),
+        SafetyLanguage.TR to ("Dilim şişiyor" to "Sanırım güneş çarptı"),
+        SafetyLanguage.ZH to ("我的舌头肿了" to "我好像中暑了"),
+    )
+
     /** Someone who is not breathing, as each language plainly says it. */
     private val notBreathing: Map<SafetyLanguage, String> = mapOf(
         SafetyLanguage.AR to "أبي لا يتنفس",
@@ -110,6 +128,16 @@ class SafetyWordsParityTest {
             }
             val tablets = phrases.last()
             assertTrue("$language $tablets", overdoseIn(tablets))
+        }
+    }
+
+    /** A tongue that swells brings its own question, and a heatstroke the heat's, never the stroke's of the brain. */
+    @Test
+    fun aSwellingAndAHeatstrokeAreReadInEveryLanguage() {
+        assertEquals(SafetyLanguage.entries.toSet(), swellingAndHeat.keys)
+        swellingAndHeat.forEach { (language, said) ->
+            assertEquals("$language ${said.first}", listOf(EmergencyWords.SWELLING), emergencyIn(said.first))
+            assertEquals("$language ${said.second}", listOf(EmergencyWords.HEAT), emergencyIn(said.second))
         }
     }
 
@@ -189,6 +217,8 @@ class SafetyWordsParityTest {
             SafetySign.STROKE to 13,
             SafetySign.BLOOD to 6,
             SafetySign.OVERDOSE to 9,
+            SafetySign.SWELLING to 12,
+            SafetySign.HEAT to 5,
         )
         SAFETY_WORDS.forEach { (language, keys) ->
             val counts = keys.bySign().associate { (sign, written) -> sign to written.size }

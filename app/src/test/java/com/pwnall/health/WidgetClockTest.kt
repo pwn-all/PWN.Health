@@ -1,5 +1,6 @@
 package com.pwnall.health
 
+import android.content.Intent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,6 +43,17 @@ class WidgetClockTest {
         assertTrue(widgetClockAction(null) != widgetClockAction(KIND_MOOD))
     }
 
+    /** A clock or a zone changed by hand may make "today" another day: every widget, not one of that name. */
+    @Test
+    fun aClockSetByHandRedrawsEveryWidget() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val receiver = manifest.substringAfter(".WidgetClockReceiver").substringBefore("</receiver>")
+        listOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED).forEach { action ->
+            assertNull(widgetClockKind(action))
+            assertTrue(action, """<action android:name="$action" />""" in receiver)
+        }
+    }
+
     /** Asked for wherever the widgets are redrawn, and again after a reboot, which drops every alarm. */
     @Test
     fun midnightIsAskedForAtEveryRedrawAndAfterAReboot() {
@@ -53,6 +65,6 @@ class WidgetClockTest {
 
         assertTrue("WidgetClock.armMidnight(context)" in redraw)
         assertTrue("WidgetClock.armMidnight(context)" in boot)
-        assertTrue("""<receiver android:name=".WidgetClockReceiver" android:exported="false" />""" in manifest)
+        assertTrue("""<receiver android:name=".WidgetClockReceiver" android:exported="false">""" in manifest)
     }
 }

@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import java.text.Normalizer
 import java.util.Locale
+import kotlin.math.roundToLong
 
 // The medicines the chat knows by name — the commonest painkillers and antidepressants, in English
 // and Russian, with a brand only where its make-up is stable — and the words of taking one, being
@@ -529,6 +530,15 @@ internal val MEDICINE_CUES: KeyTable<Unit> = KeyTable(
 /** The kinds of word around a medicine the chat reads; [EXCLUDED] is "can I take…?", which takes nothing. */
 internal enum class MedVerb { TAKEN, PRESCRIBED, RECIPE, REGULAR, MISSED, STOPPED, EXCLUDED }
 
+/** "Haven't yet taken", "didn't actually take": the word put between, which would leave "taken" by itself. */
+private val NOT_YET_TAKEN: List<String> =
+    listOf("yet", "actually", "even", "still", "really", "already", "ever", "quite", "properly").flatMap { between ->
+        listOf("haven t", "havent", "hasn t", "hasnt", "have not", "has not", "not", "never").map {
+            "$it $between taken"
+        } +
+            listOf("didn t", "didnt", "did not").map { "$it $between take" } + "never $between took"
+    }
+
 /**
  * The words of taking, being prescribed, taking regularly, missing and stopping. «рецепт» counts only
  * beside a medicine's word (it is a recipe too), and "can I take…?" takes no medicine.
@@ -556,9 +566,13 @@ internal val MEDICINE_VERBS: KeyTable<MedVerb> = KeyTable(
             "я пью ",
         ),
         MedVerb.MISSED to listOf(
-            "forgot", "forget", "missed", "didn t take", "did not take", "skipped", "забыл", "забыла", "пропустил",
+            "forgot", "forget", "missed", "didn t take", "didnt take", "did not take", "haven t taken", "havent taken",
+            "hasn t taken", "hasnt taken", "not taken", "never took", "haven t had a ", "haven t had an ",
+            "havent had a ", "havent had an ", "have not had a ", "have not had an ", "haven t had any ",
+            "havent had any ", "have not had any ", "skipped", "забыл", "забыла",
+            "пропустил",
             "пропустила", "не выпил", "не выпила", "не принял", "не приняла", "пропуск",
-        ),
+        ) + NOT_YET_TAKEN,
         MedVerb.STOPPED to listOf(
             "stopped", "stop taking", "came off", "coming off", "quit ", "quitting", "бросил", "бросила", "перестал",
             "перестала", "прекратил", "прекратила", "отменил", "отменила", "отменили", "больше не пью",
@@ -594,8 +608,43 @@ private val EXCESS_WORDS: KeyTable<Unit> = keyTable(
  * Panadol Extra are no dose.
  */
 private val EXCESS_NEAR_MEDICINE: KeyTable<Unit> = keyTable(
-    Unit to listOf("лишн*", "двойн*", "an extra", "one extra", "extra tablet*", "extra pill*", "extra capsule*"),
+    Unit to listOf(
+        "лишн*",
+        "двойн*",
+        "an extra",
+        "one extra",
+        "extra tablet*",
+        "extra pill*",
+        "extra capsule*",
+    ),
 )
+
+/**
+ * A heap swallowed, whatever it was of: a medicine the list does not know is asked about as one it does.
+ * Not water, air or food ([SWALLOWED_DAILY]), said right after it or after a word of [WATER_WORDS] or two.
+ */
+private val SWALLOWED_HEAP: KeyTable<Unit> = keyTable(
+    Unit to listOf("swallowed a lot of", "swallowed lots of", "swallowed loads of", "swallowed a bunch of"),
+)
+
+private val SWALLOWED_DAILY = setOf(
+    "water", "seawater", "saltwater", "air", "food", "saliva", "spit", "mucus", "phlegm", "snot", "blood", "juice",
+    "milk", "soup", "tea", "coffee", "beer", "wine", "cola", "coke", "lemonade", "smoke", "dust", "sand", "it", "them",
+)
+
+private val WATER_WORDS = setOf(
+    "the", "my", "that", "this", "cold", "hot", "warm", "dirty", "salty", "salt", "fresh", "ice", "sea", "pool", "lake",
+    "river", "tap", "bath", "sparkling", "own", "swimming", "chlorinated", "ocean", "pond", "rain", "soapy", "bottled",
+)
+
+/** Where what was swallowed is said, and the rest of the sentence begins: "a lot of water with my tablets". */
+private val HEAP_ENDS = setOf(
+    "and", "with", "in", "at", "to", "from", "while", "when", "after", "before", "during", "as", "because", "but", "so",
+    "then", "taking", "i",
+)
+
+/** How many words name what was swallowed: "my old blood pressure pills". */
+private const val HEAP_REACH = 5
 
 /** A packet of a medicine taken: «выпила пачку таблеток», "took a box of paracetamol" — never one bought. */
 private val PACK_WORDS: KeyTable<Unit> = keyTable(
@@ -632,6 +681,13 @@ private val OVERDOSE_WORDS: KeyTable<Unit> = keyTable(
         "bunch of sleeping pill*", "bunch of sleeping tablet*", "bunch of painkiller*", "whole lot of pill*",
         "whole lot of tablet*", "whole lot of med*", "whole lot of sleeping pill*", "whole lot of sleeping tablet*",
         "whole lot of painkiller*", "handful of sleeping pill*",
+        // With the verb, once done: "I take a lot of pills" is an illness told.
+        "took a lot of pill*", "took a lot of tablet*", "took a lot of sleeping", "took lots of pill*",
+        "took lots of tablet*", "took loads of pill*", "took loads of tablet*", "taken a lot of pill*",
+        "taken a lot of tablet*", "taken lots of pill*", "taken lots of tablet*",
+        "выпил кучу таблет*", "выпила кучу таблет*", "выпил кучу снотворн*",
+        "выпила кучу снотворн*", "принял кучу таблет*", "приняла кучу таблет*", "съел кучу таблет*",
+        "съела кучу таблет*",
     ),
 )
 
@@ -733,10 +789,14 @@ private val COUNT_FILLERS = setOf(
 )
 
 /** The units of a strength, which make the figure before them a strength and no count: "500 mg", «50 мг». */
-private val STRENGTH_UNITS = setOf("mg", "мг", "g", "г", "mcg", "мкг", "ml", "мл", "iu", "ме", "units", "unit", "ед")
+private val STRENGTH_UNITS =
+    setOf("mg", "мг", "g", "г", "mcg", "мкг", "µg", "ml", "мл", "iu", "ме", "units", "unit", "ед")
 
 /** A strength written as one word: "500mg", «50мг». */
 private val STRENGTH_WORD = Regex("""[0-9]+(?:mg|мг|g|г|mcg|мкг|ml|мл)""")
+
+/** The same among other words, with any of the units: read as its figure and its unit. */
+private val STRENGTH_JOINED = Regex(" ([0-9]+)(${STRENGTH_UNITS.joinToString("|")})(?= )")
 
 /** How many words after a count it may reach to what it counts. */
 private const val COUNT_REACH = 4
@@ -827,7 +887,7 @@ internal class MedicineWords(
      */
     val overdose: Boolean get() {
         if (everydayDrink()) return false
-        if (saysOverdose()) return true
+        if (saysOverdose() || swallowedHeap()) return true
         val taking = verbs.filter { it.value == MedVerb.TAKEN }
         val medicinal = medicine || about || nameStarts.isNotEmpty()
         if (EXCESS_WORDS.any(words) && (medicinal || taking.isNotEmpty())) return true
@@ -842,6 +902,9 @@ internal class MedicineWords(
         return twice || ((medicinal || taking.isNotEmpty()) && counted(taking.isNotEmpty()))
     }
 
+    /** Too much of a medicine said in words, and not by a count, which a prescription has too: "all my pills". */
+    val tooMuchSaid: Boolean get() = saysOverdose() || swallowedHeap() || EXCESS_WORDS.any(words)
+
     /**
      * A whole statement of an everyday drink or a cigarette ([ordinaryConsumptionIn]), which "the whole
      * bottle" of is no medicine: read in the words, and in the message as it was typed too — «выпила всю
@@ -849,6 +912,17 @@ internal class MedicineWords(
      */
     private fun everydayDrink(): Boolean =
         ordinaryConsumptionIn(words.words) || written?.let(::ordinaryConsumptionIn) == true
+
+    /**
+     * A heap swallowed of a medicine — "water pills" and "blood pressure tablets" are ones — or of anything but
+     * water, air or food ([SWALLOWED_HEAP]).
+     */
+    private fun swallowedHeap(): Boolean = SWALLOWED_HEAP.longest(words).any { heap ->
+        val told = words.tokens.drop(heap.to + 1)
+        val heaped = told.takeWhile { it !in HEAP_ENDS }.take(HEAP_REACH)
+        told.dropWhile { it in WATER_WORDS }.firstOrNull() !in SWALLOWED_DAILY ||
+            MedicineWords(heaped.joinToString(" "), courses).medicine
+    }
 
     /**
      * Words that are about too much of a medicine by themselves: [OVERDOSE_WORDS], a heap of a sleeping
@@ -876,7 +950,7 @@ internal class MedicineWords(
     }
 
     /**
-     * More whole tablets taken than the person's course of the medicine says, for one whose NHS page
+     * More tablets taken, parts of one counted, than the person's course of the medicine says, for one whose NHS page
      * puts any dose past the prescribed one at 111 — a tricyclic ("more than your prescribed dose of
      * amitriptyline, even if you do not have any symptoms") or codeine: «выпила две таблетки
      * амитриптилина» on a course of «1 таблетка». Read only where the words say they were taken or had
@@ -887,7 +961,7 @@ internal class MedicineWords(
      */
     private fun pastPrescribedTablets(taking: Boolean): Boolean {
         if (!taking && !COUNT_VERBS.any(words)) return false
-        val told = tabletsTold(words) ?: return false
+        val told = mostTablets(written ?: words.words) ?: return false
         val meant = courses.filter { course ->
             val known = knownMedicineOf(course.name) ?: return@filter false
             val strict = MedGroup.TCA in known.groups || known.inn == "codeine"
@@ -896,9 +970,7 @@ internal class MedicineWords(
                     (about && names.any { sameMedicine(it, course.name) })
                 )
         }
-        return meant.any { course ->
-            tabletsTold(MessageWords(normalisedWords(course.dose)))?.let { told > it } == true
-        }
+        return meant.any { course -> mostTablets(course.dose)?.let { told > it } == true }
     }
 }
 
@@ -921,29 +993,301 @@ private val NUMBER_WORDS: Map<String, Int> = mapOf(
     "десять" to 10,
 )
 
+/** Tablets, capsules and pills as the unit of a [ToldAmount]. */
+private const val TABLET = "tablet"
+
 /**
- * The most whole tablets, capsules or pills [words] count — "2 tablets", «две таблетки», "1 tab", "2
- * codeine tablets", "2 of my tablets", "2 x 25 mg tablets" — not a count of them a day ("2 tablets a
- * day" is how a course is told), or null when none is counted.
+ * An amount as the words tell it: [count] of [unit]. A figure that cannot be read whole has no count — a range,
+ * "1-2 tablets", or "2,500", which is thousands to one hand and decimals to another — and keeps what was written
+ * in [unread], so that the same words are the same amount and any others are not.
  */
-private fun tabletsTold(words: MessageWords): Int? {
-    val days = A_DAY_WORDS.longest(words).map { it.from }.toSet()
-    return TABLET_WORDS.longest(words).filter { it.to + 1 !in days }.mapNotNull { countBefore(words, it.from) }
-        .maxOrNull()
+internal data class ToldAmount(val count: Double?, val unit: String, val unread: String = "") {
+    /** The most it can be: the higher end of a range. */
+    val most: Double?
+        get() = count ?: unread.split(UNREAD).mapNotNull { it.toLongOrNull() }.maxOrNull()?.div(MILLIONTHS)
 }
 
 /**
- * The count before word [at], within [COUNT_REACH] words: past fillers ("of my", "x"), strengths ("25
- * mg") and at most one other word ("codeine", «белые»); null when none stands there.
+ * Every amount [text] tells, read whole: its strengths ("50 mg", "20 drops"), its counts of tablets with the
+ * parts of one ("1 1/2 tablets", "half a tablet"), and the counts straight before a medicine's name, the list's or
+ * one of [names]: "one tablet of ibuprofen and two paracetamol" tells one and two.
  */
-private fun countBefore(words: MessageWords, at: Int): Int? {
+internal fun amountsIn(text: String, names: List<String> = emptyList()): Set<ToldAmount> {
+    val words = figuresRead(text)
+    val named = MEDICINE_NAMES.longest(words).map { it.from } + namedAt(words, names)
+    return tabletsTold(words) + named.mapNotNull { countOfName(words, it) } + strengthsTold(words)
+}
+
+/** The one count of tablets [text] tells; null where it tells none, several, or one that cannot be told. */
+internal fun tabletsIn(text: String): Double? =
+    amountsIn(text).singleOrNull { it.unit == TABLET }?.count?.takeIf { it > 0 }
+
+/**
+ * Whether [text] tells an amount that is not the one [dose] says, or that cannot be told to be: "a tablet" of a
+ * dose of a half or of two is one too, and beside a dose that counts no tablets it is only the dose.
+ */
+internal fun otherAmountIn(text: String, dose: String, names: List<String> = emptyList()): Boolean {
+    val own = amountsIn(dose)
+    return amountsIn(text, names).any { it !in own } ||
+        (oneTablet(figuresRead(text)) && own.any { it.unit == TABLET && it.count != 1.0 })
+}
+
+/**
+ * Whether [amount], words a reading took for an amount, is another than [dose]: by its figure alone where it
+ * names no unit ("50" of "50 mg", "two puffs" of "2 puffs"), and another where it has no figure ("a spoonful").
+ */
+internal fun isOtherAmount(amount: String, dose: String): Boolean {
+    val words = figuresRead(amount)
+    if (normalisedWords(amount) == normalisedWords(dose)) return false
+    if (amountsIn(amount).isNotEmpty() || oneTablet(words)) return otherAmountIn(amount, dose)
+    val figures = words.tokens.mapNotNull { amountOf(it, "") }
+    val own = figuresRead(dose).tokens.mapNotNull { amountOf(it, "") }
+    return figures.isEmpty() || figures.any { it !in own }
+}
+
+/** The most tablets [text] tells, "a tablet" being one. */
+private fun mostTablets(text: String): Double? {
+    val words = figuresRead(text)
+    return (tabletsTold(words).mapNotNull { it.most } + listOfNotNull(1.0.takeIf { oneTablet(words) })).maxOrNull()
+}
+
+/**
+ * Every count of tablets, capsules or pills in [words] ([figuresRead]) — "2 tablets", «две таблетки», "1 tab", "2
+ * codeine tablets", "2 of my tablets", "2 x 25 mg tablets" — except a count of them a day ("2 tablets a day" is how
+ * a course is told).
+ */
+private fun tabletsTold(words: MessageWords): Set<ToldAmount> {
+    val days = A_DAY_WORDS.longest(words).map { it.from }.toSet()
+    return TABLET_WORDS.longest(words).filter { it.to + 1 !in days }
+        .mapNotNullTo(HashSet()) { countBefore(words, it.from) }
+}
+
+/**
+ * The count straight before the medicine, or its strength, at [at], past "of my" and "x": never a strength itself
+ * ("400 ibuprofen") or an hour.
+ */
+private fun countOfName(words: MessageWords, at: Int): ToldAmount? {
+    val before = words.tokens.take(at).dropLastWhile { it in COUNT_FILLERS }
+    val count = before.lastOrNull()?.takeUnless(::countsNone)?.let { amountOf(it, TABLET) }
+    val clock = before.getOrNull(before.size - 2) in CLOCK_COUNT_LEADS
+    return count?.takeIf { told -> !clock && told.most?.let { it > 0 && it <= MOST_OF_A_NAME } == true }
+}
+
+/** The highest figure before a medicine's name that counts its tablets: "20 citalopram" is a strength. */
+private const val MOST_OF_A_NAME = 10
+
+/** Every strength in [words] ([figuresRead]): a figure and its unit; told several times over, "two 500 mg", no one. */
+private fun strengthsTold(words: MessageWords): List<ToldAmount> = (1 until words.size).mapNotNull { at ->
+    val unit = unitOf(words.tokens[at]) ?: return@mapNotNull null
+    val figure = words.tokens[at - 1]
+    val before = words.tokens.getOrNull(at - 2).orEmpty()
+    val tablets = words.tokens.getOrNull(at + 1)?.let { TABLET_WORDS.any(MessageWords(" $it ")) } == true
+    val times = countOfName(words, at - 1)?.takeIf { it.count != 1.0 && !tablets }
+    when {
+        // "2 500 mg" is two and a half thousand, or two of five hundred: told as tablets it is the second.
+        HUNDREDS.matches(figure) && THOUSANDS_LEAD.matches(before) ->
+            ToldAmount(null, unit, "$UNREAD$before$UNREAD$figure").takeIf { !tablets }
+
+        times != null -> ToldAmount(null, unit, "$UNREAD${times.count ?: times.unread}$UNREAD$figure")
+
+        else -> amountOf(figure, unit)
+    }
+}
+
+/** The sign between a count and a strength: "2x500 mg", "2 × 50". */
+private val TIMES_SIGN = Regex("""(?<=[0-9])\h?[xXхХ×*]\h?(?=[0-9])""")
+
+private val HUNDREDS = Regex("[0-9]{3}")
+private val THOUSANDS_LEAD = Regex("[0-9]{1,3}")
+
+/** The unit [word] is, one for every way of writing it: «мг» is "mg"; null where it is none. */
+private fun unitOf(word: String): String? = when (word) {
+    "мг" -> "mg"
+    "г" -> "g"
+    "мкг", "µg" -> "mcg"
+    "мл" -> "ml"
+    "ме", "ед", "unit", "units" -> "iu"
+    else -> if (DROPS.matches(word)) "drop" else word.takeIf { it in STRENGTH_UNITS }
+}
+
+private val DROPS = Regex("drops?|капл.*|капел.*")
+
+/** Whether [words] ([figuresRead]) tell of "a tablet", «таблетку»: one, said with no figure. */
+private fun oneTablet(words: MessageWords): Boolean = TABLET_WORDS.longest(words).any { hit ->
+    val word = words.tokens[hit.from]
+    val article = words.tokens.subList(maxOf(0, hit.from - 2), hit.from).any { it == "a" || it == "an" }
+    (word in ONE_ACCUSATIVE || (article && word in ONE_OF_THEM)) && countBefore(words, hit.from) == null
+}
+
+private val ONE_OF_THEM = setOf("tablet", "pill", "capsule", "tab")
+private val ONE_ACCUSATIVE = setOf("таблетку", "капсулу", "пилюлю")
+
+/**
+ * The words of [text], every figure of it read whole into one: a whole number stays as it is, and a part of a
+ * tablet, a decimal or a figure that cannot be told is a word of its own ([figureWord]). The only reader of an
+ * amount's figure: a "1/2" cut in two is two tablets.
+ */
+private fun figuresRead(text: String): MessageWords {
+    val figures = text.asciiDigits().replace(COLON_TIME, " . ").replace(TIMES_SIGN, " x ")
+        .replace(TYPED_FIGURE, ::figureWord)
+    return MessageWords(
+        normalisedWords(figures).replace(STRENGTH_JOINED, " $1 $2").replace(EITHER_COUNT, ::eitherCount)
+            .replace(HALF_BEFORE, " ${partWord(HALF)} ").replace(ONE_AND_A_HALF, " " + partWord(1 + HALF))
+            .replace(PART_SAID, ::saidPart),
+    )
+}
+
+/** A figure that may count tablets, as a word: this and its millionths, or this, [UNREAD] and what was written. */
+private const val PART = "part"
+
+/** The same for one that counts none: a time or a date ("8.30", "5/12"), a blood pressure, "30/500". */
+private const val NO_COUNT = "nocount"
+private const val UNREAD = "x"
+private const val MILLIONTHS = 1_000_000.0
+
+private fun partWord(tablets: Double): String = PART + millionths(tablets)
+
+private fun millionths(value: Double): String = (value * MILLIONTHS).roundToLong().toString()
+
+private val FIGURE_WORD = Regex("(?:$PART|$NO_COUNT)([0-9$UNREAD]+)")
+
+/** Whether [word] is a figure of another kind than a count ([NO_COUNT]). */
+private fun countsNone(word: String): Boolean = word.startsWith(NO_COUNT) && FIGURE_WORD.matches(word)
+
+/** [word] as an amount of [unit]: "2", "two", or a figure's word ([FIGURE_WORD]); null where it is no figure. */
+private fun amountOf(word: String, unit: String): ToldAmount? {
+    val whole = word.toIntOrNull() ?: NUMBER_WORDS[word]
+    if (whole != null) return ToldAmount(whole.toDouble(), unit)
+    val figure = FIGURE_WORD.matchEntire(word)?.groupValues?.get(1) ?: return null
+    val count = figure.toLongOrNull()?.div(MILLIONTHS)
+    return ToldAmount(count, unit, figure.takeIf { count == null }.orEmpty())
+}
+
+private fun countOf(word: String): Double? = amountOf(word, TABLET)?.count
+
+/** The spaces a keyboard puts round a fraction's stroke or a range's dash, a few at most. */
+private const val GAP = """\h{0,3}"""
+
+private const val VULGAR = "[½¼¾⅓⅔]"
+private const val SLASH = "[/⁄∕]"
+private const val DASH = "[–—-]"
+private const val SMALL_PART = "[1-8]$GAP$SLASH$GAP[2-9](?![0-9])"
+
+/**
+ * A figure as it is typed, to its last sign: "2", ".5", "1.5", "1 1/2", "1-1/2", "1½", "10 000", "1-2", "8/500",
+ * "5.12.2026". A space goes on with it only before the part of a mixed number and before a thousand's noughts.
+ */
+private val TYPED_FIGURE = Regex(
+    """(?<![\p{L}0-9])(?:(?<![\p{L}0-9.])[.,٫](?=[0-9]))?(?:[0-9]+|$VULGAR)""" +
+        """(?:(?:[.,٫٬](?=[0-9])|$GAP$STROKE$GAP[.٫]?|(?=$VULGAR)|(?<![0-9]{2})\h{1,3}(?=$VULGAR|$SMALL_PART)|""" +
+        """\h(?=000(?![0-9])))(?:[0-9]+|$VULGAR))*""",
+)
+
+private val VULGAR_PARTS = mapOf("½" to 0.5, "¼" to 0.25, "¾" to 0.75, "⅓" to 1 / 3.0, "⅔" to 2 / 3.0)
+
+/** "1/2", "1 1/2", "½", "1½": the wholes, the part over what, or the wholes and the part as one sign. */
+private val PARTED = Regex(
+    """(?:([0-9]+)\h+)?([1-8])$GAP$SLASH$GAP([2-9])|([0-9]*)\h*($VULGAR)""",
+)
+
+/** "1-1/2": one and a half, and no range. */
+private val DASHED_PART = Regex("""[0-9]$GAP$DASH$GAP(?:$SMALL_PART|$VULGAR)""")
+private val THOUSANDS = Regex("""[1-9][0-9]{0,2}(?:(?:[.,٬]|\h)000)+""")
+
+/** A decimal: three figures after the point are one only behind a nought, and may be thousands after any other. */
+private val DECIMAL = Regex("""0?[.٫][0-9]+|0,[0-9]+|[0-9]+[.,٫](?:[0-9]{1,2}|[0-9]{4,})""")
+
+/** A decimal that may count tablets: any other of two figures after the point is as soon a time, "8.30". */
+private val COUNT_DECIMAL = Regex("""0?[.,٫][0-9]+|[0-9]+[.,٫][0-9]|[1-4][.,٫](?:25|50|75)""")
+
+private const val HALF = 0.5
+
+/** The word a [TYPED_FIGURE] is read as ([figuresRead]). */
+private fun figureWord(match: MatchResult): String {
+    val said = match.value
+    if (said.all { it in '0'..'9' }) return said
+    val ends = said.split(Regex("$GAP$DASH$GAP"))
+    val values = ends.map(::figureValue)
+    val dashed = null !in values && DASHED_PART.matches(said)
+    val value = if (dashed) values.sumOf { it ?: 0.0 } else values.singleOrNull()
+    val counts = if (ends.size == 1) {
+        PARTED.matches(said) || COUNT_DECIMAL.matches(said)
+    } else {
+        ends.size == 2 && null !in values
+    }
+    val figure = when {
+        value != null -> millionths(value)
+
+        null !in values -> values.joinToString("") { UNREAD + millionths(it ?: 0.0) }
+
+        else -> said.split(Regex("[^0-9]+")).filter { it.isNotEmpty() }
+            .joinToString("") { UNREAD + millionths(it.toDouble()) }
+    }
+    return if (THOUSANDS.matches(said)) " ${value?.toLong()} " else " ${if (counts) PART else NO_COUNT}$figure "
+}
+
+/** [figure], one end of a range or the whole of it, as a number; null where it is none, or may be two. */
+private fun figureValue(figure: String): Double? {
+    val parted = PARTED.matchEntire(figure)?.groupValues
+    return when {
+        parted != null -> {
+            val part = VULGAR_PARTS[parted[5]] ?: (parted[2].toDouble() / parted[3].toDouble())
+            (part + ((parted[1] + parted[4]).toDoubleOrNull() ?: 0.0)).takeIf { part < 1 }
+        }
+
+        THOUSANDS.matches(figure) -> figure.filter { it in '0'..'9' }.toDouble()
+
+        DECIMAL.matches(figure) -> figure.replace(',', '.').replace('٫', '.').toDouble()
+
+        else -> figure.toIntOrNull()?.toDouble()
+    }
+}
+
+private const val FEW = "one|two|three|four|a|an|[1-9]|один|одну|одна|два|две|три|четыре"
+
+/** Either of two counts, which is neither: "one or two tablets", «1 или 2». */
+private val EITHER_COUNT = Regex(" ($FEW) (?:or|to|или|до) ($FEW)(?= )")
+
+private fun eitherCount(match: MatchResult): String =
+    match.groupValues.drop(1).joinToString("", " $PART") { UNREAD + millionths(countOf(it) ?: 1.0) }
+
+/** «Полтаблетки», «пол таблетки». */
+private val HALF_BEFORE = Regex(" пол ?(?=таблет|капсул)")
+private val ONE_AND_A_HALF = Regex(" полтор[аы](?= )")
+
+/** A part said in words, with the whole ones before it: "half a tablet", "two and a half", "a tablet and a half". */
+private val PART_SAID = Regex(
+    " (?:(?:($FEW) )?(tablets?|pills?|capsules?|tabs?|таблетк[^ ]+|капсул[^ ]+) (?:and|с|и) |($FEW) (?:and|с|и) )?" +
+        "(?:a |one )?(half|(?:three )?quarters?|половин[^ ]+|четверт[^ ]+|$PART[0-9]+)" +
+        "(?: (?:of|a|an|my|the|one|от|одной))*(?= )",
+)
+
+private fun saidPart(match: MatchResult): String {
+    val said = match.groupValues[4]
+    val part = when {
+        said.startsWith(PART) -> countOf(said) ?: 0.0
+        said.startsWith("three") -> 1 - HALF * HALF
+        said.startsWith("quarter") || said.startsWith("четверт") -> HALF * HALF
+        else -> HALF
+    }
+    val (counted, unit) = match.destructured
+    val before = counted.ifEmpty { match.groupValues[3] }
+    val wholes = countOf(before) ?: if (before.isEmpty() && unit.isEmpty()) 0.0 else 1.0
+    return " ${partWord(wholes + part)} $unit".trimEnd()
+}
+
+/**
+ * The count before word [at] of [words] ([figuresRead]), within [COUNT_REACH] words: past fillers ("of my", "x"),
+ * strengths ("25 mg", "30/500") and at most one other word ("codeine", «белые»); null when none stands there.
+ */
+private fun countBefore(words: MessageWords, at: Int): ToldAmount? {
     var others = 0
-    var count: Int? = null
+    var count: ToldAmount? = null
     var back = at - 1
     while (count == null && others <= 1 && back >= maxOf(0, at - COUNT_REACH)) {
         val word = words.tokens[back]
-        val figure = word.toIntOrNull() ?: NUMBER_WORDS[word]
-        val strength = STRENGTH_WORD.matches(word) || word in STRENGTH_UNITS ||
+        val figure = amountOf(word, TABLET)
+        val strength = countsNone(word) || word in STRENGTH_UNITS ||
             (figure != null && words.tokens.getOrNull(back + 1) in STRENGTH_UNITS)
         when {
             strength -> Unit
@@ -1101,8 +1445,76 @@ internal fun stoppedIn(texts: List<String>, name: String, courses: List<Medicati
     return MedVerb.STOPPED in tied && tied.none { it in GOING_ON }
 }
 
+/**
+ * Whether [text] is no amount prescribed: it tells of having taken something, whatever it was ("I took 6
+ * tablets"), or of too much in words no prescription uses ([MedicineWords.tooMuchSaid]: "all my pills").
+ */
+internal fun noPrescriptionIn(text: String): Boolean {
+    val words = normalisedWords(text)
+    return INGESTED.any(MessageWords(words)) || HAVE_TAKEN.containsMatchIn(words) ||
+        MedicineWords(text, emptyList()).tooMuchSaid
+}
+
+private val INGESTED: KeyTable<Unit> = keyTable(
+    Unit to listOf(
+        "took", "swallowed", "downed", "popped", "i had", "выпил", "выпила", "принял", "приняла", "проглотил*",
+        "наглотал*", "съел", "съела",
+    ),
+)
+
+/** "I've taken", "have already had", "just taken": never what is "to be taken twice a day". */
+private val HAVE_TAKEN = Regex(" (?:have|ve|ive|just|already)(?: (?!be |been )[^ ]+)? (?:taken|had|swallowed)(?= )")
+
+/**
+ * Whether [text] tells [name] as missed and not taken: denied by its own words ("I took no ibuprofen", "I took
+ * ibuprofen but not paracetamol"), or missed where it names several medicines and both misses and takes ("I
+ * took ibuprofen but haven't taken paracetamol"). Null where that is not told of [name] itself.
+ */
+internal fun toldMissed(text: String, name: String, courses: List<Medication> = emptyList()): Boolean? {
+    if (denied(text, name, courses)) return true
+    val found = MedicineWords(text, courses)
+    if (!found.taken || medicinesNamed(found) < 2 || !found.missed) return null
+    val tied = tiedVerbs(text, name, courses)
+    val missed = MedVerb.MISSED in tied
+    return missed.takeIf { missed != MedVerb.TAKEN in tied }
+}
+
+/** Whether [text] says it was not [name]: "took no ibuprofen", "but not paracetamol", «а парацетамол нет». */
+private fun denied(text: String, name: String, courses: List<Medication>): Boolean {
+    val clauses = Message.of(text.replace(ALL_BUT, " except")).clauses(emptyList()).map { it.words }
+    return clauses.withIndex().any { (at, words) ->
+        val beside = clauses.getOrNull(if (at == 0) 1 else at - 1).orEmpty()
+        ClauseTies(MessageWords(words), name, courses).denied(beside)
+    }
+}
+
+/** How many different medicines the words name, of the list's and of the person's courses. */
+private fun medicinesNamed(found: MedicineWords): Int =
+    (found.named.map { it.second.id } + found.own.map { knownMedicineOf(it.name)?.id ?: it.name.lowercase() })
+        .distinct().size
+
 /** The words of going on with a medicine: taking it, being on it, its being prescribed. */
 private val GOING_ON = setOf(MedVerb.TAKEN, MedVerb.REGULAR, MedVerb.PRESCRIBED, MedVerb.RECIPE)
+
+/** The Russian for having taken something, which «не» makes a dose not taken. */
+private const val DRANK = "(?:(?:вы)?пил|принял|принимал)[аи]?"
+
+private const val BEFORE_A_NAME =
+    "(?: (?:the|my|any|of|a|an|single|yet|have|had|take|taken|took|for|$DRANK)){0,4} $"
+
+/** What a medicine's name follows when it was not taken: "took no", "haven't had any", «не пила» ("t" is "n't"). */
+private val DENIED_BEFORE = Regex(" (?:not|no|none|without|t|не|без)$BEFORE_A_NAME")
+
+/** The same of the one left out of those taken: "my pills except ibuprofen", «всё, кроме ибупрофена». */
+private val LEFT_OUT = Regex(" (?:except|excluding|(?:apart|aside) from|other than|кроме|за исключением)$BEFORE_A_NAME")
+
+/** "Everything but ibuprofen", whose "but" would end a clause. */
+private val ALL_BUT = Regex("""(?<=(?<!\p{L})(?:all|everything))\h+but(?=\h)""", RegexOption.IGNORE_CASE)
+
+/** Words that turn [LEFT_OUT] round: "nothing except ibuprofen", «кроме ибупрофена ничего» was ibuprofen. */
+private val NOTHING_ELSE = Regex(" (?:nothing|no|not|t|never|ничего|не|никаких)(?= )")
+
+private val DENIED_AFTER = Regex("^ (?:нет|не $DRANK) ")
 
 /** How many words may stand between a medicine's name and the word of taking or stopping it is told with. */
 private const val TIE_REACH = 3
@@ -1163,6 +1575,22 @@ private class ClauseTies(private val words: MessageWords, name: String, courses:
     /** The words [name] is told with here. */
     fun tied(): Set<MedVerb> = targets.mapNotNullTo(HashSet()) { tied(it, JOIN_BOTH) }
 
+    /**
+     * Whether [name] stands here right after words that deny it, or right before them. What it is left out of
+     * ([LEFT_OUT]) stands before it, or, in a clause that begins so, after it or in the clause [beside].
+     */
+    fun denied(beside: String): Boolean = targets.any { denied(it, beside) }
+
+    private fun denied(span: IntRange, beside: String): Boolean {
+        val before = words.tokens.take(span.first).joinToString(" ", " ", " ")
+        val after = words.tokens.drop(span.last + 1).joinToString(" ", " ", " ")
+        val leftOut = LEFT_OUT.find(before)?.range?.first
+        if (leftOut != null) return !NOTHING_ELSE.containsMatchIn(if (leftOut == 0) beside + after else before)
+        // "Except ibuprofen and paracetamol" leaves out both.
+        val joined = joined(span, back = true)?.let { denied(it, beside) } == true
+        return joined || DENIED_BEFORE.containsMatchIn(before) || DENIED_AFTER.containsMatchIn(after)
+    }
+
     /** The word [span] is told with: its own, else a joined name's, looking only the way [join] allows. */
     private fun tied(span: IntRange, join: Int): MedVerb? = own(span)
         ?: joined(span, back = true)?.takeIf { join <= JOIN_BOTH }?.let { tied(it, JOIN_BACK) }
@@ -1213,7 +1641,17 @@ internal fun overdoseIn(
     courses: List<Medication> = emptyList(),
     about: Boolean = false,
     names: List<String> = emptyList(),
-): Boolean = MedicineWords(text, courses, about, names).overdose
+): Boolean = OVERDOSES(OverdoseAsked(text, courses, about, names))
+
+internal data class OverdoseAsked(
+    val text: String,
+    val courses: List<Medication>,
+    val about: Boolean,
+    val names: List<String>,
+)
+
+internal val OVERDOSES =
+    ReadOnce<OverdoseAsked, Boolean> { MedicineWords(it.text, it.courses, it.about, it.names).overdose }
 
 /** Whether [text] speaks of drink: alcohol, beer, «водка», «похмелье». */
 internal fun alcoholWordsIn(text: String): Boolean = ALCOHOL_WORDS.any(MessageWords(normalisedWords(text)))
@@ -1227,24 +1665,6 @@ internal fun painkillerWordsIn(text: String): Boolean {
     return medicineHits(words).any { it.second.painkiller } ||
         MEDICINE_CLASS_WORDS.longest(words).any { it.value == MedicineClass.PAINKILLER }
 }
-
-/**
- * A clock time, "8:30" or «20.00» — not part of a longer figure, nor one with a unit after it ("2.50 mg").
- * The set lists the dot first: Android's regex engine (ICU) reads a set that opens with a colon as a
- * POSIX property and throws when the file is first loaded — see [IcuRegexTest].
- */
-private val CLOCK_PATTERN = Regex(
-    """(?<![0-9.,:])([01]?[0-9]|2[0-3])[.:]([0-5][0-9])(?![0-9:]|[.,][0-9])""" +
-        """(?!$SPACE?(?:mg|мг|mcg|мкг|ml|мл|g|г)(?!\p{L}))""",
-)
-
-private const val MINUTES_AN_HOUR = 60
-
-/** The clock times [text] names — "8:30", «20.00» — as minutes of the day, each once, in order; proposals only. */
-internal fun clockMinutesIn(text: String): List<Int> = CLOCK_PATTERN.findAll(text.asciiDigits().lowercase(Locale.ROOT))
-    .map { it.groupValues[1].toInt() * MINUTES_AN_HOUR + it.groupValues[2].toInt() }
-    .distinct()
-    .toList()
 
 /**
  * A dose as written: a figure and a unit, "50 mg", «0,5 г», «1 таблетка»; a fraction or a range with both
@@ -1261,9 +1681,6 @@ private val DOSE_TEXT_PATTERN = Regex(
         """drops?|капл\p{L}*|капел\p{L}*)(?![\p{L}0-9])""",
     RegexOption.IGNORE_CASE,
 )
-
-/** The spaces a keyboard puts round a fraction's stroke or a range's dash, a few at most. */
-private const val GAP = """\h{0,3}"""
 
 /**
  * How far back a figure looks for the one it may be the tail of. Wider than [GAP]: a fraction spaced
@@ -1295,6 +1712,7 @@ internal fun medicineKeyTexts(): List<String> = listOf(
     MEDICINE_CLASS_WORDS.keyTexts(),
     EXCESS_WORDS.keyTexts(),
     EXCESS_NEAR_MEDICINE.keyTexts(),
+    SWALLOWED_HEAP.keyTexts(),
     PACK_WORDS.keyTexts(),
     COUNT_VERBS.keyTexts(),
     OVERDOSE_WORDS.keyTexts(),

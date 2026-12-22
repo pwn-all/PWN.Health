@@ -209,6 +209,17 @@ private class DoseView(val state: ChatState, val zone: ZoneId) {
         }
     }
 
+    /**
+     * Whether the words, or a reading of them, tell an amount the course's own dose does not say — "I took 2
+     * tablets", "two pills" of a course of one: how much is asked then, and the mark says it. Counts of several
+     * medicines are asked about too, whichever each is of, and so is one beside a dose that counts none ("50 mg").
+     */
+    val amountDiffers: Boolean by lazy {
+        val dose = course?.dose.orEmpty()
+        path == DosePath.SCHEDULED &&
+            (otherAmountIn(words, dose, env.courses.map { it.name }) || told.amounts.any { isOtherAmount(it, dose) })
+    }
+
     /** An extra dose of one of the person's courses ("An extra one"). */
     val extra: Boolean get() = slot == SLOT_EXTRA && medicine?.course != null && !courseGone
 
@@ -238,6 +249,9 @@ private class DoseView(val state: ChatState, val zone: ZoneId) {
     /** The "now" signs an earlier "more than it says?" left unasked for this medicine, frozen when it was named. */
     val carried: String? get() = namingStep?.let { report.meta["${it.name}.signs"] }
 }
+
+/** An amount without its spaces and capitals, to be told from another: "2 Tablets" is "2tablets". */
+private fun String.spacesOut(): String = lowercase().filterNot(Char::isWhitespace)
 
 /** The date a dose of the schedule was chosen on: that of the moment frozen with the pick's chip or the slot. */
 private fun chosenDay(report: SymptomReport, zone: ZoneId): LocalDate? =
@@ -458,6 +472,10 @@ internal fun typedWordsSteps(state: ChatState, step: SymptomStep, list: StepList
 
 private fun scheduledSteps(view: DoseView, list: StepList) {
     if (view.asksWhen) whenSteps(view, list)
+    if (view.amountDiffers) {
+        list.ask(SymptomStep.MED_AMOUNT)
+        if (maxDue(view)) maxSteps(view, list)
+    }
     if (feelDue(view)) list.ask(SymptomStep.MED_FEEL)
     when (view.answer(SymptomStep.MED_FEEL)) {
         SymptomOption.FEEL_WORSE -> crisisStep(view, list)
@@ -509,15 +527,17 @@ private fun maxSteps(view: DoseView, list: StepList) {
 }
 
 /**
- * Whether "more than it says?" is asked of a dose outside the schedule: more than one unit, an amount
- * typed, an extra dose of a course, or another dose of the same medicine in the last 24 hours — unless
+ * Whether "more than it says?" is asked of a dose of the schedule told in another amount, or of one outside
+ * it: more than one unit, an amount typed, an extra dose of a course, or another dose of the same medicine in
+ * the last 24 hours — which a course taken twice a day always has, and is not asked about for — unless
  * the words' own question was asked already of this very medicine and the amount is a chip's. An
  * amount the person typed is always asked about: it can say anything.
  */
 private fun maxDue(view: DoseView): Boolean {
     val amount = view.values[SymptomStep.MED_AMOUNT]
     val typed = amount != null && amount !in AMOUNT_CHIPS
-    val due = view.extra || view.earlier.isNotEmpty() || (amount != AMOUNT_ONE && amount != AMOUNT_DOSE_ONE)
+    val more = amount != AMOUNT_ONE && amount != AMOUNT_DOSE_ONE
+    val due = more || view.extra || (view.earlier.isNotEmpty() && view.path != DosePath.SCHEDULED)
     return due && (typed || !wordsAskedFor(view))
 }
 
@@ -610,8 +630,11 @@ private const val MOOD_FACT = "mood"
  */
 private fun recordReady(view: DoseView): Boolean {
     val ready = when (view.path) {
-        DosePath.SCHEDULED -> !view.asksWhen || timeAnswered(view)
+        DosePath.SCHEDULED -> (!view.asksWhen || timeAnswered(view)) &&
+            (!view.amountDiffers || SymptomStep.MED_AMOUNT in view.asked)
+
         DosePath.ONE_OFF -> SymptomStep.MED_WHY in view.asked
+
         else -> false
     }
     return ready && !emergencyFired(view.report) && !safetyWaiting(view)
@@ -641,8 +664,13 @@ private fun recordStep(view: DoseView): SymptomStep? =
 
         view.path == DosePath.ONE_OFF -> SymptomStep.MED_WHY
 
-        else -> listOf(SymptomStep.MED_WHEN_AGAIN, SymptomStep.MED_WHEN, SymptomStep.MED_SLOT, SymptomStep.MED_WHICH)
-            .firstOrNull { it in view.asked }
+        else -> listOf(
+            SymptomStep.MED_AMOUNT,
+            SymptomStep.MED_WHEN_AGAIN,
+            SymptomStep.MED_WHEN,
+            SymptomStep.MED_SLOT,
+            SymptomStep.MED_WHICH,
+        ).firstOrNull { it in view.asked }
     }
 
 /** The fact frozen with the answer that made the record ready, under that step's name. */
@@ -753,15 +781,17 @@ private fun oneOffDraft(view: DoseView, ctx: FilingContext): RecordDraft.Journal
 private fun scheduledDraft(view: DoseView, ctx: FilingContext): RecordDraft.Journal? {
     val course = view.course ?: return null
     val slot = view.slot?.removePrefix(YESTERDAY) ?: return null
+    val doses = dosesTaken(view, course)
     val planned = PlannedDose(
         medicationId = course.id,
         name = course.name,
-        dose = course.dose,
+        dose = if (SymptomStep.MED_AMOUNT in view.asked) amountText(view, ctx.strings) else course.dose,
         food = course.foodRelation(),
         slot = slot,
         minuteOfDay = slotMinute(view) ?: 0,
         onWaking = slot == MED_SLOT_WAKE,
-        contents = course.contents,
+        contents = scaledContents(course.contents, doses ?: 1.0),
+        due = course.contents.takeIf { doses != 1.0 },
     )
     val day = slotDay(view)
     val noTime = timeUnsaid(view)
@@ -774,7 +804,20 @@ private fun scheduledDraft(view: DoseView, ctx: FilingContext): RecordDraft.Jour
             shell,
             _,
         ->
-        medTakenEntry(planned, day, shell.occurredAt, noTime)
+        val unmeasured = doses == null && course.contents.isNotEmpty()
+        medTakenEntry(planned, day, shell.occurredAt, noTime, unmeasured)
+    }
+}
+
+/** How many of [course]'s doses the amount told is, or null where that cannot be said ("50 mg" of "1 tablet"). */
+private fun dosesTaken(view: DoseView, course: Medication): Double? {
+    val each = tabletsIn(course.dose)
+    return when (val amount = view.values[SymptomStep.MED_AMOUNT].takeIf { SymptomStep.MED_AMOUNT in view.asked }) {
+        null, AMOUNT_DOSE_ONE -> 1.0
+        AMOUNT_DOSE_TWO -> 2.0
+        AMOUNT_ONE -> each?.let { 1 / it }
+        AMOUNT_TWO -> each?.let { 2 / it }
+        else -> if (amount.spacesOut() == course.dose.spacesOut()) 1.0 else each?.let { tabletsIn(amount)?.div(it) }
     }
 }
 
@@ -1210,9 +1253,9 @@ private fun whichReply(view: DoseView): ChatReply.MedicinePick {
     )
     val now = MedicineClock.now()
     // Words of a dose missed never take the one tap that marks it taken: "which dose" offers "I missed a dose".
-    val missed = missedSaid(view)
     val choices = ordered.map { course ->
-        val single = open[course]?.singleOrNull()?.takeIf { !missed && oneTap(view, course, it, now) }
+        val single = open[course]?.singleOrNull()
+            ?.takeIf { !missedSaid(view, course.name) && oneTap(view, course, it, now) }
         MedicineChoice(course.createdAt, course.name, course.dose, course.photo, single?.slot, single?.let(::slotLabel))
     }
     // A name the words gave is answered with the name its chip shows, the list's base form ([wordsName]),
@@ -1294,7 +1337,7 @@ private fun slotReply(view: DoseView): ChatReply.Values {
         val nothing = ValueChip(SLOT_NOTHING, ChatText(R.string.med_chat_slot_nothing))
         return ChatReply.Values(SymptomStep.MED_SLOT, listOf(extra, nothing))
     }
-    val missedWords = missedSaid(view)
+    val missedWords = missedSaid(view, view.medicine?.name)
     val pastTime = view.past || yesterday.isNotEmpty() || open.any { it.minuteOfDay < minuteOf(now, view.zone) }
     val missed = ValueChip(SLOT_MISSED, ChatText(R.string.med_chat_slot_missed), accent = missedWords)
     val chips = open.map { ValueChip(it.slot, slotLabel(it)) } + yesterday.map { dose ->
@@ -1304,9 +1347,16 @@ private fun slotReply(view: DoseView): ChatReply.Values {
     return ChatReply.Values(SymptomStep.MED_SLOT, chips)
 }
 
-/** Whether the words the thread reads, or a reading of them, say a dose was missed: "forgot", «не выпила». */
-private fun missedSaid(view: DoseView): Boolean = missedWordsIn(threadWords(view), view.env.courses) ||
-    threadToldOf(view).medicines.any { ReadRole.MISSED in it.roles }
+/**
+ * Whether the words the thread reads, or a reading of them, say a dose of [name] was missed: "forgot", «не
+ * выпила». Where they tell of several medicines, by the word [name] itself is told with ([toldMissed]).
+ */
+private fun missedSaid(view: DoseView, name: String?): Boolean =
+    name?.let { toldMissed(threadWords(view), it, view.env.courses) }
+        ?: (
+            missedWordsIn(threadWords(view), view.env.courses) ||
+                threadToldOf(view).medicines.any { ReadRole.MISSED in it.roles }
+            )
 
 /**
  * "I missed a dose" where a dose of no course is asked when it was taken, once its words — or a reading of
@@ -1316,7 +1366,7 @@ private fun missedSaid(view: DoseView): Boolean = missedWordsIn(threadWords(view
 private fun missedChip(view: DoseView, step: SymptomStep): ValueChip? {
     val onItsOwn = view.path == DosePath.ONE_OFF && !view.extra
     return ValueChip(WHEN_MISSED, ChatText(R.string.med_chat_slot_missed), accent = true)
-        .takeIf { step == SymptomStep.MED_WHEN && onItsOwn && missedSaid(view) }
+        .takeIf { step == SymptomStep.MED_WHEN && onItsOwn && missedSaid(view, view.medicine?.name) }
 }
 
 /** Yesterday's doses not marked whose grace runs past midnight into [now], as the notification still offers them. */
@@ -1374,7 +1424,7 @@ private fun whenReply(view: DoseView, step: SymptomStep): ChatReply.Values {
             listOf(now, earlier) + proposals
         }
     }
-    return ChatReply.Values(step, chips + listOfNotNull(missedChip(view, step)))
+    return ChatReply.Values(step, chips + listOfNotNull(otherDayChip(view), missedChip(view, step)))
 }
 
 private fun mentionedClockReply(view: DoseView, step: SymptomStep, proposals: List<ValueChip>): ChatReply.Values {
@@ -1385,8 +1435,17 @@ private fun mentionedClockReply(view: DoseView, step: SymptomStep, proposals: Li
     val unknown = day?.let {
         ValueChip("$it@$WHEN_UNKNOWN", dayUnknownText(it))
     } ?: ValueChip(WHEN_UNKNOWN, ChatText(R.string.med_chat_when_unknown))
-    val choices = proposals + choose + listOfNotNull(unknown.takeIf { day?.isBefore(view.today) == true || view.past })
-    return ChatReply.Values(step, choices + listOfNotNull(missedChip(view, step)))
+    val asked = unknown.takeIf { day?.isBefore(view.today) == true || view.past }
+    return ChatReply.Values(step, proposals + choose + listOfNotNull(otherDayChip(view), asked, missedChip(view, step)))
+}
+
+/** The other of today and yesterday, where yesterday was spoken of: it may have been the headache's day alone. */
+private fun otherDayChip(view: DoseView): ValueChip? = view.timing.otherDay?.takeUnless { view.past }?.let { day ->
+    ValueChip(
+        "PICK:" + doseClockValue(day, MIDDAY_MINUTE),
+        ChatText(R.string.med_chat_when_day_choose, listOf(PieceArg.Day(day.toString()))),
+        picker = ValuePicker.CLOCK,
+    )
 }
 
 /** Clock words take precedence over span proposals so an explicit AM/PM is never contradicted. */
@@ -1394,7 +1453,8 @@ private fun saidClockChips(view: DoseView): List<ValueChip> {
     val timing = view.timing
     val minutes = timing.minutes.ifEmpty { view.told.clocks }
     return minutes.distinct().map { minute ->
-        ValueChip(doseClockValue(timing.day, minute), dayClockText(timing.day, minute), accent = true)
+        val day = timing.dayAt(minute)
+        ValueChip(doseClockValue(day, minute), dayClockText(day, minute), accent = true)
     }
 }
 
@@ -1408,7 +1468,7 @@ private fun dayUnknownText(day: LocalDate): ChatText =
     ChatText(R.string.med_chat_when_day_unknown, listOf(PieceArg.Day(day.toString())))
 
 /**
- * "How much did you take?": for an extra dose of a course one dose or two of it, for a spray, a cream
+ * "How much did you take?": for a dose of a course one dose or two of it, for a spray, a cream
  * or drops one dose, else one tablet or two — and the composer for any other amount, the amounts the
  * words named or a reading of them told suggested beside it.
  */
@@ -1421,7 +1481,7 @@ private fun amountReply(view: DoseView): ChatReply.TextAsk {
         ChatText(R.string.med_chat_amount_dose_one, listOf(PieceArg.Text(dose)))
     }
     val chips = when {
-        view.extra -> listOf(
+        view.extra || view.path == DosePath.SCHEDULED -> listOf(
             ValueChip(AMOUNT_DOSE_ONE, doseOne),
             ValueChip(AMOUNT_DOSE_TWO, ChatText(R.string.med_chat_amount_dose_two)),
         )

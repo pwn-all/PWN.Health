@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">Il dolore c’è adesso e non passa?</string>
     <string name="symptom_ask_palp_now">Sta succedendo adesso e non si ferma?</string>
     <string name="symptom_ask_breath_now">Respirare è molto difficile in questo momento, tanto da boccheggiare, soffocare o non riuscire a parlare?</string>
-    <string name="symptom_ask_stroke">Adesso o nelle ultime 24 ore, un lato del viso si è abbassato, un braccio è diventato debole o intorpidito, o il modo di parlare è diventato impastato o confuso, anche se ora è passato?</string>
+    <string name="symptom_ask_stroke">Adesso o nelle ultime 24 ore, un lato del viso si è abbassato, il viso, un braccio o un lato del corpo è diventato all’improvviso debole o intorpidito, o il modo di parlare è diventato impastato o confuso, anche se ora è passato?</string>
     <string name="symptom_ask_unresponsive">C’è qualcuno privo di sensi, che non risponde o che non respira, in questo momento?</string>
+    <string name="symptom_ask_swelling">In questo momento c’è un gonfiore improvviso di labbra, bocca, gola o lingua, un senso di stretta alla gola, o è molto difficile deglutire o respirare?</string>
+    <string name="symptom_ask_heat">Adesso c’è qualcuno di questi segni: temperatura molto alta, confusione o scarsa coordinazione, convulsioni, svenimento, pelle calda senza sudore, battito accelerato, respiro rapido o affannoso, o nessun miglioramento dopo 30 minuti al fresco?</string>
     <string name="symptom_ask_about">Che cosa riguarda soprattutto?</string>
     <string name="symptom_ask_how_long">Da quanto tempo ti senti così?</string>
     <string name="symptom_ask_mind_often">Quanto spesso ti senti così?</string>

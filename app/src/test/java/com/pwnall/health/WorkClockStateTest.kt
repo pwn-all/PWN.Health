@@ -80,6 +80,17 @@ class WorkClockStateTest {
         assertNull(pendingWorkEntry("not json", title, zone))
     }
 
+    /** Stopped in Berlin after a shift in Los Angeles: the row goes on the day and the clock it was worked by. */
+    @Test
+    fun aWaitingLineKeepsTheClockItsSessionBeganOn() {
+        val losAngeles = ZoneId.of("America/Los_Angeles")
+        val shift = WorkSession().start(at(22, 4)).session.stop(at(22, 8), title, losAngeles).entry!!
+        val row = pendingWorkEntry(pendingLine(payload(shift), losAngeles), title, zone)!!
+        assertEquals("2026-09-21", row.day)
+        assertEquals(-7 * 3_600, row.zoneOffsetSeconds)
+        assertEquals(shift.measurementPayloadJson, row.measurementPayloadJson)
+    }
+
     /**
      * Killed between writing the row and forgetting its payload, the next run finds the row by its
      * start and does not write a second one.
@@ -112,7 +123,7 @@ class WorkClockStateTest {
             payloads,
             title,
             zone,
-            rowsOn = { day -> journal.filter { it.day == day } },
+            rowsAt = { at -> journal.filter { it.occurredAt == at } },
             save = { journal += it.copy(id = journal.size + 1L) },
         )
 
@@ -141,10 +152,25 @@ class WorkClockStateTest {
             listOf(payload(again)),
             title,
             zone,
-            rowsOn = { day -> journal.filter { it.day == day } },
+            rowsAt = { at -> journal.filter { it.occurredAt == at } },
             save = { entry -> journal.replaceAll { if (it.id == entry.id) entry else it } },
         )
         assertEquals(listOf(again.copy(id = 5L)), journal)
+    }
+
+    /**
+     * A line kept from before the clock was written with it, and a phone taken to another zone since: read here
+     * the session falls on another day than its row is filed on, and is still that row's, and stays on its day.
+     */
+    @Test
+    fun aRowFiledOnAnotherDayIsStillTheSessions() = runBlocking {
+        val old = stopped(22, endHour = 16).copy(id = 5L, day = "2026-09-21")
+        val longer = stopped(22, endHour = 18)
+        val saved = mutableListOf<JournalEntry>()
+        listOf(old, longer).forEach { entry ->
+            writePendingRows(listOf(payload(entry)), title, zone, rowsAt = { listOf(old) }, save = { saved += it })
+        }
+        assertEquals(listOf(longer.copy(id = 5L, day = "2026-09-21")), saved)
     }
 
     /** Undo on an automatic stop: the row's stretches go back on the clock, the last one open again. */

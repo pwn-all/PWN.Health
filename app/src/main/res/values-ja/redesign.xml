@@ -47,7 +47,7 @@
     <string name="burn_total_note">今日の経過した分の活動量と、推定した安静時の消費です。</string>
     <string name="burn_daily_estimate">1 日の安静時：≈ %1$s kcal</string>
     <string name="burn_explanation_title">安静時の消費の計算方法</string>
-    <string name="burn_explanation_body">1 日の推定は、Mifflin–St Jeor の式とプロフィールの体重・身長・年齢・性別から計算します。歩行や運動を含まない、安静時に必要なエネルギーです。\n\nこれまでの安静時の消費 = 1 日の推定 × 午前 0 時からの分数 ÷ 1,440。今日の合計に入るのはこの経過分だけで、活動は別に加算します。1 日分の推定を重ねて足すことはありません。実際の消費は異なることがあります。</string>
+    <string name="burn_explanation_body">1 日の推定は、Mifflin–St Jeor の式（18 歳未満は Schofield の式）とプロフィールの体重・身長・年齢・性別から計算します。歩行や運動を含まない、安静時に必要なエネルギーです。\n\nこれまでの安静時の消費 = 1 日の推定 × 1 日のうち過ぎた割合。今日の合計に入るのはこの経過分だけで、活動は別に加算します。1 日分の推定を重ねて足すことはありません。実際の消費は異なることがあります。</string>
     <string name="home_good_morning">おはようございます</string>
     <string name="home_good_afternoon">こんにちは</string>
     <string name="home_good_evening">こんばんは</string>

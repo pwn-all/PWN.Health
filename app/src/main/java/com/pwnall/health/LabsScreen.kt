@@ -99,6 +99,8 @@ fun LabAddScreen(
     onBack: () -> Unit,
     onResults: () -> Unit,
     initialDocument: String? = null,
+    /** The calendar's day its "+" was pressed on; null takes today, and a sheet's own date is taken over both. */
+    initialDay: String? = null,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -122,7 +124,7 @@ fun LabAddScreen(
     // Whether a file or a photo has been read into the form. Until one has, the third page of a file
     // or a photo is the place to choose it.
     var read by rememberSaveable { mutableStateOf(false) }
-    var sampleDay by rememberSaveable { mutableStateOf(today.toString()) }
+    var sampleDay by rememberSaveable { mutableStateOf(initialDay ?: today.toString()) }
     // Off until it is switched on, as the history reads a sample that says nothing (labHistory): on,
     // a sheet copied or read in without a glance at the switch would put an ordinary result after
     // lunch under the fasting bands, and find in it a reason to see someone.

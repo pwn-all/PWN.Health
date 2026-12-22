@@ -154,7 +154,7 @@ class HealthSweepTest {
             measurementPayloadJson = """{"bodyWaterMassKg":40.5}""",
         )
         suspend fun export(row: JournalEntry, version: Long) =
-            exportBodyRecords(context, health.client, now, listOf(row), profile = null, ZoneOffset.UTC, version)
+            exportBodyRecords(context, health.client, now, listOf(row), bodies = null, ZoneOffset.UTC, version)
 
         export(scale, version = 1)
         export(scale, version = 2)

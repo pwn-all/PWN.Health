@@ -285,10 +285,11 @@ object LocalBackup {
      * without them; [routinePhotos] for the templates' pictures; [labCaptures] for the lab sheets'
      * photographs, whose rows keep pointing at the names the sheets come back under. [installId] is
      * this installation's, against which the file's own is checked before a tombstone naming a row
-     * by its id is believed: see [importableTombstones].
+     * by its id is believed: see [importableTombstones]. [working] is what the work timer has on the clock,
+     * which the file's sessions must not overlap any more than those written down.
      */
     @Suppress("CyclomaticComplexMethod", "LongParameterList") // Every optional list; a directory per kind of picture.
-    suspend fun import(
+    internal suspend fun import(
         db: StepsDb,
         input: InputStream,
         photos: File?,
@@ -297,6 +298,7 @@ object LocalBackup {
         installId: String,
         routinePhotos: File? = null,
         labCaptures: File? = null,
+        working: List<WorkSegment> = emptyList(),
     ): BackupSummary {
         val reader = JsonReader(InputStreamReader(input, StandardCharsets.UTF_8))
         // Photographs are parked beside their final names while the rows are in flight, and take
@@ -313,6 +315,7 @@ object LocalBackup {
                 PhotoDirs(photos, medicinePhotos, walkPhotos, routinePhotos, labCaptures),
                 staged,
                 installId,
+                working,
             ).also { committed = true }
         } finally {
             if (!committed) staged.forEach(StagedPhoto::discard)
@@ -321,6 +324,7 @@ object LocalBackup {
             // Restored courses ring at their hours and the widgets show the restored figures now, rather
             // than after whatever the next write happens to be.
             db.refreshAfterRecalculation()
+            db.bookWorkChecksAfterWrite()
         }
     }
 }
@@ -361,6 +365,7 @@ private suspend fun importStream(
     dirs: PhotoDirs,
     staged: MutableList<StagedPhoto>,
     localInstallId: String,
+    working: List<WorkSegment>,
 ): BackupSummary = db.withTransaction {
     val dao = db.dao()
     var fileInstallId: String? = null
@@ -368,10 +373,12 @@ private suspend fun importStream(
     var encodedLegacyDays: List<String>? = null
     var journal = emptyList<JournalEntry>()
     var undated = 0
+    var courses = emptyList<Medication>()
     var medicationIds = emptyMap<Long, Long>()
     var routines = emptyList<JSONObject>()
     var exercises = emptyList<RoutineExercise>()
     var trackPlan: TrackImportPlan? = null
+    var chatSides = ChatSides()
     // What was deleted here before this file arrived. The file's own tombstones are saved as they are
     // read, and are for files that come after it: one in the same file as a row under that key is a
     // row deleted there and written again, live in the very file that carries both.
@@ -460,9 +467,11 @@ private suspend fun importStream(
                     staged,
                 )
 
-                "medications" ->
-                    medicationIds =
-                        importMedications(it, dao, dirs.medicines, staged, sameInstall(), tombstoned)
+                "medications" -> {
+                    val filed = importMedications(it, dao, dirs.medicines, staged, sameInstall(), tombstoned)
+                    courses = filed.first
+                    medicationIds = filed.second
+                }
 
                 "appointments" ->
                     importAppointments(dao, it.nextObjects(JSONObject::toAppointment), sameInstall(), tombstoned)
@@ -527,9 +536,10 @@ private suspend fun importStream(
                     // Links inside a chat are moments, never ids, so the renumbering below leaves
                     // every one of them pointing at the record it named.
                     // A chat deleted here on purpose stays deleted: [deleteChatRow] left its tombstone.
+                    chatSides = ChatSides(dao.allChats(), it.nextObjects(JSONObject::toChatRow))
                     val chats = newerImportedRows(
-                        dao.allChats(),
-                        it.nextObjects(JSONObject::toChatRow),
+                        chatSides.here,
+                        chatSides.filed,
                         ChatRow::key,
                         ChatRow::updatedAt,
                     ).filterNot { chat -> chatTombstoneKey(chat.key) in tombstoned }
@@ -577,7 +587,17 @@ private suspend fun importStream(
     // A template deleted here took its plans with it, and the file's copies of them stay out as it does.
     val deletedRoutines = routines.mapTo(HashSet()) { row -> row.getLong("id") } - routineIds.keys
     val planned = journal.filterNot { it.kind == KIND_PLAN && it.planRoutineId() in deletedRoutines }
-    val added = importJournal(dao, planned, medicationIds, routineIds, sameInstall(), tombstoned)
+    rewriteChatCourses(dao, courses, medicationIds, chatSides)
+    val added = importJournal(
+        dao,
+        planned,
+        medicationIds,
+        routineIds,
+        sameInstall(),
+        tombstoned,
+        chatSides,
+        working,
+    )
     dao.keepPlansAsTheirTemplates(routineIds.values.toSet())
     dao.dropTombstonesOfLiveRows()
     // A lab sheet's photograph comes in only with a row that still names it: one whose panel stayed
@@ -891,6 +911,8 @@ internal suspend fun exportSpooled(
         context.cacheDir,
         render = { raw ->
             val sink = if (password == null) raw else BackupCrypto.encrypting(password, raw)
+            // A session stopped a moment ago may still be waiting for its row, and the file reads rows alone.
+            WorkClock.writeWaiting(context, db)
             sink.use {
                 LocalBackup.export(
                     db,
@@ -1022,10 +1044,12 @@ internal fun <T> backupMerge(
 // same on every phone, so a marked row is named by it here too. A String never equals a List, so
 // the two families cannot collide. A plan is its template on a day: its title and minutes follow the
 // template's ([plansFollowing]), and a template renamed since the file was made would otherwise be
-// planned twice on the date.
+// planned twice on the date. A symptom told in a chat is that chat's row of its moment: the chat goes on
+// and rewrites it, and the row of an older file would stand beside the newer one.
 internal fun journalKey(entry: JournalEntry): Any =
     entry.healthConnectRecordKey
         ?: entry.takeIf { it.kind == KIND_PLAN }?.planRoutineId()?.let { listOf(KIND_PLAN, entry.day, it) }
+        ?: chatKeyOf(entry)?.let { listOf(KIND_SYMPTOM, it, entry.occurredAt) }
         ?: listOf(entry.occurredAt, entry.kind, entry.title, entry.measurementPayloadJson)
 
 // A course's moment survives every edit of it — its name, its first day — and no two courses share
@@ -1040,7 +1064,7 @@ private fun routineKey(row: Routine): Any =
     if (row.createdAt > 0L) listOf("created", row.createdAt) else listOf(row.name, 0L)
 
 /**
- * Returns the course each backed-up prescription ended up under, whether restored or already here.
+ * Returns the file's courses, and the one each of them ended up under, whether restored or already here.
  *
  * Streamed as the progress photographs are: a row may carry its picture, and every course ever
  * kept, the ended ones too, is in the file. Each picture's bytes go to a `.part` beside where it
@@ -1061,7 +1085,7 @@ private suspend fun importMedications(
     staged: MutableList<StagedPhoto>,
     sameInstall: Boolean,
     tombstoned: Set<String>,
-): Map<Long, Long> {
+): Pair<List<Medication>, Map<Long, Long>> {
     dir?.listFiles { file -> file.name.endsWith(PART_SUFFIX) }?.forEach(File::delete)
     val imported = mutableListOf<Medication>()
     // The backed-up course's id → its picture, already out of the heap and on disk.
@@ -1106,7 +1130,7 @@ private suspend fun importMedications(
             ids[row.id] = dao.insertMedication(row.copy(id = id, photo = ""))
         }
         if (dir != null) stageCoursePhotos(imported, parts, ids, existing, dir, staged)
-        return ids
+        return imported to ids
     } finally {
         val kept = staged.mapTo(mutableSetOf(), StagedPhoto::part)
         parts.values.filterNot(kept::contains).forEach(File::delete)
@@ -1165,10 +1189,97 @@ private fun legacyCoursesHere(
 
 /**
  * How many rows the file added to the journal, and how many more it held that stayed out: deleted
- * here ([withoutTombstoned]), work overlapping a session here ([withoutOverlappingWork]), or a period
- * clashing with one here ([withBackupPeriodsThatFit]).
+ * here ([withoutTombstoned]) or taken back by their chat ([ChatSides.withoutTakenBack]), work overlapping
+ * a session here ([withoutOverlappingWork]), or a period clashing with one here ([withBackupPeriodsThatFit]).
  */
 private class JournalAdded(val inserted: Int, val heldBack: Int, val overlapping: Int, val clashingPeriods: Int)
+
+/** The chats that stood here before a file's came, and the file's. */
+private class ChatSides(val here: List<ChatRow> = emptyList(), val filed: List<ChatRow> = emptyList()) {
+    private val both = here.mapTo(HashSet()) { it.key }.apply { retainAll(filed.mapTo(HashSet()) { it.key }) }
+    private val ours by lazy { linksOf(here) }
+    private val theirs by lazy { linksOf(filed) }
+
+    /**
+     * What names a chat's row while the chat goes on and rewrites it: a mood told by its dial and then by what
+     * it was about is one row, though its payload — a part of [journalKey] — is another. Only for a row that
+     * stands as its chat filed it, on both sides: one edited on its page is told by what it says. A symptom
+     * names its chat itself ([chatKeyOf]).
+     */
+    fun rowKeys(mine: List<JournalEntry>, file: List<JournalEntry>): Map<JournalEntry, ChatRowKey> {
+        val own = keysOf(mine.filter { it.kind != KIND_SYMPTOM }, ours)
+        val others = keysOf(file.filter { it.kind != KIND_SYMPTOM }, theirs)
+        val shared = own.values.toSet().intersect(others.values.toSet())
+        return (own + others).filterValues { it in shared }
+    }
+
+    /**
+     * The file's [rows] less those their chat no longer has as they are: it went on here since the file was made,
+     * and the record was undone on its card, or an answer changed took it back or rewrote it.
+     */
+    suspend fun withoutTakenBack(dao: StepsDao, rows: List<JournalEntry>): List<JournalEntry> {
+        val keys = keysOf(rows, theirs)
+        return rows.filter { row -> chatFiled(dao, keys[row]?.chat, row.kind, row.occurredAt, rowSig(row)) != false }
+    }
+
+    /** The chat here that made [course], where the course stands as that chat wrote it. */
+    fun makerOf(course: Medication): String? = ours[LINK_COURSE to course.createdAt]
+        ?.firstOrNull { (_, link) -> link.wsig == courseSig(course) }?.first?.chat
+
+    /** The records the chats both sides hold name as filed, by kind and moment. */
+    private fun linksOf(chats: List<ChatRow>): Map<Pair<String, Long>, List<Pair<ChatRowKey, FiledLink>>> =
+        chats.filter { it.key in both }.flatMap { chat ->
+            decodeChatLog(chat.payload)?.threads.orEmpty().flatMap { thread ->
+                thread.filed.filter { it.state == LinkState.FILED }.map { keyOf(chat.key, thread.id, it) to it }
+            }
+        }.groupBy { (_, link) -> link.kind to link.at }
+
+    /** A record keeps its moment through every rewrite but a dose's, whose time is an answer: it goes by its link. */
+    private fun keyOf(chat: String, thread: Int, link: FiledLink): ChatRowKey {
+        val record = if (link.kind == KIND_MED) listOf(thread, link.role, link.slot, link.course) else link.at
+        return ChatRowKey(chat, link.kind, record)
+    }
+
+    private fun keysOf(
+        rows: List<JournalEntry>,
+        links: Map<Pair<String, Long>, List<Pair<ChatRowKey, FiledLink>>>,
+    ): Map<JournalEntry, ChatRowKey> = rows.mapNotNull { row ->
+        links[row.kind to row.occurredAt]?.firstOrNull { it.second.wsig == rowSig(row) }?.let { row to it.first }
+    }.toMap()
+}
+
+private data class ChatRowKey(val chat: String, val kind: String, val record: Any)
+
+/**
+ * The file's [courses] that are a later version of the one here ([ids]) written over it: a course a chat made, and
+ * made again of answers changed since. One edited on its page, on either side, stays as it is here.
+ */
+private suspend fun rewriteChatCourses(
+    dao: StepsDao,
+    courses: List<Medication>,
+    ids: Map<Long, Long>,
+    chatSides: ChatSides,
+) {
+    val here = dao.allMedications().associateBy(Medication::id)
+    courses.forEach { course ->
+        val sig = courseSig(course)
+        val mine = ids[course.id]?.let(here::get)?.takeIf { courseSig(it) != sig } ?: return@forEach
+        val rewritten = chatFiled(dao, chatSides.makerOf(mine), LINK_COURSE, course.createdAt, sig) == true
+        if (rewritten) dao.saveMedication(course.copy(id = mine.id))
+    }
+}
+
+/**
+ * This row of a file, pointing at the course or the template here. Only a marked dose points at a course: a glucose
+ * reading carries a medicationId of its own — the GATT field — and rewriting that would change what the meter
+ * measured. A plan points at its template the same way.
+ */
+private fun JournalEntry.pointedAt(medicationIds: Map<Long, Long>, routineIds: Map<Long, Long>): JournalEntry =
+    when (kind) {
+        KIND_MED -> copy(measurementPayloadJson = remappedDosePayload(measurementPayloadJson, medicationIds))
+        KIND_PLAN -> copy(measurementPayloadJson = remappedPlanPayload(measurementPayloadJson, routineIds))
+        else -> this
+    }
 
 private suspend fun importJournal(
     dao: StepsDao,
@@ -1177,32 +1288,23 @@ private suspend fun importJournal(
     routineIds: Map<Long, Long>,
     sameInstall: Boolean,
     tombstoned: Set<String>,
+    chatSides: ChatSides,
+    working: List<WorkSegment>,
 ): JournalAdded {
-    val pointed = imported.map { entry ->
-        // Only a marked dose points at a course. A glucose reading carries a medicationId of its
-        // own — the GATT field — and rewriting that would change what the meter measured. A plan
-        // points at its template the same way.
-        when (entry.kind) {
-            KIND_MED -> entry.copy(
-                measurementPayloadJson = remappedDosePayload(entry.measurementPayloadJson, medicationIds),
-            )
-
-            KIND_PLAN -> entry.copy(
-                measurementPayloadJson = remappedPlanPayload(entry.measurementPayloadJson, routineIds),
-            )
-
-            else -> entry
-        }
-    }
+    val pointed = imported.map { it.pointedAt(medicationIds, routineIds) }
     val here = dao.allJournal()
+    val chatRows = chatSides.rowKeys(here, pointed)
     val merge = backupMerge(
         here,
         pointed,
         JournalEntry::id,
         byId = sameInstall,
         sameRow = { held, filed -> held.kind == filed.kind },
-        exact = { entry -> listOf(journalKey(entry), entry.servingG, entry.calories, entry.measurementWeightKg) },
-        key = ::journalKey,
+        exact = { entry ->
+            val told = entry.measurementPayloadJson.takeIf { entry.kind == KIND_SYMPTOM }
+            listOf(journalKey(entry), entry.servingG, entry.calories, entry.measurementWeightKg, told)
+        },
+        key = { chatRows[it] ?: journalKey(it) },
     )
     // A record's marker as any of its spellings ([markerAliases]): a row here filed under the old one,
     // or a tombstone left under it, still answers for the file's row under the new one, and back.
@@ -1214,7 +1316,8 @@ private suspend fun importJournal(
     // the whole file, as a start already here still closes on its own end and no other.
     val periodsLeft = pointed.withoutDeletedPeriodDays(buried, perSource = false)
         .toCollection(java.util.Collections.newSetFromMap(java.util.IdentityHashMap()))
-    val alive = withoutTombstoned(merge.inserts.filter { it in periodsLeft }, buried, sameInstall)
+    val undeleted = withoutTombstoned(merge.inserts.filter { it in periodsLeft }, buried, sameInstall)
+    val alive = chatSides.withoutTakenBack(dao, undeleted)
     val unanswered = alive.filterNot { it.answeredUnderAnotherSpelling(zone, answered) }
         .withoutRecordsHereUnderNewIds(here, pointed, zone)
     // Rows here that are the file's own events cut down to what Health Connect carries — adopted back
@@ -1224,11 +1327,18 @@ private suspend fun importJournal(
     val exact = pointed.filterNot { it.buriedIn(buried, sameInstall) }
         .mapNotNull { filed -> merge.matched[filed.id]?.let(byId::get)?.let { filed to it } }
     val loose = sameEventsCutDown(unanswered, here, merge.matched.values.toHashSet(), Instant.now())
-    val completed = exact.mapNotNull { (filed, mine) -> mine.completedFrom(filed).takeIf { it != mine } } +
+    // Two versions of a chat's row are the newer one whole: a note the chat took away is no blank to fill.
+    val (versions, same) = exact.partition { (filed, mine) ->
+        val key = chatRows[filed]
+        val moved = filed.occurredAt != mine.occurredAt
+        key != null && key == chatRows[mine] && (moved || rowSig(filed) != rowSig(mine))
+    }
+    val completed = same.mapNotNull { (filed, mine) -> mine.completedFrom(filed).takeIf { it != mine } } +
         // The file's row in the place of the cut-down one, with whatever that one held and the file's
         // did not — a body-fat figure Health Connect brought back beside the weight — kept.
         loose.map { (filed, mine) -> filed.copy(id = mine.id, editedAt = null).withFoodOf(mine).withRestOf(mine) }
-    if (completed.isNotEmpty()) dao.saveJournalEntries(completed)
+    val written = completed + rewrittenByChats(dao, versions, same, chatRows)
+    if (written.isNotEmpty()) dao.saveJournalEntries(written)
     val looseFiled = loose.mapTo(java.util.Collections.newSetFromMap(java.util.IdentityHashMap())) { it.first }
     val kept = unanswered.filterNot { it in looseFiled }
     // A second mark of a dose marked here is not a row held back: the dose is here, marked.
@@ -1236,11 +1346,10 @@ private suspend fun importJournal(
     // Nor is a watch's or a training log's account of a workout logged by this app, whichever is the file's.
     val own = (here + doses).filter { it.healthConnectRecordKey == null }
     val told = doses.copiesOf(own).toHashSet()
-    val (fitting, clashing) = doses.filterNot {
-        it in told
-    }.withBackupPeriodsThatFit(pointed, here, LocalDate.now(zone))
+    val (fitting, clashing) = doses.filterNot { it in told }
+        .withBackupPeriodsThatFit(pointed, here, LocalDate.now(zone))
     val known = pointed.filter { it.id in merge.matched } + looseFiled
-    val inserts = withoutOverlappingWork(fitting, here).withSessionsOfTheirOwn(here, known)
+    val inserts = withoutOverlappingWork(fitting, here, working).withSessionsOfTheirOwn(here, known)
     if (inserts.isNotEmpty()) dao.insertJournalEntries(journalInserts(inserts, here, sameInstall))
     val restoredAt = System.currentTimeMillis()
     here.copiesOf(doses.filter { it.healthConnectRecordKey == null }).forEach { session ->
@@ -1273,6 +1382,37 @@ internal fun List<JournalEntry>.withSessionsOfTheirOwn(
             },
         )
     }
+}
+
+/**
+ * The file's rows that go over the ones here: of the [versions] of a chat's row, and of a symptom in the [same]
+ * place, those the newer chat has as the file does.
+ */
+private suspend fun rewrittenByChats(
+    dao: StepsDao,
+    versions: List<Pair<JournalEntry, JournalEntry>>,
+    same: List<Pair<JournalEntry, JournalEntry>>,
+    chatRows: Map<JournalEntry, ChatRowKey>,
+): List<JournalEntry> {
+    val symptoms = same.filter { (filed, mine) ->
+        val chat = chatKeyOf(filed)
+        chat != null && chat == chatKeyOf(mine) && rowSig(filed) != rowSig(mine)
+    }
+    return (versions + symptoms).filter { (filed, _) ->
+        val chat = chatRows[filed]?.chat ?: chatKeyOf(filed)
+        chatFiled(dao, chat, filed.kind, filed.occurredAt, rowSig(filed)) == true
+    }.map { (filed, mine) -> filed.copy(id = mine.id) }
+}
+
+/**
+ * Whether the chat under [key] has its record of [kind] at [at] as [sig] fingerprints it, not undone, nor changed by
+ * a later thread: the chats are merged first, so the one here now is the newer of the two. Null where none can be read.
+ */
+private suspend fun chatFiled(dao: StepsDao, key: String?, kind: String, at: Long, sig: Int): Boolean? {
+    val chat = key?.let { dao.chat(it) }?.let { decodeChatLog(it.payload) } ?: return null
+    return chat.threads.flatMap { it.filed }
+        .filter { it.state != LinkState.UNDONE && it.state != LinkState.SUPERSEDED }
+        .any { it.kind == kind && it.at == at && it.wsig == sig }
 }
 
 /**
@@ -1334,14 +1474,48 @@ private fun scheduledDoseOf(entry: JournalEntry): Triple<Long, String, String>? 
  * The editor refuses such a session ([workSaveProblem]), because every per-day total would count the
  * shared time twice, and a restore would go round it. A file from another installation is merged by
  * content, so a session corrected here since that file was written is not the row the file holds,
- * and the old version would come back beside the correction. Only what is here counts: a file's own
- * sessions were kept apart by the app that wrote it.
+ * and the old version would come back beside the correction. What is here counts, the session still on
+ * the clock ([working]) with it. Two of the file's own that share time both come in, that time once
+ * ([withWorkCountedOnce]).
  */
-internal fun withoutOverlappingWork(rows: List<JournalEntry>, here: List<JournalEntry>): List<JournalEntry> {
-    val worked = here.filter { it.kind == KIND_WORK }.flatMap(::workSegmentsOf)
+internal fun withoutOverlappingWork(
+    rows: List<JournalEntry>,
+    here: List<JournalEntry>,
+    working: List<WorkSegment> = emptyList(),
+): List<JournalEntry> {
+    val worked = here.filter { it.kind == KIND_WORK }.flatMap(::workSegmentsOf) + working
     return rows.filterNot { row ->
-        row.kind == KIND_WORK &&
-            workSegmentsOf(row).any { mine -> worked.any { mine.from < it.to && it.from < mine.to } }
+        row.kind == KIND_WORK && workSegmentsOf(row).any { mine -> worked.any(mine::overlaps) }
+    }.withWorkCountedOnce()
+}
+
+/**
+ * These rows of one file, a session less the time of those begun after it. An end typed in could once be rounded
+ * up past a timer started a minute later, and both rows are in the file. Holding one back, as beside a row here,
+ * would lose its whole shift over those minutes, and nothing here has them. A session with nothing left goes.
+ */
+private fun List<JournalEntry>.withWorkCountedOnce(): List<JournalEntry> {
+    val taken = mutableListOf<WorkSegment>()
+    val less = java.util.IdentityHashMap<JournalEntry, List<WorkSegment>>()
+    filter { it.kind == KIND_WORK }.sortedByDescending { it.occurredAt }.forEach { row ->
+        val mine = workSegmentsOf(row)
+        val shared = taken.filter { mine.any(it::overlaps) }
+        if (shared.isNotEmpty()) less[row] = shared.fold(mine) { left, gone -> left.flatMap { it.without(gone) } }
+        taken += mine
+    }
+    return mapNotNull { row ->
+        val left = less[row] ?: return@mapNotNull row
+        val net = left.sumOf { it.length }
+        if (net < WORK_MIN_ROW_MS) return@mapNotNull null
+        row.copy(
+            occurredAt = left.minOf { it.from },
+            durationMinutes = (net / WORK_MIN_ROW_MS).toDouble(),
+            measurementPayloadJson = encodeWorkPayload(
+                left,
+                capped = workFlag(row, WORK_CAPPED),
+                typed = workFlag(row, WORK_TYPED),
+            ),
+        )
     }
 }
 

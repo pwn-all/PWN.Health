@@ -182,7 +182,7 @@ class SymptomsTest {
         assertEquals(1_220, context.foodKcal)
         // The home card's target, which grows with the day's movement: the run's 300 kcal, which
         // outbids the 450 steps it was made of, on top of the budget.
-        assertEquals((energyBudget(profile, today.year).targetKcal + 300.0).roundToInt(), context.foodTargetKcal)
+        assertEquals((energyBudget(profile, today).targetKcal + 300.0).roundToInt(), context.foodTargetKcal)
         assertEquals(450L, context.steps)
         assertEquals("RUN", context.workoutCode)
         assertEquals(30, context.workoutMinutes)

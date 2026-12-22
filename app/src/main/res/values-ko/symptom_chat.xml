@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">지금도 통증이 있고 사라지지 않나요?</string>
     <string name="symptom_ask_palp_now">지금도 계속되고 있고 멈추지 않나요?</string>
     <string name="symptom_ask_breath_now">지금 숨쉬기가 매우 힘들어서 헐떡이거나, 숨이 막히거나, 말을 잇지 못하나요?</string>
-    <string name="symptom_ask_stroke">지금 또는 지난 24시간 안에 얼굴 한쪽이 처지거나, 한쪽 팔에 힘이 빠지거나 저리거나, 말이 어눌해지거나 뒤죽박죽이 된 적이 있나요? 지금은 괜찮아졌더라도요.</string>
+    <string name="symptom_ask_stroke">지금 또는 지난 24시간 안에 얼굴 한쪽이 처지거나, 얼굴이나 한쪽 팔, 몸 한쪽에 갑자기 힘이 빠지거나 저리거나, 말이 어눌해지거나 뒤죽박죽이 된 적이 있나요? 지금은 괜찮아졌더라도요.</string>
     <string name="symptom_ask_unresponsive">지금 의식이 없거나 반응하지 않거나 숨을 쉬지 않는 사람이 있나요?</string>
+    <string name="symptom_ask_swelling">지금 입술, 입안, 목구멍 또는 혀가 갑자기 붓거나, 목이 조이는 느낌이 들거나, 삼키거나 숨쉬기가 매우 힘든가요?</string>
+    <string name="symptom_ask_heat">지금 다음 중 하나라도 있나요? 매우 높은 체온, 혼란스럽거나 몸을 잘 가누지 못함, 경련, 실신, 땀이 나지 않는 뜨거운 피부, 빠른 심장 박동, 빠른 호흡이나 숨가쁨, 30분 동안 몸을 식혀도 나아지지 않음.</string>
     <string name="symptom_ask_about">주로 무엇과 관련이 있나요?</string>
     <string name="symptom_ask_how_long">언제부터 이런 기분이 드셨나요?</string>
     <string name="symptom_ask_mind_often">얼마나 자주 이런 기분이 드나요?</string>

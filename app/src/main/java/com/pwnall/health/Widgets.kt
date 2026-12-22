@@ -150,8 +150,8 @@ private fun setWidgetOffered(context: Context, receiver: Class<*>, offered: Bool
     }
 }
 
-/** How many times [refreshWidgets] has been called: what a face already drawn reads again on. */
-private val widgetRefreshes = MutableStateFlow(0)
+/** How many times [refreshWidgets] has been called for each widget: what a face already drawn reads again on. */
+internal val widgetRefreshes = MutableStateFlow(emptyMap<Class<*>, Int>())
 
 /**
  * Draws a widget from what [read] returns, and reads again at every [refreshWidgets] for as long as
@@ -174,10 +174,11 @@ internal suspend fun <T> GlanceAppWidget.provideReading(
     read: suspend () -> T,
     content: @androidx.compose.runtime.Composable (T) -> Unit,
 ): Nothing {
-    val asOf = widgetRefreshes.value
+    val asOf = widgetRefreshes.value[javaClass]
     val first = withContext(Dispatchers.Default) { read() }
     provideContent {
-        val refreshes by widgetRefreshes.collectAsState()
+        val refreshed by widgetRefreshes.collectAsState()
+        val refreshes = refreshed[javaClass]
         val reading by produceState(first, refreshes) {
             if (refreshes != asOf) value = withContext(Dispatchers.Default) { read() }
         }
@@ -214,8 +215,9 @@ internal suspend fun refreshWidgets(context: Context, kind: String? = null) {
     // Midnight changes every "today" with no write behind it, so it is asked for by name ([WidgetClock]).
     runCatching { WidgetClock.armMidnight(context) }
         .onFailure { if (it is CancellationException) throw it }
-    widgetRefreshes.update { it + 1 }
-    for (widget in widgetsShowing(kind)) {
+    val widgets = widgetsShowing(kind)
+    widgetRefreshes.update { counts -> counts + widgets.associate { it.javaClass to (counts[it.javaClass] ?: 0) + 1 } }
+    for (widget in widgets) {
         // Guarded one at a time rather than all of them together: a widget that cannot render must
         // not leave the rest of the home screen showing yesterday. Cancellation is the exception that
         // has to travel — swallowing it would carry on updating widgets for a caller that is gone.
@@ -250,10 +252,12 @@ internal fun widgetsShowing(kind: String?): List<GlanceAppWidget> = when (kind) 
 
     WIDGETS_OF_ROUTE -> listOf(TrackWidget())
 
+    WIDGETS_OF_LEVEL -> listOf(LevelWidget())
+
     KIND_WATER, KIND_CAFFEINE -> listOf(WaterWidget())
 
-    // A night's end moves a dose taken on waking, and so the dose widget's next dose.
-    KIND_MEASUREMENT -> listOf(WaterWidget(), WeightWidget(), SleepWidget(), DoseWidget())
+    // A night's end moves a dose taken on waking, and so the dose widget's next dose; a weight, the day's energy.
+    KIND_MEASUREMENT -> listOf(WaterWidget(), WeightWidget(), SleepWidget(), DoseWidget(), EnergyWidget())
 
     KIND_EAT, KIND_ACTIVITY -> listOf(EnergyWidget(), LevelWidget())
 
@@ -265,7 +269,9 @@ internal fun widgetsShowing(kind: String?): List<GlanceAppWidget> = when (kind) 
 
     KIND_MED -> listOf(DoseWidget())
 
-    KIND_CYCLE, KIND_CYCLE_END, KIND_CYCLE_LOG -> listOf(CycleWidget())
+    // The energy is the history's: a pregnancy holds the goal. A period logged redraws it for nothing, a few
+    // times a month.
+    KIND_CYCLE, KIND_CYCLE_END, KIND_CYCLE_LOG, WIDGETS_OF_HISTORY -> listOf(CycleWidget(), EnergyWidget())
 
     else -> emptyList()
 }
@@ -276,6 +282,12 @@ internal fun widgetsShowing(kind: String?): List<GlanceAppWidget> = when (kind) 
  */
 internal const val WIDGETS_OF_STEPS = "widgets:steps"
 internal const val WIDGETS_OF_ROUTE = "widgets:route"
+
+/** The first opening of a day, which the year's level counts: no journal row either. */
+internal const val WIDGETS_OF_LEVEL = "widgets:level"
+
+/** The medical history: a pregnancy, breastfeeding or a method moves the next period and the day's energy. */
+internal const val WIDGETS_OF_HISTORY = "widgets:history"
 
 private fun everyWidget(): List<GlanceAppWidget> = listOf(
     StepsWidget(),
@@ -402,23 +414,19 @@ class MoodWidget : GlanceAppWidget() {
                 // The question logMood itself asks, of the last four hours and not of today. Asked
                 // of today's rows, a mood logged late in the evening was gone at midnight: the faces
                 // came back, and a tap on one was refused without a word until the pause ran out.
-                // To the minute, which is all the face prints: to the millisecond, every reading
-                // would be a new face to send the launcher.
                 val last = db.dao().lastMoodNear(now)
                 // Nothing is written when the pause runs out, so the waiting face asks to be drawn
                 // again at that moment rather than at the next half-hourly update.
-                moodPauseEndsAt(last, now)?.let { WidgetClock.redrawAt(context, KIND_MOOD, it) }
-                moodWidgetWaitMinutes(last, now)
+                moodPauseEndsAt(last, now)?.also { WidgetClock.redrawAt(context, KIND_MOOD, it) }
             },
-        ) { minutes ->
+        ) { pauseEnds ->
             WidgetFrame(onClick = openAppIntent(context, WidgetRoute.MOOD)) {
-                if (minutes != null) {
+                if (pauseEnds != null) {
+                    // The hour it is over at and not the time left: nothing redraws a widget every minute, and a
+                    // count that stands still is wrong from the next one. The minute it is over by, not the one
+                    // it runs out in.
                     Text(
-                        context.getString(
-                            R.string.mood_cooldown,
-                            (minutes / 60).toInt(),
-                            (minutes % 60).toInt(),
-                        ),
+                        context.getString(R.string.mood_widget_next, clockAt(pauseEnds + 59_999L)),
                         style = captionStyle(),
                     )
                 } else {
@@ -463,14 +471,6 @@ class MoodWidget : GlanceAppWidget() {
 class MoodWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MoodWidget()
 }
-
-/**
- * The minutes the mood widget's waiting face counts down, or null when a mood may be logged and the
- * faces are shown. Rounded up, as the mood page rounds them: rounded down, the last minute of the
- * pause would read "0h 00m" on a widget that still took no mood.
- */
-internal fun moodWidgetWaitMinutes(lastMoodAtMs: Long?, nowMs: Long): Long? =
-    moodCooldownLeftMs(lastMoodAtMs, nowMs).takeIf { it > 0L }?.let { (it + 59_999L) / 60_000L }
 
 class LogMoodAction : ActionCallback {
     override suspend fun onAction(

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.HorizontalDivider
@@ -198,8 +199,11 @@ internal fun OnboardingReadyScreen(summary: ReadySummary, onBack: () -> Unit, on
             }
         }
         Column(
+            // Clear of the arrow above and the button below, and turned over by hand where a large font or a
+            // window on its side leaves less room than the figures take.
             Modifier.align(Alignment.Center).fillMaxWidth().widthIn(max = PwnDimensions.maxPaneWidth)
-                .padding(horizontal = ONBOARDING_SIDE)
+                .padding(horizontal = ONBOARDING_SIDE, vertical = READY_CLEARANCE)
+                .panelVerticalScroll(rememberScrollState())
                 .graphicsLayer {
                     val sunk = sink()
                     alpha = 1f - sunk
@@ -291,6 +295,9 @@ private fun ReadyFigures(summary: ReadySummary, count: () -> Float) {
         }
     }
 }
+
+/** What the arrow above and the button below take of the finish's height. */
+private val READY_CLEARANCE = 88.dp
 
 /** Where [progress] is between [from] and [to], as 0..1. */
 private fun phase(progress: Float, from: Float, to: Float): Float = ((progress - from) / (to - from)).coerceIn(0f, 1f)

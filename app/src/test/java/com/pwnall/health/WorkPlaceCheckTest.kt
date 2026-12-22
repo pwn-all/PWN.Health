@@ -41,10 +41,14 @@ class WorkPlaceCheckTest {
             outcome,
             session,
             saveIf = { memory -> wins.also { if (it) written += memory } },
-            autoStart = { started },
-            autoStop = { start, end ->
-                stops += start to end
-                checkNotNull(stopped)
+            autoStart = { own -> started?.takeIf { own() } },
+            autoStop = { start, end, release ->
+                if (release()) {
+                    stops += start to end
+                    checkNotNull(stopped)
+                } else {
+                    WorkStep(session, moved = false)
+                }
             },
         )
     }
@@ -65,19 +69,19 @@ class WorkPlaceCheckTest {
         val rig = Rig(wins = true, started = null)
         assertNull(rig.carry(arrival, idle))
         // The session running is the person's: the memory does not call it the app's own.
-        assertEquals(listOf(WorkAutoMemory()), rig.written)
+        assertEquals(emptyList<WorkAutoMemory>(), rig.written)
     }
 
     @Test
-    fun aStartOffersItsUndoOnlyWhileTheMemoryIsStillTheChecks() = runBlocking {
+    fun aStartIsMadeOnlyWhileTheMemoryIsStillTheChecks() = runBlocking {
         val begun = running(mon(8, 50))
         val followed = Rig(wins = true, started = begun)
-        assertEquals(WorkCheckNotice.Started(mon(8, 50), undo = true), followed.carry(arrival, idle))
+        assertEquals(WorkCheckNotice.Started(mon(8, 50)), followed.carry(arrival, idle))
         assertEquals(listOf(WorkAutoMemory(ownStart = mon(8, 50), lastInside = mon(8, 50))), followed.written)
 
-        // A tap during the fix: the session started, but it is the person's now, and so is its end.
+        // A tap during the fix took the day over: a session started now would be one nobody follows.
         val tapped = Rig(wins = false, started = begun)
-        assertEquals(WorkCheckNotice.Started(mon(8, 50), undo = false), tapped.carry(arrival, idle))
+        assertNull(tapped.carry(arrival, idle))
         assertEquals(emptyList<WorkAutoMemory>(), tapped.written)
     }
 
@@ -126,7 +130,10 @@ class WorkPlaceCheckTest {
         val once = decideWorkCheck(lastNight, session, PlaceReading.AWAY, at(tuesday, 7), tuesday)
         val stop = decideWorkCheck(once.memory, session, PlaceReading.AWAY, at(tuesday, 7, 10), tuesday)
         assertEquals(WorkAutoAct.Stop(mon(23, 50)), stop.act)
-        assertEquals(WorkAutoMemory(stoppedStart = start, stoppedAt = at(tuesday, 7, 10)), stop.memory)
+        assertEquals(
+            WorkAutoMemory(lastInside = mon(23, 50), stoppedStart = start, stoppedAt = at(tuesday, 7, 10)),
+            stop.memory,
+        )
         val after = session.stop(mon(23, 50), "Work", zone).session
         val back = decideWorkCheck(stop.memory, after, PlaceReading.INSIDE, at(tuesday, 9), tuesday)
         assertEquals(WorkAutoAct.Start, back.act)

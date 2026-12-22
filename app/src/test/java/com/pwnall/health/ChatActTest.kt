@@ -1,6 +1,7 @@
 package com.pwnall.health
 
 import androidx.room.Room
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -55,6 +56,31 @@ class ChatActTest {
         override fun wants(thread: ChatThread, ctx: FilingContext) = painWants(thread)
 
         override fun recordSig(thread: ChatThread, role: String, ctx: FilingContext) = answersSig(thread)
+    }
+
+    /** A card's Open names its record by the moment alone: found there, whatever id a restore gave the row. */
+    @Test
+    fun openFindsARecordByItsMoment() {
+        val at = 1_790_000_000_000
+        val row = JournalEntry(
+            day = today.toString(),
+            occurredAt = at,
+            kind = KIND_WATER,
+            title = "Water",
+            calories = 0.0,
+        )
+        val opened = mutableListOf<ChatRecordRef>()
+        val id = runBlocking {
+            val id = db.dao().saveJournalEntry(row)
+            coroutineScope {
+                val open = db.opening(this, "K", { ChatLog() }) { opened += it }
+                open(ChatRecordRef(KIND_WATER, at, null))
+                open(ChatRecordRef(KIND_WATER, at + 1, null))
+                open(ChatRecordRef(LINK_COURSE, 5, 7))
+            }
+            id
+        }
+        assertEquals(setOf(ChatRecordRef(KIND_WATER, at, id), ChatRecordRef(LINK_COURSE, 5, 7)), opened.toSet())
     }
 
     private fun thread() = ChatThread(
@@ -158,6 +184,44 @@ class ChatActTest {
         assertTrue(db.dao().journalAt(KIND_WATER, noon + 1).isEmpty())
         assertEquals(listOf(row), db.dao().journalAt(KIND_WATER, noon))
         assertEquals(2, checkNotNull(decodeChatLog(checkNotNull(db.dao().chat(key)).payload)).rev)
+    }
+
+    /** A card opens what stands at its moment: deleted there, that moment is not given to the next card's row. */
+    @Test
+    fun aDeletedCardsMomentIsNotGivenToTheNextOne() = runBlocking {
+        val key = UUID.randomUUID().toString()
+        var log = ChatLog(threads = listOf(thread()), next = 1, rev = 1)
+        val filing = ChatFiling(RoomChatStore(db), key, plans)
+        checkNotNull(filing.persist(log, context(log, key)))
+        val water = JournalEntry(
+            day = today.minusDays(1).toString(),
+            occurredAt = middayOf(today.minusDays(1), zone),
+            kind = KIND_WATER,
+            title = "Water",
+            calories = 0.0,
+        )
+        suspend fun added(start: Int): Long {
+            val card = JournalKey(0, ChatJournalType.WATER_LOG, start, start + 6)
+            val saved = filing.addCardRow(
+                water,
+                backDated = true,
+                marked = { id, at ->
+                    log.marked(0, card, CardMark.Added(KIND_WATER, id, at, "Water", 250.0)).copy(rev = log.rev + 1)
+                        .also { log = it }
+                },
+                ctx = { context(it, key) },
+            )
+            assertNull(checkNotNull(saved).newer)
+            return (log.threads.single().cards.getValue(card) as CardMark.Added).at
+        }
+        val first = added(0)
+        db.dao().deleteJournalEntry(db.dao().journalAt(KIND_WATER, first).single().id)
+
+        val second = added(10)
+
+        assertTrue(second > first)
+        assertTrue(db.dao().journalAt(KIND_WATER, first).isEmpty())
+        assertEquals(1, db.dao().journalAt(KIND_WATER, second).size)
     }
 
     /**

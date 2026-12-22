@@ -133,8 +133,10 @@
     <string name="symptom_ask_chest_now">Apakah nyerinya ada sekarang dan tidak hilang?</string>
     <string name="symptom_ask_palp_now">Apakah ini sedang terjadi sekarang dan tidak berhenti?</string>
     <string name="symptom_ask_breath_now">Apakah sangat sulit bernapas sekarang, sampai Anda terengah, tersedak, atau tidak bisa berbicara?</string>
-    <string name="symptom_ask_stroke">Sekarang atau dalam 24 jam terakhir, apakah satu sisi wajah turun, satu lengan lemah atau mati rasa, atau bicara menjadi pelo atau kacau, meskipun sudah hilang?</string>
+    <string name="symptom_ask_stroke">Sekarang atau dalam 24 jam terakhir, apakah satu sisi wajah turun, wajah, satu lengan, atau satu sisi tubuh mendadak lemah atau mati rasa, atau bicara menjadi pelo atau kacau, meskipun sudah hilang?</string>
     <string name="symptom_ask_unresponsive">Apakah ada orang yang pingsan, tidak merespons, atau tidak bernapas saat ini?</string>
+    <string name="symptom_ask_swelling">Apakah saat ini bibir, mulut, tenggorokan, atau lidah mendadak membengkak, tenggorokan terasa tercekik, atau sangat sulit menelan atau bernapas?</string>
+    <string name="symptom_ask_heat">Apakah saat ini ada salah satu dari ini: suhu tubuh sangat tinggi, bingung atau koordinasi buruk, kejang, pingsan, kulit panas tanpa keringat, detak jantung cepat, napas cepat atau sesak, atau tidak membaik setelah 30 menit didinginkan?</string>
     <string name="symptom_ask_about">Terutama berkaitan dengan apa?</string>
     <string name="symptom_ask_how_long">Sudah berapa lama Anda merasa seperti ini?</string>
     <string name="symptom_ask_mind_often">Seberapa sering Anda merasa seperti ini?</string>

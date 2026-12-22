@@ -28,7 +28,7 @@ class Round2AuditFixesRegressionTest {
         }
     }
 
-    // ─── Track 7: LabSheet, LabImport, SupplementResponse, Charts, NutrientTable, Micronutrients ─
+    // ─── LabSheet, LabImport, SupplementResponse, Charts, NutrientTable, Micronutrients ─
 
     @Test
     fun labSheetRejectsCensoredResultSharingCellWithReferenceRange() {
@@ -251,7 +251,7 @@ class Round2AuditFixesRegressionTest {
         assertEquals("ZINC=5", contentsText(mapOf(Nutrient.IRON to Double.NaN, Nutrient.ZINC to 5.0)))
     }
 
-    // ─── Track 9 (Grok 4.7): PainStats follow-up / long-standing rise guard ────────────────────
+    // ─── PainStats follow-up / long-standing rise guard ────────────────────
 
     @Test
     fun painRiseDoesNotCreateStartWhenEveryRowIsFollowUpOrLongStanding() {
@@ -290,7 +290,7 @@ class Round2AuditFixesRegressionTest {
         assertFalse(day2 in oldOnsetDiary.starts(PainGroup.HEAD.areas, window))
     }
 
-    // ─── Track 8: SessionHealth, WorkoutImport, RouteExport, RoutineFreestyle, Walks, Activity ─
+    // ─── SessionHealth, WorkoutImport, RouteExport, RoutineFreestyle, Walks, Activity ─
 
     @Test
     fun plannedExerciseStepUsesExerciseSegmentConstantsAndUnmultipliedTimedDurations() {
@@ -486,14 +486,14 @@ class Round2AuditFixesRegressionTest {
         assertEquals(3, set.asDone(stairs).floors)
     }
 
-    // ─── Track 10 (Grok 4.7 + Direct): WorkPlace, SleepDial/EntryEditor, WidgetClock, Drink ────
+    // ─── WorkPlace, SleepDial/EntryEditor, WidgetClock, Drink ────
 
     @Test
     fun workPlaceWestwardZoneChangeKeepsQuietDayQuietUntilNextLocalDay() {
         val london = ZoneId.of("Europe/London")
         val newYork = ZoneId.of("America/New_York")
         val tapAt = LocalDateTime.of(2026, 7, 11, 0, 20).atZone(london).toInstant().toEpochMilli()
-        val memory = quietMemory(LocalDate.of(2026, 7, 11), tapAt)
+        val memory = quietMemory(tapAt, london)
         val idle = WorkSession()
 
         // Same instant in New York is 2026-07-10 19:20 EDT: must stay quiet and not auto-start.

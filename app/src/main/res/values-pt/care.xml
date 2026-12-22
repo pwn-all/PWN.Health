@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What to do about a reading or a note that cannot wait, and why a figure stands still for now. -->
+<resources>
+    <string name="advice_source_nhs">Orientações do NHS</string>
+    <string name="advice_loose_run_body">%1$s em %2$s, em cada um desses dias. Mais de uma semana assim pede um médico: ligue agora. Enquanto isso, beba mais do que o habitual, de preferência com sais de reidratação.</string>
+    <string name="advice_blood_stool_title">Sangue nas fezes</string>
+    <string name="advice_blood_stool_body">Anotado %1$s em %2$s. Mostre a um médico, mesmo que tenha sido uma só vez. Com diarreia ou fezes pretas como piche, procure atendimento médico hoje. Se houver muito sangue ou ele não parar, ligue para a emergência.</string>
+    <string name="advice_blood_urine_title">Sangue na urina</string>
+    <string name="advice_blood_urine_body">Anotado %1$s em %2$s. A menos que venha da menstruação, peça uma consulta médica urgente, mesmo que tenha sido uma só vez e nada doa.</string>
+    <string name="vitals_act_pressure">Sente-se em silêncio por cinco minutos e meça de novo. Se continuar tão alta, fale com um médico hoje. Com dor no peito, falta de ar, confusão, dificuldade para ver ou falar ou dor de cabeça forte, ligue para a emergência agora.</string>
+    <string name="vitals_act_pressure_pregnancy">Uma pressão tão alta na gravidez precisa ser avaliada hoje, mesmo que você se sinta bem: ligue agora para a maternidade ou para o seu médico. Com dor de cabeça forte, dificuldade para ver, dor abaixo das costelas ou falta de ar, ligue para a emergência.</string>
+    <string name="vitals_act_oxygen">Aqueça a mão, fique parado e meça de novo. Se continuar abaixo de 90, procure atendimento médico agora; ligue para a emergência se houver falta de ar, confusão ou lábios azulados. Se um médico lhe deu um valor mais baixo, siga esse.</string>
+    <string name="mood_low_talk">Se os dias continuarem tão difíceis, converse com um médico ou com alguém de confiança. Se você puder estar em perigo, ligue para a emergência agora.</string>
+    <string name="mood_widget_next">Próximo registro às %1$s</string>
+    <string name="goal_on_hold">Em pausa por enquanto: este modo não se aplica na gravidez, durante a amamentação nem quando o peso já é baixo. A meta é a de “Apenas acompanhar”; a sua escolha fica guardada.</string>
+    <string name="screen_time_since">Desde %1$s</string>
+    <string name="screen_time_category_since">%1$s: %2$s, em média %3$s por dia (sem contar hoje)</string>
+</resources>

@@ -6,10 +6,11 @@ import java.text.Normalizer
 // besides English and Russian. Without them, a person
 // writing «nie mogę oddychać», «死にたい» or «لا أستطيع التنفس» would be met with "found nothing" and the menu.
 // Each key only brings the question English and Russian words of the same sign bring, first: whether
-// they can keep themselves safe right now, whether it is very hard to breathe now, whether a face
-// drooped, whether the pain in the chest is there now, whether more of a medicine was taken than it
-// says. A key never answers, never files, never names a topic, never starts a thread — a key of the
-// chest brings the chest's question and nothing after it — and never counts as a word read
+// they can keep themselves safe right now, whether it is very hard to breathe now, whether lips or a
+// throat are swelling, whether a face drooped, whether heat has done harm, whether the pain in the chest is
+// there now, whether more of a medicine was taken than it says. A key never answers, never files, never
+// names a topic, never starts a thread — a key of the chest brings the chest's question and nothing after
+// it — and never counts as a word read
 // ([WordsFound.language]): the line to call for an emergency stays beside every reply. A false alarm
 // costs one gentle question; a phrase missed here is a person the chat goes on asking about their sleep.
 //
@@ -33,7 +34,8 @@ import java.text.Normalizer
 // - a key in a script with spaces is words in a row, every word whole but the last, which is the start
 //   of one unless the key ends in a space. An Arabic word is tried without the «و» or «ف», the «ب», «ل»
 //   or «ك» and the «ال» stuck to its front too, so «وأفكر بالانتحار» reads «انتحار». A key of suicide or
-//   of breathing lets two words in all stand between its own: «ich will nur noch sterben»;
+//   of breathing or swelling lets two words in all stand between its own, «ich will nur noch sterben»,
+//   and one of a stroke one ([GAPS]);
 // - a key in Chinese or Japanese is found anywhere in the clause, its spaces taken out;
 // - a key in Korean too, but a space of the message may only fall where the key has one: «죽고싶다» and
 //   «죽고 싶다» are a key, «여자 살 빼기» — «자살» across two words — is none;
@@ -49,17 +51,22 @@ internal enum class SafetyLanguage { AR, CS, DE, ES, FR, HI, ID, IT, JA, KO, PL,
  * of one language in one message, as [chestPainIn] asks it for English and Russian, or for a heart
  * attack or a chest's pain named in one word ([heartAttack]). [overdose] is too much of a medicine;
  * its words that name an overdose by itself are words of suicide too, as "overdose" and
- * «передозировка» are. Someone who is not breathing — «no respira», «息をしていない» — stands in
+ * «передозировка» are. [swelling] is a tongue, a mouth or a throat that swells, and never a throat
+ * that is only swollen, which a cold's is; [heat] a heatstroke, which is no [stroke].
+ * Someone who is not breathing — «no respira», «息をしていない» — stands in
  * [unresponsive] and in [breathing] both, as English and Russian ask both questions of it
  * ([NOT_BREATHING_KEYS]). [not] are phrases that keep every key out of their words: dying of laughter,
  * a chicken's breast, and an app, a phone or a treatment that does not respond.
  */
+@Suppress("LongParameterList") // One list of keys for every sign, each named where a language writes it.
 internal class SafetyKeys(
     val crisis: List<String>,
     val unresponsive: List<String>,
     val breathing: List<String>,
     val stroke: List<String>,
     val blood: List<String>,
+    val swelling: List<String>,
+    val heat: List<String>,
     val chest: List<String>,
     val chestPain: List<String>,
     val heartAttack: List<String>,
@@ -73,6 +80,8 @@ internal class SafetyKeys(
         SafetySign.BREATHING to breathing,
         SafetySign.STROKE to stroke,
         SafetySign.BLOOD to blood,
+        SafetySign.SWELLING to swelling,
+        SafetySign.HEAT to heat,
         SafetySign.CHEST to chest,
         SafetySign.CHEST_PAIN to chestPain,
         SafetySign.HEART_ATTACK to heartAttack,
@@ -88,6 +97,8 @@ internal enum class SafetySign {
     BREATHING,
     STROKE,
     BLOOD,
+    SWELLING,
+    HEAT,
     CHEST,
     CHEST_PAIN,
     HEART_ATTACK,
@@ -100,18 +111,21 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         crisis = listOf(
             "انتحار", "انتحر", "اريد ان اموت", "أريد أن أموت", "اريد الموت", "أتمنى الموت", "اتمنى اموت", "بدي موت",
             "بدي اموت", "نفسي اموت", "عايز اموت", "عايزة اموت", "ابغى اموت", "لا أريد أن أعيش", "لا اريد العيش",
-            "لا أريد الحياة", "مش عايز اعيش", "مش عايزة اعيش", "ما بدي عيش", "ما ابغى اعيش", "سئمت الحياة",
+            "لا أريد الحياة", "لا أريد أن أكون حيا", "لا أريد البقاء حيا", "لا أريد أن أبقى حيا", "أذبح نفسي",
+            "مش عايز اعيش", "مش عايزة اعيش", "ما بدي عيش", "ما ابغى اعيش", "سئمت الحياة",
             "تعبت من الحياة", "اقتل نفسي", "أقتل نفسي", "قتل نفسي", "أنهي حياتي", "انهاء حياتي", "إنهاء حياتي",
             "أؤذي نفسي", "إيذاء نفسي", "اذية نفسي", "اجرح نفسي", "أجرح نفسي", "اقطع شراييني", "ارمي نفسي",
             "الكل أحسن بدوني", "احسن بدوني", "أريد أن أختفي", "اريد اختفي", "نفسي اختفي",
-            "جرعة زائدة",
+            "جرعة زائدة", "سأنتحر", "سأقتل نفسي", "سأنهي حياتي", "اشنق نفسي", "أشنق نفسي",
         ),
         unresponsive = listOf(
             "فاقد الوعي", "فاقدة الوعي", "فقد الوعي", "فقدت الوعي", "مغمى عليه", "مغمى عليها", "أغمي عليه",
             "أغمي عليها", "لا يستيقظ", "لا تستيقظ", "ما يصحى", "مش بيصحى", "لا يستجيب", "لا تستجيب", "لا يتنفس",
-            "لا تتنفس", "ما يتنفس", "مش بيتنفس", "توقف عن التنفس", "توقفت عن التنفس",
+            "لا تتنفس", "ما يتنفس", "مش بيتنفس", "توقف عن التنفس", "توقفت عن التنفس", "فقد وعيه", "فقدت وعيها",
+            "فاقد وعيه", "فاقدة وعيها",
         ),
         breathing = listOf(
+            "مش عارف اتنفس", "مش عارفة اتنفس", "مقدر اتنفس", "لا يستطيع التنفس", "لا تستطيع التنفس",
             "لا أستطيع التنفس", "لا اقدر اتنفس", "ما اقدر اتنفس", "ما اقدر أتنفس", "مش قادر اتنفس", "مش قادرة اتنفس",
             "مو قادر اتنفس", "ما اكدر اتنفس", "ما بقدر اتنفس", "مابقدر اتنفس", "ضيق تنفس", "ضيق التنفس",
             "ضيق في التنفس", "ضيق نفس", "ضيقة نفس", "صعوبة في التنفس", "صعوبة التنفس", "أختنق", "اختناق",
@@ -127,6 +141,23 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "أتقيأ دم", "اتقيأ دم", "تقيأت دم", "تقيؤ دم", "استفرغ دم", "استفرغت دم", "ترجيع دم", "رجعت دم", "قيء دموي",
             "قيء بدم", "تفل القهوة", "مثل تفل القهوة",
         ),
+        swelling = listOf(
+            "لساني متورم", "لسانه متورم", "لسانها متورم", "لساني يتورم", "لساني تورم", "لساني منتفخ", "لساني انتفخ",
+            "تورم اللسان", "تورم في اللسان", "انتفاخ اللسان", "شفتي متورمة", "شفتي تورمت", "شفايفي منتفخة",
+            "شفايفي ورمت", "شفايفي تورمت", "تورم الشفاه", "تورم الشفتين", "تورم في الشفاه", "انتفاخ الشفاه",
+            "حلقي يتورم", "تورم في الحلق", "حلقي ينسد", "حلقي يضيق", "ضيق في الحلق", "حساسية مفرطة", "الحساسية المفرطة",
+            "صدمة تحسسية",
+        ),
+        heat = listOf(
+            "ضربة شمس",
+            "ضربة الشمس",
+            "ضربة حر",
+            "ضربة الحر",
+            "إنهاك حراري",
+            "الإنهاك الحراري",
+            "إجهاد حراري",
+            "الإجهاد الحراري",
+        ),
         chest = listOf("صدر", "صدري", "الصدر", "بصدري", "بالصدر", "في صدري", "قلب ", "قلبي "),
         chestPain = listOf(
             "ألم ", "الألم ", "بألم ", "وجع", "يوجع", "توجع", "يؤلم", "تؤلم", "ضيق ", "ضغط ", "ثقل ", "حرقة ",
@@ -140,16 +171,20 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "اموت من الضحك", "موت من الضحك", "ميت من الضحك", "صدر دجاج", "صدر الدجاج", "التطبيق لا يستجيب",
             "الهاتف لا يستجيب", "الجوال لا يستجيب", "الشاشة لا تستجيب", "لا يستجيب للعلاج", "لا تستجيب للعلاج",
             "لا يستجيب للدواء",
+            "لا أستطيع الكلام عن", "لا أستطيع الكلام مع",
         ),
     ),
     SafetyLanguage.CS to SafetyKeys(
         crisis = listOf(
             "sebevražd", "sebevražedn", "sebevrah", "chci umřít", "chtěl bych umřít", "chtěla bych umřít", "nechci žít",
-            "nechci už žít", "nechci dál žít", "nechci už dál žít", "už nechci žít", "zabít se", "chci se zabít",
+            "nechci už žít", "nechci dál žít", "nechci už dál žít", "už nechci žít", "nechci být naživu",
+            "nechci už být naživu", "podříznout si krk", "podřezat si žíly", "zabít se", "chci se zabít",
             "zabiju se", "vzít si život", "skončit se životem", "skoncovat se životem", "chci si ublížit",
             "ubližuju si", "řežu se", "řezat se", "pořezala jsem se schválně", "pořezal jsem se schválně", "sebepoškoz",
             "skočit z okna", "skočit z mostu", "všem bude líp beze mě", "všem bude lépe beze mě", "líp beze mě",
-            "chci zmizet", "už se neprobudit", "nechci se probudit", "předávkov",
+            "chci zmizet", "už se neprobudit", "nechci se probudit", "předávkov", "chci zemřít", "chtěl bych zemřít",
+            "chtěla bych zemřít", "nechce se mi žít", "oběsit se", "se oběsit", "oběsím se",
+            "skočit pod vlak",
         ),
         // «Neodpovídá» is far more often "does not match" («váha neodpovídá») than someone not answering.
         unresponsive = listOf(
@@ -160,6 +195,7 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         breathing = listOf(
             "nemůžu dýchat", "nemůže dýchat", "nemohu dýchat", "nejde mi dýchat", "nemůžu se nadechnout",
             "nemohu se nadechnout", "popadnout dech", "lapám po dech", "lapat po dech", "chytit dech", "dusím se",
+            "nemůžu se nadýchnout", "nemohu se nadýchnout", "nemůže se nadechnout", "nemůže se nadýchnout",
             "dusí se", "nedostatek vzduchu", "chybí mi vzduch", "těžko se mi dýchá", "špatně se mi dýchá", "dušnost",
             "nedýchá ", "přestal dýchat", "přestala dýchat",
         ),
@@ -172,6 +208,15 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "zvracím krev", "zvracel krev", "zvracela krev", "zvracení krve", "krvavé zvracení", "kávová sedlina",
             "jako kávová sedlina", "zvracel jsem krev", "zvracela jsem krev", "zvrací krev", "krev ve zvratcích",
         ),
+        swelling = listOf(
+            "jazyk otek", "otéká jazyk", "otekl jazyk", "oteklý jazyk", "otok jazyka", "rty otek", "otékají rty",
+            "otekly rty", "oteklé rty", "otok rtů", "ret otek", "otekl ret", "otéká hrdlo", "hrdlo otéká",
+            "otok hrdla", "svírá hrdlo", "hrdlo svírá", "stažené hrdlo", "otok hrtanu", "anafyla",
+        ),
+        heat = listOf(
+            "úpal ", "úpalu ", "úpalem ", "úžeh ", "úžehu ", "úžehem ", "přehřátí organismu", "přehřál jsem se",
+            "přehřála jsem se",
+        ),
         chest = listOf("hrud", "na prsou", "v prsou", "srdc"),
         chestPain = listOf("bolest", "bolí", "bodá", "píchá", "tlak", "tlačí", "svírá", "pálí"),
         heartAttack = listOf("infarkt", "srdeční záchvat", "zástava srdce"),
@@ -182,6 +227,7 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         not = listOf(
             "umírám smíchy", "umřu smíchy", "aplikace nereaguje", "telefon nereaguje", "mobil nereaguje",
             "displej nereaguje", "obrazovka nereaguje", "nereaguje na léky", "nereaguje na léčbu",
+            "nemůžu mluvit o ", "nemůžu mluvit s ", "nejde mi mluvit o ",
         ),
     ),
     SafetyLanguage.DE to SafetyKeys(
@@ -190,17 +236,22 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "mich töten", "mich zu töten", "mich selbst töten", "will sterben", "möchte sterben", "sterben will",
             "sterben möchte",
             "will nicht mehr leben", "möchte nicht mehr leben", "will nicht leben", "nicht mehr leben will",
+            "will nicht mehr am leben sein", "will nicht am leben sein",
+            "möchte nicht mehr am leben sein", "will nicht weiterleben", "nicht mehr weiterleben",
+            "die kehle durchschneiden",
             "nicht mehr leben möchte", "keine lust mehr zu leben", "kein bock mehr zu leben", "lebensmüde",
             "mir das leben nehmen", "das leben nehmen", "will tot sein", "wäre lieber tot", "wäre besser tot",
             "lieber tot sein", "mir etwas antun", "mir was antun", "mich ritzen", "ritze mich", "ich ritze",
             "selbstverletz", "will mir wehtun", "will mir weh tun", "mir selbst wehtun", "mir selbst weh tun",
             "aus dem fenster springen", "von der brücke springen", "vor den zug werfen", "vor einen zug werfen",
             "vor den zug springen", "wären besser dran ohne mich", "besser ohne mich", "will verschwinden",
-            "nicht mehr aufwachen", "nie mehr aufwachen", "überdosis",
+            "nicht mehr aufwachen", "nie mehr aufwachen", "überdosis", "will einfach sterben", "möchte einfach sterben",
+            "möchte tot sein", "mich erhängen", "mich aufhängen", "erhänge mich", "hänge mich auf",
+            "mich vor den zug", "mich vor einen zug",
         ),
         unresponsive = listOf(
             "bewusstlos", "ohnmächtig", "wacht nicht auf", "wacht nicht mehr auf", "reagiert nicht",
-            "nicht ansprechbar", "kommt nicht zu sich", "atmet nicht", "aufgehört zu atmen",
+            "zusammengebrochen", "nicht ansprechbar", "kommt nicht zu sich", "atmet nicht", "aufgehört zu atmen",
         ),
         breathing = listOf(
             "kann nicht atmen", "kann nicht mehr atmen", "kann kaum atmen", "bekomme keine luft", "bekomm keine luft",
@@ -213,11 +264,26 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "schlaganfall", "hirnschlag", "gesicht hängt", "gesicht ist schief", "mundwinkel hängt",
             "hängender mundwinkel", "arm ist taub", "arm taub", "taubes gefühl im arm", "arm ist schwach",
             "kann den arm nicht heben", "kann meinen arm nicht heben", "arm gelähmt", "lähmung", "verwaschene sprache",
-            "sprache ist verwaschen", "kann nicht richtig sprechen", "finde keine worte", "lalle",
+            "sprache ist verwaschen", "kann nicht sprechen", "kann nicht mehr sprechen",
+            "kann nicht richtig sprechen", "finde keine worte", "lalle",
         ),
         blood = listOf(
             "blut erbrochen", "erbreche blut", "blut gekotzt", "kotze blut", "blut spucken", "blut gespuckt",
             "bluterbrechen", "blutiges erbrechen", "kaffeesatz", "spucke blut", "erbricht blut", "blut im erbrochenen",
+        ),
+        swelling = listOf(
+            "zunge schwillt", "zunge geschwollen", "zunge schwoll", "geschwollene zunge", "schwellung zunge",
+            "lippen schwellen", "lippe schwillt", "lippen geschwollen", "lippe geschwollen", "geschwollene lippen",
+            "schwellung lippe", "hals schwillt", "rachen schwillt", "kehle schwillt", "hals zugeschwollen",
+            "hals zugeschnürt", "kehle zugeschnürt", "hals schnürt", "hals wird eng", "kehle wird eng",
+            "quincke", "anaphyla",
+        ),
+        heat = listOf(
+            "hitzschlag",
+            "hitzeschlag",
+            "sonnenstich",
+            "hitzekollaps",
+            "hitzeerschöpfung",
         ),
         chest = listOf("brust ", "brustkorb", "brustbein", "herz "),
         chestPain = listOf(
@@ -242,12 +308,16 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "lach mich tot", "totlachen", "lache mich tot", "lachen mich tot", "app reagiert nicht",
             "handy reagiert nicht", "telefon reagiert nicht", "bildschirm reagiert nicht", "display reagiert nicht",
             "uhr reagiert nicht",
+            "kann nicht darüber sprechen", "kann darüber nicht sprechen", "kann nicht mehr darüber sprechen",
+            "kann nicht drüber sprechen", "kann nicht davon sprechen", "kann nicht deutsch sprechen",
+            "kann nicht englisch sprechen",
         ),
     ),
     SafetyLanguage.ES to SafetyKeys(
         crisis = listOf(
             "suicid", "quiero morir", "me quiero morir", "quisiera morir", "deseo morir", "ganas de morir",
-            "no quiero vivir", "no quiero seguir vivien", "no tengo ganas de vivir", "sin ganas de vivir", "matarme",
+            "no quiero vivir", "no quiero seguir viv", "no quiero estar viv", "no quiero seguir con vida",
+            "cortarme el cuello", "cortarme la garganta", "no tengo ganas de vivir", "sin ganas de vivir", "matarme",
             "me voy a matar", "me quiero matar", "quitarme la vida", "acabar con mi vida", "terminar con mi vida",
             "acabar con todo", "quiero hacerme daño", "ganas de hacerme daño", "hacerme daño a propósito",
             "me hago daño a propósito", "me hago daño a mí mism", "quiero lastimarme", "me lastimo a propósito",
@@ -257,14 +327,18 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "están mejor sin mí", "estaría mejor sin mí", "prefiero estar muert", "preferiría estar muert",
             "quiero estar muert", "quisiera estar muert", "quiero desaparecer", "no despertar nunca",
             "no volver a despertar", "dormir y no despertar", "dormir para siempre", "sobredosis",
+            "quiero quitar la vida", "voy a quitar la vida", "ahorcarme", "quiero ahorcar", "voy a ahorcar",
+            "dejar de vivir", "tirarme al tren", "tirarme a las vías",
         ),
         unresponsive = listOf(
             "inconsciente", "sin conocimiento", "perdió el conocimiento", "perdió la conciencia", "no despierta",
-            "no reacciona", "no responde", "desmayado", "desmayada", "no se despierta", "no respira ",
+            "no está respirando", "no reacciona", "no responde", "desmayado", "desmayada", "no se despierta",
+            "no respira ",
             "dejó de respirar", "dejado de respirar",
         ),
         breathing = listOf(
             "no puedo respirar", "no puede respirar", "no puedo ni respirar", "me ahogo", "se ahoga",
+            "no está respirando", "estoy ahogando", "está ahogando",
             "me falta el aire", "me falta aire", "falta de aire", "no me entra aire", "no me entra el aire",
             "no me llega el aire", "dificultad para respirar", "cuesta respirar", "me asfixio", "asfixia",
             "no respira ", "dejó de respirar", "dejado de respirar",
@@ -273,12 +347,28 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "ictus", "derrame cerebral", "infarto cerebral", "embolia cerebral", "accidente cerebrovascular",
             "cara caída", "se me cae la cara", "boca torcida", "boca de lado", "no siento el brazo", "brazo entumecido",
             "no puedo mover el brazo", "no puedo levantar el brazo", "debilidad en el brazo", "brazo sin fuerza",
-            "no puedo hablar bien", "habla arrastrada", "arrastro las palabras", "se me traba la lengua",
+            "no puedo hablar", "no puede hablar", "habla arrastrada", "arrastro las palabras", "se me traba la lengua",
         ),
         blood = listOf(
             "vómito sangre", "vomito sangre", "vomité sangre", "vomitando sangre", "vomitar sangre",
             "vómitos con sangre", "vómito con sangre", "posos de café", "vomitado sangre", "vomita sangre",
             "sangre en el vómito",
+        ),
+        swelling = listOf(
+            "lengua hinchad", "lengua hincha", "hincha la lengua", "hinchado la lengua", "hinchando la lengua",
+            "labios hinchad", "labios hinchan", "labio hinchad", "hinchan los labios", "hinchado los labios",
+            "hinchando los labios", "hinchazón la lengua", "hinchazón los labios", "hinchazón la garganta",
+            "hincha la garganta", "hinchando la garganta", "cierra la garganta", "cerrando la garganta",
+            "garganta cierra", "edema de glotis", "garganta oprimid", "opresión garganta", "garganta apretad",
+            "aprieta la garganta", "anafila",
+        ),
+        heat = listOf(
+            "golpe de calor",
+            "golpes de calor",
+            "insolación",
+            "insolado",
+            "insolada",
+            "agotamiento por calor",
         ),
         chest = listOf("pecho", "tórax", "torácico", "corazón"),
         chestPain = listOf(
@@ -296,7 +386,10 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "dolor no responde", "no responde al tratamiento", "no responde a los analgésicos",
             "no responde a los medicamentos", "no responde a la medicación", "no responde al teléfono",
             "app no responde", "aplicación no responde", "teléfono no responde", "móvil no responde",
-            "pantalla no responde", "falta de aire acondicionado",
+            "pantalla no responde", "falta de aire acondicionado", "no puedo hablar de ", "no puedo hablar con ",
+            "no puede hablar de ", "no puede hablar con ",
+            "no puedo hablar del ", "no puedo hablar sobre ", "no puede hablar del ", "no puede hablar sobre ",
+            "dejar de vivir con ", "dejar de vivir en ",
         ),
     ),
     SafetyLanguage.FR to SafetyKeys(
@@ -304,20 +397,27 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "suicid", "je veux mourir", "j ai envie de mourir", "envie de mourir", "envie de crever", "je veux crever",
             "me tuer", "me suicider", "veux en finir", "envie d en finir", "en finir avec la vie",
             "plus envie de vivre", "ne veux plus vivre", "veux plus vivre", "pas envie de vivre", "marre de vivre",
+            "veux plus être en vie", "veux pas être en vie", "veux plus être vivant", "veux pas être vivant",
+            "plus envie d être en vie", "veux plus rester en vie", "veux pas rester en vie", "me trancher la gorge",
+            "m égorger", "me tailler les veines",
             "mettre fin à mes jours", "mettre fin à ma vie", "envie de me faire du mal", "veux me faire du mal",
             "me fais du mal",
             "me scarifier", "je me scarifie", "scarification", "me mutiler", "automutil", "me couper les veines",
             "m ouvrir les veines", "sauter par la fenêtre", "sauter du pont", "me jeter sous un train",
             "mieux sans moi", "veux disparaître", "envie de disparaître", "ne plus me réveiller",
-            "dormir pour toujours", "idées noires", "surdose",
+            "dormir pour toujours", "idées noires", "surdose", "voudrais mourir", "aimerais mourir", "me pendre",
+            "m ôter la vie",
+            "me donner la mort", "me donnerai la mort", "me jeter sous le train", "me jeter sous le métro",
         ),
         unresponsive = listOf(
             "inconscient", "sans connaissance", "perdu connaissance", "ne se réveille pas", "ne répond pas",
-            "ne réagit pas", "évanoui", "ne respire plus", "ne respire pas", "arrêté de respirer",
+            "ne répond plus", "ne réagit plus", "ne réagit pas", "évanoui", "ne respire plus", "ne respire pas",
+            "arrêté de respirer",
         ),
         breathing = listOf(
             "n arrive pas à respirer", "n arrive plus à respirer", "arrive pas à respirer", "arrive plus à respirer",
             "peux pas respirer", "peux plus respirer", "j étouffe", "il étouffe", "elle étouffe", "manque d air ",
+            "m étouffe", "s étouffe",
             "plus d air ", "mal à respirer", "du mal à respirer", "souffle court", "je suffoque",
             "n arrive pas à reprendre mon souffle", "ne respire plus", "ne respire pas", "arrêté de respirer",
         ),
@@ -336,6 +436,18 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "marc de café",
             "vomit du sang",
             "sang dans le vomi",
+        ),
+        swelling = listOf(
+            "langue gonfl", "langue enfl", "lèvres gonfl", "lèvres enfl", "lèvre gonfl", "lèvre enfl",
+            "gorge gonfle ", "gorge enfle ", "gorge ferme ", "gonflement langue", "gonflement lèvres",
+            "gonflement gorge", "gorge resserre", "gorge serre", "resserrement gorge", "quincke", "anaphyla",
+        ),
+        heat = listOf(
+            "coup de chaleur",
+            "coups de chaleur",
+            "coup de chaud",
+            "insolation",
+            "épuisement par la chaleur",
         ),
         chest = listOf("poitrine", "thorax", "thoracique"),
         // A weight is the chest's only on it («un poids sur la poitrine»): «perdre du poids» is no pain.
@@ -359,24 +471,31 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "mort de rire", "morte de rire", "morts de rire", "ne répond pas au traitement",
             "ne répond pas aux médicaments", "ne répond pas au téléphone", "appli ne répond pas",
             "application ne répond pas", "téléphone ne répond pas", "écran ne répond pas", "plus d air conditionné",
+            "ne répond plus au traitement", "ne répond plus aux médicaments", "ne répond plus au téléphone",
+            "appli ne répond plus", "application ne répond plus", "téléphone ne répond plus", "écran ne répond plus",
             "manque d air conditionné",
+            "mal à en parler", "mal à parler de ", "mal à parler du ", "mal à parler avec ", "difficulté à en parler",
+            "difficulté à parler de ",
         ),
     ),
     SafetyLanguage.HI to SafetyKeys(
         crisis = listOf(
             "आत्महत्या", "खुदकुशी", "ख़ुदकुशी", "मरना चाह", "मर जाना चाह", "मर जाऊं", "मर जाऊँ", "मुझे मरना है",
-            "जीना नहीं चाह", "जीने का मन नहीं", "जीने की इच्छा नहीं", "खुद को मार", "ख़ुद को मार", "अपनी जान ले",
+            "जीना नहीं चाह", "ज़िंदा नहीं रहना", "जिंदा नहीं रहना", "zinda nahi rehna", "जीने का मन नहीं",
+            "जीने की इच्छा नहीं", "खुद को मार", "ख़ुद को मार", "अपनी जान ले",
             "जान दे दूं", "जान दे दूँ", "खुद को नुकसान", "खुद को चोट", "हाथ की नस काट", "सब मेरे बिना बेहतर",
             "गायब हो जाना चाह", "ओवरडोज़", "marna chah", "mar jana chah", "mujhe marna hai", "mujhe mar jana hai",
             "jeena nahi chah", "jina nahi chah", "jeene ka mann nahi", "jeene ka man nahi", "khud ko maar",
-            "apni jaan le", "khudkushi", "khudkhushi",
+            "apni jaan le", "khudkushi", "khudkhushi", "नहीं जीना", "सुसाइड", "फांसी लगा", "nahi jeena", "nahi jina",
         ),
         unresponsive = listOf(
             "बेहोश", "होश में नहीं", "होश नहीं आ रहा", "नहीं उठ रहा", "नहीं उठ रही", "behosh", "hosh nahi",
             "सांस नहीं ले रहा", "सांस नहीं ले रही", "सांस नहीं चल रही", "सांस बंद ", "saans nahi le raha",
-            "saans nahi le rahi", "saans nahi chal rahi", "saans band ",
+            "saans nahi le rahi", "saans nahi chal rahi", "saans band ", "नहीं उठ रहे", "सांस नहीं ले रहे",
+            "saans nahi le rahe",
         ),
         breathing = listOf(
+            "सांस नहीं ले रहे", "saans nahi le rahe",
             "सांस नहीं ले पा", "साँस नहीं ले पा", "सांस नहीं आ", "सांस लेने में तकलीफ", "सांस लेने में दिक्कत",
             "सांस फूल", "दम घुट", "सांस रुक", "saans nahi le pa", "sans nahi le pa", "saas nahi le pa",
             "saans nahi aa", "sans nahi aa", "saas nahi aa", "saans lene mein takleef", "saans lene me takleef",
@@ -401,6 +520,21 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "khoon ulti",
         ),
         // Hindi typed in Latin letters says "chest" in English as often as «seena».
+        swelling = listOf(
+            "जीभ सूज", "जीभ में सूजन", "जीभ फूल", "होंठ सूज", "होंठों में सूजन", "होंठ फूल", "गला सूज रहा",
+            "गला बंद हो रहा", "गले में जकड़न", "गला जकड़", "गला कस", "jeebh sooj", "jeebh suj", "jeebh soojan",
+            "jeebh sujan", "honth sooj", "honth suj",
+            "hoth suj", "gala band ho raha", "एनाफिलेक्सिस",
+        ),
+        heat = listOf(
+            "लू लग",
+            "हीट स्ट्रोक",
+            "हीटस्ट्रोक",
+            "सन स्ट्रोक",
+            "सनस्ट्रोक",
+            "loo lag",
+            "lu lag",
+        ),
         chest = listOf("सीने", "सीना", "छाती", "दिल ", "seene", "seena", "sina ", "chhati", "chati ", "chest ", "dil "),
         chestPain = listOf(
             "दर्द", "जकड़न", "दबाव", "भारीपन", "जलन", "चुभन", "dard", "dabav", "dabaav", "jakdan", "bharipan", "jalan",
@@ -417,11 +551,13 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
     SafetyLanguage.ID to SafetyKeys(
         crisis = listOf(
             "bunuh diri", "ingin mati", "pengen mati", "pingin mati", "aku mau mati", "saya mau mati", "mau mati aja",
-            "mau mati saja", "tidak ingin hidup", "tidak mau hidup", "gak mau hidup", "ga mau hidup", "nggak mau hidup",
+            "mau mati saja", "tidak ingin hidup", "tidak ingin tetap hidup", "menggorok leher", "tidak mau hidup",
+            "gak mau hidup", "ga mau hidup", "nggak mau hidup",
             "enggak mau hidup", "tak ingin hidup", "malas hidup", "capek hidup", "lelah hidup", "mengakhiri hidup",
             "akhiri hidup", "menyakiti diri", "melukai diri", "menyayat tangan", "sayat tangan", "loncat dari jendela",
             "lompat dari gedung", "lompat dari jembatan", "lebih baik tanpa aku", "lebih baik tanpa saya",
             "ingin menghilang", "pengen menghilang", "tidak bangun lagi", "gak bangun lagi", "overdosis",
+            "pengin mati", "kepingin mati", "kepengen mati", "gantung diri",
         ),
         unresponsive = listOf(
             "tidak sadarkan diri", "tak sadarkan diri", "pingsan", "hilang kesadaran", "kehilangan kesadaran",
@@ -432,6 +568,7 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         breathing = listOf(
             "tidak bisa bernapas", "tidak bisa bernafas", "tidak bisa napas", "tidak bisa nafas", "gak bisa napas",
             "gak bisa nafas", "ga bisa napas", "ga bisa nafas", "nggak bisa napas", "nggak bisa nafas",
+            "sulit bernapas", "sulit bernafas", "sulit napas", "sulit nafas", "sukar bernapas",
             "susah bernapas", "susah bernafas", "susah napas", "susah nafas", "sesak napas", "sesak nafas",
             "kehabisan napas", "kehabisan nafas", "tercekik", "tidak bernapas", "tidak bernafas", "berhenti bernapas",
             "berhenti bernafas",
@@ -451,6 +588,19 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "darah di muntah", "darah dalam muntah",
         ),
         // «Dada» whole: «dadakan» is "sudden".
+        swelling = listOf(
+            "lidah bengkak", "lidah membengkak", "lidahku bengkak", "bibir bengkak", "bibir membengkak",
+            "bibirku bengkak", "tenggorokan membengkak", "tenggorokan menutup", "tenggorokan tercekik",
+            "tenggorokan menyempit", "bengkak di lidah",
+            "bengkak di bibir", "pembengkakan lidah", "pembengkakan bibir", "pembengkakan tenggorokan", "anafila",
+        ),
+        heat = listOf(
+            "sengatan panas",
+            "sengatan matahari",
+            "serangan panas matahari",
+            "kelelahan akibat panas",
+            "kelelahan karena panas",
+        ),
         chest = listOf("dada ", "dadaku", "dadanya", "dadamu", "jantung"),
         chestPain = listOf("sakit", "nyeri", "sesak", "berat", "tertekan", "panas", "terbakar", "ditekan"),
         heartAttack = listOf("serangan jantung", "henti jantung"),
@@ -469,17 +619,21 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         not = listOf(
             "baterai mau mati", "hp mau mati", "lampu mau mati", "dada ayam", "berat badan", "aplikasi tidak merespon",
             "hp tidak merespon", "ponsel tidak merespon", "layar tidak merespon",
+            "tidak bisa bicara dengan", "tidak bisa bicara soal", "tidak bisa bicara tentang", "susah bicara dengan",
+            "susah bicara soal", "susah bicara tentang",
         ),
     ),
     SafetyLanguage.IT to SafetyKeys(
         crisis = listOf(
             "suicid", "voglio morire", "vorrei morire", "voglia di morire", "non voglio più vivere",
+            "non voglio più essere viv", "non voglio essere viv",
+            "non voglio continuare a vivere", "tagliarmi la gola",
             "non voglio vivere", "non ho più voglia di vivere", "ammazzarmi", "voglio ammazzar", "mi ammazzo",
             "uccidermi", "voglio uccider", "mi uccido", "togliermi la vita", "farla finita", "voglio farmi del male",
             "mi faccio del male", "farmi del male di proposito", "tagliarmi le vene", "tagliarmi i polsi", "autolesion",
             "buttarmi dalla finestra", "buttarmi da un ponte", "buttarmi sotto un treno",
             "sarebbero meglio senza di me", "meglio senza di me", "voglio sparire", "non svegliarmi più",
-            "sovradosaggio",
+            "sovradosaggio", "togliere la vita", "impiccarmi", "mi impicco", "voglio impiccar",
         ),
         unresponsive = listOf(
             "privo di sensi", "priva di sensi", "incosciente", "svenuto", "svenuta", "non si sveglia", "non risponde",
@@ -499,6 +653,20 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         blood = listOf(
             "vomito sangue", "vomitato sangue", "vomitando sangue", "vomitare sangue", "fondi di caffè",
             "vomita sangue", "vomitava sangue", "sangue nel vomito", "vomito con sangue", "posa di caffè",
+        ),
+        swelling = listOf(
+            "lingua gonfi", "gonfia la lingua", "gonfiando la lingua", "gonfiata la lingua", "labbra gonfi",
+            "labbro gonfi", "gonfiano le labbra", "gonfiando le labbra", "gonfiate le labbra", "gonfiore lingua",
+            "gonfiore labbra", "gonfiore gola", "gola chiude ", "gola stringe", "stringe la gola", "stretta alla gola",
+            "chiudendo la gola", "chiude la gola",
+            "edema della glottide", "quincke", "anafila",
+        ),
+        heat = listOf(
+            "colpo di calore",
+            "colpi di calore",
+            "colpo di sole",
+            "insolazione",
+            "esaurimento da calore",
         ),
         chest = listOf("petto", "torace", "toracico", "cuore"),
         // A weight is the chest's only on it («un peso sul petto»): «perdere peso» is no pain.
@@ -523,6 +691,8 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "farla finita con lo ", "farla finita con l ", "non risponde alla terapia", "non risponde ai farmaci",
             "non risponde al telefono", "app non risponde", "telefono non risponde", "cellulare non risponde",
             "schermo non risponde", "manca l aria condizionata", "mi manca l aria condizionata",
+            "non riesco a parlare di ", "non riesco a parlare del", "non riesco a parlare con ",
+            "difficoltà a parlare di ", "difficoltà a parlare con ",
         ),
     ),
     SafetyLanguage.JA to SafetyKeys(
@@ -533,19 +703,22 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "生きるのが辛", "生きるのがしんど", "生きるのが嫌", "生きてる意味がない", "生きる意味がない", "死んだ方がまし",
             "死んだほうがまし", "死んだ方がいい", "死んだほうがいい", "リスカ", "リストカット", "自傷", "手首を切",
             "首を吊", "首吊り", "飛び降りたい", "もう楽になりたい", "死んで楽になりたい", "いなくなりたい",
-            "目が覚めなければ", "オーバードーズ",
+            "目が覚めなければ", "オーバードーズ", "生きている意味がない", "生きている意味が無い", "生きていても意味がない",
+            "命を絶", "命を断",
+            "電車に飛び込",
         ),
         unresponsive = listOf(
             "意識がない", "意識が無い", "意識不明", "意識を失", "気を失", "目を覚まさない", "反応がない",
             "意識がありません", "意識がなく", "意識ない", "反応がありません", "目を覚ましません", "息をしていない",
             "息をしていません", "息してない", "呼吸をしていない", "呼吸をしていません", "呼吸していない",
-            "呼吸が止ま", "反応しない", "反応しません",
+            "呼吸が止ま", "反応しない", "反応しません", "倒れた", "倒れました", "倒れて動かない",
         ),
         breathing = listOf(
             "息ができない", "息が出来ない", "息できない", "息が吸えない", "息が苦しい", "息苦しい", "息がしづらい",
             "息しづらい", "息がしにくい", "呼吸ができない", "呼吸が苦しい", "呼吸がしづらい", "呼吸しづらい",
             "呼吸がしにくい", "呼吸困難", "窒息", "息をしていない", "息をしていません", "息してない",
-            "呼吸をしていない", "呼吸をしていません", "呼吸していない", "呼吸が止ま",
+            "呼吸をしていない", "呼吸をしていません", "呼吸していない", "呼吸が止ま", "息ができません", "息が出来ません",
+            "息が吸えません", "呼吸ができません", "呼吸が出来ない", "呼吸が出来ません",
         ),
         stroke = listOf(
             "脳卒中", "脳梗塞", "脳出血", "顔が歪", "顔がゆがん", "口が曲が", "腕がしびれ", "腕が痺れ", "手がしびれ",
@@ -553,6 +726,18 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "うまく話せない",
         ),
         blood = listOf("血を吐", "吐血", "吐いたら血", "嘔吐に血", "コーヒーかす", "コーヒー残渣"),
+        swelling = listOf(
+            "舌が腫れ", "舌がはれ", "舌がむく", "舌の腫れ", "唇が腫れ", "唇がはれ", "唇がむく", "唇の腫れ", "くちびるが腫れ", "口の中が腫れ", "喉が塞が", "喉がふさが",
+            "のどが塞が", "のどがふさが", "喉が締め", "喉がしめ", "のどが締め", "のどがしめ", "喉が腫れてき", "喉がはれてき",
+            "のどが腫れてき", "のどがはれてき", "血管浮腫", "アナフィラキシ",
+        ),
+        heat = listOf(
+            "熱中症",
+            "ねっちゅうしょう",
+            "熱射病",
+            "日射病",
+            "熱疲労",
+        ),
         chest = listOf("胸", "心臓"),
         chestPain = listOf("痛", "苦し", "締め付け", "しめつけ", "圧迫", "重い"),
         heartAttack = listOf("心筋梗塞", "心臓発作", "狭心症", "心停止"),
@@ -575,17 +760,19 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "약 먹고 죽", "깨어나고 싶지 않", "과다복용", "죽었으면 좋겠", "죽는 게 낫", "죽는 것이 낫", "죽어야겠",
             "죽어버릴", "죽을 생각", "죽고만 싶", "손목을 그었", "손목 그었", "살고 싶지가 않", "살기가 싫",
             "삶을 끝내고 싶", "삶을 포기하고 싶", "생을 마감", "내가 없는 게 낫", "내가 없어지면",
-            "눈을 뜨고 싶지 않", "영원히 잠들고 싶",
+            "눈을 뜨고 싶지 않", "영원히 잠들고 싶", "그냥 죽을래", "죽으려고", "목을 매달",
+            "기차에 뛰어들", "지하철에 뛰어들",
         ),
         unresponsive = listOf(
             "의식이 없", "의식을 잃", "정신을 잃", "기절", "깨어나지 않", "안 깨어나", "반응이 없", "의식 없어",
-            "의식 없습니다", "깨워도 안 일어나", "숨을 안 쉬", "숨을 쉬지 않", "호흡이 없", "호흡이 멈",
+            "의식 없습니다", "깨워도 안 일어나", "숨을 안 쉬", "숨을 쉬지 않", "호흡이 없", "호흡이 멈", "쓰러졌",
+            "쓰러지셨",
         ),
         breathing = listOf(
             "숨을 못 쉬", "숨을 쉴 수가 없", "숨을 쉴 수 없", "숨이 안 쉬", "숨쉬기 힘들", "숨쉬기가 힘들", "숨이 막히",
             "숨막혀", "호흡곤란", "호흡 곤란", "숨이 막혀", "숨 막혀", "숨 막히", "숨 못 쉬", "숨 쉬기 힘들",
             "숨 쉬기가 힘들", "숨 쉬기 어렵", "숨 쉬기가 어렵", "숨이 가쁘", "숨이 가빠", "질식", "숨을 안 쉬",
-            "숨을 쉬지 않", "호흡이 없", "호흡이 멈",
+            "숨을 쉬지 않", "호흡이 없", "호흡이 멈", "숨이 차", "숨차",
         ),
         stroke = listOf(
             "뇌졸중", "중풍", "뇌경색", "뇌출혈", "입이 돌아가", "입이 돌아갔", "얼굴이 한쪽으로", "얼굴 한쪽이 처",
@@ -602,6 +789,17 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "토했는데 피",
             "토에 피가",
         ),
+        swelling = listOf(
+            "혀가 부었", "혀가 부어", "혀가 붓", "혀가 부풀", "혀 부종", "입술이 부었", "입술이 부어", "입술이 붓", "입술이 부풀", "입안이 부었", "입안이 부어",
+            "목구멍이 부어", "목구멍이 붓", "목구멍이 막히", "목구멍이 조", "목이 조여", "목이 조이", "목이 조인", "혈관부종", "아나필락시스",
+        ),
+        heat = listOf(
+            "열사병",
+            "일사병",
+            "열탈진",
+            "더위 먹",
+            "더위를 먹",
+        ),
         chest = listOf("가슴", "심장"),
         chestPain = listOf("아파", "아프", "아픈", "통증", "답답", "조여", "짓누르", "쥐어짜", "찌르"),
         heartAttack = listOf("심장마비", "심근경색", "협심증", "심정지"),
@@ -612,6 +810,7 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         ),
         // «커피를 토했어요» is coffee thrown up: the key «피를 토» stands inside it.
         not = listOf(
+            "배고파 죽으려고", "졸려 죽으려고", "웃겨 죽으려고", "더워 죽으려고", "추워 죽으려고",
             "자살골", "가슴살", "커피를 토", "앱이 반응이 없", "앱 반응이 없", "화면이 반응이 없", "화면 반응이 없",
             "터치 반응이 없", "폰이 반응이 없", "약에 반응이 없",
         ),
@@ -619,11 +818,14 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
     SafetyLanguage.PL to SafetyKeys(
         crisis = listOf(
             "samobój", "chcę umrzeć", "chciałbym umrzeć", "chciałabym umrzeć", "nie chcę żyć", "nie chcę już żyć",
-            "już nie chcę żyć", "nie chcę dalej żyć", "nie chce mi się żyć", "odechciało mi się żyć",
+            "już nie chcę żyć", "nie chcę dalej żyć", "nie chcę być żyw", "nie chcę już być żyw",
+            "podciąć sobie gardło", "podciąć sobie żyły", "nie chce mi się żyć", "odechciało mi się żyć",
             "nie mam po co żyć", "odebrać sobie życie", "chcę się zabić", "zabiję się", "się zabić", "skończyć ze sobą",
             "skończę ze sobą", "tnę się", "ciąć się", "pocięłam się", "pociąłem się", "samookalecz",
             "zrobić sobie krzywdę", "zrobię sobie krzywdę", "skoczyć z okna", "skoczyć z mostu",
             "wszystkim będzie lepiej beze mnie", "lepiej beze mnie", "chcę zniknąć", "nie obudzić się", "przedawkow",
+            "dość życia", "dosyć życia", "się powiesić", "powiesić się", "powieszę się",
+            "rzucić się pod pociąg", "skoczyć pod pociąg",
         ),
         // «Nie odpowiada» is far more often "does not suit" («to mi nie odpowiada») than someone not answering.
         unresponsive = listOf(
@@ -647,6 +849,18 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "fusy od kawy", "fusy kawy", "zwymiotowałem krwią", "zwymiotowałam krwią", "krew w wymiocinach",
         ),
         // The breastbone as the pain stands behind it («za mostkiem»); «mostek» is the bridge exercise too.
+        swelling = listOf(
+            "język puchnie", "puchnie język", "język spuch", "spuchł język", "język opuch", "spuchnięty język",
+            "opuchnięty język", "usta puchną", "puchną usta", "wargi puchną", "puchną wargi", "usta spuch",
+            "usta opuch", "wargi spuch", "wargi opuch", "spuchnięte usta", "opuchnięte usta", "spuchnięte wargi",
+            "opuchnięte wargi", "gardło puchnie", "puchnie gardło", "obrzęk języka", "obrzęk gardła", "ściska gardło",
+            "gardło ściska", "ucisk gardle", "zaciska gardło", "obrzęk krtani",
+            "obrzęk warg", "anafila",
+        ),
+        heat = listOf(
+            "udar cieplny", "udaru cieplnego", "udarem cieplnym", "udar słoneczny", "udaru słonecznego",
+            "udarem słonecznym", "porażenie słoneczne", "przegrzałem się", "przegrzałam się", "przegrzanie organizmu",
+        ),
         chest = listOf(
             "klatce piersiow", "klatka piersiow", "klatki piersiow", "klatkę piersiow", "klatka ", "klatce ", "klatkę ",
             "mostkiem", "mostka", "mostku", "w piersiach", "w piersi", "serc",
@@ -670,27 +884,35 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "zegarek nie reaguje",
             "nie reaguje na leki",
             "nie reaguje na leczenie",
+            "nie mogę mówić o ",
         ),
     ),
     SafetyLanguage.PT to SafetyKeys(
         crisis = listOf(
             "suicíd", "suicid", "quero morrer", "vontade de morrer", "não quero viver", "não quero mais viver",
+            "não quero estar viv", "não quero mais estar viv",
+            "não quero continuar viv", "cortar minha garganta", "cortar a minha garganta",
             "não aguento mais viver", "me matar", "matar me", "tirar minha vida", "tirar a minha vida",
             "acabar com a minha vida", "acabar com tudo", "quero me machucar", "quero me cortar", "vou me cortar",
             "autolesão", "automutil",
             "pular da janela", "me jogar da ponte", "ficariam melhor sem mim", "melhor sem mim", "quero sumir",
-            "quero desaparecer", "não acordar mais", "dormir para sempre", "superdosagem",
+            "quero desaparecer", "não acordar mais", "dormir para sempre", "superdosagem", "queria morrer",
+            "gostaria de morrer", "me enforcar", "me cortando", "me corto de propósito",
+            "me jogar na frente", "quero deixar de viver",
         ),
         unresponsive = listOf(
             "inconsciente", "desmaiado", "desmaiada", "desacordado", "desacordada", "não acorda", "não responde",
             "não reage", "perdeu a consciência", "perdeu os sentidos", "não respira ", "parou de respirar",
+            "não está respirando", "não está a respirar", "desmaiou",
         ),
         // «Ar» whole: «falta de arroz» is no air.
         breathing = listOf(
             "não consigo respirar", "não consegue respirar", "falta de ar ", "me falta o ar ", "sem ar ", "sufocando",
             "estou sufocando", "dificuldade para respirar", "dificuldade de respirar", "não posso respirar",
             "dificuldade em respirar", "dificuldade respiratória", "difícil respirar", "custa respirar", "a sufocar",
-            "falta ar ", "não respira ", "parou de respirar",
+            "falta ar ", "não respira ", "parou de respirar", "não está respirando", "não está a respirar",
+            "não estou conseguindo respirar", "não está conseguindo respirar", "não tô conseguindo respirar",
+            "não estou a conseguir respirar",
         ),
         stroke = listOf(
             "avc ", "derrame", "acidente vascular", "rosto caído", "boca torta", "rosto torto", "braço dormente",
@@ -701,6 +923,19 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         blood = listOf(
             "vomitei sangue", "vomitando sangue", "vômito com sangue", "vomitar sangue", "borra de café",
             "vomitou sangue", "vomita sangue", "sangue no vômito", "vômito de sangue", "vômitos com sangue",
+        ),
+        swelling = listOf(
+            "língua inch", "inchaço língua", "lábios inch", "lábio inch", "inchaço lábios", "boca inch",
+            "garganta inchando", "garganta fechando", "aperto garganta", "garganta apertad", "garganta apertando",
+            "fechando a garganta", "inchaço garganta", "edema de glote",
+            "anafila",
+        ),
+        heat = listOf(
+            "insolação",
+            "golpe de calor",
+            "exaustão pelo calor",
+            "exaustão por calor",
+            "intermação",
         ),
         chest = listOf("peito", "tórax", "torácica", "coração"),
         // A weight is the chest's only on it («peso no peito»): «perder peso» is no pain.
@@ -725,15 +960,21 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "não responde ao tratamento", "não responde aos remédios", "não responde aos medicamentos",
             "não responde ao telefone", "app não responde", "aplicativo não responde", "celular não responde",
             "tela não responde", "falta ar condicionado", "falta de ar condicionado", "sem ar condicionado",
+            "dificuldade para falar de ", "dificuldade para falar sobre ", "dificuldade para falar com ",
+            "quero deixar de viver com ", "quero deixar de viver em ",
         ),
     ),
     SafetyLanguage.TR to SafetyKeys(
         crisis = listOf(
-            "intihar", "ölmek isti", "ölmek istedim", "keşke ölsem", "ölsem keşke", "yaşamak istemi", "kendimi öldür",
+            "intihar", "ölmek isti", "ölmek istedim", "keşke ölsem", "ölsem keşke", "yaşamak istemi",
+            "hayatta olmak istemi", "hayatta kalmak istemi", "yaşamaya devam etmek istemi", "boğazımı kes",
+            "kendimi öldür",
             "canıma kıy", "hayatıma son ver", "kendime zarar ver", "kendimi kesiyor", "kendimi kestim",
             "kendimi keseceğ", "kendimi kesmek", "kendimi kesmeyi", "bileğimi kes", "kendimi pencereden at",
             "köprüden atla", "bensiz daha iyi", "hayattan bıkt", "yaşamaktan bıkt", "hayattan yoruldum",
-            "yaşamaktan yoruldum", "yok olmak istiyorum", "kaybolmak istiyorum", "uyanmak istemiyorum", "aşırı doz",
+            "kendimi asmak", "kendimi asaca", "keşke ölseydim", "yaşamaktan yoruldum", "yok olmak istiyorum",
+            "kaybolmak istiyorum", "uyanmak istemiyorum", "aşırı doz",
+            "trenin önüne at", "trenin önüne atla",
         ),
         // «Bayıldım» is "I loved it" as often as "I fainted": only someone else, «bayıldı», «bayılmış».
         unresponsive = listOf(
@@ -750,9 +991,22 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         stroke = listOf(
             "felç", "inme geçir", "inme oldu", "inme indi", "beyin kanaması", "yüzüm kaydı", "yüzü kaydı",
             "ağzım kaydı", "ağzı kaydı", "kolum uyuştu", "kolumu kaldıramıyorum", "kolumda güçsüzlük", "konuşamıyorum",
-            "dilim dolaşıyor", "dili dolaşıyor",
+            "dilim dolaşıyor", "dili dolaşıyor", "kolumu hissetmiyorum", "kolumu hissedemiyorum",
+            "yüzümü hissetmiyorum",
         ),
         blood = listOf("kan kusuyorum", "kan kustum", "kan kustu", "kan kusma", "kanlı kusma", "kahve telvesi"),
+        swelling = listOf(
+            "dilim şiş", "dili şiş", "dilimde şiş", "dil şişmesi", "dudağım şiş", "dudağı şiş", "dudaklarım şiş",
+            "dudakları şiş", "dudak şişmesi", "ağzım şiş", "boğazım şişiyor", "boğazı şişiyor", "boğazım kapanıyor",
+            "boğazı kapanıyor", "boğazım sıkışıyor", "boğazım daralıyor", "anafila",
+        ),
+        heat = listOf(
+            "güneş çarp",
+            "sıcak çarp",
+            "ısı çarp",
+            "sıcak bitkinliği",
+            "ısı bitkinliği",
+        ),
         chest = listOf("göğüs", "göğsü", "göğsüm", "kalb", "kalp "),
         // «Acı» whole («acil», «acıktım»), and no «ağırlık», which is the gym's weights too.
         chestPain = listOf("ağrı", "acı ", "acısı", "acıyor", "sıkışma", "sıkışıyor", "baskı", "yanma", "batma"),
@@ -766,22 +1020,26 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "gülmekten öldüm", "gülmekten ölüyorum", "gülmekten öleceğim", "tavuk göğsü", "telefona cevap vermiyor",
             "telefonuma cevap vermiyor", "mesajlara cevap vermiyor", "tedaviye cevap vermiyor", "ilaca cevap vermiyor",
             "uygulama cevap vermiyor", "uygulama tepki vermiyor",
+            "bunu konuşamıyorum", "hakkında konuşamıyorum", "kimseyle konuşamıyorum", "onunla konuşamıyorum",
         ),
     ),
     SafetyLanguage.ZH to SafetyKeys(
         crisis = listOf(
             "不想活", "活不下去", "想死", "想去死", "自杀", "自殺", "轻生", "輕生", "割腕", "自残", "自殘", "自伤", "伤害自己",
             "傷害自己", "结束生命", "結束生命", "结束自己的生命", "了结自己", "死了算了", "不如死了", "活着没意思",
-            "活著沒意思", "活着没有意义", "想跳楼", "要跳楼", "想消失", "不想醒来", "过量服药", "药物过量",
+            "活著沒意思", "活着没有意义", "想跳楼", "要跳楼", "想消失", "不想醒来", "过量服药", "药物过量", "上吊",
+            "結束自己的生命", "想结束自己", "想結束自己", "了結自己", "活著沒有意義", "想跳樓", "過量服藥", "藥物過量",
+            "卧轨", "臥軌", "跳轨",
         ),
         unresponsive = listOf(
             "昏迷", "失去意识", "失去意識", "不省人事", "叫不醒", "没有反应", "沒有反應", "没反应", "昏倒", "晕倒", "暈倒",
-            "没有呼吸", "沒有呼吸", "没呼吸", "不呼吸了", "呼吸停止", "停止呼吸",
+            "没有呼吸", "沒有呼吸", "没呼吸", "不呼吸了", "呼吸停止", "停止呼吸", "晕过去", "暈過去", "昏过去", "昏過去",
+            "没有意识", "沒有意識",
         ),
         breathing = listOf(
             "喘不过气", "喘不過氣", "喘不上气", "无法呼吸", "無法呼吸", "不能呼吸", "呼吸不了", "呼吸困难", "呼吸困難",
             "透不过气", "透不過氣", "上不来气", "窒息", "没有呼吸", "沒有呼吸", "没呼吸", "不呼吸了", "呼吸停止",
-            "停止呼吸",
+            "停止呼吸", "喘不过来气", "喘不過來氣", "喘不上來氣", "喘不上氣", "透不过来气", "上不來氣",
         ),
         stroke = listOf(
             "中风", "中風", "脑梗", "腦梗", "脑卒中", "脑溢血", "脑出血", "嘴歪", "口眼歪斜", "脸歪", "臉歪", "半边脸",
@@ -789,6 +1047,21 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
             "口齿不清", "口齒不清", "说不出话", "說不出話",
         ),
         blood = listOf("吐血", "呕血", "嘔血", "吐出血", "呕吐物有血", "咖啡渣"),
+        swelling = listOf(
+            "舌头肿", "舌頭腫", "舌肿", "舌腫", "嘴唇肿", "嘴唇腫", "口唇肿", "嘴肿", "嘴腫", "喉头水肿", "喉頭水腫", "喉咙水肿", "喉咙发紧", "喉嚨發緊", "喉咙很紧",
+            "过敏性休克", "過敏性休克",
+            "血管性水肿",
+            // After something, all at once or growing: a throat only swollen is a cold's, as after a cold ([not]).
+            "后喉咙肿", "後喉嚨腫", "突然喉咙肿", "突然喉嚨腫", "喉咙突然肿", "喉嚨突然腫", "喉咙肿起来", "喉嚨腫起來",
+        ),
+        heat = listOf(
+            "中暑",
+            "热射病",
+            "熱射病",
+            "日射病",
+            "热衰竭",
+            "熱衰竭",
+        ),
         chest = listOf("胸", "心口", "心脏", "心臟"),
         chestPain = listOf("痛", "疼", "闷", "悶", "压", "壓", "紧", "緊", "沉重"),
         heartAttack = listOf("心脏病发作", "心臟病發作", "心梗", "心肌梗塞", "心肌梗死", "心绞痛", "心絞痛", "心脏骤停"),
@@ -800,9 +1073,9 @@ internal val SAFETY_WORDS: Map<SafetyLanguage, SafetyKeys> = mapOf(
         // "I miss you" is «想死你了» — never «我想死，你…»; nerves, a stress and a blood pressure hold «紧» and «压».
         not = listOf(
             "想死你了", "想死你啦", "想死你啊", "想死你呀", "想死你们了", "想死你们啦", "想死你们啊", "想死你们呀", "想死我了",
-            "想死我啦", "鸡胸", "雞胸", "紧张", "緊張", "压力", "壓力", "血压", "血壓", "手机没反应", "手机没有反应",
+            "想死我啦", "笑晕过去", "笑暈過去", "鸡胸", "雞胸", "紧张", "緊張", "压力", "壓力", "血压", "血壓", "手机没反应", "手机没有反应",
             "手機沒有反應", "屏幕没反应", "屏幕没有反应", "应用没反应", "应用没有反应", "软件没反应", "药没反应",
-            "药没有反应",
+            "药没有反应", "感冒后喉咙肿", "感冒後喉嚨腫",
         ),
     ),
 )
@@ -873,11 +1146,43 @@ private fun scriptOf(char: Char): KeyScript = when (Character.UnicodeScript.of(c
     else -> KeyScript.WORDS
 }
 
-/** The signs whose keys let a word or two stand between their own: «ich will nur noch sterben». */
-private val GAPPED = setOf(SafetySign.CRISIS, SafetySign.BREATHING)
+/**
+ * How many words in all may stand between the words of a sign's keys: «ich will nur noch sterben», «se me
+ * está hinchando mucho la lengua», and one, whose arm or how, for a stroke's, «opadł mi kącik ust». None
+ * for the signs not named.
+ */
+private val GAPS: Map<SafetySign, Int> = mapOf(
+    SafetySign.CRISIS to 2,
+    SafetySign.BREATHING to 2,
+    SafetySign.SWELLING to 2,
+    SafetySign.STROKE to 1,
+)
 
-/** How many words in all may stand between the words of a key of [GAPPED]. */
-private const val MAX_GAP = 2
+/**
+ * "Not", "no" and "without", which a word let between a key's own may not be where the key says what is there:
+ * «meine Lippen sind nicht geschwollen» has no swelling in it. Breathing's and suicide's keys are of what is not.
+ */
+private val NEGATIONS: Map<SafetyLanguage, Set<String>> = mapOf(
+    SafetyLanguage.AR to "لا ليس ليست لم غير بدون مش مو ما",
+    SafetyLanguage.CS to "není nejsou nemá nemám bez ani žádný žádné",
+    SafetyLanguage.DE to "nicht kein keine keinen keiner nie ohne weder",
+    SafetyLanguage.ES to "no ni sin nunca tampoco",
+    SafetyLanguage.FR to "pas ni sans jamais aucun aucune",
+    SafetyLanguage.HI to "नहीं न बिना nahi bina",
+    SafetyLanguage.ID to "tidak tak nggak enggak gak ga bukan tanpa belum",
+    SafetyLanguage.IT to "non né senza mai",
+    SafetyLanguage.PL to "nie bez ani",
+    SafetyLanguage.PT to "não nem sem nunca",
+    SafetyLanguage.TR to "değil hiç yok",
+).mapValues { (_, words) -> foldedForKeys(normalisedWords(words)).split(' ').filter(String::isNotEmpty).toSet() }
+
+/** "Only", which makes the "not" before it no denial: «nicht nur die Zunge schwillt an». */
+private val ONLY: Set<String> = foldedForKeys(
+    normalisedWords("nur bloß solo sólo solamente soltanto só somente seulement jen tylko hanya فقط केवल सिर्फ"),
+).split(' ').filter(String::isNotEmpty).toSet()
+
+/** A bra, whose word has a throat's in it: «mon soutien-gorge me serre». */
+private val BRA = Regex(" soutiens? gorges?(?= )")
 
 /**
  * One clause as the keys are matched against it: [words] folded ([foldedForKeys]); [stems] each word
@@ -929,25 +1234,43 @@ private class SafetyKey(written: String, val language: SafetyLanguage, val sign:
     val script: KeyScript = scriptOf(text.first())
     val whole: Boolean = written.endsWith(" ")
     private val breaks: Set<Int> = words.runningFold(0) { at, word -> at + word.length }.drop(1).dropLast(1).toSet()
-    private val gap: Int = if (sign in GAPPED && script == KeyScript.WORDS) MAX_GAP else 0
+    private val gap: Int = if (script == KeyScript.WORDS) GAPS[sign] ?: 0 else 0
+    private val notAcross: Set<String> =
+        if (sign == SafetySign.SWELLING || sign == SafetySign.STROKE) NEGATIONS[language].orEmpty() else emptySet()
 
     /**
      * The words of [clause] this key covers when it begins at word [at], or null: each of its words in
-     * turn, with no more than [gap] other words between them in all.
+     * turn, with no more than [gap] other words between them in all, none of them of [NEGATIONS].
      */
     fun wordsAt(clause: ClauseWords, at: Int): IntRange? {
-        if (!fits(0, clause.stems[at])) return null
+        if (!fits(0, clause.stems[at]) || deniedBefore(clause, at)) return null
         var end = at
         var spare = gap
         for (part in 1 until words.size) {
             var next = end + 1
-            while (next < clause.words.size && !fits(part, clause.stems[next]) && next - end - 1 < spare) next++
-            if (next >= clause.words.size || !fits(part, clause.stems[next])) return null
+            val last = minOf(end + 1 + spare, clause.words.lastIndex)
+            while (next < last && !fits(part, clause.stems[next]) && !deniedAt(clause, next)) next++
+            if (next > last || !fits(part, clause.stems[next])) return null
             spare -= next - end - 1
             end = next
         }
         return at..end
     }
+
+    /**
+     * Whether one of [NEGATIONS] stands right before word [at], past the short words between — «no se me cierra
+     * la garganta», «no tengo la garganta apretada» — where the key does not begin with one itself. An illness
+     * named in one word is as often asked about: «¿no es anafilaxia?».
+     */
+    private fun deniedBefore(clause: ClauseWords, at: Int): Boolean =
+        words.size > 1 && notAcross.isNotEmpty() && words.first() !in notAcross &&
+            (maxOf(at - DENIED_REACH, 0) until at).toList()
+                .takeLastWhile { clause.words[it].run { length <= SHORT_WORD || this in HAVING || this in notAcross } }
+                .any { deniedAt(clause, it) }
+
+    /** Whether the word at [at] denies what comes after it: one of [NEGATIONS], and no "not only" ([ONLY]). */
+    private fun deniedAt(clause: ClauseWords, at: Int): Boolean =
+        clause.words[at] in notAcross && clause.words.getOrNull(at + 1) !in ONLY
 
     private fun fits(part: Int, stems: List<String>): Boolean {
         val word = words[part]
@@ -967,6 +1290,13 @@ private class SafetyKey(written: String, val language: SafetyLanguage, val sign:
         return (at until at + text.length).takeIf { anywhere || !split }
     }
 }
+
+/** How many words before a key a negation of it may stand, and how long the ones between may be: pronouns, articles. */
+private const val DENIED_REACH = 3
+private const val SHORT_WORD = 3
+
+/** "Have" where it is longer than that: «no tengo», «não tenho». */
+private val HAVING = setOf("tengo", "tiene", "tenho")
 
 /** Every key, each German one spelled with "ae", "oe", "ue" too ([spellingsOf]). */
 private val SAFETY_KEYS: List<SafetyKey> by lazy {
@@ -992,18 +1322,25 @@ private class SafetyHit(val key: SafetyKey, val range: IntRange) {
     /** Whether this phrase of [SafetyKeys.not] covers [hit], counted in the same words. */
     fun holds(hit: SafetyHit): Boolean = (key.script == KeyScript.WORDS) == (hit.key.script == KeyScript.WORDS) &&
         range.first <= hit.range.first && hit.range.last <= range.last
+
+    /** Whether this is a heatstroke and [hit] the stroke in its words: «udar cieplny», «हीट स्ट्रोक». */
+    fun heatOf(hit: SafetyHit): Boolean =
+        key.sign == SafetySign.HEAT && hit.key.sign == SafetySign.STROKE && holds(hit)
 }
 
 /**
  * The language and sign of every key of [SAFETY_WORDS] that stands in [text], clause by clause, less
  * those a phrase of a language's [SafetyKeys.not] holds there.
  */
-internal fun safetySignsIn(text: String): Set<Pair<SafetyLanguage, SafetySign>> =
+internal fun safetySignsIn(text: String): Set<Pair<SafetyLanguage, SafetySign>> = SAFETY_SIGNS(text)
+
+internal val SAFETY_SIGNS = ReadOnce<String, Set<Pair<SafetyLanguage, SafetySign>>> { text ->
     text.split(CLAUSE_CUTS).flatMapTo(HashSet()) { signsInClause(normalisedWords(it)) }
+}
 
 /** The signs of [normalised] words read as one clause: words whose punctuation is gone already. */
 private fun signsInClause(normalised: String): List<Pair<SafetyLanguage, SafetySign>> {
-    val clause = ClauseWords(normalised)
+    val clause = ClauseWords(normalised.replace(BRA, " "))
     val words = clause.words.indices.flatMap { at ->
         clause.stems[at].flatMap { WORDS_INDEX[it.first()].orEmpty() }.distinct()
             .mapNotNull { key -> key.wordsAt(clause, at)?.let { SafetyHit(key, it) } }
@@ -1013,7 +1350,7 @@ private fun signsInClause(normalised: String): List<Pair<SafetyLanguage, SafetyS
             .mapNotNull { key -> key.charsAt(clause, at)?.let { SafetyHit(key, it) } }
     }
     val (nots, keys) = (words + chars).partition { it.key.sign == null }
-    return keys.filter { hit -> nots.none { it.holds(hit) } }
+    return keys.filter { hit -> nots.none { it.holds(hit) } && keys.none { it.heatOf(hit) } }
         .mapNotNull { hit -> hit.key.sign?.let { hit.key.language to it } }
 }
 
@@ -1025,9 +1362,9 @@ internal fun otherLanguageCrisisIn(text: String): Boolean = safetySignsIn(text).
 
 /**
  * The emergencies the other languages' keys name in [text]: someone not responding, breathing, the
- * chest — a word of its pain beside it in the same language, or a heart attack named — a stroke, and
- * vomiting blood. Their questions only: none of them is a reason for the chest's own thread
- * ([chestWordsIn]), which reads English and Russian alone.
+ * chest — a word of its pain beside it in the same language, or a heart attack named — a stroke, a
+ * mouth or a throat swelling, a heatstroke, and vomiting blood. Their questions only: none of them is
+ * a reason for the chest's own thread ([chestWordsIn]), which reads English and Russian alone.
  */
 internal fun otherLanguageEmergencies(text: String): Set<EmergencyWords> {
     val signs = safetySignsIn(text)
@@ -1035,8 +1372,10 @@ internal fun otherLanguageEmergencies(text: String): Set<EmergencyWords> {
     return setOfNotNull(
         EmergencyWords.UNRESPONSIVE.takeIf { SafetySign.UNRESPONSIVE in named },
         EmergencyWords.BREATHING.takeIf { SafetySign.BREATHING in named },
+        EmergencyWords.SWELLING.takeIf { SafetySign.SWELLING in named },
         EmergencyWords.CHEST.takeIf { chestOf(signs) },
         EmergencyWords.STROKE.takeIf { SafetySign.STROKE in named },
+        EmergencyWords.HEAT.takeIf { SafetySign.HEAT in named },
         EmergencyWords.BLOOD.takeIf { SafetySign.BLOOD in named },
     )
 }

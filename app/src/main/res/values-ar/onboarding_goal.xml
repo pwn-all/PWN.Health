@@ -10,5 +10,5 @@
     <string name="onboarding_ready_steps">هدف الخطوات اليومي</string>
     <string name="onboarding_ready_resting">طاقة الراحة</string>
     <string name="onboarding_ready_kcal_day">%1$s سعرة في اليوم</string>
-    <string name="onboarding_ready_local">حُسب على هذا الهاتف من إجاباتك: طاقة الراحة بمعادلة ميفلين-سانت جيور، ومؤشر كتلة الجسم وفق نطاقات منظمة الصحة العالمية للبالغين. لم يُرسل أي شيء إلى أي مكان.</string>
+    <string name="onboarding_ready_local">حُسب على هذا الهاتف من إجاباتك: طاقة الراحة بمعادلة ميفلين-سانت جيور (ومعادلة سكوفيلد دون 18 عامًا)، ومؤشر كتلة الجسم وفق نطاقات منظمة الصحة العالمية للبالغين. لم يُرسل أي شيء إلى أي مكان.</string>
 </resources>

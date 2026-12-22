@@ -61,6 +61,7 @@ internal object WorkOverrun {
 
     internal const val ACTION_STOP = "com.pwnall.health.WORK_STOP"
     internal const val EXTRA_FROM = "com.pwnall.health.WORK_FROM"
+    internal const val EXTRA_SESSION = "com.pwnall.health.WORK_SESSION"
 
     /**
      * [policy] is REPLACE from a tap, which moves the check to fit the new net time. From inside
@@ -87,6 +88,29 @@ internal object WorkOverrun {
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork(WORK_NAME)
         NotificationManagerCompat.from(context).cancel(NotificationIds.WORK_OVERRUN)
     }
+
+    /**
+     * The session has ended at the cap: the question asked hours ago is answered by that, whether or not it is
+     * told, and where reminders are on a notice says so.
+     */
+    suspend fun tellCapped(context: Context, into: StepsDb? = null) {
+        NotificationManagerCompat.from(context).cancel(NotificationIds.WORK_OVERRUN)
+        if (!remindersOn(context, into)) return
+        postWorkNotice(
+            context,
+            context.getString(R.string.work_capped_title, WORK_CAP_MS / 3_600_000L),
+            context.getString(R.string.work_capped_body),
+        )
+    }
+
+    /**
+     * Whether the person wants reminders. A database that will not open must not take the cap down with it: the
+     * switch it could not read counts as off, and the timer is still stopped at the cap or the next check booked.
+     */
+    suspend fun remindersOn(context: Context, into: StepsDb? = null): Boolean =
+        runCatching { (into ?: StepsDb.get(context)).dao().profileNow()?.remindersEnabled == true }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrDefault(false)
 }
 
 /**
@@ -104,21 +128,9 @@ internal class WorkOverrunWorker(context: Context, params: WorkerParameters) : C
 
     private suspend fun decide(app: Context, session: WorkSession, now: Long) {
         val net = session.netMs(now)
-        // A database that will not open must not take the cap down with it: the switch it could
-        // not read counts as off, and the timer is still stopped at the cap or the next check booked.
-        val remind = runCatching { StepsDb.get(app).dao().profileNow()?.remindersEnabled == true }
-            .onFailure { if (it is CancellationException) throw it }
-            .getOrDefault(false)
-        val step = overrunStep(net, remind)
+        val step = overrunStep(net, WorkOverrun.remindersOn(app))
         if (step == OverrunStep.STOP) {
-            val stopped = WorkClock.stopIfCapped(app, now).moved
-            if (stopped && remind) {
-                postWorkNotice(
-                    app,
-                    app.getString(R.string.work_capped_title, WORK_CAP_MS / 3_600_000L),
-                    app.getString(R.string.work_capped_body),
-                )
-            }
+            WorkClock.stopIfCapped(app, now)
         } else {
             if (step == OverrunStep.ASK) {
                 postWorkNotice(
@@ -133,7 +145,8 @@ internal class WorkOverrunWorker(context: Context, params: WorkerParameters) : C
                             NotificationIds.WORK_OVERRUN,
                             Intent(app, WorkActionReceiver::class.java)
                                 .setAction(WorkOverrun.ACTION_STOP)
-                                .putExtra(WorkOverrun.EXTRA_FROM, WorkState.RUNNING.name),
+                                .putExtra(WorkOverrun.EXTRA_FROM, WorkState.RUNNING.name)
+                                .putExtra(WorkOverrun.EXTRA_SESSION, session.sessionStart),
                             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                         ),
                     ),
@@ -203,8 +216,8 @@ internal fun postWorkNotice(
 }
 
 /**
- * The notification's Stop. It carries the state it was posted in, like a widget tap, so a Stop
- * pressed on a notice that outlived its session settles nothing.
+ * The notification's Stop. It carries the state it was posted in, like a widget tap, and the session it
+ * asked about, so a Stop pressed on a notice that outlived its session settles nothing.
  */
 class WorkActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -212,12 +225,15 @@ class WorkActionReceiver : BroadcastReceiver() {
         val from = intent.getStringExtra(WorkOverrun.EXTRA_FROM)
             ?.let { name -> WorkState.entries.firstOrNull { it.name == name } }
             ?: return
+        val asked = intent.getLongExtra(WorkOverrun.EXTRA_SESSION, 0L).takeIf { it > 0L }
         val pending = goAsync()
         val app = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 // Nothing thrown here may take the process down: the step service lives in it.
-                val _ = runCatching { withTimeout(WORK_ACTION_TIMEOUT_MS) { WorkClock.act(app, from, WorkState.IDLE) } }
+                val _ = runCatching {
+                    withTimeout(WORK_ACTION_TIMEOUT_MS) { WorkClock.act(app, from, WorkState.IDLE, only = asked) }
+                }
             } finally {
                 pending.finish()
             }
