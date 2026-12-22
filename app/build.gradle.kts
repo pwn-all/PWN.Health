@@ -658,7 +658,7 @@ dependencies {
     // The real org.json on the test classpath, where android.jar offers only stubs that throw: the
     // labs screen, the backup and the Bluetooth payloads all speak JSON, and without it the tests
     // could only assert around them.
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
     // Virtual time, for the rules that are timeouts: how long a returning page waits for its rows
     // and how long its picture is held over it are seconds of patience a test should not sit out.
     // Kept in step with the coroutines above.
