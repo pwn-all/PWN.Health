@@ -562,7 +562,7 @@ dependencies {
         // Floors under two libraries nothing here declares: a transitive edge can pin appcompat 1.1.0
         // and fragment 1.1.0 — both from 2019, both flagged by the Play Console — and nothing reports
         // when one does. A floor costs nothing while no dependency asks for them.
-        implementation("androidx.fragment:fragment:1.9.1")
+        implementation("androidx.fragment:fragment:1.9.2")
         implementation("androidx.appcompat:appcompat:1.8.0")
 
         // kotlinx.serialization is in the APK only because lifecycle-viewmodel-savedstate 2.11.1
