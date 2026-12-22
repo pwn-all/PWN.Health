@@ -163,6 +163,32 @@ class AllergyTest {
         assertEquals(setOf(Allergen.GLUTEN, Allergen.TREE_NUTS), FoodAllergens.of(food("Almond butter sandwich")))
     }
 
+    /** A row stands in the source for its breaded and buttered variants as well; it is none of them. */
+    @Test
+    fun aPlainFoodIsNotTheWayItIsAlsoServed() {
+        listOf(
+            "chicken_breast_grilled",
+            "turkey_breast",
+            "egg_boiled",
+            "oatmeal_water",
+            "brown_rice",
+            "potato_boiled",
+            "cherries_raw",
+            "tofu_raw_regular",
+        ).forEach { id ->
+            val found = FoodAllergens.of(TOP_FOODS.first { it.id == id })
+            val own = when (id) {
+                "egg_boiled" -> setOf(Allergen.EGGS)
+                "oatmeal_water" -> setOf(Allergen.GLUTEN)
+                "tofu_raw_regular" -> setOf(Allergen.SOY)
+                else -> emptySet()
+            }
+            assertEquals(id, own, found)
+        }
+        assertTrue(Allergen.GLUTEN in FoodAllergens.of(TOP_FOODS.first { it.id == "onion_rings" }))
+        assertTrue(Allergen.GLUTEN in FoodAllergens.of(TOP_FOODS.first { it.id == "chicken_tenders" }))
+    }
+
     /** A plural is the same word. A stem that is not a plural is not. */
     @Test
     fun onlyThePluralOfAKeywordCounts() {
@@ -174,6 +200,8 @@ class AllergyTest {
         assertTrue(Allergen.TREE_NUTS in FoodAllergens.of(food("Brazil nuts")))
         assertTrue(Allergen.SULPHITES in FoodAllergens.of(food("Dried apricots")))
         assertTrue(Allergen.GLUTEN in FoodAllergens.of(food("Frankfurters or hot dogs and sauerkraut")))
+        assertTrue(Allergen.GLUTEN in FoodAllergens.of(food("Pastries")))
+        assertEquals(setOf(Allergen.CRUSTACEANS, Allergen.MOLLUSCS), FoodAllergens.of(food("Shellfish")))
     }
 
     /**
@@ -297,9 +325,42 @@ class AllergyTest {
         }
         // Most foods are not an allergen food, and a matcher that thought otherwise would be noise.
         assertTrue(found.count { it.isEmpty() } > found.size / 3)
-        // Measured on the shipped catalogue: gluten 1296, milk 630, fish 202,
-        // eggs 183, crustaceans 80, peanuts 59, soy 57, tree nuts 52, molluscs 43, sulphites 39,
-        // sesame 29, mustard 14, celery 5, lupin 0 — and 2 468 of 4 704 rows flagged nothing.
+    }
+
+    /**
+     * A row whose name is the allergen says so: every fish and every cheese the catalogue files as one, by
+     * the name it is sold under, and the everyday foods made of an allergen their name does not spell.
+     */
+    @Test
+    fun aRowThatIsTheAllergenSaysSo() {
+        val sea = setOf(Allergen.FISH, Allergen.CRUSTACEANS, Allergen.MOLLUSCS)
+        val notSea = setOf("Frog legs", "Dried jellyfish")
+        val silentSea = TOP_FOODS.filter { it.group == FoodCategory.FISH && it.name.en !in notSea }
+            .filter { (FoodAllergens.of(it) intersect sea).isEmpty() }
+        assertEquals(emptyList<String>(), silentSea.map { it.name.en })
+
+        // The dairy shelf also holds the eggs, the plant milks and what is made of either.
+        val notDairy =
+            listOf("egg", "omelet", "balut", "oat milk", "rice milk", "soy milk", "coconut", "vegan", "bao", "crab")
+        val silentDairy = TOP_FOODS.filter { it.group == FoodCategory.DAIRY && Allergen.MILK !in FoodAllergens.of(it) }
+            .filter { row -> notDairy.none { it in row.name.en.lowercase() } }
+        assertEquals(emptyList<String>(), silentDairy.map { it.name.en })
+
+        assertEquals(setOf(Allergen.FISH), FoodAllergens.of(food("Sea bream", "gilthead, baked")))
+        assertTrue(Allergen.PEANUTS in FoodAllergens.of(food("Snickers bar")))
+        assertTrue(Allergen.PEANUTS in FoodAllergens.of(food("Kung Pao beef")))
+        assertEquals(setOf(Allergen.PEANUTS, Allergen.TREE_NUTS), FoodAllergens.of(food("Mixed nuts")))
+        assertTrue(Allergen.TREE_NUTS in FoodAllergens.of(food("Ferrero Rocher")))
+        assertTrue(Allergen.EGGS in FoodAllergens.of(food("Pancakes", "plain")))
+        assertEquals(setOf(Allergen.GLUTEN, Allergen.MILK, Allergen.SESAME), FoodAllergens.of(food("Big Mac")))
+        assertTrue(Allergen.GLUTEN in FoodAllergens.of(food("Challah")))
+        assertEquals(setOf(Allergen.GLUTEN, Allergen.MILK, Allergen.SESAME), FoodAllergens.of(food("Chicken Premier")))
+        assertTrue(Allergen.FISH in FoodAllergens.of(food("Imitation crab meat")))
+        assertTrue(Allergen.MILK in FoodAllergens.of(food("Protein bar")))
+        assertTrue(Allergen.CELERY in FoodAllergens.of(food("Minestrone soup")))
+        // A courgette spread is no fish and a rice cake no egg.
+        assertTrue(FoodAllergens.of(food("Squash caviar spread", "canned")).isEmpty())
+        assertTrue(FoodAllergens.of(food("Puto", "steamed rice cake")).isEmpty())
     }
 
     /**

@@ -230,6 +230,20 @@ class RoutineTest {
         assertEquals(2, routinePhases(listOf(RoutineBlock(listOf(squat.copy(sets = 500))))).size)
     }
 
+    /** The minute after a round belongs to the last exercise done in it, the one after it skipped or not. */
+    @Test
+    fun aRoundsRestGoesToTheLastExerciseDone() {
+        fun two(exercise: RoutineExercise) =
+            exercise.copy(sets = 2, setsJson = routineSetsJson(List(2) { RoutineSet(10, restSeconds = 60) }))
+        val phases = routinePhases(listOf(RoutineBlock(listOf(two(press), two(pull)), superset = true)))
+        val rest = phases.indexOfFirst { it.kind == PhaseKind.REST }
+        val spent = IntArray(phases.size) { if (it == rest) 55 else 30 }
+        val held = BooleanArray(phases.size) { phases[it].exercise?.activityCode == "BENCH_PRESS" }
+
+        val outcomes = routineOutcomes(phases, spent, held, IntArray(phases.size) { -1 })
+        assertEquals(55, outcomes.first { it.exercise.activityCode == "BENCH_PRESS" }.done.first().restAfter)
+    }
+
     @Test
     fun aLiftPlannedSetBySetKeepsEachSetsRepsAndWeightAndRestsBetweenThem() {
         val sets =
@@ -499,15 +513,15 @@ class RoutineTest {
         assertEquals(32, totals.minutes)
         val met = { code: String -> ACTIVITY_CATALOG.first { it.code == code }.met }
         val logged =
-            netActivityCalories(met("SQUATS"), 80.0, 20.0) + netActivityCalories(met("BENCH_PRESS"), 80.0, 10.0)
+            // The rest after the squats is theirs, as the journal writes it.
+            netActivityCalories(met("SQUATS"), 80.0, 22.0) + netActivityCalories(met("BENCH_PRESS"), 80.0, 10.0)
         assertEquals(Math.round(logged).toInt(), totals.kcal)
         // Kilograms on a body-weight move are costed as the journal will cost them.
-        val vest = pull.copy(
-            activityCode = "PUSHUPS",
-            setsJson = routineSetsJson(List(2) { RoutineSet(reps = 10, loadKg = 20.0) }),
-        )
+        val sets = List(2) { RoutineSet(reps = 100, loadKg = 20.0) }
+        val vest = pull.copy(activityCode = "PUSHUPS", setsJson = routineSetsJson(sets))
+        val minutes = routineSetsMinutes(sets)
         assertEquals(
-            Math.round(netActivityCalories(loadedMet("PUSHUPS", met("PUSHUPS"), 80.0, 20.0), 80.0, 10.0)).toInt(),
+            Math.round(netActivityCalories(loadedMet("PUSHUPS", met("PUSHUPS"), 80.0, 20.0), 80.0, minutes)).toInt(),
             routineTotals(listOf(RoutineBlock(listOf(vest))), restingKcalPerHour = 80.0, bodyKg = 80.0).kcal,
         )
         // Squats twice outweigh one bench press; ties keep the body's own order.
@@ -719,7 +733,7 @@ class RoutineTest {
         val run = taken(console)
 
         assertEquals("RUN", run.activityCode)
-        assertEquals(310.0, run.calories, 1e-9)
+        assertEquals(CONSOLE_NET_KCAL, run.calories, 1e-9)
         assertTrue(run.hasMachineEnergy())
         assertFalse(run.copy(measurementPayloadJson = null).hasMachineEnergy())
         assertFalse(taken(console.copy(totalEnergyKcal = 0)).hasMachineEnergy())
@@ -731,7 +745,7 @@ class RoutineTest {
 
     /**
      * Saving a workout sets off the pass that works every later estimate out again, the row just saved
-     * among them. The console's 310 kcal has to come out of it as it went in, not as the MET figure
+     * among them. The console's figure has to come out of it as it went in, not as the MET figure
      * for half an hour's run.
      */
     @Test
@@ -740,6 +754,34 @@ class RoutineTest {
 
         val recalculated = recalculatedActivityTimeline(listOf(run), baselineWeightKg = 80.0, profile = profile)
 
-        assertEquals(310.0, recalculated.single().calories, 1e-9)
+        assertEquals(CONSOLE_NET_KCAL, recalculated.single().calories, 1e-9)
+    }
+
+    private companion object {
+        /** The console's 310 less half an hour of the 1,780 kcal this body burns a day at rest. */
+        const val CONSOLE_NET_KCAL = 310.0 - 1_780.0 / 24 / 2
+    }
+
+    /** The rest after a superset whose last exercise was skipped stays with the one that was done. */
+    @Test
+    fun theRestAfterASkippedExerciseIsTheLastDoneOnes() {
+        fun one(row: RoutineExercise) = listOf(RoutineSet(10, 20.0)).let {
+            row.copy(durationMinutes = routineSetsMinutes(it), setsJson = routineSetsJson(it))
+        }
+        val phases = routinePhases(
+            listOf(RoutineBlock(listOf(one(press), one(pull)), restSeconds = 120), RoutineBlock(listOf(one(squat)))),
+        )
+        val (first, second) = phases.indices.filter { phases[it].kind == PhaseKind.EXERCISE }
+        val rest = phases.indices.last { phases[it].kind == PhaseKind.REST }
+        val spent = IntArray(phases.size).also {
+            it[first] = 40
+            it[rest] = 120
+        }
+        val held = BooleanArray(phases.size).also { it[first] = true }
+
+        val outcomes = routineOutcomes(phases, spent, held, IntArray(phases.size) { -1 })
+
+        assertEquals(listOf(120, 0, 0), outcomes.map { it.restAfter })
+        assertTrue(phases[second].index == 1 && outcomes[1].done.isEmpty())
     }
 }

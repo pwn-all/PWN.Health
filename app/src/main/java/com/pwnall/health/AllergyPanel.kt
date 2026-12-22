@@ -11,9 +11,9 @@ import java.util.Locale
  * d2 for the house dust mite D. farinae, fx10 for a mix — the name the sheet printed beside it, the
  * specific IgE in kU/L, and its class.
  *
- * [below] marks a figure printed under the assay's floor, "<0.15": [kuL] is then that floor and not a
- * measurement. The class is the sheet's own where it printed one, else the standard scale's
- * ([igeClassOf]).
+ * [below] marks a figure printed under the assay's floor, "<0.15", and [above] one over its ceiling,
+ * ">100": [kuL] is then that edge and not a measurement. The class is the sheet's own where it printed one,
+ * else the standard scale's ([igeClassOf]).
  */
 internal data class AllergenResult(
     val code: String,
@@ -21,6 +21,7 @@ internal data class AllergenResult(
     val kuL: Double,
     val below: Boolean,
     val igeClass: Int,
+    val above: Boolean = false,
 ) {
     /**
      * Class 1 and up, 0.35 kU/L and more: sensitised. It is not an allergy — a positive in somebody who
@@ -54,19 +55,57 @@ internal fun readAllergyPanel(page: List<TextBox>): List<AllergenResult> {
 private fun allergenRow(row: List<TextBox>): AllergenResult? {
     val at = row.indexOfFirst { allergenCode(it.text.trim().substringBefore(' ')) != null }
     if (at < 0) return null
-    val head = row[at].text.trim()
+    val cells = withFigureApart(withNameBesideCode(withSigns(row.drop(at).map { it.text.trim() })))
+    val head = cells.first()
     val code = allergenCode(head.substringBefore(' ')) ?: return null
-    val rest = row.drop(at + 1).map { it.text.trim() }
+    // Nor is it the result of a name whose own box ends in a figure that would not read, "Peanut 2.40*".
+    if (FIGURE_IN_NAME.containsMatchIn(head)) return null
+    val rest = cells.drop(1)
     // T3, T4, D3, E2, C3 and C4 read as allergen codes and are the names of ordinary tests too, which a
     // panel's file can carry from the same visit. An allergen's reference never reaches past the line
     // class 1 opens at; theirs does, "Т4 свободный 15.2 9.0-19.0", and that turns the row away.
     if (rest.any(::isTestReference)) return null
     val name = head.substringAfter(' ', "").trim()
         .ifEmpty { rest.firstOrNull { cell -> cell.any(Char::isLetter) && cell.none(Char::isDigit) }.orEmpty() }
-    val figure = rest.firstNotNullOfOrNull(::igeFigure) ?: return null
+    // A figure in a box that would not read, "2.4O" or ">100*", is not the "<0.35" printed after it, which is
+    // the reference.
+    val figure = rest.firstOrNull { igeFigure(it) != null || UNREAD_FIGURE.containsMatchIn(it) }
+        ?.let(::igeFigure) ?: return null
     val printedClass = rest.firstOrNull { it.length == 1 && it[0] in '0'..'6' }?.toInt()
-    val (kuL, below) = figure
-    return AllergenResult(code, name.replace(SPACES, " "), kuL, below, printedClass ?: igeClassOf(kuL, below))
+    val (kuL, sign) = figure
+    val below = sign.startsWith("<") || sign == "≤"
+    val above = sign.startsWith(">") || sign == "≥"
+    return AllergenResult(
+        code,
+        name.replace(SPACES, " "),
+        kuL,
+        below,
+        printedClass ?: igeClassOf(kuL, below),
+        above,
+    )
+}
+
+/** The code and the name after it as one box, whether they were read as one or as two. */
+private fun withNameBesideCode(cells: List<String>): List<String> {
+    val name = cells.getOrNull(1)
+    val named = ' ' !in cells.first() && name != null && name.any(Char::isLetter) &&
+        igeFigure(name) == null && !UNREAD_FIGURE.containsMatchIn(name)
+    return if (named) listOf("${cells.first()} $name") + cells.drop(2) else cells
+}
+
+/** "f13 Peanut 2.40 kU/L" read as one box, taken apart: its figure is the result, not the "<0.35" of the next. */
+private fun withFigureApart(cells: List<String>): List<String> = NAMED_FIGURE.matchEntire(cells.first())?.destructured
+    ?.let { (named, figure) -> listOf(named, figure) + cells.drop(1) } ?: cells
+
+/** The cells with a "<" read into a box of its own, or onto the end of the name's, put back before its figure. */
+private fun withSigns(cells: List<String>): List<String> {
+    var sign = ""
+    return cells.mapNotNull { cell ->
+        val trailing = TRAILING_INEQUALITY.find(cell)?.value.orEmpty()
+        val whole = (sign + cell.removeSuffix(trailing)).trim()
+        sign = trailing.trim()
+        whole.takeIf(String::isNotEmpty)
+    }
 }
 
 /**
@@ -90,17 +129,18 @@ private val CYRILLIC_TWINS = mapOf(
 
 /**
  * A figure in kU/L: "0.36", "<0.15", ">100", the comma decimal, and Polycheck's "0 .36", which prints
- * a gap before the point. A bare whole number is a figure only above the classes' 0–6, so a class is
- * never read as one.
+ * a gap before the point — with the sign it was printed with. A bare whole number, one without the unit, is a
+ * figure only above the classes' 0–6, so a class is never read as one.
  */
-private fun igeFigure(cell: String): Pair<Double, Boolean>? {
+private fun igeFigure(cell: String): Pair<Double, String>? {
     val text = cell.replace(',', '.').replace(GAPPED_POINT, "$1.")
     val hit = IGE_FIGURE.matchEntire(text) ?: return null
     val sign = hit.groupValues[1]
     val value = hit.groupValues[2].toDoubleOrNull() ?: return null
     val whole = '.' !in hit.groupValues[2]
-    if (sign.isEmpty() && whole && value <= MAX_CLASS) return null
-    return value to (sign == "<" || sign == "≤" || sign == "<=")
+    val bare = sign.isEmpty() && hit.groupValues[UNIT_GROUP].isEmpty()
+    if (bare && whole && value <= MAX_CLASS) return null
+    return value to sign
 }
 
 /** A cell that is a reference range, "9.0-19.0", whose top lies past an allergen's 0.35. */
@@ -109,10 +149,31 @@ private fun isTestReference(cell: String): Boolean =
         ?.let { it > CLASS_FLOORS.first() } == true
 
 private val TEST_RANGE = Regex("""$SPACE*[0-9]+(?:\.[0-9]+)?$SPACE*[-–—]$SPACE*([0-9]+(?:\.[0-9]+)?)$SPACE*""")
-private val IGE_FIGURE = Regex("""$SPACE*(<=|>=|<|>|≤|≥)?$SPACE*([0-9]+(?:\.[0-9]+)?)$SPACE*""")
+private const val IGE_UNIT = """$SPACE*[kк][uае]\p{L}{0,2}$SPACE*/$SPACE*[lл1]"""
+private val IGE_FIGURE = Regex(
+    """$SPACE*(<=|>=|<|>|≤|≥)?$SPACE*([0-9]+(?:\.[0-9]+)?)($IGE_UNIT)?$SPACE*""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** A name's box that ends in a figure: one with a decimal, a sign or its unit, as "Ara h 2" has none. */
+private val NAMED_FIGURE = Regex(
+    """(.*$SPACE.*\p{L}.*?)$SPACE+((?:<=|>=|<|>|≤|≥)$SPACE*[0-9.,]+(?:$IGE_UNIT)?|""" +
+        """[0-9]+(?:$SPACE?[.,][0-9]{1,3}(?:$IGE_UNIT)?|$IGE_UNIT))""",
+    RegexOption.IGNORE_CASE,
+)
 private val GAPPED_POINT = Regex("""([0-9])$SPACE+\.""")
 private val SPACES = Regex("""$SPACE+""")
+private const val UNIT_GROUP = 3
 private const val MAX_CLASS = 6.0
+
+/** A box that opens as a figure does, its nought read as a letter or not, and holds more than a class's one digit. */
+private val UNREAD_FIGURE = Regex("""^(?:[0-9].|[oо][.,][0-9]|[<>≤≥].*[0-9])""", RegexOption.IGNORE_CASE)
+
+/** A result among a name's words: a decimal as short as one, a sign or the unit. "Ara h 2.0201" is a name's. */
+private val FIGURE_IN_NAME = Regex(
+    """$SPACE(?:[0-9]+$SPACE?[.,][0-9oо]{1,3}(?![0-9])|[oо][.,][0-9]|[<>≤≥]|[0-9]+$IGE_UNIT)""",
+    RegexOption.IGNORE_CASE,
+)
 
 /**
  * The token as an allergen code, written the one way the app keeps it — lower case, numbers without
@@ -194,7 +255,7 @@ internal fun allergyPanelEntry(
 private fun rowsJson(rows: List<AllergenResult>): JSONArray = JSONArray(
     rows.map { row ->
         JSONObject().put("code", row.code).put("name", row.name).put("kuL", row.kuL)
-            .put("below", row.below).put("class", row.igeClass)
+            .put("below", row.below).put("above", row.above).put("class", row.igeClass)
     },
 )
 
@@ -222,7 +283,14 @@ internal fun JournalEntry.allergyPanel(): List<AllergenResult> {
  */
 internal fun AllergenResult.figureText(locale: Locale = Locale.ROOT): String {
     val figure = BigDecimal.valueOf(kuL).stripTrailingZeros()
-    return (if (below) "<" else "") + String.format(locale, "%.${figure.scale().coerceAtLeast(0)}f", figure)
+    val sign = if (below) {
+        "<"
+    } else if (above) {
+        ">"
+    } else {
+        ""
+    }
+    return sign + String.format(locale, "%.${figure.scale().coerceAtLeast(0)}f", figure)
 }
 
 private fun storedAllergen(row: JSONObject): AllergenResult? {
@@ -230,5 +298,5 @@ private fun storedAllergen(row: JSONObject): AllergenResult? {
     val kuL = row.optDouble("kuL").takeIf { it.isFinite() && it >= 0 } ?: return null
     val below = row.optBoolean("below")
     val igeClass = row.optInt("class", igeClassOf(kuL, below)).coerceIn(0, MAX_CLASS.toInt())
-    return AllergenResult(code, row.optString("name"), kuL, below, igeClass)
+    return AllergenResult(code, row.optString("name"), kuL, below, igeClass, row.optBoolean("above"))
 }

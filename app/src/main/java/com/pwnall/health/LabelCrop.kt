@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,11 +86,11 @@ import java.io.File
 internal fun LabelCropDialog(photo: Uri, onDismiss: () -> Unit, onCrop: (Uri) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selection by remember(photo) { mutableStateOf<Rect?>(null) }
-    var shown by remember(photo) { mutableStateOf(IntSize.Zero) }
+    // Saved, box and turns both: a phone turned in the hand rebuilds the screen, and the box somebody drew
+    // is still what they want read. It is in the pixels of [shown], and follows it to the new size.
+    var selection by rememberSaveable(photo, stateSaver = BOX_SAVER) { mutableStateOf<Rect?>(null) }
+    var shown by rememberSaveable(photo, stateSaver = SIZE_SAVER) { mutableStateOf(IntSize.Zero) }
     var cropping by remember(photo) { mutableStateOf(false) }
-    // Saved, where the box above is not: a phone turned in the hand rebuilds the screen, the box was
-    // drawn in the old screen's pixels, and the packet set upright by a tap is upright still.
     var quarterTurns by rememberSaveable(photo) { mutableIntStateOf(0) }
     val marked = stringResource(R.string.photo_crop_marked)
     val source by produceState<Photograph>(initialValue = Photograph.Loading, photo) {
@@ -136,10 +137,14 @@ internal fun LabelCropDialog(photo: Uri, onDismiss: () -> Unit, onCrop: (Uri) ->
                 }
             } else {
                 Box(
+                    // No fillMaxSize ahead of the ratio: held to the whole screen it takes the full width
+                    // whatever the height, and an upright packet runs off a phone held sideways.
                     Modifier
-                        .fillMaxSize()
                         .aspectRatio(image.width.toFloat() / image.height)
-                        .onSizeChanged { shown = it }
+                        .onSizeChanged { size ->
+                            selection = selection?.scaled(shown, size)
+                            shown = size
+                        }
                         .pointerInput(photo) {
                             detectDragGestures(
                                 onDragStart = { at -> selection = Rect(at, at) },
@@ -327,6 +332,23 @@ private fun DrawScope.drawSelection(selection: Rect?) {
     drawRect(scrim, topLeft = Offset(box.right, box.top), size = Size(size.width - box.right, box.height))
     drawRect(ScanFrame, topLeft = box.topLeft, size = box.size, style = Stroke(width = FRAME_STROKE_PX))
 }
+
+/** The box drawn at one size of the photograph, at another. */
+internal fun Rect.scaled(from: IntSize, to: IntSize): Rect? {
+    if (!from.measured) return null
+    val x = to.width.toFloat() / from.width
+    val y = to.height.toFloat() / from.height
+    return Rect(left * x, top * y, right * x, bottom * y)
+}
+
+private val BOX_SAVER = Saver<Rect?, FloatArray>(
+    save = { box -> box?.run { floatArrayOf(left, top, right, bottom) } },
+    restore = { Rect(it[0], it[1], it[2], it[3]) },
+)
+private val SIZE_SAVER = Saver<IntSize, IntArray>(
+    save = { intArrayOf(it.width, it.height) },
+    restore = { IntSize(it[0], it[1]) },
+)
 
 /** A drag runs in any direction; the box it leaves is the same either way. */
 private fun tidy(drawn: Rect): Rect = Rect(

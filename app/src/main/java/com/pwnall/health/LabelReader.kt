@@ -150,11 +150,27 @@ internal object LabelReader {
             nutritionLabel(page.asLineText()),
             nutritionLabel(table),
         )
+            .let { all -> all.map { it.completedFrom(all) } }
         val headline = page.headlineFigure().takeIf { read.all { parse -> parse.kcal == null } }
         return read + listOfNotNull(
             headline?.let { nutritionLabel("$table\ncalories $it").copy(approximate = true) },
         )
     }
+
+    /**
+     * This reading with the sub-rows another assembly of the same page read: the first one good enough is
+     * kept, and it may be the one that could not pair "Sodium" with the "250 mg" boxed apart from it. Only
+     * from an assembly that read the same column.
+     */
+    private fun NutritionLabel.completedFrom(others: List<NutritionLabel>): NutritionLabel =
+        others.filter { kcal != null && it.kcal == kcal && it.perServingG == perServingG }
+            .fold(this) { label, other ->
+                label.copy(
+                    sugarG = label.sugarG ?: other.sugarG,
+                    fiberG = label.fiberG ?: other.fiberG,
+                    sodiumMg = label.sodiumMg ?: other.sodiumMg,
+                )
+            }
 
     /** The ladder's parses, a quarter turn at a time, every script of that turn inside it. */
     private fun turns(

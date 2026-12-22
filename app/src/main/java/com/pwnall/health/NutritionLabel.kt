@@ -65,13 +65,14 @@ internal data class NutritionLabel(
  * number ([leadingReading]) — a line that opens with words is a new row, not a continuation.
  */
 internal fun nutritionLabel(ocrText: String): NutritionLabel {
+    val perHundred = namesPerHundred(ocrText) ||
+        ocrText.lines().any { servingColumnLeads(it) || hundredColumnLeads(it) }
     val sketch = LabelSketch(
-        NutritionLabel(
-            perServingG = servingOn(ocrText),
-            perHundred = PER_HUNDRED.containsMatchIn(normalized(ocrText)),
-        ),
+        NutritionLabel(perServingG = servingOn(ocrText, perHundred), perHundred = perHundred),
     )
-    for (raw in ocrText.lines()) sketch.absorb(normalized(raw))
+    val lines = ocrText.lines().map(::normalized)
+    val servingLeads = ocrText.lines().any(::servingColumnLeads)
+    for (line in lines) sketch.absorb(if (servingLeads) line.secondColumn() else line)
     return sketch.result()
 }
 
@@ -79,6 +80,9 @@ internal fun nutritionLabel(ocrText: String): NutritionLabel {
 private class LabelSketch(private var label: NutritionLabel) {
     private var saltSodiumMg: Double? = null
     private var pending: Pending? = null
+
+    /** The unit the pending nutrient's row named, for the bare figure under it: "Salt (mg)", then "20". */
+    private var pendingUnit: String? = null
 
     /**
      * Every number an energy line offered, kept in reading order and resolved once at the end —
@@ -96,25 +100,31 @@ private class LabelSketch(private var label: NutritionLabel) {
         carryOver(line)
         val energyLine = line.substringBefore("caloriesfromfat").substringBefore("fromfat")
         if (ENERGY_WORDS.any(energyLine::contains)) energy += energyOn(energyLine)
-        // "Углеводы 44 г, в том числе сахара 20 г": the parent figure lives before the marker and
-        // the sub-row after it, whether they share a printed line or not. So the plain macros read
-        // only the head of the line, and the sub-nutrients read all of it.
-        val head = SUBORDINATE_WORDS.mapNotNull { word -> line.indexOf(word).takeIf { it >= 0 } }
-            .minOrNull()?.let(line::take) ?: line
-        label = label.readingOn(line, head)
-        if (saltSodiumMg == null) saltSodiumMg = gramsOn(line, SALT_WORDS)?.times(SODIUM_MG_PER_SALT_G)
-        pending = danglingOn(line, head, label, saltSodiumMg, energy)
+        label = label.readingOn(line)
+        if (saltSodiumMg == null) {
+            saltSodiumMg = gramsOn(line, SALT_WORDS, label.gramCap)?.times(SODIUM_MG_PER_SALT_G)
+        }
+        pending = danglingOn(line, label, saltSodiumMg, energy)
+        pendingUnit =
+            if (pending == Pending.ENERGY) line.energyUnit() else MASS_UNIT.findAll(line).singleOrNull()?.value
     }
 
     private fun carryOver(line: String) {
         val nutrient = pending ?: return
         pending = null
-        val lead = leadingReading(line) ?: return
+        val lead = leadingReading(line)?.withUnit(pendingUnit) ?: return
         // By its unit, as a row's own figure is: "20 mg" on the line under "Salt" is not 20 g.
-        val grams = lead.asGrams()?.takeIf { it in 0.0..MAX_GRAMS_PER_100G }
+        val grams = lead.asGrams()?.takeIf { it in 0.0..label.gramCap }
         when {
-            nutrient == Pending.ENERGY -> energy += energyOn(line)
+            nutrient == Pending.ENERGY -> energy += (listOf(lead) + readings(line, 0).drop(1)).printedEnergy()
+
+            // Only a figure that says its unit: "not a significant source of sodium" is followed by prose.
+            nutrient == Pending.SODIUM -> if (lead.unit in MG_UNITS || lead.unit in GRAM_UNITS) {
+                label = label.copy(sodiumMg = lead.asSodiumMg())
+            }
+
             grams != null && nutrient == Pending.SALT -> saltSodiumMg = grams * SODIUM_MG_PER_SALT_G
+
             grams != null -> label = label.carrying(nutrient, grams)
         }
     }
@@ -122,7 +132,7 @@ private class LabelSketch(private var label: NutritionLabel) {
     // A printed sodium figure always beats one derived from salt, and they are never summed.
     fun result(): NutritionLabel {
         val candidates = energyCandidates(energy, label)
-        val kcal = witnessedKcal(energy) ?: believableKcal(candidates, label)
+        val kcal = witnessedKcal(energy, label.kcalCap) ?: believableKcal(candidates, label)
         var read = label.copy(kcal = kcal, approximate = kcal != null && !kcal.agreesWithMacros(label))
         if (read.sodiumMg == null) read = read.copy(sodiumMg = saltSodiumMg)
         return read
@@ -136,22 +146,24 @@ private class LabelSketch(private var label: NutritionLabel) {
  * at the ratio names its kcal half; and only then is an unwitnessed «ккал» or bare figure believed.
  */
 private fun energyCandidates(energy: List<Reading>, label: NutritionLabel): List<Double> {
-    val kcalUnit = energy.firstOrNull { it.unit in KCAL_UNITS && it.value <= MAX_KCAL_PER_100G }?.value
+    val cap = label.kcalCap
+    val kcalUnit = energy.firstOrNull { it.unit in KCAL_UNITS && it.value <= cap }?.value
     val kj = energy.firstOrNull { it.unit in KJ_UNITS }?.value
     val bare = energy.filter { it.unit == null }.map { it.value }
-    val bareKcal = bare.filter { it in MIN_BARE_KCAL..MAX_KCAL_PER_100G }.nearestAtwaterFirst(label)
+    val bareKcal = bare.filter { it in MIN_BARE_KCAL..cap }.nearestAtwaterFirst(label)
     // In falling order of trust: a «ккал» its kJ companion confirms; a lone united kJ, converted;
     // a bare pair at the ratio; an unwitnessed «ккал»; a bare figure in range — but never a bare
     // single digit, which is OCR debris and not diet food; and last, a lone bare figure only a
     // kilojoule could be ("2256" with its "540 ккал" half unread), converted rather than lost.
-    // Lone means lone: among several bare figures a kJ-sized one is as likely shredded digits.
+    // Lone means lone: among several bare figures a kJ-sized one is as likely shredded digits. And
+    // only per 100 g: a 450 g bowl really does hold 1 120 kcal.
     return listOfNotNull(
         kcalUnit?.takeIf { it > 0.0 && it.witnessedBy(kj, bare) },
-        kj?.div(KJ_PER_KCAL)?.takeIf { it <= MAX_KCAL_PER_100G },
-        barePairKcal(bare),
+        kj?.div(KJ_PER_KCAL)?.takeIf { it <= cap },
+        barePairKcal(bare, cap),
         kcalUnit,
         bareKcal.firstOrNull(),
-        bare.singleOrNull()?.takeIf { it in MIN_BARE_KJ..MAX_BARE_KJ }?.div(KJ_PER_KCAL),
+        bare.singleOrNull()?.takeIf { it > cap && it in MIN_BARE_KJ..MAX_BARE_KJ }?.div(KJ_PER_KCAL),
     ) + bareKcal
 }
 
@@ -195,7 +207,7 @@ private val NutritionLabel.atwaterKcal: Double?
     get() = if (!macrosCanArbitrate) {
         null
     } else {
-        (proteinG ?: 0.0) * KCAL_PER_G_PROTEIN + (fatG ?: 0.0) * KCAL_PER_G_FAT + (carbsG ?: 0.0) * KCAL_PER_G_CARB
+        macroCalories(proteinG ?: 0.0, fatG ?: 0.0, carbsG ?: 0.0)
     }
 
 /** Whether this many kilocalories is what those grams of protein, fat and carbohydrate weigh. */
@@ -211,12 +223,18 @@ private fun Double.agreesWithMacros(label: NutritionLabel): Boolean {
  * its witnessed 2256 kJ / 540 kcal and believe a Georgian "კკალ" read as 333 instead. The macros still
  * flag the disagreement — [NutritionLabel.approximate] — so a wrong macro is asked about, not hidden.
  */
-private fun witnessedKcal(energy: List<Reading>): Double? {
-    val kcalUnit = energy.firstOrNull { it.unit in KCAL_UNITS && it.value <= MAX_KCAL_PER_100G }?.value
+private fun witnessedKcal(energy: List<Reading>, cap: Double): Double? {
+    val kcalUnit = energy.firstOrNull { it.unit in KCAL_UNITS && it.value <= cap }?.value
     val kj = energy.firstOrNull { it.unit in KJ_UNITS }?.value
     val bare = energy.filter { it.unit == null }.map { it.value }
-    return kcalUnit?.takeIf { it > 0.0 && it.witnessedBy(kj, bare) } ?: barePairKcal(bare)
+    return kcalUnit?.takeIf { it > 0.0 && it.witnessedBy(kj, bare) } ?: barePairKcal(bare, cap)
 }
+
+/** What the label's portion can hold where it holds more than 100 g does; per 100 g the usual ceilings. */
+private val NutritionLabel.portionScale: Double
+    get() = maxOf(1.0, (perServingG ?: HUNDRED_GRAMS) / HUNDRED_GRAMS)
+private val NutritionLabel.gramCap: Double get() = MAX_GRAMS_PER_100G * portionScale
+private val NutritionLabel.kcalCap: Double get() = MAX_KCAL_PER_100G * portionScale
 
 /**
  * An energy line's figures, less a bare one written with a thousands group. "2,000 calories a day"
@@ -224,38 +242,90 @@ private fun witnessedKcal(energy: List<Reading>): Double? {
  * it the kJ half of a pair whose kcal was 2. No packet prints energy to the thousandth, and a kJ figure
  * written that way keeps its unit and is read as thousands ([THOUSANDS_GROUP]).
  */
-private fun energyOn(line: String): List<Reading> =
-    readings(line, 0).filterNot { it.unit == null && THOUSANDS_GROUP.matchesAt(line, it.position) }
+private fun energyOn(line: String): List<Reading> = readings(line, 0).mapIndexed { index, reading ->
+    val ahead = line.take(reading.position)
+    reading.withUnit(if (index == 0) ahead.energyUnit() else KCAL.takeIf { CALORIES_LAST.containsMatchIn(ahead) })
+}.printedEnergy()
+
+/**
+ * The one unit an energy row names before its figure. "Calories" names it as well, right before the figure: with none
+ * the 9 of the footnote's "Calories per gram: Fat 9" would make "Calories 45" the kilojoules of a pair.
+ */
+private fun String.energyUnit(): String? =
+    ENERGY_UNIT.findAll(this).singleOrNull()?.value ?: KCAL.takeIf { CALORIES_LAST.containsMatchIn(this) }
+
+private const val KCAL = "kcal"
+private val CALORIES_LAST = Regex("calories:?$")
+
+private fun List<Reading>.printedEnergy(): List<Reading> =
+    filterNot { it.thousands != null && it.unit !in KJ_UNITS }
+
+/**
+ * The figure with the unit its row names before it: "Salt (mg) 20", "Energy (kJ) 850". Only where the
+ * figure prints none of its own and the row names exactly one — "(kJ/kcal)" is for the pair to settle.
+ * "Sodium (mg) 1,200" is twelve hundred as "1,200 mg" is ([THOUSANDS_GROUP]).
+ */
+private fun Reading.withUnitAhead(between: String, units: Regex): Reading =
+    withUnit(units.findAll(between).singleOrNull()?.value)
+
+/** [this] figure with [ahead] for its unit, where it prints none of its own. */
+private fun Reading.withUnit(ahead: String?): Reading = if (unit != null || ahead == null) {
+    this
+} else {
+    copy(unit = ahead, value = thousands?.takeIf { ahead in GROUPED_UNITS } ?: value)
+}
+
+private val ENERGY_UNIT = Regex("ккал|kcal|kkal|千卡|大卡|кдж|kj|千焦")
+private val MASS_UNIT = Regex("""(?<!\p{L})(?:мг|mg|毫克|гр|г|g|克)(?!\p{L})""")
 
 /** Whether some kJ-sized companion — united or bare — stands at the pair ratio to this «ккал». */
 private fun Double.witnessedBy(kj: Double?, bare: List<Double>): Boolean =
     kj?.let { it / this in KJ_PAIR_RATIO } == true || bare.any { it / this in KJ_PAIR_RATIO }
 
-/** The first two bare figures standing in the kJ/kcal ratio, in reading order; kcal is the second. */
-private fun barePairKcal(bare: List<Double>): Double? {
+/** The first two bare figures standing in the kJ/kcal ratio, whichever is printed first; kcal is the smaller. */
+private fun barePairKcal(bare: List<Double>, cap: Double): Double? {
     for (i in bare.indices) {
         for (j in i + 1 until bare.size) {
-            if (bare[j] > 0.0 && bare[i] / bare[j] in KJ_PAIR_RATIO && bare[j] <= MAX_KCAL_PER_100G) {
-                return bare[j]
-            }
+            val kcal = minOf(bare[i], bare[j])
+            if (kcal > 0.0 && maxOf(bare[i], bare[j]) / kcal in KJ_PAIR_RATIO && kcal <= cap) return kcal
         }
     }
     return null
 }
 
 /** What this one line answers directly: each still-empty field asks it once. */
-private fun NutritionLabel.readingOn(line: String, head: String): NutritionLabel {
+private fun NutritionLabel.readingOn(line: String): NutritionLabel {
     var read = this
-    if (read.proteinG == null) read = read.copy(proteinG = gramsOn(head, PROTEIN_WORDS))
-    if (read.carbsG == null) read = read.copy(carbsG = gramsOn(head, CARB_WORDS))
-    if (read.fatG == null && SATURATED_WORDS.none(head::contains)) {
-        read = read.copy(fatG = gramsOn(head, FAT_WORDS))
+    val macros = line.outsideRows(SUBORDINATE_WORDS)
+    if (read.proteinG == null) read = read.copy(proteinG = macros.gramsOn(PROTEIN_WORDS, gramCap))
+    if (read.carbsG == null) read = read.copy(carbsG = macros.gramsOn(CARB_WORDS, gramCap))
+    if (read.fatG == null) {
+        val fats = line.outsideRows(SUBORDINATE_WORDS + SATURATED_WORDS)
+        read = read.copy(fatG = fats.gramsOn(FAT_WORDS, gramCap))
     }
-    if (read.sugarG == null) read = read.copy(sugarG = gramsOn(line, SUGAR_WORDS))
-    if (read.fiberG == null) read = read.copy(fiberG = gramsOn(line, FIBER_WORDS))
+    if (read.sugarG == null) read = read.copy(sugarG = gramsOn(line, SUGAR_WORDS, gramCap))
+    if (read.fiberG == null) read = read.copy(fiberG = gramsOn(line, FIBER_WORDS, gramCap))
     if (read.sodiumMg == null) read = read.copy(sodiumMg = sodiumOn(line))
     return read
 }
+
+/**
+ * The stretches of the line outside its sub-rows, each of them one of [markers] through the first figure after it.
+ * "Углеводы 44 г, в том числе сахара 20 г, белки 6 г": the parent's figure stands before the marker and the next
+ * nutrient after the sub-row's, so the plain macros read these alone and the sub-nutrients the whole line. Never
+ * joined again: "Fett, davon gesättigte Fettsäuren 6,5 g 1,1 g" would name 1,1 g of fat.
+ */
+private fun String.outsideRows(markers: List<String>): List<String> = buildList {
+    var from = 0
+    while (from < this@outsideRows.length) {
+        val marker = markers.map { indexOf(it, from) }.filter { it >= 0 }.minOrNull()
+        add(substring(from, marker ?: this@outsideRows.length))
+        from = marker?.let { readings(this@outsideRows, it).firstOrNull()?.end } ?: this@outsideRows.length
+    }
+}
+
+private fun List<String>.gramsOn(words: List<String>, cap: Double): Double? =
+    firstNotNullOfOrNull { gramsOn(it, words, cap) }
 
 /**
  * Lowercased, space-stripped, and cured of the two digit impostors OCR actually produces: a
@@ -274,15 +344,28 @@ private fun NutritionLabel.readingOn(line: String, head: String): NutritionLabel
  * and turns the full-width space into the one stripped next.
  */
 private fun normalized(raw: String): String = Normalizer.normalize(raw, Normalizer.Form.NFKC)
-    .lowercase(Locale.ROOT).replace(" ", "")
+    .ocrLowercase()
+    .replace(NAMED_SERVING, "$1(")
+    .replace(" ", "")
     .replace(LETTER_THREE, "з")
     .replace(LETTER_ZERO, "о")
     .replace(CONFUSED_ZERO, "0")
     .replace(CONFUSED_THREE, "3")
     .replace(LONE_ZERO_KCAL) { match -> match.groupValues[1] + "0kcal" }
 
+/**
+ * What stands between a serving's count and its weight in brackets: "Serving size 1 protein bar (60 g)" names
+ * the bar, and neither ends the serving's line at a nutrient nor weighs 60 g of protein. "Serving size 30 g
+ * (about 12 crackers)" states its weight ahead of the bracket, and keeps it.
+ */
+private const val ABOUT = """(?:about|approximately|approx|circa|ca|environ|ungefähr|около|прибл)\.?|[~≈]"""
+private val NAMED_SERVING = Regex(
+    """((?:serv(?:ing)?\.? *size|portion) *:? *[0-9][0-9./, ]*+)""" +
+        """(?!(?:grams?|gr|g|грамм|гр|г|ml|мл|克|毫升)(?!\p{L}))[^0-9(\n]+\((?= *(?:$ABOUT)? *[0-9])""",
+)
+
 /** The nutrients a wrapped line can leave dangling; salt converts on arrival like its own row. */
-private enum class Pending { ENERGY, PROTEIN, CARBS, FAT, SUGAR, FIBER, SALT }
+private enum class Pending { ENERGY, PROTEIN, CARBS, FAT, SUGAR, FIBER, SALT, SODIUM }
 
 /** The line's first reading when nothing wordy stands before it — a continuation, not a new row. */
 private fun leadingReading(line: String): Reading? {
@@ -294,17 +377,17 @@ private fun leadingReading(line: String): Reading? {
 /** The one nutrient this line names without answering, if there is exactly one. */
 private fun danglingOn(
     line: String,
-    head: String,
     label: NutritionLabel,
     saltSodiumMg: Double?,
     energy: List<Reading>,
 ): Pending? {
     val dangling = buildList {
         if (energyDangles(line, energy)) add(Pending.ENERGY)
-        addDanglingMacros(head, label)
+        line.outsideRows(SUBORDINATE_WORDS).forEach { addDanglingMacros(it, label) }
         if (label.sugarG == null && dangles(line, SUGAR_WORDS)) add(Pending.SUGAR)
         if (label.fiberG == null && dangles(line, FIBER_WORDS)) add(Pending.FIBER)
         if (saltSodiumMg == null && dangles(line, SALT_WORDS)) add(Pending.SALT)
+        if (label.sodiumMg == null && dangles(line, SODIUM_WORDS)) add(Pending.SODIUM)
     }
     return dangling.singleOrNull()
 }
@@ -312,10 +395,10 @@ private fun danglingOn(
 private fun energyDangles(line: String, energy: List<Reading>): Boolean =
     energy.isEmpty() && ENERGY_WORDS.any(line::contains) && readings(line, 0).isEmpty()
 
-private fun MutableList<Pending>.addDanglingMacros(head: String, label: NutritionLabel) {
-    if (label.proteinG == null && dangles(head, PROTEIN_WORDS)) add(Pending.PROTEIN)
-    if (label.carbsG == null && dangles(head, CARB_WORDS)) add(Pending.CARBS)
-    if (label.fatG == null && SATURATED_WORDS.none(head::contains) && dangles(head, FAT_WORDS)) {
+private fun MutableList<Pending>.addDanglingMacros(stretch: String, label: NutritionLabel) {
+    if (label.proteinG == null && dangles(stretch, PROTEIN_WORDS)) add(Pending.PROTEIN)
+    if (label.carbsG == null && dangles(stretch, CARB_WORDS)) add(Pending.CARBS)
+    if (label.fatG == null && SATURATED_WORDS.none(stretch::contains) && dangles(stretch, FAT_WORDS)) {
         add(Pending.FAT)
     }
 }
@@ -331,11 +414,18 @@ private fun NutritionLabel.carrying(nutrient: Pending, value: Double): Nutrition
     Pending.FAT -> copy(fatG = value)
     Pending.SUGAR -> copy(sugarG = value)
     Pending.FIBER -> copy(fiberG = value)
-    Pending.ENERGY, Pending.SALT -> this
+    Pending.ENERGY, Pending.SALT, Pending.SODIUM -> this
 }
 
-/** One number as printed, with the unit that follows it, if any, and where on the line it began. */
-private data class Reading(val value: Double, val unit: String?, val position: Int)
+/** One number as printed, with the unit that follows it, if any, and where on the line the two stand. */
+private data class Reading(
+    val value: Double,
+    val unit: String?,
+    val position: Int,
+    val end: Int,
+    /** What the figure is where its separator marks thousands; null where it cannot be one. */
+    val thousands: Double? = null,
+)
 
 /**
  * Longest unit alternatives first, so "ккал" is never read as "к" short of anything; kca and its
@@ -348,7 +438,8 @@ private data class Reading(val value: Double, val unit: String?, val position: I
 private val NUMBER =
     Regex(
         """(?<![0-9])([0-9]{1,4}(?:[.,][0-9]{1,3})?)$SPACE*""" +
-            """(ккал|kcall|keall|kcal|keal|кдж|kj|kl|kca|кса|мг|mg|мл|ml|гр|г|g|%)?""",
+            """(ккал|kcall|keall|kcal|keal|kkal|千卡|大卡|кдж|kj|kl|千焦|kca|кса|""" +
+            """мг|mg|毫克|мл|ml|毫升|гр|г|g|克|%)?""",
     )
 
 /**
@@ -359,7 +450,7 @@ private val NUMBER =
  * thousandth of a milligram, and read as 1.2 mg it would file a day's worth of salt as none. Grams keep
  * their three decimals — those never reach a thousand per 100 g, and sodium is printed "0.125 g".
  */
-private val THOUSANDS_GROUP = Regex("""[0-9]{1,3}[.,][0-9]{3}""")
+internal val THOUSANDS_GROUP = Regex("""[0-9]{1,3}[.,][0-9]{3}""")
 
 /**
  * The unit spellings that mean kilocalories once OCR has had its say. keal and keall are what
@@ -367,10 +458,10 @@ private val THOUSANDS_GROUP = Regex("""[0-9]{1,3}[.,][0-9]{3}""")
  * as "745 kl (177 keall" — both halves unrecognisable without these, and the kJ figure believed as
  * the answer.
  */
-private val KCAL_UNITS = setOf("ккал", "kcal", "kcall", "keal", "keall", "kca", "кса")
+private val KCAL_UNITS = setOf("ккал", "kcal", "kcall", "keal", "keall", "kca", "кса", "kkal", "千卡", "大卡")
 
 /** kl is kJ with its J read as an l; no label prints kilolitres of anything. */
-private val KJ_UNITS = setOf("кдж", "kj", "kl")
+private val KJ_UNITS = setOf("кдж", "kj", "kl", "千焦")
 
 /**
  * OCR's digit lookalikes, curable only where a digit stands right beside them. An "o" ahead of a
@@ -407,8 +498,8 @@ private fun readings(line: String, from: Int): List<Reading> =
     NUMBER.findAll(line, from).mapNotNull { match ->
         val unit = match.groupValues[2].ifEmpty { null }
         val digits = match.groupValues[1]
-        val grouped = (unit in KJ_UNITS || unit in MG_UNITS) && THOUSANDS_GROUP.matches(digits)
-        val value = decimalOf(if (grouped) digits.filter(Char::isDigit) else digits) ?: return@mapNotNull null
+        val thousands = digits.takeIf(THOUSANDS_GROUP::matches)?.let { decimalOf(it.filter(Char::isDigit)) }
+        val value = thousands?.takeIf { unit in GROUPED_UNITS } ?: decimalOf(digits) ?: return@mapNotNull null
         val lead = line.take(match.range.first).trimEnd()
         // A column header names no amount — except that "Углеводов 100 г" is a macro's own
         // genitive welded onto its own figure, and pure sugar really is 100 g of carbohydrate. Its
@@ -421,10 +512,17 @@ private fun readings(line: String, from: Int): List<Reading> =
         val truncated = line.getOrNull(match.range.first + digits.length)?.isDigit() == true
         // The unit alone can disqualify a figure: a percentage is a share of the daily norm rather
         // than an amount, and millilitres are a volume — the serving column of "Amount per serving
-        // 100 ml" — which is neither energy nor grams of anything.
-        val unitCarriesNoAmount = unit == "%" || unit == "ml" || unit == "мл"
-        if (unitCarriesNoAmount || header || truncated) null else Reading(value, unit, match.range.first)
+        // 100 ml" — which is neither energy nor grams of anything. Nor is an additive's number an
+        // amount: "sodium benzoate (E211)" is not 211 mg of sodium.
+        val noAmount = unit == "%" || unit in ML_UNITS || (unit == null && E_NUMBER_LEAD.containsMatchIn(lead))
+        if (noAmount || header || truncated) {
+            null
+        } else {
+            Reading(value, unit, match.range.first, match.range.last + 1, thousands)
+        }
     }.toList()
+
+private val E_NUMBER_LEAD = Regex("""(?<!\p{L})[eе]-?$""")
 
 /**
  * "01" is "0,1" with its comma eaten: no label prints an integer with a leading zero, and OCR
@@ -445,10 +543,13 @@ private fun decimalOf(digits: String): Double? {
  * The first number after the nutrient's name, in grams, if this line names it and both its unit and
  * physics allow it.
  */
-private fun gramsOn(line: String, words: List<String>): Double? {
+private fun gramsOn(line: String, words: List<String>, cap: Double): Double? {
     val after = nameEnd(line, words) ?: return null
-    val first = readings(line, after).firstOrNull() ?: return null
-    return first.asGrams()?.takeIf { it in 0.0..MAX_GRAMS_PER_100G } ?: first.unweldedGrams()
+    val printed = readings(line, after).firstOrNull() ?: return null
+    val first = printed.withUnitAhead(line.substring(after, printed.position), MASS_UNIT)
+    // Past 100 g a figure ending in 9 with no unit is the welded "g" first, whatever the portion could hold.
+    val welded = first.unweldedGrams().takeIf { first.value > MAX_GRAMS_PER_100G }
+    return welded ?: first.asGrams()?.takeIf { it in 0.0..cap }
 }
 
 /**
@@ -517,37 +618,37 @@ private fun sodiumOn(line: String): Double? {
         line.indexOf(word).takeIf { it >= 0 }?.plus(word.length)
     } ?: return null
     val reading = readings(line, after).firstOrNull() ?: return null
-    val milligrams = if (reading.unit == "г" || reading.unit == "гр" || reading.unit == "g") {
-        reading.value * MG_PER_G
-    } else {
-        reading.value
-    }
-    return milligrams.takeIf { it in 0.0..MAX_SODIUM_MG_PER_100G }
+    return reading.withUnitAhead(line.substring(after, reading.position), MASS_UNIT).asSodiumMg()
 }
 
+private fun Reading.asSodiumMg(): Double? =
+    (if (unit in GRAM_UNITS) value * MG_PER_G else value).takeIf { it in 0.0..MAX_SODIUM_MG_PER_100G }
+
 /**
- * Fills the meal form with what the label declared, on the basis the label itself named: per
- * 100 g — what an EAEU or EU packet prints — unless a portion marker said otherwise, in which
- * case the figures are that portion's and its grams land in the serving field.
+ * Fills the meal form with what the label declared: per 100 g — what an EAEU or EU packet prints —
+ * unless a portion marker said otherwise, in which case the figures are that portion's and its
+ * grams land in the serving field.
  *
  * Title stays whatever the person typed: the label knows the nutrition, never the name on the
  * front of the pack — that field is exactly what the person adds next, in the same form every
  * manual entry uses.
  */
-internal fun FoodState.withLabel(subtitle: String, reading: NutritionLabel): FoodState = copy(
-    subtitle = subtitle,
-    basis = if (reading.perServingG != null) MealBasis.PER_PORTION else MealBasis.PER_100G,
-    serving = reading.perServingG?.asWeightText() ?: serving,
-    protein = reading.proteinG?.asGramText().orEmpty(),
-    fat = reading.fatG?.asGramText().orEmpty(),
-    carbs = reading.carbsG?.asGramText().orEmpty(),
-    reportedEnergy = reading.kcal?.asGramText().orEmpty(),
-    extra = buildMap {
-        reading.fiberG?.let { put(ExtraNutrient.FIBER, it.asGramText()) }
-        reading.sugarG?.let { put(ExtraNutrient.SUGAR, it.asGramText()) }
-        reading.sodiumMg?.let { put(ExtraNutrient.SODIUM, it.asGramText()) }
-    },
-)
+internal fun FoodState.withLabel(subtitle: String, reading: NutritionLabel): FoodState {
+    val filled = withPortion(
+        servingG = reading.perServingG ?: HUNDRED_GRAMS,
+        calories = reading.kcal,
+        proteinG = reading.proteinG,
+        fatG = reading.fatG,
+        carbsG = reading.carbsG,
+        extra = mapOf(
+            ExtraNutrient.FIBER to reading.fiberG,
+            ExtraNutrient.SUGAR to reading.sugarG,
+            ExtraNutrient.SODIUM to reading.sodiumMg,
+        ),
+    )
+    // A packet that names no portion leaves the weight the person typed.
+    return filled.copy(subtitle = subtitle, serving = if (reading.perServingG != null) filled.serving else serving)
+}
 
 /**
  * The label as a product of one's own, kept beside the favourites so the packet is read once.
@@ -592,6 +693,7 @@ private const val HUNDRED_GRAMS = 100.0
 // エネルギー — never ルギー alone, which lives inside アレルギー on every allergen box.
 private val ENERGY_WORDS = listOf(
     "ккал", "кдж", "калорийн", "энергетич", "енерг", "kcal", "kj", "energ", "calor", "hodnota", "熱量", "ネルギー",
+    "énerg", "enerji", "kkal", "能量", "热量",
 )
 
 // たんぱ/たんば/たんぽ are OCR, not Japanese: a recogniser drops or swaps the handakuten of ぱ and
@@ -599,34 +701,40 @@ private val ENERGY_WORDS = listOf(
 // drops the mark altogether and reads たんはく質; "たんは" alone is too short to be safe, so that
 // one keeps its く.
 private val PROTEIN_WORDS = listOf(
-    "белк", "белок", "білк", "белтъ", "protein", "bilkovin", "bílkovin", "bielkovin", "fehérje", "feherje",
+    "белк", "белок", "білк", "белтъ", "protein", "protéin", "proteín", "bilkovin", "bílkovin", "bielkovin",
+    "fehérje", "feherje",
     "bialk", "białk", "biatk", "eiweiß", "eiweiss", "olbaltumviel", "baltym", "valgud", "bjelancevin",
     "bjelančevin", "beljakovin", "たんぱ", "たんば", "たんぽ", "たんはく", "タンパク", "蛋白",
 )
 private val FAT_WORDS = listOf(
     "жир", "мазнини", "fat", "tuky", "zsír", "zsir", "tłuszcz", "tluszcz", "fett", "grăsimi", "grasimi",
     "tauki", "riebal", "rasvad", "masti", "maščobe", "mascobe", "脂質",
+    "matièresgrasses", "matieresgrasses", "lipid", "lípid", "grasa", "gordura", "grassi", "yağ", "lemak", "脂肪",
 )
 private val CARB_WORDS = listOf(
     "углевод", "вуглевод", "въглехидрат", "carbohydrate", "carbs", "sacharid", "szénhidrát", "szenhidrat",
+    "carb.", "totalcarb",
     "węglowodan", "weglowodan", "kohlenhydrat", "glucid", "hidrat", "angliavanden", "süsivesik", "susivesik",
-    "化物",
+    "化物", "carboidrat", "碳水",
 )
 private val SUGAR_WORDS = listOf(
     "сахар", "захар", "цукр", "sugar", "cukr", "cukor", "cukur", "zucker", "zahar", "suhkru", "šećer",
     "secer", "sladkor", "suiker", "sucre", "糖類",
+    "azúcar", "azucar", "zuccher", "açúcar", "açucar", "acucar", "şeker", "seker", "gula",
 )
 private val FIBER_WORDS = listOf(
     "клетчатк", "волокн", "влакнин", "fibre", "fiber", "vlákn", "vlakn", "viaknin", "błonnik", "blonnik",
     "ballaststoff", "šķiedrviel", "skiedrviel", "skaidul", "kiudaine", "繊維",
+    "fibra", "serat", "lif", "diyetlifi", "纤维",
 )
-private val SODIUM_WORDS = listOf("натри", "sodium")
+private val SODIUM_WORDS = listOf("натри", "sodium", "natrium", "sodio", "sódio", "sodyum", "钠")
 
 // Salt rows in more European languages: Ukrainian «сіль», Latvian sāls where OCR keeps its macron, the
-// Lithuanian root of druska and druskos, Hungarian só.
+// Lithuanian root of druska and druskos, Hungarian só; then French, Spanish and Portuguese, Italian,
+// Turkish, Indonesian and Chinese.
 private val SALT_WORDS = listOf(
     "соль", "сол", "salt", "sůl", "sul", "soľ", "sol", "salz", "sool", "sals", "sare", "食塩",
-    "сіль", "sāls", "drusk", "só",
+    "сіль", "sāls", "drusk", "só", "sól", "sel", "sal", "sale", "tuz", "garam", "盐",
 )
 
 /**
@@ -634,7 +742,8 @@ private val SALT_WORDS = listOf(
  * girasol, the Hungarian utolsó — where the grams that follow belong to an ingredient and not to a
  * salt row. Only the short ones: "salt" still finds a "salted" and "食塩" its 相当量.
  */
-private val WHOLE_WORD_ONLY = setOf("сол", "sůl", "sul", "soľ", "sol", "só")
+private val WHOLE_WORD_ONLY =
+    setOf("сол", "sůl", "sul", "soľ", "sol", "só", "sól", "sel", "sal", "sale", "tuz", "garam", "gula", "lif")
 
 /**
  * The longer spellings hide whole inside a food name of their own: «фасоль» (beans) ends in "соль" (salt), salsa
@@ -648,6 +757,7 @@ private val HIDING_WORDS = mapOf(
     "salt" to listOf("salted", "unsalted"),
     "жир" to listOf("обезжир", "нежир"),
     "fat" to listOf("fatfree", "fat-free", "fromfat"),
+    "grasa" to listOf("desgrasa"),
 )
 
 // satfat and sat.fat are how a small US panel abbreviates the row; the text is space-stripped
@@ -656,12 +766,15 @@ private val SATURATED_WORDS = listOf(
     "насыщен", "насичен", "наситен", "saturated", "satfat", "sat.fat", "транс", "trans",
     "nasycen", "nasýten", "nasyten", "nasycon", "nasičen", "nasicen", "zasićen", "zasicen",
     "telített", "telitett", "gesättigt", "gesattigt", "piesātinā", "piesatina", "飽和",
+    "satur", "doymuş", "doymus", "jenuh", "饱和", "反式",
 )
-private val SUBORDINATE_WORDS =
-    listOf("втомчисле", "вт.ч", "изних", "ofwhich", "toho", "wtym", "davon", "amelyb", "waarvan")
+private val SUBORDINATE_WORDS = listOf(
+    "втомчисле", "вт.ч", "изних", "ofwhich", "toho", "wtym", "davon", "amelyb", "waarvan",
+    "dont", "dicui", "delascuales", "deloscuales", "dosquais", "dasquais", "其中",
+)
 
 /** What "на 100 г" / "per 100 g" / "na 100 g" ends with just before its number starts. */
-private val HEADER_LEADS = listOf("на", "per", "в", "/", "na", "w", "pro")
+private val HEADER_LEADS = listOf("на", "per", "в", "/", "na", "w", "pro", "je", "pour", "por", "par", "每")
 
 /**
  * «Белков», «жиров» and «углеводов» end in the same "в" the preposition of "в 100 г" is, and the spaces
@@ -670,8 +783,12 @@ private val HEADER_LEADS = listOf("на", "per", "в", "/", "na", "w", "pro")
  * that lends a row the figure printed above it lends the "100" of the header without any unit.
  */
 private val MACRO_GENITIVES = listOf("белков", "жиров", "углеводов", "сахаров")
-private val GRAM_UNITS = setOf("г", "гр", "g")
-private val MG_UNITS = setOf("мг", "mg")
+private val GRAM_UNITS = setOf("г", "гр", "g", "克")
+private val MG_UNITS = setOf("мг", "mg", "毫克")
+
+/** The units a figure beside them is never printed to the thousandth in ([THOUSANDS_GROUP]). */
+private val GROUPED_UNITS = KJ_UNITS + MG_UNITS
+private val ML_UNITS = setOf("мл", "ml", "毫升")
 
 /**
  * "(190g当たり)" — the portion a Japanese label declares its figures for. Space-stripped first,
@@ -683,10 +800,21 @@ private val MG_UNITS = setOf("мг", "mg")
  */
 private val SERVING_MARKER = Regex("""([0-9]{1,4}(?:[.,][0-9]{1,2})?)(g|г|ml|мл)?[)）]?(?:当|あた)""")
 
-private fun servingOn(ocrText: String): Double? {
-    val text = normalized(ocrText)
-    return SERVING_MARKER.findAll(text).firstNotNullOfOrNull(::japaneseServing) ?: servingSizeOn(text)
+private fun servingOn(ocrText: String, perHundred: Boolean): Double? {
+    val text = normalized(ocrText.replace(COUNTED_THING, "·"))
+    return SERVING_MARKER.findAll(text).firstNotNullOfOrNull(::japaneseServing)
+        ?: if (perHundred) null else servingSizeOn(text)
 }
+
+/**
+ * The space between a count and the thing counted, where the thing begins like a unit: with the spaces
+ * gone "1 granola bar (40 g)" opens with 1 g.
+ */
+private val COUNTED_THING =
+    Regex(
+        """(?<=[0-9]) +(?=[gmгм]\p{L})(?!(?:gr|gramm?\p{L}{0,3}|ml|mg|гр|грамм?\p{L}{0,2}|мл|мг)(?!\p{L}))""",
+        RegexOption.IGNORE_CASE,
+    )
 
 /**
  * The grams a Japanese marker declares. The unit is optional because OCR drops it — "（1パック45当
@@ -708,15 +836,13 @@ private fun japaneseServing(match: MatchResult): Double? {
  * German one as "Portion" and a Spanish one as "porción"; without a serving-size row of their own
  * those would be read per 100 g by default, and everything on them two and a half times too small.
  *
- * Only where the label names no per-100 basis of its own: a European table prints both, and there
+ * Only asked where the label names no per-100 basis of its own: a European table prints both, and there
  * the figures the parser reads are the 100 g column. The grams may arrive welded to a unit OCR
  * lost — "(1309)" for 130 g, the same fault [unweldedGrams] cures on the macros — so a bare
  * figure ending in 9 is read that way after no united one is found.
  */
-private fun servingSizeOn(text: String): Double? {
-    if (PER_HUNDRED.containsMatchIn(text)) return null
-    return SERVING_SIZE.findAll(text).firstNotNullOfOrNull { marker -> servingGramsIn(marker.value) }
-}
+private fun servingSizeOn(text: String): Double? =
+    SERVING_SIZE.findAll(text).firstNotNullOfOrNull { marker -> servingGramsIn(marker.value) }
 
 private fun servingGramsIn(afterMarker: String): Double? {
     // "Serv. size:" ends one printed line and "2 Tbsp (32g)" opens the next, so the window reaches
@@ -725,7 +851,13 @@ private fun servingGramsIn(afterMarker: String): Double? {
     val continuation = afterMarker.substringAfter('\n', "").takeWhile { it != '\n' }
         .takeIf { NUTRIENT_WORDS.none(it::contains) }.orEmpty()
     val window = (afterMarker.substringBefore('\n') + continuation).untilNutrient()
-    val united = SERVING_GRAMS.find(window)?.groupValues?.get(1)?.let(::decimalOf)
+    val weights = SERVING_GRAMS.findAll(window).toList()
+    // The one whose unit ends there first: a weld like "30gservings" is second best.
+    val united = (
+        weights.firstOrNull { window.getOrNull(it.range.last + 1)?.isLetter() != true }
+            ?: weights.firstOrNull()
+        )
+        ?.groupValues?.get(1)?.let(::decimalOf)
     val welded = WELDED_SERVING_GRAMS.find(window)?.groupValues?.get(1)?.toDoubleOrNull()
         ?.let { (it - 9.0) / 10.0 }
     return (united ?: welded)?.takeIf { it in 1.0..MAX_SERVING_G }
@@ -742,13 +874,17 @@ private fun String.untilNutrient(): String =
  * container" and in half the footnotes, and "per 100 g" was answered for before this is asked.
  */
 private val SERVING_SIZE =
-    Regex("""(?:serv(?:ing)?\.?size|perservingof|(?:per|pour)(?=[0-9])|portion|porci[oó]n)(?s:.{0,40})""")
+    Regex(
+        """(?:serv(?:ing)?\.?size|perservingof|perserving(?=\(?[0-9.,]+(?:gr?|ml|гр?|мл))|(?:per|pour)(?=[0-9])|""" +
+            """portion|porci[oó]n|por[cç][aã]o|porzion|porsiyon|takaransaji|每份)(?s:.{0,40})""",
+    )
 
 /** What must not stand between the marker and the figure: those grams belong to a nutrient. */
-private val NUTRIENT_WORDS = listOf("calor", "ккал", "kcal", "fat", "жир", "protein", "белк", "carb", "углевод")
+private val NUTRIENT_WORDS = ENERGY_WORDS + PROTEIN_WORDS + FAT_WORDS + CARB_WORDS + "carb"
 
 /** Millilitres pass as grams: a millilitre of milk or juice weighs close enough to start from. */
-private val SERVING_GRAMS = Regex("""([0-9]{1,4}(?:[.,][0-9]{1,2})?)(?:g|г|ml|мл)""")
+private val SERVING_GRAMS =
+    Regex("""([0-9]{1,4}(?:[.,][0-9]{1,2})?)(?:grams?|gr|g|грамм|гр|г|ml|мл|克|毫升)""")
 private val WELDED_SERVING_GRAMS = Regex("""(?<![0-9])([0-9]{2,4}9)(?![0-9])""")
 
 /**
@@ -763,15 +899,82 @@ private val WELDED_SERVING_GRAMS = Regex("""(?<![0-9])([0-9]{2,4}9)(?![0-9])""")
  * Never a "100 %" either: "Содержание витаминов 100 % от нормы" ends in the same bare "в" the
  * preposition is, and a share of the daily norm names no basis — readings() drops those figures
  * for the same reason. It would throw away the serving size of the panel printed underneath.
+ *
+ * The short words — je, na, w — head a German, Czech or Polish table, and only as words of their own: the
+ * line is asked with its spaces still in place ([namesPerHundred]).
  */
-private val PER_HUNDRED = Regex("""(?:per|pour|por|на|pro|в)100(?!%)""")
+private val PER_HUNDRED = Regex("""(?:per|pour|por|par|на|pro|в|每)100(?![0-9%])""")
+private val PER_HUNDRED_SPACED = Regex(
+    """(?<!\p{L})(?:je|na|w)$SPACE*100(?![0-9]|$SPACE*%)|""" +
+        """(?<![0-9])100$SPACE*(?:gr?|ml)$SPACE*(?:için|icin|['’][dt][ae])""",
+)
+
+internal fun namesPerHundred(ocrText: String): Boolean = PER_HUNDRED.containsMatchIn(normalized(ocrText)) ||
+    PER_HUNDRED_SPACED.containsMatchIn(
+        Normalizer.normalize(ocrText, Normalizer.Form.NFKC).ocrLowercase(),
+    )
+
+/**
+ * Whether a header line prints the serving's column before the 100 g one, as an Australian panel does. "Portion 30 g |
+ * per 100 g | per portion" does not: its first words are the serving's size.
+ */
+internal fun servingColumnLeads(line: String): Boolean = !hundredColumnLeads(line) && line.asHeadings().any { heading ->
+    SERVING_COLUMN.find(heading)?.let { found ->
+        val after = heading.drop(found.range.last + 1)
+        namesPerHundred(after) || HUNDRED_LAST.matches(after)
+    } == true
+}
+
+/** Whether a header line prints the 100 g column and then the serving's; a share of the day is neither. */
+internal fun hundredColumnLeads(line: String): Boolean = line.asHeadings().any { heading ->
+    SERVING_COLUMN.findAll(heading).any { found ->
+        val before = heading.take(found.range.first)
+        HUNDRED_FIRST.matches(before) || (namesPerHundred(before) && '%' !in before.substringAfterLast("100"))
+    }
+}
+
+internal fun namesServingColumn(text: String): Boolean = text.asHeadings().any(SERVING_COLUMN::containsMatchIn)
+
+/** "100 g" with no word before it, which heads a column only beside a serving's. */
+internal fun namesOnlyHundred(text: String): Boolean = ONLY_HUNDRED.matches(text.trim().ocrLowercase())
+
+private const val HUNDRED_ALONE = "100$SPACE*(?:gr?|ml|г|мл)"
+private val ONLY_HUNDRED = Regex(HUNDRED_ALONE)
+private val HUNDRED_FIRST =
+    Regex("""[^\p{L}0-9]*$HUNDRED_ALONE[^\p{L}0-9]*(?:\p{L}{1,4}[^\p{L}0-9]+)?(?:1[^\p{L}0-9]*)?""")
+private val HUNDRED_LAST = Regex("""(?:.*[)|$SPACE_CHARS])?$HUNDRED_ALONE[^\p{L}0-9]*(?:%.*)?""")
+
+/**
+ * The line as printed, for the short words that head a table only as words of their own, "je 100 g"; and squeezed as
+ * every other row is, the recogniser opening "serv ing" in the middle.
+ */
+private fun String.asHeadings(): List<String> =
+    listOf(Normalizer.normalize(this, Normalizer.Form.NFKC).ocrLowercase(), normalized(this))
+
+/** A serving's own column; "Serving size 30 g" at the head of the table names its weight, and no column. */
+private val SERVING_COLUMN =
+    Regex(
+        "serving(?!s? *size|s *per)|portion(?!s? *(?:size|gr[oö](?:ß|ss)))|" +
+            "porci|porcj|porce|por[cç][aã]o|porzion|porsiyon|порці|порци|saji|每份",
+    )
+
+/**
+ * The line with only its second column left, where the recogniser boxed a whole row as one text: "Fat 3 g
+ * 10 g" is the serving and then 100 g. Only a row that is two like halves with nothing written between
+ * them; "Fat 10 g of which saturates 3 g" is one column.
+ */
+private fun String.secondColumn(): String {
+    val figures = readings(this, 0)
+    val half = figures.size / 2
+    val twice = figures.isNotEmpty() && figures.size % 2 == 0 &&
+        (0 until half).all { figures[it].unit != null && figures[it].unit == figures[it + half].unit } &&
+        (1 until figures.size).all { i -> substring(figures[i - 1].end, figures[i].position).none(Char::isLetter) }
+    return if (twice) take(figures.first().position) + drop(figures[half].position) else this
+}
 
 private const val KJ_PER_KCAL = 4.184
 
-/** Atwater's factors, and how far a printed figure may stray from them before it is misread OCR. */
-private const val KCAL_PER_G_PROTEIN = 4.0
-private const val KCAL_PER_G_FAT = 9.0
-private const val KCAL_PER_G_CARB = 4.0
+/** How far a printed figure may stray from Atwater's before it is misread OCR. */
 private const val ATWATER_SLACK = 0.6
 private const val MIN_ATWATER_SLACK = 40.0
 
@@ -780,7 +983,7 @@ private const val MIN_ATWATER_SLACK = 40.0
  * than 4.184 deserves alone because a misread digit in either half shifts the quotient — a real
  * "2276 kJ/544 kcal" read as "2772/544" still names its kcal half.
  */
-private val KJ_PAIR_RATIO = 3.4..5.2
+internal val KJ_PAIR_RATIO = 3.4..5.2
 
 /** What a lone bare kilojoule figure can plausibly be: above any kcal, below 999 kcal worth. */
 private const val MIN_BARE_KJ = 1000.0

@@ -1,15 +1,11 @@
 package com.pwnall.health
 
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
-import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
@@ -44,7 +40,7 @@ internal fun reportAttachments(
     zone: ZoneId,
 ): List<ReportAttachment> = buildList {
     fun addFiles(stored: String, part: ReportPart, day: String, record: ReportText) {
-        if (part in parts) {
+        if (part in parts || !part.pickable) {
             medicalAttachments(stored).distinctBy { it.uri }.forEach {
                 add(ReportAttachment(it.uri, part, day, record, it.kind, it.description, it.studyDay))
             }
@@ -60,7 +56,11 @@ internal fun reportAttachments(
     }
     entries.filter { it.kind == KIND_LABS }.forEach {
         // Named as the day list names it, in the sheet's language: "Ultrasound", not the word of the day it was saved.
-        addFiles(it.labAttachments(), ReportPart.LABS, it.day, ReportText.Res(it.labTitleRes()))
+        // An allergy panel's results are printed under the allergies, and so is its sheet.
+        val part = if (it.allergyPanel().isEmpty()) ReportPart.LABS else ReportPart.ALLERGIES
+        if (ReportPart.LABS in parts) {
+            addFiles(it.labAttachments(), part, it.day, ReportText.Res(it.labTitleRes()))
+        }
     }
     courses.forEach {
         addFiles(it.attachments, ReportPart.MEDICATIONS, it.startDay, ReportText.Plain(it.name))
@@ -236,11 +236,7 @@ internal fun reportWithAttachmentCatalog(report: DoctorReport, paths: Map<String
                     ),
                     note = ReportText.Join(
                         listOf(
-                            ReportText.Plain(
-                                it.studyDay.ifBlank {
-                                    it.day
-                                },
-                            ),
+                            dayText(it.studyDay.ifBlank { it.day }),
                             ReportText.Plain(paths.getValue(it.uri)),
                         ),
                     ),
@@ -270,27 +266,7 @@ internal suspend fun saveDoctorArchive(context: Context, report: DoctorReport, u
         }
     }
 
-internal suspend fun shareDoctorArchive(context: Context, report: DoctorReport): Result<List<String>> = runCatching {
-    val (file, omitted) = withContext(Dispatchers.IO) {
-        val folder = File(context.cacheDir, "reports").apply { mkdirs() }
-        // Whatever was shared before goes as the next file is made, the way the PDF's own share
-        // does it: an archive holds whole copies of the attached scans, and they would pile up here.
-        folder.listFiles()?.forEach { it.delete() }
-        // Under the name the saved archive has: it is what the app it is handed to shows.
-        val target = File(folder, doctorArchiveFileName(report))
-        val omitted = runCatching {
-            target.outputStream().use { writeDoctorArchive(context, report, it) }
-        }.onFailure { target.delete() }.getOrThrow()
-        target to omitted
+internal suspend fun shareDoctorArchive(context: Context, report: DoctorReport): Result<List<String>> =
+    shareReportFile(context, doctorArchiveFileName(report), REPORT_ARCHIVE_MIME) {
+        writeDoctorArchive(context, report, it)
     }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
-    val title = context.getString(R.string.report_share_title)
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = REPORT_ARCHIVE_MIME
-        putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newUri(context.contentResolver, title, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(intent, title))
-    omitted
-}.onFailure { if (it is CancellationException) throw it }

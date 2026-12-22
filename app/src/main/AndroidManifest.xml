@@ -160,6 +160,7 @@
         <receiver android:name=".MedicineAlarmDismissReceiver" android:exported="false" />
         <receiver android:name=".MedicineTakenReceiver" android:exported="false" />
         <receiver android:name=".MedicineSnoozeReceiver" android:exported="false" />
+        <receiver android:name=".SessionAlarmReceiver" android:exported="false" />
         <receiver android:name=".MedicineAlarmReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

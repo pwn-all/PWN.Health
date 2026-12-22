@@ -395,6 +395,252 @@ class LabSheetTest {
         assertEquals(emptyList<String>(), source.filter { "\\d" in it })
     }
 
+    /** A result under the assay's floor is no figure, and the last visit's beside it is not this one's. */
+    @Test
+    fun aResultPastTheAssaysEdgeIsNeverAFigure() {
+        for (cells in listOf(
+            row("CRP <", "1", "mg/L"),
+            row("CRP", "<", "1", "mg/L"),
+            row("CRP", "<5", "mg/L", "8"),
+            row("CRP", "<5", "mg/L", "8", "0 - 5"),
+            row("Ferritin", "> 1 500", "ug/L"),
+        )) {
+            val result = scan(cells)
+            assertEquals("$cells", emptyList<SheetReading>(), result.readings)
+            assertEquals("$cells", 1, result.unread)
+        }
+        val under = scan(row("CRP", "< 3.0", "mg/L"), row("", "7"))
+        assertEquals(emptyList<SheetReading>(), under.readings)
+    }
+
+    /** A German sheet prints its ranges first, line after line, and there "<5" is the range. */
+    @Test
+    fun aSheetWhoseRangesComeFirstIsStillRead() {
+        val result = scan(
+            row("CRP", "<5", "mg/l", "8,2"),
+            row("ALT", "<50", "U/l", "22"),
+            row("AST", "<50", "U/l", "31"),
+        )
+        assertEquals(8.2, result.readings.single { it.marker == LabMarker.CRP }.value, 1e-9)
+        assertEquals(22.0, result.readings.single { it.marker == LabMarker.ALT }.value, 1e-9)
+    }
+
+    @Test
+    fun thousandsAreReadInEitherConvention() {
+        val german = scan(row("Glucose", "5,2", "mmol/L"), row("Hb", "13,9", "g/dl"), row("Ferritin", "1.200", "ng/ml"))
+        assertEquals(1200.0, german.readings.single { it.marker == LabMarker.FERRITIN }.value, 1e-9)
+        val english = scan(row("Glucose", "5.2", "mmol/L"), row("Ferritin", "1,250.5", "ng/ml"))
+        assertEquals(1250.5, english.readings.single { it.marker == LabMarker.FERRITIN }.value, 1e-9)
+    }
+
+    /** A name the detector split in two is one name, and the rest of the row is that name's. */
+    @Test
+    fun aNameInTwoBoxesIsOneName() {
+        fun split(head: String, next: String): List<TextBox> = listOf(
+            TextBox(Box(0, 0, 70, 18), head),
+            TextBox(Box(90, 0, 200, 18), next),
+            TextBox(Box(260, 0, 320, 18), "145"),
+            TextBox(Box(410, 0, 470, 18), "mg/dL"),
+        )
+        assertEquals(emptyList<SheetReading>(), scanLabSheet(split("Non-HDL", "Cholesterol"), today, false).readings)
+        assertEquals(LabMarker.LDL, scanLabSheet(split("LDL", "Cholesterol"), today, false).readings.single().marker)
+    }
+
+    /** A share of a figure, and a name that only begins like one the app keeps, are not that figure. */
+    @Test
+    fun aFractionOrANeighbouringNameIsNotTheTotal() {
+        for (cells in listOf(
+            row("Bilirubin, conjugated", "0.4", "mg/dL"),
+            row("Bilirubin, unconjugated", "0.4", "mg/dL"),
+            row("Билирубин непрямой", "8", "мкмоль/л"),
+            row("Білірубін зв'язаний", "3", "мкмоль/л"),
+            row("Холестерин не-ЛПВП", "3.2", "ммоль/л"),
+            row("Холестерин ЛПОНП", "0.6", "ммоль/л"),
+            row("Glucose-6-Phosphate Dehydrogenase", "12.5", "U/g Hb", "7.0 - 20.5"),
+            row("Vitamin A", "50", "ug/L", "30 - 80"),
+        )) {
+            assertEquals("$cells", emptyList<SheetReading>(), scan(cells).readings)
+        }
+        val both = scan(row("Билирубин общий", "12", "мкмоль/л"), row("Билирубин непрямой", "9", "мкмоль/л"))
+        assertEquals(12.0, both.readings.single().value, 1e-9)
+    }
+
+    /** "25-OH D3" is the total on most sheets, and one of two shares where the D2 stands beside it. */
+    @Test
+    fun vitaminD3IsTheTotalOnlyWithoutItsOtherShare() {
+        val alone = scan(row("25-OH D3", "30", "ng/mL"))
+        assertEquals(75.0, alone.readings.single().value, 1e-9)
+        val shares = scan(row("25-OH D3", "18", "ng/mL"), row("25-OH D2", "12", "ng/mL"))
+        assertEquals(emptyList<SheetReading>(), shares.readings)
+        val total = scan(
+            row("Vitamin D total", "30", "ng/mL"),
+            row("25-OH D3", "18", "ng/mL"),
+            row("25-OH D2", "12", "ng/mL"),
+        )
+        assertEquals(75.0, total.readings.single().value, 1e-9)
+    }
+
+    /** One HbA1c in its two units, each rounded in its own, is one result; two different ones are none. */
+    @Test
+    fun aResultInTwoUnitsIsOneResult() {
+        val result = scan(row("HbA1c", "6.5", "%"), row("HbA1c IFCC", "48", "mmol/mol"))
+        assertEquals(6.5, result.readings.single().value, 1e-9)
+        assertEquals("%", result.readings.single().printedUnit)
+        assertTrue(scan(row("HbA1c", "6.5", "%"), row("HbA1c IFCC", "58", "mmol/mol")).readings.isEmpty())
+    }
+
+    /** Two copies held against two ranges keep neither, on one page as across two. */
+    @Test
+    fun copiesWithDifferentRangesKeepNeither() {
+        val result = scan(row("Glucose", "5.2", "mmol/L", "3.9 - 5.6"), row("Glucose", "5.2", "mmol/L", "3.9 - 6.1"))
+        assertTrue(result.readings.single().range.empty)
+    }
+
+    /** One range of several is not known to be this person's: each for a sex, or the steps of a scale. */
+    @Test
+    fun oneOfSeveralRangesIsNotShown() {
+        for (cells in listOf(
+            row("Hemoglobin", "125", "g/L", "Male 130-170", "Female 120-150"),
+            row("Hemoglobin", "125", "g/L", "M: 130-170 F: 120-150"),
+            row("Hemoglobin", "125", "g/L", "120 - 160", "115 - 150"),
+        )) {
+            val reading = scan(cells).readings.single()
+            assertEquals("$cells", 125.0, reading.value, 1e-9)
+            assertTrue("$cells", reading.range.empty)
+        }
+    }
+
+    /** A range that lost its second edge does not take one off the next marker's line. */
+    @Test
+    fun aBrokenRangeTakesNothingFromTheNextMarker() {
+        val result = scan(row("Glucose", "5.2", "mmol/L", "3.9 -"), row("HbA1c", "5.4", "%", "4 - 6"))
+        // The lone "3.9" is then a second figure on glucose's line, which is left for the person to type.
+        assertEquals(listOf(LabMarker.HBA1C), result.readings.map { it.marker })
+        assertEquals(6.0, result.readings.single().range.high!!, 1e-9)
+        val wrapped = scan(row("Creatinine", "0.8", "mg/dL", "0.44 -"), row("", "", "", "1.00"))
+        assertEquals(1.0 * 88.4, wrapped.readings.single().range.high!!, 0.5)
+    }
+
+    /** A line that says why it has no figure does not take one from the code printed above it. */
+    @Test
+    fun aPendingResultTakesNoFigureFromAbove() {
+        assertTrue(scan(row("ALB", "42", "g/L"), row("Hemoglobin", "Pending")).readings.isEmpty())
+    }
+
+    @Test
+    fun aUrineHeadingWithItsDateIsStillAHeading() {
+        val result = scan(row("Urinalysis 2026-03-01"), row("Glucose", "5", "mmol/L"))
+        assertFalse(result.readings.any { it.marker == LabMarker.GLUCOSE })
+        assertFalse(scan(row("소변검사"), row("Glucose", "5", "mmol/L")).readings.any { it.marker == LabMarker.GLUCOSE })
+    }
+
+    @Test
+    fun unitsWithDotsAndSpacesAreRead() {
+        assertEquals(21.0, scan(row("АЛТ", "21", "Ед./л")).readings.single().value, 1e-9)
+        assertEquals(21.0, scan(row("АЛТ", "21", "Од/л")).readings.single().value, 1e-9)
+        assertEquals(5.2, scan(row("Глюкоза", "5.2", "ммоль / л")).readings.single().value, 1e-9)
+        assertEquals(250.0, scan(row("Тромбоциты", "250", "тыс./мкл")).readings.single().value, 1e-9)
+        assertEquals(2.1, scan(row("ТТГ", "2.1", "мМО/л")).readings.single().value, 1e-9)
+    }
+
+    /** The last visit's date beside its figure, a licence's and the next visit's are not the draw's. */
+    @Test
+    fun theDrawIsDatedByWhatTheSheetCallsTheDraw() {
+        val previous = scan(
+            row("Collected 20.03.2026"),
+            row("Glucose", "5.2", "mmol/L", "5.0 04.11.2025"),
+        )
+        assertEquals(LocalDate.of(2026, 3, 20), previous.day)
+        val licence =
+            scan(row("Лицензия № ЛО-77-01-012345 от 12.12.2025"), row("Дата 20.03.2026"), row("ТТГ", "2", "мМЕ/л"))
+        assertEquals(LocalDate.of(2026, 3, 20), licence.day)
+        val last = scan(row("Previous 2026-03-01"), row("Collected 2026-06-01"), row("Glucose", "5.2", "mmol/L"))
+        assertEquals(LocalDate.of(2026, 6, 1), last.day)
+        // A next visit in a month that has not come is not turned round into one that has.
+        val next = scan(row("Date 05/06/2026"), row("Control 03/10/2026"), row("Glucose", "5.2", "mmol/L"))
+        assertEquals(LocalDate.of(2026, 6, 5), next.day)
+    }
+
+    /** "Collected" and "Reported" in boxes of their own, beside their dates or over them, head no columns. */
+    @Test
+    fun labelledDatesAreNotColumns() {
+        val beside = scan(
+            row("Collected", "2026-05-01", "Reported", "2026-05-02"),
+            row("Glucose", "5.2", "mmol/L", "3.9 - 5.6"),
+        )
+        assertEquals(LocalDate.of(2026, 5, 1), beside.day)
+        assertEquals(5.2, beside.readings.single().value, 1e-9)
+        val over = scan(
+            row("", "Collected", "Received", "Reported"),
+            row("", "2026-05-01", "2026-05-02", "2026-05-03"),
+            row("Glucose", "5.2", "mmol/L", "3.9 - 5.6"),
+        )
+        assertEquals(LocalDate.of(2026, 5, 1), over.day)
+        assertEquals(5.2, over.readings.single().value, 1e-9)
+    }
+
+    /** A sheet read the phone's way round into days that have not come is read the other way. */
+    @Test
+    fun aSheetThatOnlyTheOtherOrderCanDateIsReadInIt() {
+        val sheet = boxes(row("Collected 09/10/2026"), row("Glucose", "5.2", "mmol/L"))
+        assertEquals(LocalDate.of(2026, 9, 10), scanLabSheet(sheet, today, false).day)
+    }
+
+    @Test
+    fun theCzechJulyIsNotJune() {
+        fun dated(day: String) = scan(row("Datum $day"), row("Glucose", "5.2", "mmol/L")).day
+        assertEquals(LocalDate.of(2026, 7, 5), dated("5 července 2026"))
+        assertEquals(LocalDate.of(2026, 6, 5), dated("5 června 2026"))
+        assertEquals(LocalDate.of(2026, 5, 5), dated("5 травня 2026"))
+    }
+
+    @Test
+    fun aFastingGlucoseSaysSo() {
+        assertTrue(scan(row("Fasting plasma glucose", "7.2", "mmol/L")).fasting)
+        assertTrue(scan(row("Глюкоза натощак", "7.2", "ммоль/л")).fasting)
+        assertFalse(scan(row("Glucose", "7.2", "mmol/L")).fasting)
+    }
+
+    /**
+     * A sheet photographed a degree and a half askew: the right end of each line stands a row higher than
+     * its name. The boxes are put back level before rows are made of them, and each figure is its own
+     * marker's.
+     */
+    @Test
+    fun aTiltedPhotographGivesNoMarkerItsNeighboursFigure() {
+        val sheet = listOf(
+            row("ALT", "25", "U/L"),
+            row("AST", "31", "U/L"),
+            row("GGT", "45", "U/L"),
+            row("ALP", "70", "U/L"),
+        )
+        for (degrees in listOf(-4.0, -1.5, 0.0, 1.5, 4.0)) {
+            val angle = Math.toRadians(degrees)
+            val regions = sheet.flatMapIndexed { y, cells ->
+                cells.mapIndexed { x, _ ->
+                    val cx = 100.0 + x * 700
+                    val cy = 200.0 + y * 30
+                    Region(
+                        cx = cx * Math.cos(angle) - cy * Math.sin(angle),
+                        cy = cx * Math.sin(angle) + cy * Math.cos(angle),
+                        ux = Math.cos(angle) * 50,
+                        uy = Math.sin(angle) * 50,
+                        vx = -Math.sin(angle) * 9,
+                        vy = Math.cos(angle) * 9,
+                    )
+                }
+            }
+            val boxes = regions.levelBounds().zip(sheet.flatten()).map { (box, text) -> TextBox(box, text) }
+                .sortedWith(compareBy({ (it.box.y0 + it.box.y1) / 2 }, { it.box.x0 }))
+            val read = scanLabSheet(boxes, today, false).readings.associate { it.marker to it.value }
+            assertEquals(
+                "$degrees",
+                mapOf(LabMarker.ALT to 25.0, LabMarker.AST to 31.0, LabMarker.GGT to 45.0, LabMarker.ALP to 70.0),
+                read,
+            )
+        }
+    }
+
     private fun row(vararg cells: String): List<String> = cells.toList()
 
     private fun boxes(vararg rows: List<String>): List<TextBox> = rows.flatMapIndexed { y, cells ->

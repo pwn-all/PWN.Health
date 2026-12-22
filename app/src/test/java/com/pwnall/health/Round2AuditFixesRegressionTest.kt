@@ -310,7 +310,7 @@ class Round2AuditFixesRegressionTest {
             sets = 3,
             setsJson = routineSetsJson(plankSets),
         )
-        val block = plannedExerciseBlock(timedExercise)
+        val block = plannedExerciseBlock(RoutineBlock(listOf(timedExercise)))
         assertEquals(1, block.repetitions)
         assertEquals(5, block.steps.size)
         val durations = block.steps.map { (it.completionGoal as ExerciseCompletionGoal.DurationGoal).duration.seconds }

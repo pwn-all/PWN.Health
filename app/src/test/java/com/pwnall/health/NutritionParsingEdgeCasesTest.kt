@@ -334,7 +334,7 @@ class NutritionParsingEdgeCasesTest {
         val read = stale.withLabel("С этикетки", NutritionLabel(kcal = 270.0, fiberG = 7.0))
 
         assertEquals(setOf(ExtraNutrient.FIBER), read.extra.keys)
-        assertEquals("7.0", read.extra[ExtraNutrient.FIBER])
+        assertEquals("7", read.extra[ExtraNutrient.FIBER])
     }
 
     /**

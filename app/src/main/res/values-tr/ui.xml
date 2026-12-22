@@ -196,6 +196,7 @@
     <string name="food_catalog_title">Besin kataloğu</string>
     <string name="food_catalog_search">Besin ya da yemek ara</string>
     <string name="food_catalog_empty">Eşleşme yok. Besini yine de elle girebilirsiniz.</string>
+    <string name="food_enter_manually">Elle gir</string>
     <string name="food_catalog_suggestions">Çevrimdışı katalogdan eşleşmeler</string>
     <string name="food_catalog_per_100">100 g başına</string>
     <string name="food_catalog_portion">Standart porsiyon</string>
@@ -249,7 +250,7 @@
     <string name="editor_count_support">adet</string>
     <string name="editor_working_weight">Çalışma ağırlığı</string>
     <string name="editor_save_changes">Değişiklikleri kaydet</string>
-    <string name="editor_met_calculation">%1$.1f MET × saatlik dinlenme enerjisi (kilo, boy, yaş) × süre. Setler ve ekipman ağırlığı saklanır ama bir MET ölçümünün yerini tutmaz.</string>
+    <string name="editor_met_calculation">(%1$.1f − 1) MET × saatlik dinlenme enerjisi (kilo, boy, yaş) × süre. Setler ve ekipman ağırlığı saklanır ama bir MET ölçümünün yerini tutmaz.</string>
     <string name="measurement_log_title">Vücut ölçümü</string>
     <string name="add_measurement">Veri kaydet</string>
     <string name="add_measurement_body">Kilo, boy, nabız, çevre ölçüleri veya uyku</string>
@@ -398,9 +399,9 @@
     <string name="report_months_6">6 ay</string>
     <string name="report_months_12">1 yıl</string>
     <string name="report_contents">Rapora girenler</string>
-    <string name="report_preview_empty">Bu dönemde henüz kayıt yok. PDF yalnızca profili taşırdı.</string>
-    <string name="report_nothing_chosen">Hiçbir şey işaretli değil. PDF yalnızca profili taşırdı.</string>
-    <string name="report_ticked_empty">İşaretlediğiniz hiçbir şey bu dönemde kayıtlı değil. PDF yalnızca profili taşırdı; daha uzun bir dönem ya da başka bölümler onu doldurabilir.</string>
+    <string name="report_preview_empty">Bu dönemde henüz kayıt yok. PDF yalnızca profili ve alerjileri taşırdı.</string>
+    <string name="report_nothing_chosen">Hiçbir şey işaretli değil. PDF yalnızca profili ve alerjileri taşırdı.</string>
+    <string name="report_ticked_empty">İşaretlediğiniz hiçbir şey bu dönemde kayıtlı değil. PDF yalnızca profili ve alerjileri taşırdı; daha uzun bir dönem ya da başka bölümler onu doldurabilir.</string>
     <string name="report_save">PDF’yi kaydet</string>
     <string name="report_share_pdf">PDF’yi gönder</string>
     <string name="report_save_zip">ZIP’i kaydet</string>
@@ -513,7 +514,7 @@
     <string name="report_changes_blood">İki kan alımı arasındaki tahlil sonuçları</string>
     <string name="report_changes_blood_window">%1$s, her sonuçtan önceki %2$s içinde</string>
     <string name="report_changes_blood_value">%1$s; \u2068%2$s\u2069 %3$s (\u2068%4$s\u2069 → \u2068%5$s\u2069)</string>
-    <string name="report_changes_blood_not_recorded">%1$s tarihli sonuçtan önce: kaydedilmedi</string>
+    <string name="report_changes_blood_not_recorded">%1$s tarihli sonuçtan önce: yeterli kayıt yok</string>
     <string name="report_changes_background">Arka plan (yayımlanmış araştırma, bu kişiyle ilgili değildir): %1$s Kaynak: %2$s.</string>
     <string name="report_changes_background_weight_steps">Kilo ve aktivite birbirini iki yönde de değiştirebilir. 20 yıl boyunca yüksek düzeyde aktif kalan genç yetişkinler, daha az aktif kalanlardan daha az kilo aldı; çocuklarda ise genetik bir analiz, daha yüksek beden kitle indeksini daha düşük aktiviteden önceye yerleştirdi.</string>
     <string name="report_changes_background_wound_up_partnered">İlişkisi olan çiftlerden, kendilerini günde altı kez değerlendiren kişilerle yapılan 14 günlük bir çalışmada, daha gergin olarak değerlendirilen anlar aynı anda daha düşük cinsel ilgi ve uyarılmayla, cinsel ilişki ise ardından daha düşük kortizolle birlikte görüldü. Çalışma ayları değil, anları ölçtü.</string>
@@ -764,6 +765,7 @@
     <string name="report_sexual_detailed_body">Sayılar ve tarihler</string>
     <string name="report_sensitive_title">Cinsel yaşam eklensin mi?</string>
     <string name="report_sensitive_body">Bu bölüm, dönem boyunca kaç eylemin kaydedildiğini ve korunma kullanılıp kullanılmadığını taşır. Başka hiç kimseye dair bir şey içermez. Burada siz seçmedikçe asla eklenmez; hiçbir hazır seçim onu ekleyemez.</string>
+    <string name="report_sensitive_desire">O zaman döngü bölümü, her cinsel istek düzeyini kaç gün not ettiğinizi de gösterir.</string>
     <string name="report_sensitive_detail_note">Bir özet, klinik soruların çoğunu yanıtlar. Tarihleri ayrıca göndermeye ancak doktorunuz istediyse değer.</string>
     <string name="report_sensitive_summary">Özet eklensin</string>
     <string name="report_sensitive_detailed">Tarihler de eklensin</string>
@@ -877,6 +879,7 @@
     <string name="backup_held_back">Burada silinen ve geri getirilmeyen kayıtlar: %1$d</string>
     <string name="backup_undated">Tarihi okunamayan ve geri getirilmeyen kayıtlar: %1$d</string>
     <string name="backup_overlapping_work">Buradaki bir oturumla çakışan ve geri getirilmeyen çalışma oturumları: %1$d</string>
+    <string name="backup_clashing_periods">Buradaki bir reglle çakışan ve geri getirilmeyen regller: %1$d</string>
     <string name="backup_auto_folder_gone">klasöre artık erişilemiyor — yeniden seçin</string>
     <string name="about_title">Uygulama hakkında</string>
     <string name="about_version">Sürüm %1$s (%2$d)</string>
@@ -1118,7 +1121,7 @@
     <string name="breathing_subtitle">Derin nefes almak stresi düşürmeye, odaklanmayı ve iyilik hâlini artırmaya yardımcı olur</string>
     <string name="breathing_tab_practice">Nefes</string>
     <string name="breathing_tab_stats">İstatistik</string>
-    <string name="breathing_pause">Duraklat</string>
+    <string name="breathing_pause">Bekle</string>
     <string name="breathing_duration">Süre</string>
     <string name="breathing_duration_value">%1$d dk</string>
     <string name="breathing_tempo">Nefes temposu</string>
@@ -1161,6 +1164,10 @@
     <string name="labs_empty">Henüz kayıt yok</string>
     <string name="labs_save">Sonuçları kaydet</string>
     <string name="labs_saved">Sonuçlar kaydedildi</string>
+    <string name="labs_held_title">Bu günün başka sonuçları zaten var</string>
+    <string name="labs_held_line">%1$s: %2$s → %3$s %4$s</string>
+    <string name="labs_held_replace">Değiştir</string>
+    <string name="labs_held_second">İkisini de sakla</string>
     <string name="labs_note_value">%1$s %2$s %3$s</string>
     <string name="labs_marker_glucose">Glukoz</string>
     <string name="labs_marker_hba1c">HbA1c</string>
@@ -1703,7 +1710,7 @@
     <string name="body_fat_value">%%%1$s · %2$s kg</string>
     <string name="body_fat_note">Tartının empedans okumasından kestirildi. Sıvı durumuna ve günün saatine göre oynar — sayıyı değil, eğilimi okuyun.</string>
     <string name="cycle_nudge_open">Kaydettiğiniz regl hâlâ açık</string>
-    <string name="cycle_nudge_late">%1$s tarihinden beri kayıt yok</string>
+    <string name="cycle_nudge_late">%1$s tarihinden beri yeni regl kaydı yok</string>
     <string name="cycle_nudge_never">Henüz regl kaydı yok</string>
     <string name="cycle_title">Döngü</string>
     <string name="cycle_add">Regl başlangıcını kaydet</string>
@@ -1790,8 +1797,8 @@
         <item quantity="other">Evet, %1$d gün</item>
     </plurals>
     <string name="cycle_quick_accident">Yanlış dokunuş — sil</string>
-    <string name="cycle_insight_mood_follicular">Ruh hâli kaydettiğiniz %1$s boyunca, döngünün ilk yarısında ikinci yarısına göre daha iyiydi.</string>
-    <string name="cycle_insight_mood_luteal">Ruh hâli kaydettiğiniz %1$s boyunca, döngünün ikinci yarısında ilk yarısına göre daha iyiydi.</string>
+    <string name="cycle_insight_mood_follicular">Ruh hâli kaydettiğiniz %1$s boyunca, tahmini yumurtlamadan önce sonrasına göre daha iyiydi.</string>
+    <string name="cycle_insight_mood_luteal">Ruh hâli kaydettiğiniz %1$s boyunca, tahmini yumurtlamadan sonra öncesine göre daha iyiydi.</string>
     <string name="cycle_insight_sleep_shorter">%2$s boyunca, kanama kaydettiğiniz günlerde gecede yaklaşık %1$d dakika daha az uyudunuz.</string>
     <string name="cycle_insight_sleep_longer">%2$s boyunca, kanama kaydettiğiniz günlerde gecede yaklaşık %1$d dakika daha çok uyudunuz.</string>
     <string name="cycle_legend_predicted">Tahmini regl</string>
@@ -1917,20 +1924,20 @@
     <string name="advice_source_labs">DSÖ, ADA ve ESC/EAS referans aralıkları</string>
     <string name="advice_topic_insights">Günlerinizdeki örüntüler</string>
     <string name="insight_steps_title">Yürüyüş ve kendinizi nasıl hissettiğiniz</string>
-    <string name="insight_steps_body">Olağandan çok yürüdüğünüz %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Daha az yürüdüğünüz %3$s boyunca %4$s. Aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
+    <string name="insight_steps_body">Olağandan çok yürüdüğünüz %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Daha az yürüdüğünüz %3$s boyunca %4$s. Haftanın günü ve yavaş değişimler ayıklandığında aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
     <string name="insight_alcohol_title">Alkol ve ertesi gün</string>
-    <string name="insight_alcohol_body">Daha çok içtiğinizi kaydettiğiniz bir günün ertesindeki %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Daha az içilen ya da hiç içilmeyen bir günün ertesindeki %3$s boyunca %4$s. Aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
+    <string name="insight_alcohol_body">Daha çok içtiğinizi kaydettiğiniz bir günün ertesindeki %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Daha az içilen ya da hiç içilmeyen bir günün ertesindeki %3$s boyunca %4$s. Haftanın günü ve yavaş değişimler ayıklandığında aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
     <string name="insight_direction_followed">Bir günlük kayıt çalışmasında aynı sıralama görüldü, yalnızca orta düzeyin üzerindeki miktarlarda — düşük riskli içmede bir şey bulunmadı.</string>
     <string name="insight_direction_either_way">İyi hisseden insanlar da bunu daha çok yapar, yani bu bağ iki yönde de işleyebilir.</string>
     <string name="insight_direction_early">Bu, günlerinizde henüz erken bir örüntü ve iki yönde de işleyebilir.</string>
     <string name="insight_source_steps">Hareket ve ruh hâli üzerine günlük kayıt çalışmaları</string>
     <string name="insight_source_alcohol">Alkol ve ertesi günün ruh hâli üzerine günlük kayıt çalışmaları</string>
     <string name="insight_sleep_title">Uyku ve ertesi gün</string>
-    <string name="insight_sleep_body">Olağandan uzun uyuduğunuz bir gecenin ertesindeki %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Daha kısa bir gecenin ertesindeki %3$s boyunca %4$s. Aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
+    <string name="insight_sleep_body">Olağandan uzun uyuduğunuz bir gecenin ertesindeki %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Daha kısa bir gecenin ertesindeki %3$s boyunca %4$s. Haftanın günü ve yavaş değişimler ayıklandığında aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
     <string name="insight_intimacy_title">Cinsellik ve ertesi gün</string>
-    <string name="insight_intimacy_body">Cinsellik kaydettiğiniz bir günün ertesindeki %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Böyle bir kaydın olmadığı bir günün ertesindeki %3$s boyunca %4$s. Aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
+    <string name="insight_intimacy_body">Cinsellik kaydettiğiniz bir günün ertesindeki %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Böyle bir kaydın olmadığı bir günün ertesindeki %3$s boyunca %4$s. Haftanın günü ve yavaş değişimler ayıklandığında aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
     <string name="insight_sugar_title">Tatlı şeyler ve kendinizi nasıl hissettiğiniz</string>
-    <string name="insight_sugar_body">Olağandan çok şeker yediğiniz %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Daha az yediğiniz %3$s boyunca %4$s. Aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
+    <string name="insight_sugar_body">Olağandan çok şeker yediğiniz %1$s boyunca ruh hâlinizi 5 üzerinden %2$s olarak değerlendirdiniz. Daha az yediğiniz %3$s boyunca %4$s. Haftanın günü ve yavaş değişimler ayıklandığında aradaki fark %5$s — %6$s ile %7$s arasında bir yerde. İkisini de kaydettiğiniz %8$s üzerinden. %9$s</string>
     <string name="insight_direction_followed_sleep">Günlük kayıt çalışmalarında aynı sıralama görüldü, üstelik ters yöndekinden daha güçlü biçimde.</string>
     <string name="insight_direction_followed_intimacy">152 yetişkinle 21 gün süren bir günlük kayıt çalışmasında aynı sıralama görüldü, tersi görülmedi. Bilmekte yarar var: döngü olan yerde cinsel istek de ruh hâli de onunla birlikte değişir ve bazı ilaçlar ikisini birden etkiler.</string>
     <string name="insight_source_sleep">Uyku ve ertesi günün ruh hâli üzerine günlük kayıt çalışmaları</string>
@@ -1941,7 +1948,7 @@
     <string name="lab_library_intro">Herkes için aynı olan bir başvuru metni: bu paneller neyi taşır, genelde nasıl okunur. Kendi sonuçlarınızla ilgili değildir ve buradaki hiçbir şey öneri değildir — sayılarınızın ne anlama geldiğini size yalnızca bütünü görebilen bir hekim söyleyebilir.</string>
     <string name="lab_library_glycemia">Kan şekeri birden çok rakamdan okunur, çünkü her biri farklı bir soruya yanıt verir. Açlık kanı bir anlık görüntüdür; HbA1c kabaca önceki sekiz ila on iki haftayı yansıtır ve bunların en yenisine daha çok dayanır. Klinik pratikte genelde tek bir sonuçla hiçbir şey karara bağlanmaz — tanı için normalde iki sonuç aranır: ya tek bir örnekte iki farklı test ya da aynı testin yinelenmesi. Sınıra yakın değerlerde olağan bir sonraki adım, daha fazlası değil, aylar sonra yapılan bir tekrardır.\n\nAlyuvarlar olağan davranmadığında HbA1c, kan şekerinin güvenilir bir resmi olmaktan çıkar: anemi, demir durumu, hemoglobin varyantları, yakın zamanda kan kaybı ya da transfüzyon, gebeliğin geç dönemi, ileri böbrek hastalığı. Bu durumlarda resmin daha büyük kısmını yüzde değil, glukoz ölçümleri taşır.\n\nİnsülin ve ondan hesaplanan HOMA-IR burada yalnızca sayı olarak gösterilir. İnsülin için basılan aralık bir laboratuvarın referans aralığıdır; laboratuvar kullanımına ilişkin rehberler de bu hesabı, birinin sonucunu ona göre okumak için değil araştırma için ayırır.</string>
     <string name="lab_library_lipids">Kolesterol tek bir ölçüm değildir, birkaç ölçümden oluşur. Total kolesterol, LDL kolesterol, HDL kolesterol ve bunlardan türetilen Non-HDL kolesterol değeri farklı kesimleri tanımlar; risk konuşması da tek bir sayıdan çok Non-HDL kolesterol ile apolipoprotein B üzerine kaymıştır.\n\nBaşka bir şey düşünülmeden önce klinik pratikte, rakamları yükseltiyor olabilecek başka nedenlere bakılır: tiroit işlevi, kan şekeri, alkol, karaciğer ve böbrek sonuçları. Aynı sonuç kâğıdında yükselmiş bir TSH ile yükselmiş bir LDL kolesterolün birlikte gittiği bilinir ve birincisinin tedavi edilmesinin ikincisini oynattığı ölçülmüştür.\n\nLipoprotein(a) büyük ölçüde kalıtsaldır ve genelde izlenmek yerine ömürde bir kez ölçülür. Bildirildiği iki birim, yöntemler arasında güvenilir biçimde birbirine çevrilmez; bu yüzden bir değer, yanında basılan aralığa göre okunur.\n\nBeslenmeye gelince, kontrollü çalışmalar çıkarmayla değil yerine koymayla ilgilidir: doymuş yağın yerine doymamış yağ konması sayıları oynatır, yerine karbonhidrat konması oynatmaz. O çalışmaların ölçtüğü kesim, toplam lif değil, özellikle çözünür liftir.\n\nHDL kolesterol, aktif kilo verme sırasında düşer ve kilo sabitlendikten sonra yeniden yükselir; diyetin ortasında çıkan bir sonucu geri adım saymadan önce bunu bilmekte yarar var.</string>
-    <string name="lab_library_kidney">Kreatinin tek başına, kendisinden hesaplanan tahmini filtrasyon hızı olmadan az şey söyler; o kestirim de denkleminde yaşı ve cinsiyeti kullanır. Burada kullanılan sürüm yalnızca kreatinine dayanır ve ırk terimi içermez.\n\nDüşük bir filtrasyon kestirimiyle ilgili en önemli şey şudur: tek bir ölçüm, geçici bir etkilenmeyi kalıcı bir değişiklikten ayırt edemez. Böbrek rehberleri bu konuda açıktır, tek bir sonuçtan kroniklik varsayılmaz: iki soruyu birbirinden en az üç ay ayırır, bu yüzden bu sürenin ardından yapılan bir tekrar olağan bir sonraki adımdır. İdrar albümini resmin öbür yarısıdır; bir idrar örneğiyle albümin/kreatinin oranı olarak girilir.\n\nBelirti olmaksızın referans aralığının üstünde çıkan ürik asit sıklıkla olduğu gibi bırakılır. Romatoloji rehberi, atak yokluğunda — böbrek ya da kardiyovasküler hastalık eşlik ettiğinde de — tedavi edilmemesini koşullu olarak önerir.</string>
+    <string name="lab_library_kidney">Kreatinin tek başına, kendisinden hesaplanan tahmini filtrasyon hızı olmadan az şey söyler; o kestirim de denkleminde yaşı ve cinsiyeti kullanır. Burada kullanılan sürüm yalnızca kreatinine dayanır ve ırk terimi içermez.\n\nDüşük bir filtrasyon kestirimiyle ilgili en önemli şey şudur: tek bir ölçüm, geçici bir etkilenmeyi kalıcı bir değişiklikten ayırt edemez. Böbrek rehberleri bu konuda açıktır, tek bir sonuçtan kroniklik varsayılmaz: iki soruyu birbirinden en az üç ay ayırır, bu yüzden bu sürenin ardından yapılan bir tekrar olağan bir sonraki adımdır. İlk kez düşük çıkan bir değer, ani bir düşüşü dışlamak için daha önce, iki hafta içinde de tekrarlanır (NICE NG203). İdrar albümini resmin öbür yarısıdır; bir idrar örneğiyle albümin/kreatinin oranı olarak girilir.\n\nBelirti olmaksızın referans aralığının üstünde çıkan ürik asit sıklıkla olduğu gibi bırakılır. Romatoloji rehberi, atak yokluğunda — böbrek ya da kardiyovasküler hastalık eşlik ettiğinde de — tedavi edilmemesini koşullu olarak önerir.</string>
     <string name="lab_library_liver">ALT ve AST birer enzimdir, karaciğerin nasıl çalıştığının ölçüsü değildir; ve yükselmiş tek bir sonuç, ardından bir şey gelmeden önce genelde yinelenir. İzlendiği yerde olağan ilk adımlar, açıklayıcı bir test — yükselmiş bir ALP’nin karaciğerden gelip gelmediğini söylemesi için GGT — ve bir öykü almaktır.\n\nÇoğu laboratuvarın bastığı referans aralıkları, gastroenteroloji rehberlerinin gerçek sağlıklı normal diye tanımladığı değerlerden daha geniştir; bu yüzden aynı değer, farklı laboratuvarlardan gelen kâğıtlarda bir yerde aralık içinde, bir başka yerde aralık dışı görünebilir. Kendi sonucunuzun yanında basılan aralık, o laboratuvarın kullandığı aralıktır.\n\nAST’nin ALT’nin üstünde durduğu bir örüntü, haftalık belirgin alkol tüketimiyle birlikte, rehberin özellikle adını andığı bir örüntüdür. Bilinen ikiye bir oranı, numaralandırılmış bir öneride değil anlatının içinde geçer; yani bir sınır çizgisi değil, kabaca bir kuraldır.\n\nBu kâğıtlardaki rakamlardan hesaplanan indekslerden biri FIB-4’tür; yaşı, AST’yi, ALT’yi ve trombosit sayısını birleştirir: age × AST ÷ (platelets × √ALT). Yayımlanmış eşikler 1,3 ve 2,67’dir; 65 yaşın üstünde alttakinin yerine 2,0 kullanılır ve 35 yaşın altında doğruluğunun düşük olduğu belirtilir. Burada, üzerine okunabilsin diye yazılmıştır; bu uygulama onu kimsenin değerlerinden hesaplamaz.\n\nYükselmiş bir total bilirubin, direkt ve indirekt ayrımı olmadan yorumlanamaz; bu ayrı bir istemdir.</string>
     <string name="lab_library_blood">Kan sayımı genelde, DSÖ eşiklerinin altındaki bir hemoglobinden okunmaya başlar — erkeklerde 130 g/L, gebe olmayan kadınlarda 120 g/L; bu rakamlar 15 ila 65 yaş için verilmiştir. DSÖ, ırk ya da etnisiteye göre hiçbir düzeltme yapılmaması gerektiğini belirtir. 65 yaşın üstünde bir eşiğe ilişkin kanıt zayıftır, bu yüzden yetişkin çizgisi bir sınır değil, kaba bir yol göstericidir.\n\nİncelemenin hangi yöne gideceği hücre boyutuna bağlıdır, o da kan sayımının kendisinde durur: küçük hücreler demiri, büyük hücreler B12’yi, folatı, tiroidi, karaciğeri ya da alkolü, olağan boyuttakiler ise yine başka bir yeri işaret eder.\n\nZorluğun büyük kısmı ferritindedir. Ferritin demir depolarıyla olduğu kadar inflamasyonla da yükselir; bu yüzden bir enfeksiyon sırasında alınmış bir değer, öyle olmadığı hâlde rahatlatıcı görünebilir — DSÖ, inflamasyon varken onu daha yüksek bir değere karşı okumayı önerir ve bu uygulamada bir tane bulunan inflamasyon belirtecinden iki tane ister. Gastroenteroloji rehberleri de ferritini, anemisi olan birinde olmayan birine göre belirgin biçimde daha yüksek bir değere karşı okur.\n\nDemir depolarıyla hemoglobin farklı zaman ölçeklerinde toparlanır: hemoglobin yaklaşık dört hafta içinde oynar, ferritin üç ila altı ayda. İkisine birlikte yeniden bakmak işe yaramaz.\n\nRegl kanaması, regl gören herkeste demir depoları üzerindeki değiştirilebilir en büyük tek etkendir ve bu uygulamanın kendi döngü kayıtlarınızdan görebildiği bir etkendir.</string>
     <string name="lab_library_inflammation">CRP, ne kadar yüksek olduğuna göre birbirinden hayli farklı iki soruya yanıt verir. Yüksek duyarlıklı bir yöntemle ölçülen alt uç, kardiyovasküler risk konuşmasında kullanılır. Yaklaşık 10 mg/L değerinin üstünde rehberler onu artık bir risk rakamı saymayı bırakır ve bunun yerine enfeksiyon ya da inflamasyon arar — olağan adım da bir tekrardır, çünkü bir hastalık sırasında çıkan tek bir yüksek değer kimsenin bazal düzeyi hakkında bir şey söylemez.\n\nCRP ayrıca kendi başına çok oynar. Kişi içi değişkenliği yüzde kırkın üzerinde ölçülmüştür; bu da iki değerin farkının gürültüden fazlası olabilmesi için aralarında kabaca iki kat fark olması gerektiği anlamına gelir. Kan alınan haftadaki bir göğüs enfeksiyonu, herhangi bir beslenme biçiminden daha çoğunu açıklar; bu uygulamada hiçbir şeyin CRP’yi ne yediğinizle ilişkilendirmeye çalışmamasının nedeni budur.</string>
@@ -2027,7 +2034,7 @@
     <string name="advice_labs_alcohol_title">Burada listenin başında alkol var</string>
     <string name="advice_labs_alcohol_body">%1$s kendi aralığının üstünde ve son yedi gün, toplum rakamlarının kırılmaya başladığı %3$s değerine karşılık yaklaşık %2$s standart içki taşıyor. Bu belirteç, alkolün ilk oynattıklarından biridir; yeniden tahlilden önce birkaç alkolsüz hafta, olanın bu olup olmadığını anlamanın en ucuz yoludur.</string>
     <string name="advice_labs_context_title">Kan alma çevresindeki günler</string>
-    <string name="advice_labs_context_body">%1$s kendi aralığının dışında ve %2$s. Bu tek başına bu belirteci yükseltir; bu yüzden rakamdan bir anlam çıkarmadan önce olağan koşullarda bir tekrar yapılmasında yarar var.</string>
+    <string name="advice_labs_context_body">%1$s kendi aralığının dışında ve %2$s. Bu tek başına bu belirteci oynatabilir; bu yüzden rakamdan bir anlam çıkarmadan önce olağan koşullarda bir tekrar yapılmasında yarar var.</string>
     <string name="advice_labs_context_exertion">öncesindeki iki günde ağır bir antrenman vardı</string>
     <string name="advice_labs_context_protein">öncesindeki günlerde vücut ağırlığının kilogramı başına ortalama 2 g üzerinde protein alındı</string>
     <string name="advice_labs_context_water">öncesindeki üç günde günlük su hedefinin epey altında kalındı</string>

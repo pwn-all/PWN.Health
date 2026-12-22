@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.LocalDate
 
 /**
  * The bathroom, on its own screen.
@@ -72,7 +72,7 @@ import java.time.LocalDate
  * of all.
  */
 @Composable
-fun BathroomScreen(modifier: Modifier, onBack: () -> Unit) {
+fun BathroomScreen(modifier: Modifier, onBack: () -> Unit, day: String? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val db = remember { StepsDb.get(context) }
@@ -80,14 +80,18 @@ fun BathroomScreen(modifier: Modifier, onBack: () -> Unit) {
     val today = rememberToday()
     val quickLog = rememberQuickLog()
     val journal by remember(today) {
-        db.dao().journalBetween(today.minusDays(HABIT_WINDOW_DAYS - 1L).toString(), today.toString())
+        db.dao().journalOfKindsBetween(
+            listOf(KIND_STOOL, KIND_URINATION),
+            today.minusDays(HABIT_WINDOW_DAYS - 1L).toString(),
+            today.toString(),
+        )
     }.collectAsStateWithLifecycle(emptyList())
-    val day = remember(journal, today) { bathroomDay(journal, today) }
+    val todays = remember(journal, today) { bathroomDay(journal, today) }
     val week = remember(journal, today) { bathroomWeek(journal, today) }
     // Which half is open, and what has been ticked under it. The ticks belong to the visit being
     // filed rather than to the screen: they go in with it and are gone the moment it is filed.
-    var open by remember { mutableStateOf<BathroomHalf?>(null) }
-    var notes by remember { mutableStateOf(emptySet<BathroomNote>()) }
+    var open by rememberSaveable { mutableStateOf<BathroomHalf?>(null) }
+    var notes by rememberSaveable { mutableStateOf(emptySet<BathroomNote>()) }
 
     Column(modifier.fillMaxSize()) {
         val title = stringResource(R.string.bathroom_title)
@@ -100,7 +104,8 @@ fun BathroomScreen(modifier: Modifier, onBack: () -> Unit) {
             ) {
                 Spacer(Modifier.height(8.dp))
 
-                BathroomHalves(day, open) { half ->
+                OtherDayNote(day)
+                BathroomHalves(todays, open) { half ->
                     // A second tap on the half that is already lit closes it again, exactly as a
                     // smoking tile does, and the ticks close with it: what one visit felt like is not
                     // an answer about the next one.
@@ -120,15 +125,15 @@ fun BathroomScreen(modifier: Modifier, onBack: () -> Unit) {
                         quickLog.log(scope, bathroomKey(kind), confirmation) {
                             // The day is read at the tap, not at composition: a screen left open
                             // across midnight would file this visit under yesterday.
-                            val now = LocalDate.now()
+                            val filedUnder = day.orToday()
                             if (kind == null) {
                                 // Through logUrination rather than a plain save: the button
                                 // shuts behind the confirmation, but the same three-second window
                                 // guards the widgets, and a second visit logged by a bounced touch is
                                 // invisible afterwards.
-                                db.logUrination(urinationEntry(resources, now, felt))
+                                db.logUrination(urinationEntry(resources, filedUnder, felt))
                             } else {
-                                db.saveJournalEvent(stoolEntry(resources, kind, now, felt))
+                                db.saveJournalEvent(stoolEntry(resources, kind, filedUnder, felt))
                             }
                         }
                         open = null
@@ -268,7 +273,7 @@ private fun BathroomChooser(
     onAdd: (StoolKind?, String) -> Unit,
 ) {
     // Keyed to the half so that opening the other side does not inherit an arrow moved over here.
-    var index by remember(half) { mutableIntStateOf(StoolKind.entries.indexOf(StoolKind.NORMAL)) }
+    var index by rememberSaveable(half) { mutableIntStateOf(StoolKind.entries.indexOf(StoolKind.NORMAL)) }
     val kind = if (half == BathroomHalf.STOOL) StoolKind.entries[index] else null
     val art = kind?.art() ?: R.drawable.ic_art_urination
     val label = stringResource(kind?.titleRes ?: R.string.urination_title)

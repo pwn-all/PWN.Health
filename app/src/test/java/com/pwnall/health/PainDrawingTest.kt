@@ -93,13 +93,14 @@ class PainDrawingTest {
                 List(index % 4 + 1) { point -> Offset(0.01f * index + 0.003f * point, 0.9f - 0.002f * point) },
             )
         }
-        val drawing = PainDrawing(strokes, PainView.BACK)
+        val drawing = PainDrawing(strokes, PainView.BACK).apply { moving = true }
 
         val saved = with(PAIN_DRAWING_SAVER) { SaverScope { true }.save(drawing) }
         val restored = checkNotNull(PAIN_DRAWING_SAVER.restore(checkNotNull(saved)))
 
         assertEquals(strokes, restored.strokes.toList())
         assertEquals(PainView.BACK, restored.view)
+        assertTrue("a finger that moved the figure would paint on it", restored.moving)
         val blank = with(PAIN_DRAWING_SAVER) { SaverScope { true }.save(PainDrawing(emptyList(), PainView.FRONT)) }
         val empty = checkNotNull(PAIN_DRAWING_SAVER.restore(checkNotNull(blank)))
         assertTrue(empty.strokes.isEmpty())

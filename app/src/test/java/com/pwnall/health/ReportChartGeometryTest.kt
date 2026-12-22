@@ -373,10 +373,12 @@ class ReportChartGeometryTest {
     }
 
     @Test
-    fun aLegendIsDrawnOnlyWhereTwoSeriesHaveNames() {
+    fun aLegendIsDrawnWhereASeriesHasAName() {
         val systolic = line(day.minusDays(3) to 128.0, day to 131.0, label = "Systolic")
         val diastolic = line(day.minusDays(3) to 82.0, day to 85.0, style = ChartStyle.LINE_DOTS, label = "Diastolic")
-        assertTrue(draft(chart(systolic))!!.swatches.isEmpty())
+        assertTrue(draft(chart(line(day.minusDays(3) to 128.0, day to 131.0)))!!.swatches.isEmpty())
+        // A lone name says what the title does not: which half of the pressure was recorded.
+        assertEquals(listOf(0 to ChartStyle.LINE), draft(chart(systolic))!!.swatches.map { it.ink to it.style })
         val both = draft(chart(systolic, diastolic))!!
         assertEquals(listOf(0 to ChartStyle.LINE, 1 to ChartStyle.LINE_DOTS), both.swatches.map { it.ink to it.style })
         assertTrue(both.texts.map(ChartText::text).containsAll(listOf("Systolic", "Diastolic")))

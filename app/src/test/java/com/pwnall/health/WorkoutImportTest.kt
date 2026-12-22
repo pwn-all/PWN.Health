@@ -341,7 +341,7 @@ class WorkoutImportTest {
         val run = rows.first { it.title == "Incline Treadmill" }
         assertEquals(20.0, run.durationMinutes!!, 0.001)
         assertEquals("RUN", run.activityCode)
-        assertTrue(run.subtitle.endsWith("1.6 km"))
+        assertTrue(run.subtitle.endsWith("1.58 km"))
     }
 
     /** A file with a date and no clock must not file its rows on the edge of the day. */

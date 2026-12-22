@@ -194,6 +194,7 @@
     <string name="food_catalog_title">Katalog produktów</string>
     <string name="food_catalog_search">Szukaj produktu lub potrawy</string>
     <string name="food_catalog_empty">Brak dopasowań. Nadal możesz wpisać produkt ręcznie.</string>
+    <string name="food_enter_manually">Wpisz ręcznie</string>
     <string name="food_catalog_suggestions">Dopasowania z katalogu offline</string>
     <string name="food_catalog_per_100">na 100 g</string>
     <string name="food_catalog_portion">Standardowa porcja</string>
@@ -247,7 +248,7 @@
     <string name="editor_count_support">szt.</string>
     <string name="editor_working_weight">Ciężar roboczy</string>
     <string name="editor_save_changes">Zapisz zmiany</string>
-    <string name="editor_met_calculation">%1$.1f MET × energia spoczynkowa na godzinę (masa ciała, wzrost, wiek) × czas trwania. Serie i ciężar sprzętu są zapisywane, ale nie zastępują pomiaru MET.</string>
+    <string name="editor_met_calculation">(%1$.1f − 1) MET × energia spoczynkowa na godzinę (masa ciała, wzrost, wiek) × czas trwania. Serie i ciężar sprzętu są zapisywane, ale nie zastępują pomiaru MET.</string>
     <string name="measurement_log_title">Pomiar ciała</string>
     <string name="add_measurement">Zapisz dane</string>
     <string name="add_measurement_body">Waga, wzrost, tętno, obwody lub sen</string>
@@ -400,9 +401,9 @@
     <string name="report_months_6">6 miesięcy</string>
     <string name="report_months_12">1 rok</string>
     <string name="report_contents">Co trafia do raportu</string>
-    <string name="report_preview_empty">W tym okresie nic jeszcze nie zapisano. PDF zawierałby sam profil.</string>
-    <string name="report_nothing_chosen">Nic nie jest zaznaczone. PDF zawierałby sam profil.</string>
-    <string name="report_ticked_empty">Nic z tego, co zaznaczono, nie zostało zapisane w tym okresie. PDF zawierałby sam profil; dłuższy okres lub inne sekcje mogą go wypełnić.</string>
+    <string name="report_preview_empty">W tym okresie nic jeszcze nie zapisano. PDF zawierałby tylko profil i alergie.</string>
+    <string name="report_nothing_chosen">Nic nie jest zaznaczone. PDF zawierałby tylko profil i alergie.</string>
+    <string name="report_ticked_empty">Nic z tego, co zaznaczono, nie zostało zapisane w tym okresie. PDF zawierałby tylko profil i alergie; dłuższy okres lub inne sekcje mogą go wypełnić.</string>
     <string name="report_save">Zapisz PDF</string>
     <string name="report_share_pdf">Udostępnij PDF</string>
     <string name="report_save_zip">Zapisz ZIP</string>
@@ -523,7 +524,7 @@
     <string name="report_changes_blood">Wyniki badań krwi z dwóch pobrań</string>
     <string name="report_changes_blood_window">%1$s w ciągu %2$s przed każdym wynikiem</string>
     <string name="report_changes_blood_value">%1$s; \u2068%2$s\u2069 %3$s (\u2068%4$s\u2069 → \u2068%5$s\u2069)</string>
-    <string name="report_changes_blood_not_recorded">Przed wynikiem z %1$s: nie zapisano</string>
+    <string name="report_changes_blood_not_recorded">Przed wynikiem z %1$s: zapisano za mało</string>
     <string name="report_changes_background">Kontekst (opublikowane badania, nie dotyczą tej osoby): %1$s Źródło: %2$s.</string>
     <string name="report_changes_background_weight_steps">Masa ciała może zmieniać poziom aktywności, a aktywność — masę ciała. W ciągu 20 lat młodzi dorośli, którzy utrzymywali wysoką aktywność, przybrali na wadze mniej niż ci, którzy pozostawali mniej aktywni; u dzieci analiza genetyczna wskazała, że wyższy wskaźnik masy ciała poprzedza niższą aktywność.</string>
     <string name="report_changes_background_wound_up_partnered">W 14-dniowym badaniu osób w związkach, które sześć razy dziennie oceniały swój stan, chwilom ocenionym jako bardziej napięte towarzyszyło w tej samej chwili mniejsze zainteresowanie seksualne i podniecenie, a aktywność seksualna szła w parze z niższym stężeniem kortyzolu po niej. Badano chwile, nie miesiące.</string>
@@ -802,6 +803,7 @@
     <string name="report_sexual_detailed_body">Liczby i poszczególne daty</string>
     <string name="report_sensitive_title">Uwzględnić życie seksualne?</string>
     <string name="report_sensitive_body">Ta sekcja zawiera liczbę zdarzeń zapisanych w tym okresie oraz to, czy zastosowano zabezpieczenie. Nie zawiera niczego o żadnej innej osobie. Nie trafia do raportu, jeśli nie wybierzesz tego tutaj, i żaden gotowy zestaw jej nie doda.</string>
+    <string name="report_sensitive_desire">Sekcja o cyklu pokaże wtedy także, przez ile dni zapisano każdy poziom pożądania.</string>
     <string name="report_sensitive_detail_note">Na większość pytań klinicznych odpowiada podsumowanie. Poszczególne daty warto wysłać tylko wtedy, gdy lekarz o nie poprosił.</string>
     <string name="report_sensitive_summary">Dołącz podsumowanie</string>
     <string name="report_sensitive_detailed">Dołącz także daty</string>
@@ -921,6 +923,7 @@
     <string name="backup_held_back">Wpisy usunięte tutaj i nieprzywrócone: %1$d</string>
     <string name="backup_undated">Wpisy z nieczytelną datą, nieprzywrócone: %1$d</string>
     <string name="backup_overlapping_work">Sesje pracy nakładające się na sesję tutaj, nieprzywrócone: %1$d</string>
+    <string name="backup_clashing_periods">Miesiączki nakładające się na miesiączkę tutaj, nieprzywrócone: %1$d</string>
     <string name="backup_auto_folder_gone">folder nie jest już dostępny — wybierz go ponownie</string>
     <string name="about_title">O aplikacji</string>
     <string name="about_version">Wersja %1$s (%2$d)</string>
@@ -1219,6 +1222,10 @@
     <string name="labs_empty">Nic jeszcze nie zapisano</string>
     <string name="labs_save">Zapisz wyniki</string>
     <string name="labs_saved">Wyniki zapisane</string>
+    <string name="labs_held_title">Ten dzień ma już inne wyniki</string>
+    <string name="labs_held_line">%1$s: %2$s → %3$s %4$s</string>
+    <string name="labs_held_replace">Zastąp</string>
+    <string name="labs_held_second">Zachowaj oba</string>
     <string name="labs_note_value">%1$s %2$s %3$s</string>
     <string name="labs_marker_glucose">Glukoza</string>
     <string name="labs_marker_hba1c">HbA1c</string>
@@ -1800,7 +1807,7 @@
     <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">Oszacowane z pomiaru impedancji na wadze. Zmienia się z nawodnieniem i porą dnia – czytaj trend, a nie pojedynczą liczbę.</string>
     <string name="cycle_nudge_open">Zapisana miesiączka wciąż jest otwarta</string>
-    <string name="cycle_nudge_late">Brak zapisów od %1$s</string>
+    <string name="cycle_nudge_late">Nie zapisano nowej miesiączki od %1$s</string>
     <string name="cycle_nudge_never">Nie zapisano jeszcze żadnej miesiączki</string>
     <string name="cycle_title">Cykl</string>
     <string name="cycle_add">Zapisz początek miesiączki</string>
@@ -1897,8 +1904,8 @@
         <item quantity="other">Tak, %1$d dnia</item>
     </plurals>
     <string name="cycle_quick_accident">Pomyłka — usuń</string>
-    <string name="cycle_insight_mood_follicular">Nastrój zapisano przez %1$s — w pierwszej połowie cyklu wypadał lepiej niż w drugiej.</string>
-    <string name="cycle_insight_mood_luteal">Nastrój zapisano przez %1$s — w drugiej połowie cyklu wypadał lepiej niż w pierwszej.</string>
+    <string name="cycle_insight_mood_follicular">Nastrój zapisano przez %1$s — przed szacowaną owulacją wypadał lepiej niż po niej.</string>
+    <string name="cycle_insight_mood_luteal">Nastrój zapisano przez %1$s — po szacowanej owulacji wypadał lepiej niż przed nią.</string>
     <string name="cycle_insight_sleep_shorter">Przez %2$s w dniach z zapisanym krwawieniem sen był krótszy o około %1$d min na noc.</string>
     <string name="cycle_insight_sleep_longer">Przez %2$s w dniach z zapisanym krwawieniem sen był dłuższy o około %1$d min na noc.</string>
     <string name="cycle_legend_predicted">Prognozowana miesiączka</string>
@@ -2028,20 +2035,20 @@
     <string name="advice_source_labs">Zakresy referencyjne WHO, ADA i ESC/EAS</string>
     <string name="advice_topic_insights">Wzorce w Twoich dniach</string>
     <string name="insight_steps_title">Chodzenie a Twój nastrój</string>
-    <string name="insight_steps_body">Przez %1$s z większą niż zwykle liczbą kroków Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s z mniejszą liczbą kroków — %4$s. Różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
+    <string name="insight_steps_body">Przez %1$s z większą niż zwykle liczbą kroków Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s z mniejszą liczbą kroków — %4$s. Po uwzględnieniu dnia tygodnia i powolnych zmian różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
     <string name="insight_alcohol_title">Alkohol a następny dzień</string>
-    <string name="insight_alcohol_body">Przez %1$s po dniach z zapisaną większą ilością alkoholu Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s po dniach z mniejszą ilością albo bez alkoholu — %4$s. Różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
+    <string name="insight_alcohol_body">Przez %1$s po dniach z zapisaną większą ilością alkoholu Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s po dniach z mniejszą ilością albo bez alkoholu — %4$s. Po uwzględnieniu dnia tygodnia i powolnych zmian różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
     <string name="insight_direction_followed">W badaniu dzienniczkowym pojawiła się ta sama kolejność, i to tylko powyżej umiarkowanej ilości — przy piciu o niskim ryzyku nie znaleziono niczego.</string>
     <string name="insight_direction_either_way">Lepsze samopoczucie też sprawia, że ludzie robią tego więcej, więc to może iść w obie strony.</string>
     <string name="insight_direction_early">To wczesny wzorzec w Twoich dniach i może iść w obie strony.</string>
     <string name="insight_source_steps">Badania dzienniczkowe aktywności i nastroju</string>
     <string name="insight_source_alcohol">Badania dzienniczkowe alkoholu i nastroju następnego dnia</string>
     <string name="insight_sleep_title">Sen a następny dzień</string>
-    <string name="insight_sleep_body">Przez %1$s po nocach dłuższych niż zwykle Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s po krótszych nocach — %4$s. Różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
+    <string name="insight_sleep_body">Przez %1$s po nocach dłuższych niż zwykle Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s po krótszych nocach — %4$s. Po uwzględnieniu dnia tygodnia i powolnych zmian różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
     <string name="insight_intimacy_title">Bliskość a następny dzień</string>
-    <string name="insight_intimacy_body">Przez %1$s po dniach z zapisaną bliskością Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s po dniach bez niej — %4$s. Różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
+    <string name="insight_intimacy_body">Przez %1$s po dniach z zapisaną bliskością Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s po dniach bez niej — %4$s. Po uwzględnieniu dnia tygodnia i powolnych zmian różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
     <string name="insight_sugar_title">Słodycze a Twój nastrój</string>
-    <string name="insight_sugar_body">Przez %1$s z większą niż zwykle ilością zjedzonego cukru Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s z mniejszą ilością — %4$s. Różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
+    <string name="insight_sugar_body">Przez %1$s z większą niż zwykle ilością zjedzonego cukru Twoja ocena nastroju wynosiła %2$s z 5. Przez %3$s z mniejszą ilością — %4$s. Po uwzględnieniu dnia tygodnia i powolnych zmian różnica to %5$s — gdzieś pomiędzy %6$s a %7$s. Na podstawie %8$s z zapisanym jednym i drugim. %9$s</string>
     <string name="insight_direction_followed_sleep">W badaniach dzienniczkowych pojawiła się ta sama kolejność, i to wyraźniej niż w drugą stronę.</string>
     <string name="insight_direction_followed_intimacy">W 21-dniowym badaniu dzienniczkowym 152 dorosłych pojawiła się ta sama kolejność, a odwrotna nie. Warto wiedzieć: tam, gdzie jest cykl, pożądanie i nastrój poruszają się razem z nim, a niektóre leki wpływają na jedno i drugie.</string>
     <string name="insight_source_sleep">Badania dzienniczkowe snu i nastroju następnego dnia</string>
@@ -2052,7 +2059,7 @@
     <string name="lab_library_intro">Materiał informacyjny, taki sam dla każdego, o tym, co zawierają te panele i jak zwykle się je odczytuje. Nie dotyczy Twoich własnych wyników i nic tutaj nie jest poradą — co znaczą Twoje liczby, może powiedzieć wyłącznie lekarz, który widzi cały obraz.</string>
     <string name="lab_library_glycemia">Cukier we krwi odczytuje się z więcej niż jednej liczby, bo każda odpowiada na inne pytanie. Próbka na czczo to zdjęcie jednej chwili; HbA1c odzwierciedla mniej więcej osiem do dwunastu poprzednich tygodni i najsilniej opiera się na tych ostatnich. W praktyce zwykle nic nie rozstrzyga się na podstawie pojedynczego wyniku — do rozpoznania potrzebne są zazwyczaj dwa, albo dwa różne badania z jednej próbki, albo to samo badanie powtórzone. Przy samych granicach zwykłym kolejnym krokiem jest powtórzenie badania po kilku miesiącach, a nie cokolwiek więcej.\n\nHbA1c przestaje być wiarygodnym obrazem cukru we krwi, gdy krwinki czerwone nie zachowują się normalnie: niedokrwistość, gospodarka żelazem, warianty hemoglobiny, niedawna utrata krwi lub przetoczenie, późna ciąża, zaawansowana choroba nerek. W takich sytuacjach więcej z tego obrazu niosą pomiary glukozy niż sam procent.\n\nInsulina i zbudowane na niej wyliczenie HOMA-IR są tu pokazywane wyłącznie jako liczby. Drukowany zakres przy insulinie jest przedziałem referencyjnym laboratorium, a wytyczne dotyczące wykorzystania badań laboratoryjnych rezerwują to wyliczenie dla badań naukowych, a nie do odczytywania czyjegoś wyniku.</string>
     <string name="lab_library_lipids">Cholesterol to jeden pomiar złożony z kilku. Cholesterol całkowity, cholesterol LDL, cholesterol HDL i wyliczony z nich cholesterol nie-HDL opisują różne frakcje, a rozmowa o ryzyku przesunęła się na cholesterol nie-HDL i apolipoproteinę B, a nie na jakąkolwiek pojedynczą liczbę.\n\nZanim rozważy się cokolwiek innego, w praktyce sprawdza się, co jeszcze mogło podnieść te liczby: czynność tarczycy, cukier we krwi, alkohol, wyniki wątrobowe i nerkowe. Wiadomo, że podwyższone TSH i podwyższony cholesterol LDL na jednym wyniku chodzą w parze, a zmierzono, że leczenie pierwszego przesuwa ten drugi.\n\nLipoproteina(a) jest w dużej mierze dziedziczna i na ogół oznacza się ją raz w życiu, zamiast śledzić w czasie. Dwie jednostki, w których bywa raportowana, nie przeliczają się wiarygodnie między oznaczeniami, więc liczbę odczytuje się względem zakresu wydrukowanego obok niej.\n\nJeśli chodzi o dietę, badania kontrolowane dotyczą zastępowania, a nie odejmowania: zastąpienie tłuszczów nasyconych tłuszczami nienasyconymi przesuwa te liczby, a zastąpienie ich węglowodanami — nie. Mierzoną w tych badaniach frakcją był właśnie błonnik rozpuszczalny, a nie błonnik całkowity.\n\nCholesterol HDL spada w trakcie aktywnego chudnięcia i wraca w górę, gdy masa ciała się ustabilizuje — warto o tym wiedzieć, zanim wynik z połowy diety odczyta się jako krok wstecz.</string>
-    <string name="lab_library_kidney">Sama kreatynina mówi niewiele bez wyliczonego z niej szacowanego współczynnika przesączania kłębuszkowego, a to wyliczenie ma w swoim wzorze wiek i płeć. Użyta tutaj wersja opiera się wyłącznie na kreatyninie i nie zawiera składnika rasowego.\n\nNajważniejsze w niskim szacowanym przesączaniu jest to, że pojedynczy pomiar nie odróżni przemijającego uszkodzenia od zmiany trwałej. Wytyczne nefrologiczne mówią wprost, że przewlekłości nie zakłada się z jednego wyniku: te dwa pytania dzieli co najmniej trzy miesiące, więc zwykłym kolejnym krokiem jest powtórzenie badania po takim odstępie. Drugą połową obrazu jest albumina w moczu, wpisywana przy próbce moczu jako stosunek albuminy do kreatyniny.\n\nKwas moczowy powyżej zakresu referencyjnego, bez objawów, często zostawia się w spokoju. Wytyczne reumatologiczne warunkowo odradzają jego leczenie przy braku napadów, także wtedy, gdy towarzyszy mu choroba nerek lub choroba sercowo-naczyniowa.</string>
+    <string name="lab_library_kidney">Sama kreatynina mówi niewiele bez wyliczonego z niej szacowanego współczynnika przesączania kłębuszkowego, a to wyliczenie ma w swoim wzorze wiek i płeć. Użyta tutaj wersja opiera się wyłącznie na kreatyninie i nie zawiera składnika rasowego.\n\nNajważniejsze w niskim szacowanym przesączaniu jest to, że pojedynczy pomiar nie odróżni przemijającego uszkodzenia od zmiany trwałej. Wytyczne nefrologiczne mówią wprost, że przewlekłości nie zakłada się z jednego wyniku: te dwa pytania dzieli co najmniej trzy miesiące, więc zwykłym kolejnym krokiem jest powtórzenie badania po takim odstępie. Wynik niski po raz pierwszy powtarza się też wcześniej, w ciągu dwóch tygodni, aby wykluczyć nagły spadek (NICE NG203). Drugą połową obrazu jest albumina w moczu, wpisywana przy próbce moczu jako stosunek albuminy do kreatyniny.\n\nKwas moczowy powyżej zakresu referencyjnego, bez objawów, często zostawia się w spokoju. Wytyczne reumatologiczne warunkowo odradzają jego leczenie przy braku napadów, także wtedy, gdy towarzyszy mu choroba nerek lub choroba sercowo-naczyniowa.</string>
     <string name="lab_library_liver">ALT i AST to enzymy, a nie pomiar tego, jak pracuje wątroba, i pojedynczy podwyższony wynik zwykle powtarza się, zanim cokolwiek z niego wyniknie. Gdy sprawę prowadzi się dalej, zwykłymi pierwszymi krokami są badanie rozstrzygające — GGTP, żeby powiedzieć, czy podwyższona ALP w ogóle pochodzi z wątroby — oraz wywiad.\n\nZakresy referencyjne drukowane przez większość laboratoriów są szersze niż wartości, które wytyczne gastroenterologiczne opisują jako prawdziwą zdrową normę — dlatego ta sama wartość w jednym laboratorium mieści się w zakresie, a w drugim zostaje oznaczona jako odbiegająca. Zakres wydrukowany obok Twojego własnego wyniku jest tym, którego użyło tamto laboratorium.\n\nUkład, w którym AST stoi powyżej ALT, przy znaczącym tygodniowym spożyciu alkoholu, wytyczne wymieniają wprost. Znany stosunek dwa do jednego pojawia się w ich tekście, a nie jako numerowane zalecenie, więc jest regułą praktyczną, a nie granicą.\n\nJednym ze wskaźników wyliczanych z liczb na takich wynikach jest FIB-4, który łączy wiek, AST, ALT i liczbę płytek krwi: age × AST ÷ (platelets × √ALT). Opublikowane punkty odcięcia to 1.3 i 2.67, przy czym powyżej 65 lat w miejsce niższego stosuje się 2.0, a poniżej 35 lat opisuje się go jako mało dokładny. Jest tu przedstawiony po to, żeby można było o nim przeczytać, a ta aplikacja nie wylicza go z niczyich wartości.\n\nPodwyższonej bilirubiny całkowitej nie da się zinterpretować bez rozbicia na bilirubinę bezpośrednią i pośrednią, a to osobne zlecenie.</string>
     <string name="lab_library_blood">Morfologię zwykle odczytuje się od progów WHO dla hemoglobiny — 130 g/l u mężczyzn i 120 g/l u kobiet niebędących w ciąży, przy czym te wartości opisano dla wieku od 15 do 65 lat. WHO stwierdza, że nie należy wprowadzać żadnej poprawki na rasę ani pochodzenie etniczne. Powyżej 65 lat dowodów na próg jest niewiele, więc linia wyznaczona dla dorosłych jest tam zgrubną wskazówką, a nie granicą.\n\nKierunek dalszej diagnostyki zależy od wielkości krwinek, którą podaje sama morfologia: małe krwinki wskazują na żelazo, duże na witaminę B12, kwas foliowy, tarczycę, wątrobę albo alkohol, a te o zwykłej wielkości jeszcze gdzie indziej.\n\nNajwięcej trudności mieszka w ferrytynie. Rośnie nie tylko z zapasami żelaza, ale i ze stanem zapalnym, więc wartość pobrana w trakcie infekcji może wyglądać uspokajająco, choć nią nie jest — WHO sugeruje odczytywać ją wtedy względem wyższej wartości i oczekuje dwóch wskaźników stanu zapalnego tam, gdzie ta aplikacja przechowuje jeden. Wytyczne gastroenterologiczne odczytują ponadto ferrytynę u osoby z niedokrwistością względem istotnie wyższej wartości niż u osoby bez niej.\n\nZapasy żelaza i hemoglobina odbudowują się w różnym tempie: hemoglobina rusza w ciągu mniej więcej czterech tygodni, ferrytyna przez trzy do sześciu miesięcy. Powtarzanie obu naraz niewiele wnosi.\n\nU osób miesiączkujących największym pojedynczym możliwym do zmiany czynnikiem, który wpływa na zapasy żelaza, jest utrata krwi miesiączkowej, a tę ta aplikacja widzi z Twoich własnych zapisów cyklu.</string>
     <string name="lab_library_inflammation">Białko C-reaktywne (CRP) odpowiada na dwa całkiem różne pytania, zależnie od tego, jak wysokie jest. Dolny zakres, oznaczany metodą o wysokiej czułości, służy w rozmowie o ryzyku sercowo-naczyniowym. Powyżej mniej więcej 10 mg/l wytyczne przestają w ogóle traktować je jako liczbę opisującą ryzyko i szukają zamiast tego infekcji lub stanu zapalnego — a zwykłym krokiem jest wtedy powtórzenie badania, bo pojedynczy wysoki wynik w trakcie choroby nie mówi nic o niczyjej wartości wyjściowej.\n\nCRP samo z siebie waha się też ogromnie. Jego zmienność wewnątrzosobniczą zmierzono na ponad czterdzieści procent, co oznacza, że dwa wyniki muszą różnić się mniej więcej dwukrotnie, zanim różnica będzie czymś więcej niż szumem. Infekcja dróg oddechowych w tygodniu pobrania tłumaczy więcej niż jakakolwiek dieta — i dlatego nic w tej aplikacji nie próbuje wiązać CRP z tym, co jesz.</string>
@@ -2138,7 +2145,7 @@
     <string name="advice_labs_alcohol_title">Alkohol jest tu pierwszy na liście</string>
     <string name="advice_labs_alcohol_body">%1$s jest powyżej swojego zakresu, a ostatnie siedem dni mieści około %2$s porcji standardowych wobec %3$s, przy których dane populacyjne zaczynają się zaginać. Ten wskaźnik jest jednym z pierwszych, które porusza alkohol; kilka tygodni bez niego przed powtórnym badaniem to najtańszy sposób, by sprawdzić, czy o to chodziło.</string>
     <string name="advice_labs_context_title">Dni wokół pobrania</string>
-    <string name="advice_labs_context_body">%1$s jest poza swoim zakresem, a %2$s. Samo to podnosi ten wskaźnik, więc zanim cokolwiek z tej liczby odczytamy, warto powtórzyć badanie w zwykłych warunkach.</string>
+    <string name="advice_labs_context_body">%1$s jest poza swoim zakresem, a %2$s. Samo to może przesunąć ten wskaźnik, więc zanim cokolwiek z tej liczby odczytamy, warto powtórzyć badanie w zwykłych warunkach.</string>
     <string name="advice_labs_context_exertion">w ciągu dwóch dni przed nim był ciężki trening</string>
     <string name="advice_labs_context_protein">w dniach przed nim wychodziło średnio ponad 2 g białka na kg masy ciała</string>
     <string name="advice_labs_context_water">w trzech dniach przed nim zapisano znacznie mniej wody, niż wynosi dzienny cel</string>

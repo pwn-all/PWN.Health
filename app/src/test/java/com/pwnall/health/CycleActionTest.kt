@@ -295,7 +295,7 @@ class CycleActionTest {
 
         assertTrue(
             "the journal starts unread rather than empty",
-            "collectAsStateWithLifecycle<List<JournalEntry>?>(null)" in screen,
+            "collectAsStateWithLifecycle<CycleRecord?>(null)" in screen,
         )
         val wait = screen.indexOf("if (loaded == null) {")
         assertTrue("the wait is there", wait >= 0)

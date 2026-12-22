@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -235,9 +237,7 @@ fun CalendarScreen(
                             steps = byDay[selected.toString()]?.steps ?: 0,
                             calories = burnedOn(selected.toString(), byDay, entriesByDay, profile),
                             // A session's exercises are one workout.
-                            workouts = selectedEntries.filter { it.kind == KIND_ACTIVITY }
-                                .distinctBy { it.session ?: it.id }
-                                .size,
+                            workouts = selectedEntries.workoutCount(),
                             foodCalories = eatenOn(selected.toString(), entriesByDay),
                             sleepMinutes = nightMinutesByDay(selectedEntries)[selected] ?: 0,
                             waterMl = selectedEntries.filter { it.kind == KIND_WATER }.sumOf { it.servingG }.toInt(),
@@ -896,18 +896,20 @@ internal fun chartGridlines(peak: Double): List<Double> {
  * section title over nothing is furniture — and a tab that answers a tap with a blank page reads as
  * a screen that broke rather than as a month nobody measured anything in.
  *
- * So the question is asked here too. It is the same walk the cards run, behind the same kind of key,
- * which means it happens when the range changes rather than once a frame; one extra pass over a
- * month is the price of the sentence.
+ * So the readings are walked here, once for the question and the cards both, and again only when the range changes;
+ * off the main thread, since a year's journal is gone through once per vital, and nothing is drawn until it is done.
  *
  * The whole profile goes down rather than the sex alone: a band can depend on the birth date as
  * well — the adult ones are withheld from a child — so the cards need both halves of the person.
  */
 @Composable
 private fun VitalSection(journal: List<JournalEntry>, profile: UserProfile) {
-    val measured = remember(journal, profile) { vitalHistory(journal, profile).isNotEmpty() }
-    if (measured) {
-        VitalCards(journal, profile, Modifier.fillMaxWidth())
+    val read by produceState<Map<Vital, List<VitalReading>>?>(null, journal, profile) {
+        value = withContext(Dispatchers.Default) { vitalHistory(journal, profile) }
+    }
+    val history = read ?: return
+    if (history.isNotEmpty()) {
+        VitalCards(history, profile, Modifier.fillMaxWidth())
     } else {
         PwnCard(Modifier.fillMaxWidth()) {
             Text(

@@ -45,6 +45,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,6 +54,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,16 +80,17 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -113,6 +116,7 @@ fun RoutinesScreen(
     profile: UserProfile,
     journal: String? = null,
     onWalk: () -> Unit,
+    onWorkoutAtStake: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -122,10 +126,10 @@ fun RoutinesScreen(
     val dao = remember { db.dao() }
     val scope = rememberCoroutineScope()
     // Null until the first read, so the list does not say "no templates yet" on the way to showing them.
-    val routines by remember { dao.routines() }.collectAsStateWithLifecycle(null)
+    val routines by remember { dao.routines() }.collectHeld()
     // Null until its own first read as well, which lands apart from the templates': "not read yet" is
     // not "none", and a session rebuilt after a turn of the phone must not be drawn over the second.
-    val exercises by remember { dao.allRoutineExercises() }.collectAsStateWithLifecycle(null)
+    val exercises by remember { dao.allRoutineExercises() }.collectHeld()
     // A workout told to the chat opens straight on Freestyle's page for logging it, and leaves with it.
     // Taken once: the page is still drawn on its way out, after the caller has let the journal go.
     val taken by rememberSaveable { mutableStateOf(journal) }
@@ -166,7 +170,12 @@ fun RoutinesScreen(
     }
     BackHandler(enabled = page == RoutinePage.VIEW) { page = RoutinePage.LIST }
 
+    val ofOne = page == RoutinePage.EDIT || page == RoutinePage.VIEW || page == RoutinePage.PLAY
     when {
+        // A page of one template, come back after a turn of the phone before the template was read again: shown
+        // without its rows, the page that edits it would take it for a new one and keep an empty copy.
+        ofOne && openId != 0L && (routines == null || exercises == null) -> Box(modifier.fillMaxSize())
+
         page == RoutinePage.EDIT -> key(flowRun) {
             val editing = open?.takeIf { openId != 0L }
             RoutineFlow(
@@ -174,6 +183,7 @@ fun RoutinesScreen(
                 editing = editing,
                 rows = rowsOf(openId),
                 profile = profile,
+                onAtStake = onWorkoutAtStake,
                 onLeave = { page = if (editing != null) RoutinePage.VIEW else RoutinePage.LIST },
                 onOpen = { id ->
                     openId = id
@@ -191,7 +201,10 @@ fun RoutinesScreen(
             routine = open,
             rows = openRows,
             imperial = profile.imperial,
-            onLog = { outcomes -> logSession(context, db, profile, outcomes, session = open.name) },
+            onLog = { outcomes, endedAt ->
+                logSession(context, db, profile, outcomes, dayOf(endedAt), session = open.name, finishedAt = endedAt)
+            },
+            onAtStake = onWorkoutAtStake,
             onClose = { page = RoutinePage.VIEW },
         )
 
@@ -201,9 +214,10 @@ fun RoutinesScreen(
                 imperial = profile.imperial,
                 sex = profile.sex,
                 restingKcalPerHour = profile.restingKcalPerHour(),
-                onLog = { outcomes ->
+                onLog = { outcomes, endedAt ->
                     val freestyle = resources.getString(R.string.routines_freestyle)
-                    logSession(context, db, profile, outcomes, session = freestyle)
+                    val day = dayOf(endedAt)
+                    logSession(context, db, profile, outcomes, day, session = freestyle, finishedAt = endedAt)
                 },
                 onWalk = onWalk,
                 onClose = { page = RoutinePage.LIST },
@@ -252,6 +266,7 @@ fun RoutinesScreen(
                 routines = routines,
                 exercises = exercises.orEmpty(),
                 scroll = listScroll,
+                imperial = profile.imperial,
                 onBack = onBack,
                 onAdd = { startFlow(0L) },
                 onView = {
@@ -334,7 +349,8 @@ fun RoutinesScreen(
  * Deletes [routine] with the plans made from it — a date nobody can start it from any more, and a
  * morning reminder naming a template that is gone — as one act, which leaving the page does not cut
  * off: the deletion was confirmed. One transaction, so a process that dies half-way leaves no plan of
- * a template that is gone on the calendar; and the reminders and the widgets are worked out again
+ * a template that is gone on the calendar. The template leaves a tombstone too, so that the first older
+ * backup restored does not bring it back with its weekdays. And the reminders and the widgets are worked out again
  * once after it rather than once a plan, each plan's own [deleteJournalEvent] standing its refreshes
  * down inside it. The picture after the rows, as a course's goes: a row still naming it keeps it.
  */
@@ -342,6 +358,7 @@ internal suspend fun StepsDb.deleteRoutineWithPlans(context: Context, routine: R
     withContext(NonCancellable) {
         withTransaction {
             dao().deleteRoutine(routine.id)
+            dao().saveTombstone(JournalTombstone(routineTombstoneKey(routine), System.currentTimeMillis()))
             dao().journalAround(KIND_PLAN, Long.MIN_VALUE, Long.MAX_VALUE)
                 .filter { it.planRoutineId() == routine.id }
                 .forEach { deleteJournalEvent(it.id) }
@@ -364,6 +381,7 @@ private fun RoutineListPage(
     routines: List<Routine>?,
     exercises: List<RoutineExercise>,
     scroll: ScrollState,
+    imperial: Boolean,
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onView: (Routine) -> Unit,
@@ -376,6 +394,7 @@ private fun RoutineListPage(
     // Read as the list comes up, not at every redraw: the session can only change on Freestyle's own
     // page, and the list is built again on the way back from it.
     val freestyleSince = remember { context.savedFreestyle().sessionStart }
+    val byRoutine = remember(exercises) { exercises.groupBy { it.routineId } }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             PwnTopBar(stringResource(R.string.home_workouts), onBack) {
@@ -392,7 +411,10 @@ private fun RoutineListPage(
             ) {
                 // The machine's live card stands over the list while a link is up, as it stands under the
                 // exercise in the workout form; its numbers are saved as today's workout.
-                MachineSection(open = machineOpen, onOpen = { machineOpen = it }, onResult = onMachine)
+                MachineSection(open = machineOpen, onOpen = { machineOpen = it }, imperial) { result, hangUp ->
+                    onMachine(result)
+                    hangUp()
+                }
                 Spacer(Modifier.height(10.dp))
                 if (routines?.isEmpty() == true) {
                     Text(stringResource(R.string.routines_empty), color = PwnMuted)
@@ -403,7 +425,7 @@ private fun RoutineListPage(
                     key(routine.id) {
                         RoutineRow(
                             routine = routine,
-                            rows = exercises.filter { it.routineId == routine.id },
+                            rows = byRoutine[routine.id].orEmpty(),
                             today = routine.days and today != 0,
                             onView = { onView(routine) },
                         )
@@ -558,6 +580,21 @@ private fun DrawScope.waveRings(wave: Float, color: Color) {
 }
 
 /**
+ * What the flow gave last, null until its first answer, and held through a turn of the phone. A page drawn without it
+ * for the first frame after one would lose all that [retain] keeps for the pages under it: a set's count, a machine
+ * on the line.
+ */
+@Composable
+internal fun <T : Any> Flow<T>.collectHeld(): State<T?> {
+    val held = retain { mutableStateOf<T?>(null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(this, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { collect { held.value = it } }
+    }
+    return held
+}
+
+/**
  * Template [id]'s rows out of every template's [exercises], or null while those are still unread. The
  * templates and their exercises are two reads that land apart, and after a turn of the phone the page
  * is rebuilt in between: a session handed "none" for "not read yet" would have nothing left to do,
@@ -566,28 +603,44 @@ private fun DrawScope.waveRings(wave: Float, color: Color) {
 internal fun exercisesOf(exercises: List<RoutineExercise>?, id: Long): List<RoutineExercise>? =
     exercises?.filter { it.routineId == id }
 
-/**
- * A training machine's numbers as today's workout, taken from the workouts page where no exercise is
- * chosen: the machine says what it is, and a treadmill under walking pace is a walk.
- */
+/** The exercise a machine's numbers are of, by what it says it is; a treadmill under walking pace is a walk. */
+internal val MachineResult.activityCode: String get() = type.activityCode(kph)
+
+/** The exercise done on this machine at [kph], its average speed; null where it gave none. */
+internal fun FitnessMachineType.activityCode(kph: Double?): String = when (this) {
+    FitnessMachineType.TREADMILL -> if ((kph ?: Double.MAX_VALUE) < WALK_TOP_KPH) "WALK" else "RUN"
+
+    FitnessMachineType.INDOOR_BIKE -> "CYCLING"
+
+    // Concept2's monitor on a machine it does not name: most of them sit on a rower.
+    FitnessMachineType.ROWER, FitnessMachineType.UNKNOWN -> "ROWING_MACHINE"
+}
+
+/** Whether [code], chosen by hand, may be what was done on the machine; yoga on a treadmill is its run. */
+internal fun MachineResult.mayBe(code: String): Boolean = type.mayBe(code)
+
+private fun FitnessMachineType.mayBe(code: String): Boolean =
+    this == FitnessMachineType.UNKNOWN || code == "HIIT" || code == activityCode(null) ||
+        (this == FitnessMachineType.TREADMILL && code in ON_FOOT_CODES)
+
+/** Whether [code] may be what was done on the machine whose saved [frame] this is; not where there is none. */
+internal fun frameMayBe(frame: String, code: String): Boolean =
+    FitnessMachineType.entries.any { it.mayBe(code) && "\"machineType\":\"${it.name}\"" in frame }
+
+private fun dayOf(at: Long): LocalDate = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+
+/** A training machine's numbers as today's workout, taken from the workouts page where no exercise is chosen. */
 internal fun machineEntry(resources: Resources, profile: UserProfile, result: MachineResult): JournalEntry {
-    val code = when (result.type) {
-        FitnessMachineType.TREADMILL -> if ((result.kph ?: Double.MAX_VALUE) < WALK_TOP_KPH) "WALK" else "RUN"
-
-        FitnessMachineType.INDOOR_BIKE -> "CYCLING"
-
-        // Concept2's monitor on a machine it does not name: most of them sit on a rower.
-        FitnessMachineType.ROWER, FitnessMachineType.UNKNOWN -> "ROWING_MACHINE"
-    }
-    val spec = ACTIVITY_CATALOG.first { it.code == code }
+    val spec = ACTIVITY_CATALOG.first { it.code == result.activityCode }
+    val endedAt = result.endedAt ?: System.currentTimeMillis()
     return JournalEntry(
-        day = LocalDate.now().toString(),
-        occurredAt = System.currentTimeMillis(),
+        day = dayOf(endedAt).toString(),
+        occurredAt = endedAt,
         kind = KIND_ACTIVITY,
         title = resources.getString(spec.titleRes),
         // The console measured the work; the MET figure only estimates a population's average.
-        calories =
-        result.kcal?.toDouble() ?: netActivityCalories(spec.met, profile.restingKcalPerHour(), result.minutes),
+        calories = result.kcal?.let { netConsoleCalories(it, profile.restingKcalPerHour(), result.minutes) }
+            ?: netActivityCalories(spec.met, profile.restingKcalPerHour(), result.minutes),
         activityCode = spec.code,
         met = spec.met,
         durationMinutes = result.minutes,
@@ -603,9 +656,12 @@ internal fun machineEntry(resources: Resources, profile: UserProfile, result: Ma
  * beside it, so the frame is all that says the figure was measured: it is not the MET estimate, and
  * the pass that works the estimates out again ([recalculatedActivityTimeline]) must leave it be.
  */
-internal fun JournalEntry.hasMachineEnergy(): Boolean {
-    val frame = measurementPayloadJson?.takeIf { kind == KIND_ACTIVITY && it.isMachinePayload() } ?: return false
-    return runCatching { JSONObject(frame).optInt("totalEnergyKcal") > 0 }.getOrDefault(false)
+internal fun JournalEntry.hasMachineEnergy(): Boolean = consoleKcal() != null
+
+/** The console's own count, as its screen showed it: the row holds it less the rest ([netConsoleCalories]). */
+internal fun JournalEntry.consoleKcal(): Int? {
+    val frame = measurementPayloadJson?.takeIf { kind == KIND_ACTIVITY && it.isMachinePayload() } ?: return null
+    return runCatching { JSONObject(frame).optInt("totalEnergyKcal") }.getOrNull()?.takeIf { it > 0 }
 }
 
 /**
@@ -681,7 +737,7 @@ internal fun planEntry(routine: Routine, exercises: List<RoutineExercise>, day: 
     kind = KIND_PLAN,
     title = routine.name,
     calories = 0.0,
-    durationMinutes = exercises.sumOf { it.durationMinutes },
+    durationMinutes = plannedMinutes(exercises),
     measurementPayloadJson = JSONObject().put(PLAN_ROUTINE_KEY, routine.id).toString(),
 )
 
@@ -702,7 +758,7 @@ internal fun plansFollowing(
     exercises: List<RoutineExercise>,
     today: String,
 ): List<JournalEntry> {
-    val minutes = exercises.sumOf { it.durationMinutes }
+    val minutes = plannedMinutes(exercises)
     return plans
         .filter { it.planRoutineId() == routine.id && it.day >= today }
         .filter { it.title != routine.name || it.durationMinutes != minutes }
@@ -743,7 +799,7 @@ internal suspend fun logRoutine(
     profile: UserProfile,
     exercises: List<RoutineExercise>,
     session: String? = null,
-): Int = logSession(context, db, profile, exercises.map(::plannedOutcome), session = session)
+): Int = logSession(context, db, profile, plannedOutcomes(routineBlocks(exercises)), session = session)
 
 /** A workout session's name in the journal, "Freestyle #12": the rows' [JournalEntry.subtitle]. */
 internal fun sessionTitle(name: String, number: Int) = "$name #$number"
@@ -762,20 +818,34 @@ internal fun nextSessionNumber(taken: List<String>, name: String): Int =
 /**
  * The session this workout row was done in — "Freestyle #12", "Push day #3" — or null for one logged
  * on its own. A session's rows are one workout to the calendar. A row imported from Health Connect
- * is never one of a session here, whatever its subtitle says.
+ * or a file is never one of a session here, whatever its subtitle says.
  */
 internal val JournalEntry.session: String?
     get() = subtitle.takeIf {
         (kind == KIND_ACTIVITY || kind == KIND_NOT_DONE) &&
-            activityCode?.startsWith("HEALTH_CONNECT") != true &&
+            activityCode?.startsWith("HEALTH_CONNECT") != true && !cameFromAFile &&
             SESSION_TITLE.matches(it)
     }
+
+/**
+ * How many workouts these rows of a day are: a session's exercises are one, a file's by their marker. The form's own
+ * session has neither, and is told by its rows' stamps, each where the next one's exercise began ([sessionRowsOf]).
+ */
+internal fun List<JournalEntry>.workoutCount(): Int {
+    val (grouped, alone) = filter { it.kind == KIND_ACTIVITY }.partition { (it.session ?: it.fileSession) != null }
+    val ends = alone.filterNot { it.startStamped }.mapTo(HashSet()) { it.occurredAt }
+    val continued = alone.count { row ->
+        val length = ((row.durationMinutes ?: 0.0) * 60_000).toLong()
+        !row.startStamped && length > 0 && row.occurredAt - length in ends
+    }
+    return grouped.distinctBy { it.session ?: it.fileSession }.size + alone.size - continued
+}
 
 /**
  * Writes a session's [outcomes] into the journal, one entry per exercise ([sessionRows]), and reports
  * how many exercises were done.
  *
- * One act of writing, as a superset's two rows are ([saveSupersetEvent]): the rows land together or
+ * One act of writing, as a superset's two rows are ([saveJournalEvents]): the rows land together or
  * not at all, and once begun the write is not cut off by the page that asked for it going away. A turn
  * of the phone or a step back in the middle of it would otherwise leave the session's first exercises
  * in the journal and the rest nowhere.
@@ -788,18 +858,19 @@ internal suspend fun logSession(
     day: LocalDate = LocalDate.now(),
     note: String = "",
     session: String? = null,
-): Int = withContext(NonCancellable) {
     // An earlier day's at its noon ([dayInstant]): Health Connect files a row by the moment, not the day.
     // Read before the wait for the database, which is no part of the session.
-    val finishedAt = dayInstant(day.toString())
+    finishedAt: Long = dayInstant(day.toString()),
+): Int = withContext(NonCancellable) {
     val rows = db.withTransaction {
         val dao = db.dao()
         // Every row of a [session] carries its name and number, which the calendar folds them by.
         val subtitle = session?.let { sessionTitle(it, nextSessionNumber(dao.sessionTitles(it), it)) }.orEmpty()
+        // Written as any workout is, so an earlier day's is costed at the weight of that day; the widgets wait
+        // for the transaction to close.
         sessionRows(context.resources, profile, outcomes, day, finishedAt, subtitle, note)
-            .onEach { dao.saveJournalEntry(it) }
+            .also { db.saveJournalEvents(it) }
     }
-    // Written row by row through the DAO, so the widgets are redrawn once here rather than once a row.
     db.refreshWidgetsAfterWrite()
     writeLocalHealthIfAvailable(context, db)
     rows.count { it.kind == KIND_ACTIVITY }
@@ -855,7 +926,8 @@ internal fun sessionRows(
             // the editor reopening it set by set, and the columns the sum a session's columns are.
             val sets = doneSets(outcome, factor)
             val minutes = sets.sumOf { it.actualSeconds + it.actualRestSeconds } / 60.0
-            val hasSetPayload = exercise.setsJson.isNotEmpty() || outcome.done.any { it.floorsDone > 0 }
+            val hasSetPayload =
+                exercise.setsJson.isNotEmpty() || outcome.done.any { it.floorsDone > 0 || it.reps != null }
             val whole = sets.takeIf { hasSetPayload }?.aggregate()
             val payload = whole?.let { sets.encodeToJson(loadUnitFactor = factor, preserveTrailingRest = true) }
             val loadKg = if (whole != null) (whole.load / factor).takeIf { it > 0.0 } else exercise.loadKg
@@ -889,16 +961,17 @@ internal fun sessionRows(
  * workout, its rests included. A climb's floors go with its steps: asked about and corrected at the
  * end of each set, they are written with the row rather than left on the session's last page.
  */
-private fun doneSets(outcome: RoutineOutcome, factor: Double): List<PlannedSet> = outcome.done.mapIndexed { at, set ->
-    PlannedSet(
-        reps = set.repsDone.takeIf { it > 0 }?.toString().orEmpty(),
-        load = set.figures?.loadKg?.let { (it * factor).toString() }.orEmpty(),
-        completed = true,
-        actualSeconds = set.seconds,
-        actualRestSeconds = set.restAfter + if (at == outcome.done.lastIndex) outcome.restAfter else 0,
-        floors = set.floorsDone,
-    )
-}
+private fun doneSets(outcome: RoutineOutcome, factor: Double): List<PlannedSet> =
+    outcome.done.map { it.asDone(outcome.exercise) }.mapIndexed { at, set ->
+        PlannedSet(
+            reps = set.reps.takeIf { it > 0 }?.toString().orEmpty(),
+            load = set.loadKg?.let { (it * factor).toString() }.orEmpty(),
+            completed = true,
+            actualSeconds = set.seconds,
+            actualRestSeconds = set.restSeconds + if (at == outcome.done.lastIndex) outcome.restAfter else 0,
+            floors = set.floors,
+        )
+    }
 
 /**
  * [payload] with what the plan was, where [outcome] fell short of it — fewer sets done, fewer reps,
@@ -921,6 +994,31 @@ private fun shortfallJson(payload: String?, outcome: RoutineOutcome): String? {
         .put(DONE_SECONDS_KEY, doneSeconds)
         .put(PLANNED_REPS_KEY, outcome.plannedReps)
         .put(DONE_REPS_KEY, doneReps)
+        .toString()
+}
+
+/**
+ * [payload], the sets of a session row corrected, with the plan its [saved] payload fell short of and what is done of
+ * it now ([shortfallJson]); as it came for a row that fell short of none.
+ */
+internal fun withPlanOf(saved: String?, payload: String, done: List<PlannedSet>): String {
+    val before = saved?.takeIf { it.contains(PLANNED_SETS_KEY) }?.let { runCatching { JSONObject(it) }.getOrNull() }
+        ?: return payload
+    if (payload.isEmpty()) return payload
+    val sets = done.size
+    val reps = done.sumOf { it.reps.intNumber() }
+    val seconds = done.sumOf { it.actualSeconds }
+    val plannedReps = before.optInt(PLANNED_REPS_KEY)
+    val short = sets < before.optInt(PLANNED_SETS_KEY) || reps < plannedReps ||
+        (plannedReps == 0 && seconds < before.optInt(PLANNED_SECONDS_KEY))
+    if (!short) return payload
+    return JSONObject(payload)
+        .put(PLANNED_SETS_KEY, before.optInt(PLANNED_SETS_KEY))
+        .put(DONE_SETS_KEY, sets)
+        .put(PLANNED_SECONDS_KEY, before.optInt(PLANNED_SECONDS_KEY))
+        .put(DONE_SECONDS_KEY, seconds)
+        .put(PLANNED_REPS_KEY, plannedReps)
+        .put(DONE_REPS_KEY, reps)
         .toString()
 }
 

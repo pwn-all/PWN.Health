@@ -42,6 +42,14 @@ class TopFoodCatalogTest {
         // Cooking method is a search synonym, not a row of its own: the boiled, grilled and fried
         // breasts are one product, and their words are its aliases.
         assertEquals("chicken_breast_grilled", searchTopFoods("курица вареная", limit = 1).single().id)
+        // An egg takes up the fat it is fried in, and is a row of its own; a potato is no cake of its name.
+        listOf("яичница", "глазунья", "fried egg", "Spiegelei").forEach {
+            assertEquals(it, "egg_fried", searchTopFoods(it, limit = 1).single().id)
+        }
+        assertEquals("egg_boiled", searchTopFoods("яйцо", limit = 1).single().id)
+        assertEquals("potato_boiled", searchTopFoods("картошка", limit = 1).single().id)
+        // A word that only begins like the Italian peach is not its plural.
+        assertTrue(searchTopFoods("pescado").none { "pesca" in it.otherNames })
     }
 
     /**

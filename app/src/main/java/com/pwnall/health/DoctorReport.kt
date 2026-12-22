@@ -5,10 +5,12 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * A piece of the report's text, before it is a string.
@@ -682,6 +684,8 @@ data class WeightReading(
     val day: String,
     val occurredAt: Long,
     val source: String? = null,
+    /** The offset the row was written at, where it kept one: the clock its day was lived by. */
+    val zoneOffsetSeconds: Int? = null,
 )
 
 /**
@@ -740,7 +744,7 @@ fun doctorReport(
     val span = from..to
     val built = historySections(sources.history, profile.sex) + listOfNotNull(
         personSection(profile, weights.lastOrNull(), request, today, imperial, bmiVerdict, zone),
-        allergySection(profile.allergyAnswer(), latestAllergyPanel(sources.entries)),
+        allergySection(profile.allergyAnswer(), allergyPanels(sources.entries.filter { it.day <= to.toString() })),
         weightSection(weights, imperial, days, zone, span),
         vitalSection(ReportPart.BODY_COMPOSITION, vitals, profile, imperial, days, span),
         vitalSection(ReportPart.GIRTH, vitals, profile, imperial, days, span),
@@ -768,6 +772,7 @@ fun doctorReport(
         visitsSection(visits, zone),
         labsSection(
             labs,
+            inPeriod,
             profile.sex,
             imperial,
             to,
@@ -777,13 +782,20 @@ fun doctorReport(
         labContextSection(sources, request, labs, today, nowMinute, zone),
         micronutrientSection(sources, request, today, nowMinute, zone),
         medicationSection(courses, adherence, doseDays, sources.entries, request, periodMinute, zone),
-        cycleSection(profile, inPeriod, sources.entries, span, sexLogOffered(profile.birthDate, today)),
+        cycleSection(
+            profile,
+            inPeriod,
+            sources.entries,
+            span,
+            // Desire is asked on the cycle page and is no figure of the cycle: it goes where the acts go.
+            ReportPart.SEXUAL_HEALTH in request.parts && sexLogOffered(profile.birthDate, today),
+        ),
         sexualSymptomSection(inPeriod, profile.sex),
         sexualSection(inPeriod, request.sexualDetail),
         morningSection(profile.sex, sources.entries, span, zone),
     )
     // Last, because it reads only what the rest of the sheet prints.
-    val changes = changesSection(sources, request, assembled(built, request).printedParts(), zone)
+    val changes = changesSection(sources, request, assembled(built, request).printedParts(), zone, labs)
     val sheet = assembled(built + listOfNotNull(changes), request)
     val printedParts = sheet.printedParts()
     val bandedVitals = printedParts.flatMap(ReportPart::vitals)
@@ -918,7 +930,7 @@ internal fun weightReadings(entries: List<JournalEntry>): List<WeightReading> = 
     .mapNotNull { entry ->
         entry.measurementWeightKg
             ?.takeIf { it in PLAUSIBLE_KG }
-            ?.let { WeightReading(it, entry.day, entry.occurredAt, entry.measurementSource) }
+            ?.let { WeightReading(it, entry.day, entry.occurredAt, entry.measurementSource, entry.zoneOffsetSeconds) }
     }
     // One weighing that reached the phone twice is one weighing — see [deduplicated].
     .distinctBy { it.occurredAt / 1000L to it.kg }
@@ -980,7 +992,7 @@ private fun personSection(
                 // The one decimal on the sheet the app formats itself: pinned to the same scale the
                 // weight above it prints on, so a phone set to a comma does not put two separators
                 // in one section of a page written to be read by somebody else.
-                value = plain("%.1f".format(Locale.US, bmi(weightKg, profile.heightCm))),
+                value = plain("%.1f".format(Locale.US, shownBmi(bmi(weightKg, profile.heightCm)))),
                 note = bmiVerdict?.let { res(it) },
             ),
         )
@@ -1138,7 +1150,7 @@ internal fun provenanceCategory(source: String?): ProvenanceCategory = when {
 }
 
 /** The labels the two file imports write as a row's source: one per [HealthExportApp] and [WorkoutExportApp]. */
-private val IMPORTED_SOURCES: Set<String> =
+internal val IMPORTED_SOURCES: Set<String> =
     (HealthExportApp.entries.map(HealthExportApp::label) + WorkoutExportApp.entries.map(WorkoutExportApp::label))
         .toSet()
 
@@ -1191,6 +1203,7 @@ private fun vitalRows(
                 note = res(
                     R.string.report_min_mean_max,
                     readingText(vital, stats.lowest.value, stats.lowest.secondary, imperial),
+                    // Down, as a reading is, and not to the nearest: 139.5 must not read as 140 over the band's edge.
                     readingText(vital, stats.mean, stats.meanSecondary, imperial),
                     readingText(vital, stats.highest.value, stats.highest.secondary, imperial),
                 ),
@@ -1288,7 +1301,8 @@ private fun weightSection(
 private fun weightAppendix(weights: List<WeightReading>, imperial: Boolean, zone: ZoneId): List<ReportRow> {
     val onDay = weights.groupingBy(WeightReading::day).eachCount()
     val listed = weights.asReversed().take(WEIGHT_APPENDIX_ROWS).map { reading ->
-        val time = Instant.ofEpochMilli(reading.occurredAt).atZone(zone).toLocalTime()
+        val offset = reading.zoneOffsetSeconds?.let(ZoneOffset::ofTotalSeconds) ?: zone
+        val time = Instant.ofEpochMilli(reading.occurredAt).atZone(offset).toLocalTime()
         val sharedDay = (onDay[reading.day] ?: 0) > 1
         ReportRow(
             label = dayText(reading.day),
@@ -1387,9 +1401,14 @@ internal const val CHART_WEEK_DAYS = 7L
  * [labChart] — up to [to], the period's last day. The other glucose readings are not drawn on the
  * laboratory's chart, for the reason they are not printed as its results. [courses] are the ones the
  * sheet may name, which [courseStarts] marks on the charts of the markers they pair with.
+ *
+ * A file kept with no figure on it — an ultrasound, an MRI, a sheet nobody typed in — is a row naming
+ * it and its day: an examination left out would have the heading say nothing was recorded.
  */
+@Suppress("LongParameterList") // The figures, the files beside them, and what both are printed by.
 private fun labsSection(
     labs: ReportLabs,
+    inPeriod: List<JournalEntry>,
     sex: String,
     imperial: Boolean,
     to: LocalDate,
@@ -1401,6 +1420,7 @@ private fun labsSection(
     }.filterValues { it.isNotEmpty() }
     val shown = printed.values.flatten()
     val own = labs[LabMarker.GLUCOSE].orEmpty().filter { !it.fromPanel && it.day >= labs.from.toString() }
+        .withoutCopies()
     val ownRow = own.takeIf { it.isNotEmpty() }?.let { readings ->
         val figures = readings.map(LabReading::value).let { listOf(it.min(), it.average(), it.max()) }
             .map { LabMarker.GLUCOSE.printedRounded(it, imperial) }
@@ -1416,7 +1436,12 @@ private fun labsSection(
             ),
         )
     }
-    val rows = printed.flatMap { (marker, results) -> labRows(marker, results, sex, imperial, labs.from) }
+    val figured = labs.values.flatten().mapTo(HashSet(), LabReading::entryId)
+    val files = inPeriod.filter {
+        it.kind == KIND_LABS && it.id !in figured && it.labAttachments().isNotBlank() && it.allergyPanel().isEmpty()
+    }.sortedByDescending(JournalEntry::day)
+    val fileRows = files.map { ReportRow(res(it.labTitleRes()), dayText(it.day)) }
+    val rows = printed.flatMap { (marker, results) -> labRows(marker, results, sex, imperial, labs.from) } + fileRows
     val charts = printed.mapNotNull { (marker, results) ->
         labChart(marker, results, sex, imperial, to)?.let {
             it.copy(marks = courseStarts(marker, courses, it.from, to))
@@ -1426,7 +1451,7 @@ private fun labsSection(
         ReportSection(
             part = ReportPart.LABS,
             rows = it,
-            provenance = provenanceOf((shown + own).map(LabReading::source)),
+            provenance = provenanceOf((shown + own).map(LabReading::source) + files.map { it.measurementSource }),
             // The bands are the app's, printed beside the laboratory's own: the sheet has to say
             // which is which wherever it prints one.
             caveatRes = R.string.report_caveat_band.takeIf {
@@ -1438,6 +1463,18 @@ private fun labsSection(
 }
 
 /**
+ * One glucose reading that reached the phone twice is one reading ([deduplicated]), and the copy can have
+ * been through the other unit: a meter's 100 mg/dL is 5.6 mmol/L out of Health Connect.
+ */
+private fun List<LabReading>.withoutCopies(): List<LabReading> = groupBy { it.occurredAt / 1000L }.values
+    .flatMap { same ->
+        same.fold(emptyList<LabReading>()) { kept, reading ->
+            val copied = kept.any { abs(it.value - reading.value) < GLUCOSE_TOLERANCE_MMOL_L }
+            if (copied) kept else kept + reading
+        }
+    }
+
+/**
  * One marker's results drawn over time, for the reader who takes a direction off a line faster than
  * off four dated rows: the results [labRows] prints, figure for figure, on an axis that runs from the
  * oldest of them to [to] — so a 2024 panel and a 2026 one stand two years apart rather than side by
@@ -1445,11 +1482,11 @@ private fun labsSection(
  *
  * Each point sits at the figure its row prints and is labelled with it. [printPlaces] chose those
  * decimals so that no printed figure lands across a printed edge from its verdict, and the band shaded
- * is the newest row's, at the same decimals, one-sided where that band is — so the newest dot cannot
- * sit inside the shading while its row says above. An older result may have been read against another
- * band, and its row prints that band under it. Where food decides the band, a triglyceride after food
- * under a fasting one, the point carries the fasting word its row carries, so the difference is on the
- * chart as well as under it.
+ * is the rows', at the same decimals, one-sided where that band is — so no dot can sit inside the
+ * shading while its row says above. Results read against different bands are drawn over none, as the
+ * vitals are ([vitalCharts]): each row prints its own. Where food decides the band, a triglyceride
+ * after food under a fasting one, the point carries the fasting word its row carries, so the
+ * difference is on the chart as well as under it.
  *
  * Null only where no result has a day the axis can place.
  */
@@ -1467,17 +1504,17 @@ private fun labChart(
             ChartPoint(day, figure.toDouble(), figure, reading.fastingRes?.let { res(it) })
         }
     }
-    // A single result is a dot on an axis of its own month: the row already says everything it can.
-    if (points.size < 2) return null
+    // Results of a single day are a dot on an axis of its own month: the row already says everything it can.
+    if (points.distinctBy(ChartPoint::day).size < 2) return null
     val from = points.first().day
-    val newest = shown.first()
-    val band = marker.bandFor(sex, newest.ageYears, newest.fasting)?.let { band ->
+    val bands = shown.map { marker.bandFor(sex, it.ageYears, it.fasting) }.distinct()
+    val band = bands.singleOrNull()?.let { band ->
         val (low, high) = marker.printedEdges(band, imperial, places)
         ChartBand(low?.toDouble(), high?.toDouble())
     }
     return ReportChart(
         series = listOf(ChartSeries(points, ChartStyle.LINE_DOTS)),
-        unit = res(marker.unitLabelRes(imperial)),
+        unit = if (marker.unitless) plain("") else res(marker.unitLabelRes(imperial)),
         from = from,
         to = to,
         title = res(marker.titleRes),
@@ -1537,7 +1574,13 @@ private fun labRows(
     val places = marker.printPlaces(shown, sex, imperial)
     val unit = res(marker.unitLabelRes(imperial))
     fun band(reading: LabReading) = marker.bandFor(sex, reading.ageYears, reading.fasting)
-    fun value(reading: LabReading) = withUnit(marker.printed(reading, sex, imperial, places), unit)
+
+    // A pH and a specific gravity have no unit, and the dash that stands for it would read as one.
+    fun inUnit(figure: Any): ReportText = when {
+        !marker.unitless -> withUnit(figure, unit)
+        else -> figure as? ReportText ?: plain(figure.toString())
+    }
+    fun value(reading: LabReading) = inUnit(marker.printed(reading, sex, imperial, places))
 
     // Whether the result is older than the period; whether it was fasting, where that decides the
     // band and a result printed without it cannot be checked; and where it fell.
@@ -1549,7 +1592,7 @@ private fun labRows(
 
     // The band and the body that published it, or why there is no band.
     fun bandRow(reading: LabReading): ReportRow = band(reading)?.let { band ->
-        val range = withUnit(labRange(marker, band, imperial, places), unit)
+        val range = inUnit(labRange(marker, band, imperial, places))
         // An adult line read over somebody younger says so beside its source.
         val source = marker.bandSourceRes?.let {
             if (marker.adultBandAt(reading.ageYears)) res(R.string.labs_band_source_youth, res(it)) else res(it)
@@ -1557,7 +1600,7 @@ private fun labRows(
         ReportRow(res(R.string.report_reference), range, note = source, detail = true)
     } ?: ReportRow(res(R.string.labs_norm_status), res(marker.withoutBandRes), detail = true)
     fun reportedRow(reading: LabReading) = reading.reported?.let { reported ->
-        val range = withUnit(reportedRange(marker, reported, imperial, places), unit)
+        val range = inUnit(reportedRange(marker, reported, imperial, places))
         ReportRow(res(R.string.report_lab_reported_range_label), range, detail = true)
     }
 
@@ -1842,7 +1885,8 @@ private fun nutritionSection(
     val water = dailyTotals(entries.filter { it.kind == KIND_WATER }) { it.servingG }
     // A cup keeps its milligrams as its serving and a meal beside its portion — see [caffeineRows].
     val caffeine = dailyTotals(entries, ::caffeineMgOf)
-    val rows = foodRows(meals) + hydrationRows(water) + caffeineRows(caffeine)
+    val drinks = entries.filter { it.kind == KIND_WATER }.groupBy(JournalEntry::day)
+    val rows = foodRows(meals, drinks) + hydrationRows(water) + caffeineRows(caffeine)
     if (rows.isEmpty()) return null
     val logged = entries.filter { it.kind == KIND_EAT || it.kind == KIND_WATER || it.kind == KIND_CAFFEINE }
     val fullDays = meals.groupBy(JournalEntry::day)
@@ -1908,8 +1952,11 @@ private fun dailyBars(
  * The meals: the average day where enough full days hold one, and always the counts that say how
  * much of the diary it stands on — full days out of the days with any food, the days left out, and
  * the first and last of them, so an average of an old fortnight is not read as this month's.
+ *
+ * A mineral water among [drinks] adds its sodium to the day's: it is no meal, and a glass that states none says
+ * nothing.
  */
-private fun foodRows(meals: List<JournalEntry>): List<ReportRow> {
+private fun foodRows(meals: List<JournalEntry>, drinks: Map<String, List<JournalEntry>>): List<ReportRow> {
     if (meals.isEmpty()) return emptyList()
     val byDay = meals.groupBy(JournalEntry::day)
     val full = byDay.values.filter { day -> day.count(JournalEntry::countsAsMeal) >= LAB_DIET_MIN_MEALS_PER_DAY }
@@ -1926,8 +1973,15 @@ private fun foodRows(meals: List<JournalEntry>): List<ReportRow> {
             ),
         )
         if (averaged) {
-            add(macroRow(full))
-            addAll(FOOD_NUTRIENTS.mapNotNull { nutrientRow(it, full) })
+            macroRow(full)?.let(::add)
+            addAll(
+                FOOD_NUTRIENTS.mapNotNull { nutrient ->
+                    nutrientRow(
+                        nutrient,
+                        full.map { day -> day + drinks[day.first().day].orEmpty().filter { nutrient.of(it) != null } },
+                    )
+                },
+            )
         }
         // Straight under the averages it was left out of, and above the count of entries, which it
         // is not left out of.
@@ -1946,18 +2000,29 @@ private fun foodRows(meals: List<JournalEntry>): List<ReportRow> {
     }
 }
 
-/** Protein, fat and carbohydrate a day, over the same full days as the average above them. */
-private fun macroRow(full: List<List<JournalEntry>>): ReportRow {
-    val eaten = full.flatten()
+/**
+ * Protein, fat and carbohydrate a day, over the full days whose every meal states them
+ * ([JournalEntry.statesMacros]) — counted where that is not all of them, and no row where those are too few
+ * to average.
+ */
+private fun macroRow(full: List<List<JournalEntry>>): ReportRow? {
+    val stated = full.filter { day -> day.all(JournalEntry::statesMacros) }
+    if (stated.size < REPORT_MIN_FOOD_DAYS) return null
+    val eaten = stated.flatten()
+    val perDay = res(R.string.report_food_per_day)
     return ReportRow(
         label = res(R.string.editor_macros),
         value = res(
             R.string.entry_food_details,
-            (eaten.sumOf(JournalEntry::proteinG) / full.size).pretty(),
-            (eaten.sumOf(JournalEntry::fatG) / full.size).pretty(),
-            (eaten.sumOf(JournalEntry::carbsG) / full.size).pretty(),
+            (eaten.sumOf(JournalEntry::proteinG) / stated.size).pretty(),
+            (eaten.sumOf(JournalEntry::fatG) / stated.size).pretty(),
+            (eaten.sumOf(JournalEntry::carbsG) / stated.size).pretty(),
         ),
-        note = res(R.string.report_food_per_day),
+        note = if (stated.size == full.size) {
+            perDay
+        } else {
+            join(perDay, ReportText.Quantity(R.plurals.count_days, stated.size))
+        },
         detail = true,
     )
 }
@@ -2274,7 +2339,7 @@ private fun stepRows(carried: Map<String, Long>, zeroDays: Int): List<ReportRow>
         add(
             ReportRow(
                 label = res(R.string.steps),
-                value = res(R.string.report_steps_per_day, (carried.values.sum() / carried.size).sheetCount()),
+                value = res(R.string.report_steps_per_day, carried.values.average().roundToLong().sheetCount()),
                 note = ReportText.Quantity(R.plurals.count_days, carried.size),
             ),
         )
@@ -2431,11 +2496,12 @@ private fun cycleSection(
     return ReportSection(
         part = ReportPart.CYCLE,
         rows = rows,
+        // A last period from before the window is a row over no entries of it, and nothing to count.
         completeness = Completeness(
             daysWithData = recorded.map(JournalEntry::day).distinct().size,
             expectedDays = null,
             measurements = recorded.size,
-        ),
+        ).takeIf { recorded.isNotEmpty() },
         // A start imported from Health Connect or a Flo file is not one typed by hand.
         provenance = provenanceOf(recorded.map(JournalEntry::measurementSource)),
         caveatRes = R.string.report_caveat_cycle,
@@ -2543,11 +2609,9 @@ private fun cycleSpread(summary: CycleSummary): ReportText? {
  * list; a reaction to a medicine is not among them and the caveat says that too, so that a blank
  * where a drug allergy would be is not read as its absence.
  */
-private fun allergySection(answer: AllergyAnswer, panel: Pair<LocalDate, List<AllergenResult>>?): ReportSection {
+private fun allergySection(answer: AllergyAnswer, panels: Map<LocalDate, List<AllergenResult>>): ReportSection {
     val said = allergySection(answer)
-    panel ?: return said
-    val (day, rows) = panel
-    val positive = rows.filter(AllergenResult::positive)
+    if (panels.isEmpty()) return said
     // What the person said stays a line of its own beside the test: a panel does not answer for them.
     val reported = res(R.string.report_allergy_reported)
     val answerRows = when (answer) {
@@ -2556,16 +2620,18 @@ private fun allergySection(answer: AllergyAnswer, panel: Pair<LocalDate, List<Al
         AllergyAnswer.NotTested -> listOf(ReportRow(res(R.string.allergy_not_tested), reported))
         AllergyAnswer.Unanswered -> emptyList()
     }
-    val panelRows = listOf(
-        ReportRow(
+    val panelRows = panels.flatMap { (day, rows) ->
+        val positive = rows.filter(AllergenResult::positive)
+        val head = ReportRow(
             res(R.string.report_allergy_panel, ReportText.Day(day)),
             res(R.string.allergy_panel_count, rows.size, positive.size),
-        ),
-    ) + positive.map {
-        ReportRow(
-            ReportText.Plain("${it.code} ${it.name}".trim()),
-            res(R.string.allergy_panel_class_value, it.igeClass, ReportText.Plain(it.figureText())),
         )
+        listOf(head) + positive.map {
+            ReportRow(
+                ReportText.Plain("${it.code} ${it.name}".trim()),
+                res(R.string.allergy_panel_class_value, it.igeClass, ReportText.Plain(it.figureText())),
+            )
+        }
     }
     return ReportSection(
         part = ReportPart.ALLERGIES,
@@ -2579,15 +2645,17 @@ private fun allergySection(answer: AllergyAnswer, panel: Pair<LocalDate, List<Al
 }
 
 /**
- * The newest allergy panel on file, whenever it was drawn: like the answer printed beside it, an
- * allergy is not bounded by the period.
+ * The allergy panels on file by the day of each, newest first, whenever they were drawn: like the answer
+ * printed beside them, an allergy is not bounded by the period. Foods and pollens are often two files of one
+ * visit, or of two; an allergen tested again stands under its newest day alone.
  */
-private fun latestAllergyPanel(entries: List<JournalEntry>): Pair<LocalDate, List<AllergenResult>>? =
-    entries.sortedByDescending(JournalEntry::occurredAt).firstNotNullOfOrNull { entry ->
-        val rows = entry.allergyPanel()
-        val day = entry.day.toLocalDateOrNull()
-        if (rows.isEmpty() || day == null) null else day to rows
+private fun allergyPanels(entries: List<JournalEntry>): Map<LocalDate, List<AllergenResult>> = entries
+    .sortedWith(compareByDescending(JournalEntry::occurredAt).thenByDescending(JournalEntry::id))
+    .flatMap { entry ->
+        entry.day.toLocalDateOrNull()?.let { day -> entry.allergyPanel().map { day to it } }.orEmpty()
     }
+    .distinctBy { (_, result) -> result.code }
+    .groupBy({ it.first }, { it.second })
 
 private fun allergySection(answer: AllergyAnswer): ReportSection = when (answer) {
     is AllergyAnswer.Known -> ReportSection(
@@ -3112,7 +3180,7 @@ private fun Medication.overlaps(from: LocalDate, to: LocalDate): Boolean {
 private fun daysIn(from: LocalDate, to: LocalDate): Int = (ChronoUnit.DAYS.between(from, to) + 1).toInt()
 
 /** A stored day as a [ReportText.Day]; one the parser will not take is printed exactly as stored. */
-private fun dayText(day: String): ReportText =
+internal fun dayText(day: String): ReportText =
     day.toLocalDateOrNull()?.let { ReportText.Day(it) } ?: plain(day)
 
 private fun res(id: Int, vararg args: Any): ReportText = ReportText.Res(id, args.toList())

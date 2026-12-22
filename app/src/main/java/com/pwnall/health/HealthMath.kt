@@ -1,5 +1,7 @@
 package com.pwnall.health
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -437,6 +439,14 @@ fun netActivityCalories(met: Double, restingKcalPerHour: Double, durationMinutes
     max(0.0, met - RESTING_MET) * max(0.0, restingKcalPerHour) * max(0.0, durationMinutes) / 60.0
 
 /**
+ * A console's own count over [durationMinutes] less the rest of the same minutes. A machine counts all the body
+ * spent — Concept2's figure is 4 x watts x 0.86 + 300 kcal an hour, and the Bluetooth profile calls its own the total
+ * expended — where a row holds what the workout cost on top of rest ([netActivityCalories]), which the day adds.
+ */
+fun netConsoleCalories(consoleKcal: Int, restingKcalPerHour: Double, durationMinutes: Double): Double =
+    max(0.0, consoleKcal - max(0.0, restingKcalPerHour) * max(0.0, durationMinutes) / 60.0)
+
+/**
  * At most half the body's weight again counts on top of it in [loadedMet]. Past that a set gets
  * shorter and the rests longer rather than each minute harder; at the cap a loaded squat costs
  * 1 + 2.8 × 1.5 = 5.2 METs, about the compendium's own weighted squat (02052, 5.0).
@@ -564,16 +574,12 @@ private val STEP_COUNTED_CODES = setOf("WALK", "RUN", "HIKING", "STAIRS", HEALTH
 
 /**
  * Whether the pedometer counts the steps a workout was made of: a walk or a run logged, a foot pod's
- * run, and a treadmill's — a fitness machine's row names its type in the frame it was saved from.
+ * run, and a treadmill's, whatever the exercise is called — a fitness machine's row names its type in the frame it
+ * was saved from.
  */
-private fun JournalEntry.stepCounted(): Boolean =
+internal fun JournalEntry.stepCounted(): Boolean =
     activityCode in STEP_COUNTED_CODES || activityCode == "BLUETOOTH_RSCS" ||
-        (activityCode in MACHINE_SOURCES && measurementPayloadJson?.contains(TREADMILL_FRAME) == true)
-
-private val MACHINE_SOURCES = setOf("BLUETOOTH_FTMS", "BLUETOOTH_CONCEPT2_PM5")
-
-/** How [fitnessPayload] writes a treadmill's type. */
-private const val TREADMILL_FRAME = "\"machineType\":\"TREADMILL\""
+        isFromMachine(FitnessMachineType.TREADMILL)
 
 /**
  * Movement energy without paying for the same outing twice: a logged walk stores its MET estimate
@@ -728,9 +734,22 @@ private const val WATER_TARGET_CEILING_ML = 2_500
 fun macroCalories(proteinG: Double, fatG: Double, carbsG: Double): Double =
     max(0.0, proteinG) * 4.0 + max(0.0, fatG) * 9.0 + max(0.0, carbsG) * 4.0
 
-fun bmi(weightKg: Double, heightCm: Int): Double {
-    val meters = heightCm / 100.0
-    return if (meters > 0.0) weightKg / (meters * meters) else 0.0
+/** Without the last digits' noise: 64 kg over 1.6 × 1.6 is 24.999999999999996, under the line it is on. */
+fun bmi(weightKg: Double, heightCm: Int): Double =
+    if (heightCm > 0) Math.round(weightKg * 1e13 / (heightCm.toDouble() * heightCm)) / 1e9 else 0.0
+
+/** WHO's adult cut-points: underweight below the first, then normal, overweight and obesity. */
+internal val BMI_CUTS = listOf(18.5, 25.0, 30.0)
+
+/**
+ * The index at the one decimal it is printed at, never rounded over a cut-point it is under: 24.97 printed
+ * as 25.0 would stand beside "normal range".
+ */
+internal fun shownBmi(value: Double): Double {
+    val exact = BigDecimal.valueOf(value)
+    val rounded = exact.setScale(1, RoundingMode.HALF_UP).toDouble()
+    val crosses = BMI_CUTS.any { value < it && rounded >= it }
+    return if (crosses) exact.setScale(1, RoundingMode.FLOOR).toDouble() else rounded
 }
 
 /**
@@ -747,7 +766,9 @@ fun bmi(weightKg: Double, heightCm: Int): Double {
 fun restingCaloriesPerDay(profile: UserProfile, currentYear: Int): Double {
     val age = (currentYear - profile.birthYear).coerceIn(0, 120)
     val sexOffset = if (profile.sex == "MALE") 5.0 else -161.0
-    return 10.0 * profile.weightKg + 6.25 * profile.heightCm - 5.0 * age + sexOffset
+    // A profile with no weight on it has no resting energy to reckon, as [restingKcalPerHour] says.
+    if (profile.weightKg <= 0.0) return 0.0
+    return (10.0 * profile.weightKg + 6.25 * profile.heightCm - 5.0 * age + sexOffset).coerceAtLeast(0.0)
 }
 
 fun standbyCaloriesSoFar(profile: UserProfile, now: LocalDateTime): Double {
@@ -785,9 +806,9 @@ fun bmiLabelRes(value: Double, birthDate: String, today: LocalDate): Int = when 
     value <= 0.0 -> R.string.bmi_no_data
     !birthDateKnown(birthDate) -> R.string.vitals_no_verdict_birthdate
     ageOn(today.toString(), birthDate) < ADULT_BMI_AGE -> R.string.vitals_no_verdict_age
-    value < 18.5 -> R.string.bmi_under
-    value < 25.0 -> R.string.bmi_normal
-    value < 30.0 -> R.string.bmi_over
+    value < BMI_CUTS[0] -> R.string.bmi_under
+    value < BMI_CUTS[1] -> R.string.bmi_normal
+    value < BMI_CUTS[2] -> R.string.bmi_over
     else -> R.string.bmi_high
 }
 

@@ -144,6 +144,13 @@ class SimpleEntryTest {
         assertEquals(4, rebuilt.moodScore)
     }
 
+    /** Sparkling water corrected from a bottle to a glass keeps the sodium of the glass. */
+    @Test
+    fun aCorrectedWaterKeepsItsSodiumByVolume() {
+        val bottle = row(KIND_WATER, servingG = 500.0).copy(sodiumMg = 105.0)
+        assertEquals(69.3, row(KIND_WATER, servingG = 330.0).rebuiltFrom(bottle).sodiumMg!!, 1e-9)
+    }
+
     /**
      * A morning re-answered from the calendar keeps its waking, where the waking came from and what
      * ended the night — none of which the chooser offers — and keeps its id and moment.

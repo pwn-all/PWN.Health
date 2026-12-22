@@ -489,16 +489,26 @@ class HealthConnectRestoreTest {
         assertEquals(ImportedSessionKind("HEALTH_CONNECT", 5.0), filedAs)
     }
 
-    /** Another app's session is not ours to re-cost; a step-typed one says so, so the pedometer's claim competes. */
+    /** Another app's session is estimated by its kind; a step-typed one says so, so the pedometer's claim competes. */
     @Test
     fun aForeignSessionIsFiledUnderTheImportsLabels() {
         assertEquals(
-            ImportedSessionKind(HEALTH_CONNECT_STEPS_CODE, 5.0),
+            ImportedSessionKind(HEALTH_CONNECT_STEPS_CODE, ACTIVITY_CATALOG.first { it.code == "RUN" }.met),
             importedSessionKind(ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, ownRecord = false),
         )
         assertEquals(
+            ImportedSessionKind("HEALTH_CONNECT", ACTIVITY_CATALOG.first { it.code == "YOGA" }.met),
+            importedSessionKind(ExerciseSessionRecord.EXERCISE_TYPE_YOGA, ownRecord = false),
+        )
+        // A class in another app is not a skipping rope, which only this app files as one.
+        assertEquals(
             ImportedSessionKind("HEALTH_CONNECT", 5.0),
-            importedSessionKind(ExerciseSessionRecord.EXERCISE_TYPE_BOXING, ownRecord = false),
+            importedSessionKind(ExerciseSessionRecord.EXERCISE_TYPE_EXERCISE_CLASS, ownRecord = false),
+        )
+        // The machine that never stops is harder than the stairs of a house.
+        assertEquals(
+            ImportedSessionKind(HEALTH_CONNECT_STEPS_CODE, 9.3),
+            importedSessionKind(ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE, ownRecord = false),
         )
     }
 

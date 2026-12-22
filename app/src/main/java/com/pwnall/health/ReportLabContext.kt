@@ -3,6 +3,7 @@ package com.pwnall.health
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.util.TreeMap
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -72,6 +73,9 @@ private class LabSheet(
 
     fun ticked(part: ReportPart): Boolean = part in request.parts
 
+    /** The journal up to the period's last day: a sheet for June says nothing of July. */
+    val entries: List<JournalEntry> by lazy { sources.entries.filter { it.day <= until.toString() } }
+
     /** What the blood-test section prints of each marker: its newest panel result and the ones under it. */
     val printed: Map<LabMarker, List<LabReading>> = labs
         .mapValues { (_, readings) -> readings.filter(LabReading::fromPanel).takeLast(PRINTED_RESULTS) }
@@ -95,7 +99,7 @@ private class LabSheet(
     }.keys
 
     val record: ResponseRecord by lazy {
-        ResponseRecord(sources.medications, labs, sources.entries, until, nowMinute, zone)
+        ResponseRecord(sources.medications, labs, entries, until, nowMinute, zone)
     }
 
     /** Days a count was carried, at the larger count where a day came twice — the activity section's rule. */
@@ -106,7 +110,7 @@ private class LabSheet(
             .toMap()
     }
 
-    val weights: List<WeightReading> by lazy { weightReadings(sources.entries) }
+    val weights: List<WeightReading> by lazy { weightReadings(entries) }
 
     /**
      * Days with a row somebody typed in: the days an absent drink can be read as none. A day where only
@@ -124,12 +128,19 @@ private class LabSheet(
      * It is the changes section's own set ([keptDays]) and not a second copy of its rule, so the same
      * drinks come out alike here and in the changes section of the same sheet.
      */
-    val typedDays: Set<LocalDate> by lazy { keptDays(sources.entries) }
+    val typedDays: Set<LocalDate> by lazy { keptDays(entries) }
 
-    val markedEver: Set<Long> by lazy { sources.entries.mapNotNullTo(HashSet()) { medSlotOf(it)?.first } }
+    val logsDrinks: Boolean by lazy { entries.any { it.kind == KIND_ALCOHOL && it.servingG > 0.0 } }
+
+    val markedEver: Set<Long> by lazy { entries.mapNotNullTo(HashSet()) { medSlotOf(it)?.first } }
+
+    // By day once: every draw asks for several windows, and the journal behind them can be ten years long.
+    private val byDay: TreeMap<String, MutableList<JournalEntry>> by lazy {
+        entries.groupByTo(TreeMap(), JournalEntry::day)
+    }
 
     fun entriesIn(from: LocalDate, to: LocalDate): List<JournalEntry> =
-        sources.entries.filter { it.day in from.toString()..to.toString() }
+        byDay.subMap(from.toString(), true, to.toString(), true).values.flatten()
 
     /** The minute a day's doses are counted up to: all of them, except on the day the sheet is made. */
     fun minuteOn(day: LocalDate): Int = if (day == until) nowMinute else MINUTES_A_DAY
@@ -180,26 +191,29 @@ private fun headerRow(day: LocalDate, drawn: List<LabReading>): ReportRow {
 }
 
 /**
- * The diary in the days up to the draw: the longest window a marker drawn that day is formed over
- * ([LAB_DIET_WINDOWS]), or [CONTEXT_DAYS] where none of them has one. The workouts and the flow keep
- * windows of their own, and stand only beside the markers their research is about.
+ * The diary in the whole days before the draw: the longest window a marker drawn that day is formed
+ * over ([LAB_DIET_WINDOWS]), or [CONTEXT_DAYS] where none of them has one. The draw day is left out,
+ * as [foodBeforeDraw] leaves it: a sample is taken in the morning as a rule, and that day's steps and
+ * drinks came after it. The courses keep it, a morning dose being before the sample as often as not.
+ * The workouts and the flow keep windows of their own, and stand only beside the markers their
+ * research is about.
  */
 private fun contextRows(sheet: LabSheet, day: LocalDate, compared: List<LabReading>): List<ReportRow> {
     val window = compared.mapNotNull { LAB_DIET_WINDOWS[it.marker]?.windowDays }.maxOrNull() ?: CONTEXT_DAYS
-    val from = day.minusDays(window - 1L)
+    val before = day.minusDays(window.toLong())..day.minusDays(1)
     return buildList {
         if (sheet.ticked(ReportPart.NUTRITION)) addAll(foodRows(sheet, compared))
         if (sheet.ticked(ReportPart.ACTIVITY)) {
-            add(stepsRow(sheet, from, day, window))
+            add(stepsRow(sheet, before, window))
             if (compared.any { it.marker in WORKOUT_MARKERS }) add(workoutsRow(sheet, day))
         }
         if (sheet.sex == "FEMALE" && sheet.ticked(ReportPart.CYCLE) && compared.any { it.marker in FLOW_MARKERS }) {
             add(flowRow(sheet, day))
         }
         if (sheet.ticked(ReportPart.WEIGHT)) add(weightRow(sheet, day))
-        if (sheet.ticked(ReportPart.SOCIAL)) add(alcoholRow(sheet, from, day, window))
+        if (sheet.ticked(ReportPart.SOCIAL)) alcoholRow(sheet, before, window)?.let(::add)
         if (sheet.ticked(ReportPart.MEDICATIONS)) {
-            addAll(runningRows(sheet, from, day, window))
+            addAll(runningRows(sheet, day.minusDays(window - 1L), day, window))
             startedRow(sheet, compared, day)?.let(::add)
         }
         methodRow(sheet, compared)?.let(::add)
@@ -223,7 +237,9 @@ private fun foodRows(sheet: LabSheet, compared: List<LabReading>): List<ReportRo
     .distinctBy { it.second }
     .filter { (_, window) -> window.factors.any { it.labelRes != R.string.labs_diet_ethanol } }
     .mapNotNull { (reading, window) ->
-        foodBeforeDraw(sheet.sources.entries, reading)?.let { result ->
+        val day = reading.day.asDay() ?: return@mapNotNull null
+        val before = sheet.entriesIn(day.minusDays(window.windowDays.toLong()), day.minusDays(1))
+        foodBeforeDraw(before, reading)?.let { result ->
             val readings = result.readings.filter { it.labelRes != R.string.labs_diet_ethanol }
             val logged = res(
                 R.string.report_count_of,
@@ -232,8 +248,19 @@ private fun foodRows(sheet: LabSheet, compared: List<LabReading>): List<ReportRo
             )
             val value = when {
                 !result.enough -> res(R.string.report_lab_context_not_enough, logged)
+
                 readings.isEmpty() -> res(R.string.report_lab_context_food_no_columns)
-                else -> ReportText.Join(readings.map { perDay(res(it.labelRes), grams(it.meanPerDay)) })
+
+                else -> ReportText.Join(
+                    readings.flatMap { read ->
+                        listOfNotNull(
+                            perDay(res(read.labelRes), grams(read.meanPerDay)),
+                            // Said where the nutrient stands on fewer days than the count beside it.
+                            ReportText.Quantity(R.plurals.count_days, read.days)
+                                .takeIf { read.days < result.daysLogged },
+                        )
+                    },
+                )
             }
             // A window with a half-life leans towards the draw, and says so beside its count.
             val weighted = res(R.string.report_lab_context_weighted).takeIf { window.halfLifeDays != null }
@@ -253,8 +280,8 @@ private fun foodRows(sheet: LabSheet, compared: List<LabReading>): List<ReportRo
  * is rounded as the changes section rounds its own: cut down to a whole step, a window could print
  * a step fewer here than there.
  */
-private fun stepsRow(sheet: LabSheet, from: LocalDate, day: LocalDate, window: Int): ReportRow {
-    val carried = sheet.steps.filterKeys { it in from..day }.values
+private fun stepsRow(sheet: LabSheet, before: ClosedRange<LocalDate>, window: Int): ReportRow {
+    val carried = sheet.steps.filterKeys { it in before }.values
     return ReportRow(
         label = ReportText.Quantity(R.plurals.report_lab_context_steps_window, window),
         value = if (carried.isEmpty()) {
@@ -354,11 +381,13 @@ private fun weightRow(sheet: LabSheet, day: LocalDate): ReportRow {
 /**
  * Grams of ethanol a week over the days in the window somebody typed a row in, and how many those
  * were: a day nobody kept the diary is not a day without a drink, and a day only a device wrote to
- * is not one they kept it.
+ * is not one they kept it. Nothing where the record holds no drink at all, as the changes section
+ * has it: that is a diary drinks are not logged in, and not nought grams a week.
  */
-private fun alcoholRow(sheet: LabSheet, from: LocalDate, day: LocalDate, window: Int): ReportRow {
-    val typed = sheet.typedDays.filter { it in from..day }.toSet()
-    val grams = sheet.entriesIn(from, day)
+private fun alcoholRow(sheet: LabSheet, before: ClosedRange<LocalDate>, window: Int): ReportRow? {
+    if (!sheet.logsDrinks) return null
+    val typed = sheet.typedDays.filter { it in before }.toSet()
+    val grams = sheet.entriesIn(before.start, before.endInclusive)
         .filter { entry -> entry.kind == KIND_ALCOHOL && entry.day.asDay()?.let { it in typed } == true }
         .sumOf(JournalEntry::servingG)
     return ReportRow(
@@ -444,33 +473,34 @@ private fun methodRow(sheet: LabSheet, compared: List<LabReading>): ReportRow? =
 // --- the doses beside a draw ---------------------------------------------------------------------
 
 /**
- * What the courses' marked doses held in the days before one draw: the mean a day over the month and
- * the week before it ([supplementWindow], over the days a course asked), and the most marked on the
- * day of the draw or the day before.
+ * What the courses' marked doses held in the whole days before one draw: the mean a day over the month and
+ * the week before it, and the most marked on the day of the draw or the day before.
+ *
+ * The means are over the calendar, not over the days a course asked ([IntakeWindow.meanMarked]): an
+ * upper level is a daily figure for weeks on end, and three days of a new course are not a month above it.
  */
 private class DoseWindows(
     val month: Map<Nutrient, IntakeWindow>,
     val week: Map<Nutrient, IntakeWindow>,
     val nearDraw: Map<Nutrient, Double>,
 ) {
-    fun monthMean(nutrient: Nutrient): Double = month[nutrient]?.meanMarked ?: 0.0
+    fun monthMean(nutrient: Nutrient): Double = month[nutrient].meanOver(SAFETY_MONTH_DAYS)
 
-    fun weekMean(nutrient: Nutrient): Double = week[nutrient]?.meanMarked ?: 0.0
+    fun weekMean(nutrient: Nutrient): Double = week[nutrient].meanOver(SAFETY_WEEK_DAYS)
+
+    private fun IntakeWindow?.meanOver(days: Int): Double = this?.let { meanMarked * askedDays / days } ?: 0.0
 }
 
 private fun doseWindows(sheet: LabSheet, day: LocalDate): DoseWindows {
-    val monthFrom = day.minusDays(SAFETY_MONTH_DAYS - 1L)
+    val monthFrom = day.minusDays(SAFETY_MONTH_DAYS.toLong())
     val journal = sheet.entriesIn(monthFrom, day)
-    fun intake(from: LocalDate) =
-        supplementIntake(sheet.sources.medications, journal, from, day, sheet.until, sheet.minuteOn(day), sheet.zone)
-    val month = intake(monthFrom)
+    fun intake(from: LocalDate, to: LocalDate) =
+        supplementIntake(sheet.sources.medications, journal, from, to, sheet.until, sheet.minuteOn(to), sheet.zone)
     val dayBefore = day.minusDays(1)
     return DoseWindows(
-        month = supplementWindow(month),
-        week = supplementWindow(intake(day.minusDays(SAFETY_WEEK_DAYS - 1L))),
-        nearDraw = month.mapValues { (_, days) ->
-            days.filterKeys { it >= dayBefore }.values.maxOfOrNull(NutrientDay::marked) ?: 0.0
-        },
+        month = supplementWindow(intake(monthFrom, dayBefore)),
+        week = supplementWindow(intake(day.minusDays(SAFETY_WEEK_DAYS.toLong()), dayBefore)),
+        nearDraw = intake(dayBefore, day).mapValues { (_, days) -> days.values.maxOf(NutrientDay::marked) },
     )
 }
 
@@ -760,8 +790,16 @@ private fun foodMicroText(summary: FoodMicroSummary, nutrient: Nutrient): Report
     val mean = summary.meanPerDay
     return when {
         summary.loggedDays == 0 -> res(R.string.report_lab_context_not_recorded)
+
         mean == null -> res(R.string.supplement_food_not_enough, counted)
-        else -> res(R.string.report_lab_context_food_mean, perDay(null, nutrientAmountText(nutrient, mean)), counted)
+
+        else -> {
+            // "At least" where some meal behind the mean carries no figure, as the micronutrient table says it.
+            val amount = nutrientAmount(nutrient, mean)
+            val whole = summary.knownMeals == summary.meals
+            val perDay = if (whole) perDay(null, amount) else res(R.string.nutrient_at_least_per_day, amount)
+            res(R.string.report_lab_context_food_mean, perDay, counted)
+        }
     }
 }
 

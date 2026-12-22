@@ -7,9 +7,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /**
  * A pain, as the person painted it on the body: where, how it felt, how much, since when.
@@ -394,14 +393,18 @@ fun simplifyStroke(points: List<Offset>, tolerance: Float = STROKE_TOLERANCE): L
 /** About a plate pixel and a half: finer than a brush, coarse enough to drop a finger's tremor. */
 private const val STROKE_TOLERANCE = 0.0016f
 
-/** How far [point] is from the line through [a] and [b], in plate heights. */
+/**
+ * How far [point] is from the stretch between [a] and [b], in plate heights. From the stretch and not the line
+ * it lies on: a stroke drawn down a leg and back again ends near where it began, and its turn is on that line.
+ */
 private fun offLine(point: Offset, a: Offset, b: Offset): Float {
     val dx = (b.x - a.x) * PLATE_ASPECT
     val dy = b.y - a.y
     val px = (point.x - a.x) * PLATE_ASPECT
     val py = point.y - a.y
-    val length = sqrt(dx * dx + dy * dy)
-    return if (length == 0f) sqrt(px * px + py * py) else abs(px * dy - py * dx) / length
+    val squared = dx * dx + dy * dy
+    val along = if (squared == 0f) 0f else ((px * dx + py * dy) / squared).coerceIn(0f, 1f)
+    return hypot(px - along * dx, py - along * dy)
 }
 
 /**
@@ -941,15 +944,16 @@ fun painLitAreas(marked: Set<RegionSide>, painted: Set<RegionSide>): Map<RegionS
  * Two kinds are left out. A stroke painted wholly above the plate, on the head: whether a stroke is
  * on the plate is decided by where it was painted, not by how far its brush reaches, since a
  * whole-figure dab on the jaw above it reaches past the neck and would print as a cap of ink on it
- * next to a row that says Jaw. And a stroke every area of which was struck off the list: the person
- * said "not there", and a mark in a place no row names would be a place nobody pointed at. A stroke
- * that marks no area at all, between two patches, is kept — nothing was struck off it.
+ * next to a row that says Jaw. And a stroke over an area struck off the list: the person
+ * said "not there", and a mark in a place no row names would be a place nobody pointed at. What else it
+ * marked is shown whole instead ([painUnshownAreas]). A stroke that marks no area at all, between two
+ * patches, is kept — nothing was struck off it; so is a dab whose edge alone spills into an area no
+ * row names, which the chat never records ([chatMarkedAreas]).
  */
 fun painShownStrokes(report: PainReport): List<PainStroke> {
     val recorded = report.regions.toSet()
     return report.strokes.filter { stroke ->
-        val marks = paintedRegions(listOf(stroke), report.map)
-        paintedOnPlate(stroke) && (marks.isEmpty() || marks.any { it in recorded })
+        paintedOnPlate(stroke) && recorded.containsAll(chatMarkedAreas(listOf(stroke), report.map))
     }
 }
 
@@ -1068,8 +1072,8 @@ private val NOT_SORENESS_WORDS = setOf(PainType.SHARP, PainType.BURNING)
  * the answers that reach back too far to place a workout against ([PainOnset.longStanding]): about a
  * month and longer, and the two answers kept but not offered ([PainOnset.offered]) that reach as far.
  *
- * Days are the report's own [JournalEntry.day] in [zone], so a report back-dated to Tuesday counts
- * "yesterday" from Tuesday.
+ * Days are the report's own [JournalEntry.day] on the clock it was filed on ([clockZone]), so a report
+ * back-dated to Tuesday counts "yesterday" from Tuesday, and one made before a flight means the same after it.
  */
 internal fun painOnsetSpan(report: PainReport, pain: JournalEntry, zone: ZoneId): LongRange? {
     val day = pain.day.toLocalDateOrNull()
@@ -1077,7 +1081,7 @@ internal fun painOnsetSpan(report: PainReport, pain: JournalEntry, zone: ZoneId)
         report.onsetAt != null -> report.onsetAt..report.onsetAt
         report.onset?.longStanding == true -> null
         day == null -> pain.occurredAt..pain.occurredAt
-        else -> daysOnsetSpan(report.onset, day, pain.occurredAt, zone)
+        else -> daysOnsetSpan(report.onset, day, pain.occurredAt, pain.clockZone(zone))
     }
 }
 
@@ -1123,28 +1127,39 @@ private fun daysOnsetSpan(onset: PainOnset?, day: LocalDate, reported: Long, zon
  * than a week after the first row's start, as [withinAWeek] measures it: whether it still hurts or
  * has gone since, a pain back ten days on was there ten days on. With the first row not in
  * [journal] there is nothing to measure from: NO_SESSION.
+ *
+ * With [areas] the verdict is on what the entry says of those alone: sore thighs do not make the headache reported
+ * with them a soreness.
  */
 fun trainingSoreness(
     pain: JournalEntry,
     journal: List<JournalEntry>,
     zone: ZoneId = ZoneId.systemDefault(),
+    areas: Set<PainRegion>? = null,
 ): SorenessVerdict {
     val report = decodePainPayload(pain.measurementPayloadJson)
-    return if (report.same == null) {
-        sorenessOf(report, pain, journal, zone)
+    val (first, firstReport) = if (report.same == null) {
+        PainRow(pain, report)
     } else {
-        samePainSoreness(report, report.same, pain, journal, zone)
+        firstOfSamePain(report, report.same, journal) ?: return SorenessVerdict(SorenessFit.NO_SESSION)
+    }
+    val judged = firstReport.copy(
+        types = report.types.ifEmpty { firstReport.types },
+        regions = firstReport.regions.filter { areas == null || it.region in areas },
+    )
+    val verdict = sorenessOf(judged, first, journal, zone)
+    if (report.same == null || verdict.fit == SorenessFit.NO_SESSION) return verdict
+    val began = painOnsetSpan(firstReport, first, zone)?.first ?: first.occurredAt
+    val longer = lastKnownPain(pain, zone) - began > SORENESS_LASTS_MS
+    return if (longer) {
+        SorenessVerdict(SorenessFit.NOT_TYPICAL, verdict.reasons + SorenessReason.LASTED_OVER_A_WEEK, verdict.session)
+    } else {
+        verdict
     }
 }
 
-/** [trainingSoreness] for an entry that follows up the pain first reported at [firstAt]. */
-private fun samePainSoreness(
-    report: PainReport,
-    firstAt: Long,
-    pain: JournalEntry,
-    journal: List<JournalEntry>,
-    zone: ZoneId,
-): SorenessVerdict {
+/** The entry that first reported, at [firstAt], the pain [report] follows up; null with none in [journal]. */
+private fun firstOfSamePain(report: PainReport, firstAt: Long, journal: List<JournalEntry>): PainRow? {
     // The moment is not unique: every entry filed for a day gone by carries that day's midday, a
     // follow-up filed for the same day as its first entry among them. The first entry is one that
     // follows up nothing, and among several the one naming an area this entry names — or one of its
@@ -1153,17 +1168,7 @@ private fun samePainSoreness(
         .filter { it.kind == KIND_PAIN && it.occurredAt == firstAt }
         .map { PainRow(it) }
         .filter { !it.report.none && it.report.same == null }
-    val (first, firstReport) = candidates.firstOrNull { it.report.regions.namesAny(report.regions) }
-        ?: candidates.firstOrNull()
-        ?: return SorenessVerdict(SorenessFit.NO_SESSION)
-    val verdict = sorenessOf(firstReport.copy(types = report.types.ifEmpty { firstReport.types }), first, journal, zone)
-    val began = painOnsetSpan(firstReport, first, zone)?.first ?: first.occurredAt
-    val longer = lastKnownPain(pain, zone) - began > SORENESS_LASTS_MS
-    return if (verdict.fit == SorenessFit.NO_SESSION || !longer) {
-        verdict
-    } else {
-        SorenessVerdict(SorenessFit.NOT_TYPICAL, verdict.reasons + SorenessReason.LASTED_OVER_A_WEEK, verdict.session)
-    }
+    return candidates.firstOrNull { it.report.regions.namesAny(report.regions) } ?: candidates.firstOrNull()
 }
 
 /**
@@ -1173,8 +1178,9 @@ private fun samePainSoreness(
  */
 private fun lastKnownPain(pain: JournalEntry, zone: ZoneId): Long {
     val lasted = pain.durationMinutes?.let { (it * MINUTE_MS).toLong() } ?: return pain.occurredAt
-    val dayStart = runCatching { LocalDate.parse(pain.day).atStartOfDay(zone).toInstant().toEpochMilli() }
-        .getOrDefault(pain.occurredAt)
+    val dayStart = runCatching {
+        LocalDate.parse(pain.day).atStartOfDay(pain.clockZone(zone)).toInstant().toEpochMilli()
+    }.getOrDefault(pain.occurredAt)
     return maxOf(pain.occurredAt - lasted, minOf(dayStart, pain.occurredAt))
 }
 

@@ -87,6 +87,10 @@ fun formatDistance(resources: Resources, metres: Double, imperial: Boolean): Str
         distanceValue(metres, imperial),
     )
 
+/** A distance as an imported row's own words keep it, in the unit its reader uses as the file is read. */
+internal fun storedDistance(metres: Double, imperial: Boolean): String =
+    "${distanceValue(metres, imperial).asTypedInput()} ${if (imperial) "mi" else "km"}"
+
 /**
  * The volume without its unit: the water cards print the figure large and the unit small underneath,
  * so the two reach the screen separately — [volumeUnitRes] is the other half.

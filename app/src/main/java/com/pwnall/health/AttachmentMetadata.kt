@@ -24,6 +24,13 @@ data class MedicalAttachment(
     val studyDay: String = "",
 )
 
+/** This file with what [other], the same one attached again, says of it where this one says nothing. */
+internal fun MedicalAttachment.describedBy(other: MedicalAttachment): MedicalAttachment = copy(
+    kind = if (kind == AttachmentKind.UNKNOWN) other.kind else kind,
+    description = description.ifBlank { other.description },
+    studyDay = studyDay.ifBlank { other.studyDay },
+)
+
 /** Reads both the original newline list and the metadata envelope without a database migration. */
 internal fun medicalAttachments(stored: String): List<MedicalAttachment> {
     if (!stored.trimStart().startsWith('{')) {

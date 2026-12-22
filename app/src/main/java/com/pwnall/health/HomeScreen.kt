@@ -146,6 +146,9 @@ fun HomeScreen(
             dao.journalOfKindsBefore(HOME_HISTORY_KINDS, recentFrom),
         ) { window, history -> window + history }
     }.collectAsStateWithLifecycle(emptyList())
+    // Null until read: a question about a period in a pregnancy is not to be put for the first frames.
+    val history by remember { dao.medicalHistory() }.collectAsStateWithLifecycle<List<MedicalHistoryRow>?>(null)
+    val body = remember(history, todayDate) { history?.let { cycleBody(it, todayDate) } }
     val recentDays by remember(today) { dao.daysSince(todayDate.minusDays(HISTORY_DAYS).toString()) }
         .collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
@@ -164,9 +167,18 @@ fun HomeScreen(
     var showCycleNudge by rememberSaveable { mutableStateOf(false) }
     var recordingFirstCycle by rememberSaveable { mutableStateOf(false) }
     val adviceDays = remember(recentDays, today) { recentDays.coarseToday(today) }
-    val advice by produceState<List<Advice>>(emptyList(), adviceDays, recent, profile, todayDate, hiddenTopics) {
+    val advice by produceState<List<Advice>>(
+        emptyList(),
+        adviceDays,
+        recent,
+        profile,
+        todayDate,
+        hiddenTopics,
+        body,
+    ) {
+        if (body == null) return@produceState
         value = withContext(Dispatchers.Default) {
-            allAdvice(adviceDays, recent, profile, todayDate, todayDate.year, hiddenTopics)
+            allAdvice(adviceDays, recent, profile, todayDate, todayDate.year, hiddenTopics, body)
         }
     }
     val hasCycle = profile.sex == "FEMALE"
@@ -176,11 +188,14 @@ fun HomeScreen(
     var cycleSetupDismissed by remember {
         mutableStateOf(homePreferences.getBoolean("cycle_setup_dismissed", false))
     }
-    val nudge = remember(recent, todayDate, hasCycle, cycleSetupDismissed) {
-        if (!hasCycle) {
+    val cycle = remember(recent, todayDate, hasCycle, body) {
+        body?.takeIf { hasCycle }?.let { cycleSummary(recent, todayDate, it) }
+    }
+    val nudge = remember(recent, todayDate, hasCycle, cycleSetupDismissed, body) {
+        if (!hasCycle || body == null) {
             null
         } else {
-            cycleNudge(recent, todayDate)
+            cycleNudge(recent, todayDate, body)
                 ?.takeUnless { it.kind == CycleNudgeKind.FIRST_CYCLE && cycleSetupDismissed }
         }
     }
@@ -279,21 +294,30 @@ fun HomeScreen(
                     ) { selectedAdviceKey = key },
                 )
             }
-        if (hasCycle) {
-            val summary = cycleSummary(recent, todayDate)
-            // Nothing logged yet is the nudge's line above, not a second card saying so.
-            summary.dayOfCycle?.let { day ->
+        if (cycle != null) {
+            // Nothing logged yet is the nudge's line above, not a second card saying so. With no day
+            // to count — a pregnancy, a hormonal method — the card is still the way to the diary.
+            val day = cycle.dayOfCycle
+            val lastStart = cycle.lastStart
+            val locale = resources.configuration.locales[0]
+            val (headline, message) = when {
+                day != null -> resources.getString(R.string.cycle_day, day) to (
+                    cycleOutlook(resources, cycle, todayDate, localizedDatePattern(locale, "dMMM", "d MMM"))
+                        ?: resources.getString(R.string.cycle_no_prediction)
+                    )
+
+                lastStart != null && nudge == null -> resources.getString(R.string.report_cycle_lmp) to
+                    lastStart.format(localizedDatePattern(locale, "yMMMd", "d MMM yyyy"))
+
+                else -> null to null
+            }
+            if (headline != null && message != null) {
                 add(
                     HomeNotice(
                         key = "cycle",
                         label = resources.getString(R.string.cycle_title),
-                        headline = resources.getString(R.string.cycle_day, day),
-                        message = summary.nextExpected?.let {
-                            resources.getString(
-                                R.string.cycle_next,
-                                it.format(localizedDatePattern(resources.configuration.locales[0], "dMMM", "d MMM")),
-                            )
-                        } ?: resources.getString(R.string.cycle_no_prediction),
+                        headline = headline,
+                        message = message,
                         art = R.drawable.ic_art_cycle,
                         onClick = onCycle,
                     ),
@@ -616,6 +640,11 @@ private fun requiredAppPermissions(): Array<String> = buildList {
     add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
 
+/** [line] with what was ticked beside it, blood among the rest: the entry's own page says no more than this. */
+@Composable
+private fun JournalEntry.withBathroomNotes(line: String): String =
+    (listOf(line) + bathroomNotesOf(measurementPayloadJson).map { stringResource(it.titleRes) }).joinToString(" · ")
+
 private fun Context.missingPermissions(all: Array<String>): Array<String> =
     all.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
 
@@ -651,19 +680,19 @@ internal fun JournalEntry.shortDetails(imperial: Boolean): String = when {
     )
 
     // The subtitle holds the enum name, so the day list names it in the language showing now.
-    kind == KIND_STOOL -> stringResource(
-        R.string.stool_entry_value,
-        stoolKindOf(this)?.let { stringResource(it.titleRes) } ?: subtitle,
+    kind == KIND_STOOL -> withBathroomNotes(
+        stringResource(R.string.stool_entry_value, stoolKindOf(this)?.let { stringResource(it.titleRes) } ?: subtitle),
     )
 
-    kind == KIND_URINATION -> stringResource(R.string.urination_entry_value)
+    kind == KIND_URINATION -> withBathroomNotes(stringResource(R.string.urination_entry_value))
 
     // The ticks are kept by name in the payload, so they read in the language showing now.
     kind == KIND_MASTURBATION -> sexNotesText(LocalResources.current, measurementPayloadJson)
 
     // The answer is its enum name in the payload, so it reads in the language showing now.
     kind == KIND_MORNING_CHECK -> morningCheckOf(measurementPayloadJson)?.let {
-        stringResource(R.string.sexual_morning_entry_value, stringResource(it.answer.titleRes), wakeClock(it.wokeAt))
+        val woke = wakeClock(it.wokeAt, clockZone(ZoneId.systemDefault()))
+        stringResource(R.string.sexual_morning_entry_value, stringResource(it.answer.titleRes), woke)
     }.orEmpty()
 
     // The payload holds the enum name, so the day list names the answer in the language showing
@@ -691,6 +720,10 @@ internal fun JournalEntry.shortDetails(imperial: Boolean): String = when {
 
     // How bad, from the payload's enum names in the language showing now.
     kind == KIND_SYMPTOM -> symptomDetails()
+
+    // Another app's session says how long it was and not how many breaths.
+    kind == KIND_BREATHING && (breathCycles ?: 0) == 0 ->
+        "${(durationMinutes ?: 0.0).shown()} ${stringResource(R.string.unit_minutes)}"
 
     kind == KIND_BREATHING -> pluralStringResource(
         R.plurals.breathing_entry_value,
@@ -728,6 +761,10 @@ internal fun JournalEntry.shortDetails(imperial: Boolean): String = when {
     ).joinToString(" · ")
 
     measurementHeartRateBpm != null -> stringResource(R.string.measurement_heart_rate_value, measurementHeartRateBpm)
+
+    // The title says a figure for the others; these it only names.
+    kind == KIND_MEASUREMENT ->
+        vitalFigures(GIRTH_VITAL_ORDER + Vital.BODY_FAT + Vital.BODY_WATER + Vital.BODY_TEMPERATURE, imperial)
 
     // The two kinds that carry energy, and the only two: a meal adds it, a workout spends it —
     // which is why the workout's figure is signed. Everything else on this list has a calories

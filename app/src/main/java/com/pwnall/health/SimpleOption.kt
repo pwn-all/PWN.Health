@@ -181,6 +181,8 @@ internal fun JournalEntry.rebuiltFrom(previous: JournalEntry): JournalEntry = co
     healthConnectRecordKey = previous.healthConnectRecordKey,
     measurementSource = previous.measurementSource,
     measurementPayloadJson = measurementPayloadJson ?: previous.measurementPayloadJson,
+    // Sparkling water's sodium is of the glass it was logged as.
+    sodiumMg = sodiumMg ?: previous.sodiumMg?.times(if (previous.servingG > 0.0) servingG / previous.servingG else 1.0),
     caffeineMg = caffeineMg ?: previous.caffeineMg,
     bodyFatPercent = bodyFatPercent ?: previous.bodyFatPercent,
     moodScore = moodScore ?: previous.moodScore,

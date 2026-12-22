@@ -1,5 +1,6 @@
 package com.pwnall.health
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -84,5 +85,37 @@ class EditorFormRulesTest {
         assertEquals("SQUATS", supersetPartnerCode(finishedSetsJson(done, saved, loadUnitFactor = 1.0)))
         assertNull(supersetPartnerCode(finishedSetsJson(done, saved = null, loadUnitFactor = 1.0)))
         assertEquals(40.0, decodeSetsFromJson(finishedSetsJson(done, saved, 1.0)).single().load.toDouble(), 0.0)
+    }
+
+    /** A template's exercise left short and corrected says what is done of the plan now, or nothing once whole. */
+    @Test
+    fun aCorrectedExerciseStillSaysWhatItWasPlannedAt() {
+        val saved = """{"sets":[],"plannedSets":3,"doneSets":2,"plannedReps":30,"doneReps":16,"plannedSeconds":180}"""
+        val set = PlannedSet(reps = "10", load = "40", completed = true, actualSeconds = 30)
+
+        val short = JSONObject(finishedSetsJson(listOf(set, set), saved, loadUnitFactor = 1.0))
+        assertEquals(20 to 30, short.getInt("doneReps") to short.getInt("plannedReps"))
+        assertFalse("plannedSets" in finishedSetsJson(listOf(set, set, set), saved, loadUnitFactor = 1.0))
+    }
+
+    /** A set counted by the phone into the form is measured against the records as a session's is. */
+    @Test
+    fun aFormsSetsAreTheSetsOfASession() {
+        val set = PlannedSet(reps = "12", load = "40", completed = true)
+        assertEquals(listOf(set, set), typedSets("2", "12", "40"))
+        assertEquals(listOf(set.copy(load = "")), typedSets("", "12", ""))
+        assertEquals(emptyList<PlannedSet>(), typedSets("3", "", "40"))
+        // Ten sets of ten were done, though a plan stops at nine.
+        assertEquals(10, typedSets("10", "10", "40").size)
+    }
+
+    /** A console's half hour is the exercise chosen for it, or the machine's own where that is done on no machine. */
+    @Test
+    fun aMachineTakesTheNameOfWhatMayBeDoneOnIt() {
+        val run = MachineResult(30.0, null, "", "", FitnessMachineType.TREADMILL)
+        assertTrue(listOf("WALK", "RUN", "HIIT").all(run::mayBe))
+        assertFalse(run.mayBe("YOGA"))
+        assertFalse(run.copy(type = FitnessMachineType.INDOOR_BIKE).mayBe("RUN"))
+        assertTrue(run.copy(type = FitnessMachineType.UNKNOWN).mayBe("ELLIPTICAL"))
     }
 }

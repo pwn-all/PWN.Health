@@ -115,10 +115,10 @@ class CycleInsightsTest {
     }
 
     /**
-     * The screen asks the journal for [CYCLE_SCREEN_KINDS] and nothing else, and that must cost it
-     * nothing it says: from those rows every reading comes out as it does from a journal with the
-     * meals and the glasses of water left in — the two patterns included, which are read by column
-     * and not by kind.
+     * The screen asks the journal for [CYCLE_SCREEN_KINDS] and a year of [CYCLE_PATTERN_KINDS] and
+     * nothing else, and that must cost it nothing it says: from those rows every reading comes out
+     * as it does from a journal with the meals and the glasses of water left in — the two patterns
+     * included, which are read by column and not by kind.
      */
     @Test
     fun theKindsTheScreenReadsCarryEverythingItSays() {
@@ -135,7 +135,7 @@ class CycleInsightsTest {
         val others = listOf(entry("EAT", "2026-11-19"), entry(KIND_WATER, "2026-11-19"))
         val journal = regular() + nights + moods + entry(KIND_MASTURBATION, "2026-11-12") + others
 
-        val read = journal.filter { it.kind in CYCLE_SCREEN_KINDS }
+        val read = journal.filter { it.kind in CYCLE_SCREEN_KINDS + CYCLE_PATTERN_KINDS }
         assertEquals("only the meal and the glass are left out", journal.dropLast(others.size), read)
 
         val said = cycleInsights(read, cycleSummary(read, today), today)

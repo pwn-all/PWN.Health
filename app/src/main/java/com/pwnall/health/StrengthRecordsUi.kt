@@ -43,11 +43,11 @@ internal fun rememberRecordsBefore(codes: List<String>, excludeId: Long? = null)
     return records
 }
 
-/** A weight in kilograms as this profile reads it: "102.5 kg" or "226 lb". */
+/** A weight in kilograms as this profile reads it: "102.5 kg" or "226 lb", to the nearest [step] where one is given. */
 @Composable
-internal fun recordWeight(kg: Double, imperial: Boolean, whole: Boolean = false): String {
+internal fun recordWeight(kg: Double, imperial: Boolean, step: Double? = null): String {
     val shown = if (imperial) imperialWeight(kg) else kg
-    val figure = if (whole) shown.roundToInt().toString() else shown.roundToHundredth().shown()
+    val figure = shownFigure((if (step == null) shown else (shown / step).roundToInt() * step).asTypedInput())
     return "$figure ${stringResource(if (imperial) R.string.unit_lb else R.string.unit_kg)}"
 }
 
@@ -136,8 +136,11 @@ internal fun ExerciseRecordLine(code: String, imperial: Boolean, excludeId: Long
         stringResource(
             R.string.strength_record_line,
             "${recordWeight(best.loadKg, imperial)} × ${best.reps}",
-            recordWeight(e1rm, imperial, whole = true),
+            recordWeight(e1rm, imperial, step = 1.0),
         )
+    } ?: records.heaviest?.let {
+        // Sets of more than a dozen reps give no estimate, and are a best all the same.
+        stringResource(R.string.strength_record_line_reps, "${recordWeight(it.loadKg, imperial)} × ${it.reps}")
     } ?: records.mostReps?.let {
         stringResource(
             R.string.strength_record_line_reps,
@@ -159,6 +162,11 @@ private val RecordKind.labelRes: Int
 @Composable
 private fun recordFigure(kind: RecordKind, value: Double, imperial: Boolean): String = when (kind) {
     RecordKind.REPS -> value.roundToInt().toString()
-    RecordKind.E1RM, RecordKind.VOLUME -> recordWeight(value, imperial, whole = true)
+
+    RecordKind.VOLUME -> recordWeight(value, imperial, step = 1.0)
+
+    // Twelve kilograms for ten and for eleven both come to 16.
+    RecordKind.E1RM -> recordWeight(value, imperial, step = 0.1)
+
     RecordKind.HEAVIEST -> recordWeight(value, imperial)
 }

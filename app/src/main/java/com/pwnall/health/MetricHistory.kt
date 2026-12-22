@@ -187,7 +187,7 @@ internal fun FoodHistory(entries: List<JournalEntry>, onEdit: (Long) -> Unit) {
                         )
                         Text(entry.title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                         Text(
-                            eventClock(entry.occurredAt),
+                            eventClock(entry.occurredAt, entry.clockZone(ZoneId.systemDefault())),
                             color = PwnMuted,
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -344,7 +344,7 @@ private val MACRO_DASH_STROKE = 1.dp
 /** How far under the baseline the line hangs: clear of the letter, still plainly attached to it. */
 private val MACRO_DASH_DROP = 3.dp
 
-internal fun eventClock(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+internal fun eventClock(at: Long, zone: ZoneId = ZoneId.systemDefault()): String = Instant.ofEpochMilli(at).atZone(zone)
     .format(DateTimeFormatter.ofPattern("HH:mm"))
 
 /**

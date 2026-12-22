@@ -196,6 +196,7 @@
     <string name="food_catalog_title">食物目录</string>
     <string name="food_catalog_search">搜索食物或菜品</string>
     <string name="food_catalog_empty">没有匹配项。你仍然可以手动输入。</string>
+    <string name="food_enter_manually">手动输入</string>
     <string name="food_catalog_suggestions">来自离线目录的匹配项</string>
     <string name="food_catalog_per_100">每 100 克</string>
     <string name="food_catalog_portion">标准份量</string>
@@ -249,7 +250,7 @@
     <string name="editor_count_support">次</string>
     <string name="editor_working_weight">训练重量</string>
     <string name="editor_save_changes">保存修改</string>
-    <string name="editor_met_calculation">%1$.1f MET × 每小时静息能量（体重、身高、年龄）× 时长。组数和器械重量会被保存，但不能代替 MET 实测。</string>
+    <string name="editor_met_calculation">(%1$.1f − 1) MET × 每小时静息能量（体重、身高、年龄）× 时长。组数和器械重量会被保存，但不能代替 MET 实测。</string>
     <string name="measurement_log_title">身体测量</string>
     <string name="add_measurement">记录数据</string>
     <string name="add_measurement_body">体重、身高、心率、围度或睡眠</string>
@@ -398,9 +399,9 @@
     <string name="report_months_6">6 个月</string>
     <string name="report_months_12">1 年</string>
     <string name="report_contents">包含的内容</string>
-    <string name="report_preview_empty">这段时期还没有任何记录。PDF 里将只有个人档案。</string>
-    <string name="report_nothing_chosen">还没有勾选任何内容。PDF 里将只有个人档案。</string>
-    <string name="report_ticked_empty">你勾选的内容在这段时期内都没有记录。PDF 里将只有个人档案；更长的时段或其他部分也许能填上内容。</string>
+    <string name="report_preview_empty">这段时期还没有任何记录。PDF 里将只有个人档案和过敏信息。</string>
+    <string name="report_nothing_chosen">还没有勾选任何内容。PDF 里将只有个人档案和过敏信息。</string>
+    <string name="report_ticked_empty">你勾选的内容在这段时期内都没有记录。PDF 里将只有个人档案和过敏信息；更长的时段或其他部分也许能填上内容。</string>
     <string name="report_save">保存 PDF</string>
     <string name="report_share_pdf">发送 PDF</string>
     <string name="report_save_zip">保存 ZIP</string>
@@ -509,7 +510,7 @@
     <string name="report_changes_blood">两次采血之间的血液检查结果</string>
     <string name="report_changes_blood_window">每次结果之前 %2$s的%1$s</string>
     <string name="report_changes_blood_value">%1$s；\u2068%2$s\u2069 %3$s（\u2068%4$s\u2069 → \u2068%5$s\u2069）</string>
-    <string name="report_changes_blood_not_recorded">%1$s的结果之前：未记录</string>
+    <string name="report_changes_blood_not_recorded">%1$s的结果之前：记录不足</string>
     <string name="report_changes_background">背景（已发表的研究，并非关于本人）：%1$s来源：%2$s。</string>
     <string name="report_changes_background_weight_steps">体重和活动量可以互相牵动。在 20 年间，始终保持高活动量的年轻成年人，体重增加少于始终活动较少的人；在儿童中，一项遗传学分析显示较高的 BMI 在先、较低的活动量在后。</string>
     <string name="report_changes_background_wound_up_partnered">在一项为期 14 天、伴侣关系中的人每天自评六次的研究中，自评更紧绷的时刻，同一时刻的性兴趣和性唤起较低；性行为之后皮质醇较低。该研究测量的是时刻，而不是月份。</string>
@@ -688,7 +689,7 @@
     <string name="report_food_mean">平均每天</string>
     <string name="report_food_per_day">每天</string>
     <string name="report_meals">饮食记录</string>
-    <string name="report_count_of">%2$s中的 %1$d 天</string>
+    <string name="report_count_of">%2$s中的 %1$d</string>
     <plurals name="report_not_averaged">
         <item quantity="other">未取平均：少于 %1$d 天</item>
     </plurals>
@@ -746,6 +747,7 @@
     <string name="report_sexual_detailed_body">次数，以及逐次的日期</string>
     <string name="report_sensitive_title">要包含性生活记录吗？</string>
     <string name="report_sensitive_body">这一部分记载这段时期内记录了多少次，以及是否使用了防护措施。它不包含任何关于其他人的内容。除非你在这里选择，否则它绝不会被包含进来，任何预设也无法把它加进去。</string>
+    <string name="report_sensitive_desire">此时周期部分也会写明你记录各级性欲的天数。</string>
     <string name="report_sensitive_detail_note">一份摘要足以回答大多数临床问题。只有医生明确要求时，才值得发送逐次的日期。</string>
     <string name="report_sensitive_summary">包含摘要</string>
     <string name="report_sensitive_detailed">连日期一起包含</string>
@@ -856,6 +858,7 @@
     <string name="backup_held_back">已在此删除、未恢复的记录：%1$d</string>
     <string name="backup_undated">日期无法读取、未恢复的记录：%1$d</string>
     <string name="backup_overlapping_work">与此处时段重叠、未恢复的工作时段：%1$d</string>
+    <string name="backup_clashing_periods">与此处月经重叠、未恢复的月经：%1$d</string>
     <string name="backup_auto_folder_gone">文件夹已无法访问——请重新选择</string>
     <string name="about_title">关于应用</string>
     <string name="about_version">版本 %1$s（%2$d）</string>
@@ -1090,7 +1093,7 @@
     <string name="breathing_subtitle">深呼吸有助于降低压力，改善专注和身心状态</string>
     <string name="breathing_tab_practice">呼吸</string>
     <string name="breathing_tab_stats">统计</string>
-    <string name="breathing_pause">暂停</string>
+    <string name="breathing_pause">屏息</string>
     <string name="breathing_duration">时长</string>
     <string name="breathing_duration_value">%1$d 分钟</string>
     <string name="breathing_tempo">呼吸节奏</string>
@@ -1133,6 +1136,10 @@
     <string name="labs_empty">还没有任何记录</string>
     <string name="labs_save">保存结果</string>
     <string name="labs_saved">结果已保存</string>
+    <string name="labs_held_title">这一天已有其他结果</string>
+    <string name="labs_held_line">%1$s：%2$s → %3$s %4$s</string>
+    <string name="labs_held_replace">替换</string>
+    <string name="labs_held_second">都保留</string>
     <string name="labs_note_value">%1$s %2$s %3$s</string>
     <string name="labs_marker_glucose">血糖</string>
     <string name="labs_marker_hba1c">糖化血红蛋白（HbA1c）</string>
@@ -1657,7 +1664,7 @@
     <string name="body_fat_value">%1$s%% · %2$s 千克</string>
     <string name="body_fat_note">由体重秤的阻抗读数估算。它会随体内水分和一天中的时段变化，请看趋势，而不是单个数字。</string>
     <string name="cycle_nudge_open">记录的经期尚未结束</string>
-    <string name="cycle_nudge_late">自 %1$s 起没有记录</string>
+    <string name="cycle_nudge_late">自 %1$s 起没有记录新的经期</string>
     <string name="cycle_nudge_never">尚未记录过经期</string>
     <string name="cycle_title">月经周期</string>
     <string name="cycle_add">记录经期开始</string>
@@ -1739,8 +1746,8 @@
         <item quantity="other">是的，就 %1$d 天</item>
     </plurals>
     <string name="cycle_quick_accident">点错了——删掉它</string>
-    <string name="cycle_insight_mood_follicular">在你记录过心情的 %1$s 里，周期前半段的心情比后半段好。</string>
-    <string name="cycle_insight_mood_luteal">在你记录过心情的 %1$s 里，周期后半段的心情比前半段好。</string>
+    <string name="cycle_insight_mood_follicular">在你记录过心情的 %1$s 里，预计排卵日之前的心情比之后好。</string>
+    <string name="cycle_insight_mood_luteal">在你记录过心情的 %1$s 里，预计排卵日之后的心情比之前好。</string>
     <string name="cycle_insight_sleep_shorter">这 %2$s 里，在记录到出血的日子，你每晚大约少睡 %1$d 分钟。</string>
     <string name="cycle_insight_sleep_longer">这 %2$s 里，在记录到出血的日子，你每晚大约多睡 %1$d 分钟。</string>
     <string name="cycle_legend_predicted">预计月经</string>
@@ -1864,20 +1871,20 @@
     <string name="advice_source_labs">世界卫生组织（WHO）、ADA 和 ESC/EAS 参考区间</string>
     <string name="advice_topic_insights">你日子里的规律</string>
     <string name="insight_steps_title">走路与你的心情</string>
-    <string name="insight_steps_body">在你走得比平常多的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在走得较少的那 %3$s 里，是 %4$s。相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
+    <string name="insight_steps_body">在你走得比平常多的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在走得较少的那 %3$s 里，是 %4$s。去除星期和缓慢变化的影响后，相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
     <string name="insight_alcohol_title">饮酒与第二天</string>
-    <string name="insight_alcohol_body">在你记下喝得较多的一天之后的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在喝得较少或没喝之后的那 %3$s 里，是 %4$s。相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
+    <string name="insight_alcohol_body">在你记下喝得较多的一天之后的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在喝得较少或没喝之后的那 %3$s 里，是 %4$s。去除星期和缓慢变化的影响后，相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
     <string name="insight_direction_followed">在一项日记研究中出现过同样的先后顺序，而且只在超过中等量时出现——在低风险饮酒量上没有发现任何东西。</string>
     <string name="insight_direction_either_way">感觉更好时，人也会更多地做这件事，所以两个方向都有可能。</string>
     <string name="insight_direction_early">这是你日子里刚开始显现的规律，两个方向都有可能。</string>
     <string name="insight_source_steps">关于活动与心情的每日日记研究</string>
     <string name="insight_source_alcohol">关于饮酒与第二天心情的每日日记研究</string>
     <string name="insight_sleep_title">睡眠与第二天</string>
-    <string name="insight_sleep_body">在你睡得比平常久的一夜之后的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在睡得较短的一夜之后的那 %3$s 里，是 %4$s。相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
+    <string name="insight_sleep_body">在你睡得比平常久的一夜之后的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在睡得较短的一夜之后的那 %3$s 里，是 %4$s。去除星期和缓慢变化的影响后，相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
     <string name="insight_intimacy_title">亲密与第二天</string>
-    <string name="insight_intimacy_body">在你记下亲密的一天之后的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在没有记下的一天之后的那 %3$s 里，是 %4$s。相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
+    <string name="insight_intimacy_body">在你记下亲密的一天之后的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在没有记下的一天之后的那 %3$s 里，是 %4$s。去除星期和缓慢变化的影响后，相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
     <string name="insight_sugar_title">甜食与你的心情</string>
-    <string name="insight_sugar_body">在你吃糖比平常多的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在吃得较少的那 %3$s 里，是 %4$s。相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
+    <string name="insight_sugar_body">在你吃糖比平常多的那 %1$s 里，你给心情打的是 5 分中的 %2$s。在吃得较少的那 %3$s 里，是 %4$s。去除星期和缓慢变化的影响后，相差 %5$s——大致在 %6$s 到 %7$s 之间。依据是同时记下了这两项的 %8$s。%9$s</string>
     <string name="insight_direction_followed_sleep">在多项日记研究中出现过同样的先后顺序，而且比反过来的方向更明显。</string>
     <string name="insight_direction_followed_intimacy">在一项 152 名成年人、为期 21 天的日记研究中出现过同样的先后顺序，反过来的方向则没有。有一点值得知道：有周期的人，欲望和心情都会随周期起伏，而有些药物会同时影响这两者。</string>
     <string name="insight_source_sleep">关于睡眠与第二天心情的每日日记研究</string>
@@ -1888,7 +1895,7 @@
     <string name="lab_library_intro">这是给所有人看的同一份参考读物，讲的是这些检查项目里有什么、通常又是怎么读的。它说的不是你自己的结果，这里也没有任何内容是医嘱——只有能看到全貌的临床医生，才能告诉你这些数字对你意味着什么。</string>
     <string name="lab_library_glycemia">血糖要看不止一个数字，因为每个数字回答的是不同的问题。空腹样本是一张快照；糖化血红蛋白（HbA1c）反映的大致是此前八到十二周，并且更偏重其中最近的那几周。临床上通常不会凭一次结果就下定论——诊断一般需要两项，要么在同一份样本上做两种不同的检查，要么把同一项检查再做一次。在接近界值的地方，通常的下一步是过几个月再查一次，而不是别的什么。\n\n当红细胞本身不正常时，糖化血红蛋白（HbA1c）就不再是血糖的可靠写照：贫血、铁的状况、血红蛋白变异体、近期失血或输血、妊娠晚期、晚期肾病。在这些情形下，血糖读数比这个百分比更能说明情况。\n\n胰岛素以及由它算出的 HOMA-IR，在这里只作为数字显示。胰岛素旁边印出的区间是实验室的参考区间；而关于检验项目合理使用的指南，把这项计算留给研究，而不是用来解读某个人的结果。</string>
     <string name="lab_library_lipids">胆固醇是由好几项合起来的一项测量。总胆固醇、低密度脂蛋白胆固醇、高密度脂蛋白胆固醇，以及由它们算出的非高密度脂蛋白胆固醇，描述的是不同的组分；关于风险的讨论已经转向非高密度脂蛋白胆固醇和载脂蛋白 B，而不是某一个单独的数字。\n\n在考虑其他任何事情之前，临床上会先看还有什么可能把这些数字抬高：甲状腺功能、血糖、酒精、肝功能和肾功能的结果。同一份化验单上促甲状腺激素（TSH）升高与低密度脂蛋白胆固醇升高，已知是会一起出现的；而且有研究测到，处理了前者之后，后者也会随之变化。\n\n脂蛋白(a) 在很大程度上由遗传决定，一般一生测一次，而不是反复随访。它报告时所用的两种单位，在不同检测方法之间无法可靠换算，所以一个数值要对照它旁边印出的区间来读。\n\n在饮食方面，对照试验讲的是替换，而不是减去：用不饱和脂肪替换饱和脂肪会让这些数字发生变化，用碳水化合物替换则不会。那些试验测的是可溶性膳食纤维这一部分——不是总膳食纤维。\n\n在积极减重的过程中，高密度脂蛋白胆固醇会下降，等体重稳定下来之后又会回升；在把减重途中的一次结果读成退步之前，这一点值得知道。</string>
-    <string name="lab_library_kidney">肌酐单独看说明不了多少，要和据此算出的估算肾小球滤过率（eGFR）一起看，而这个估算所用的公式里含有年龄和性别。这里用的是只依据肌酐的版本，不含种族系数。\n\n关于 eGFR 偏低，最重要的一点是：单次结果分不清这是一次一过性的打击，还是一种持续的改变。肾脏病诊疗指南明确指出，不能凭一次结果就认定是慢性的：区分这两个问题至少需要相隔三个月，因此在这个间隔之后再查一次，就是通常的下一步。尿白蛋白是图景的另一半，以白蛋白/肌酐比值的形式随尿液样本录入。\n\n尿酸高于参考区间但没有症状，常常是不做处理的。风湿病学指南作出的是有条件推荐：在没有发作的情况下不对它进行治疗，即便同时存在肾脏病或心血管疾病也是如此。</string>
+    <string name="lab_library_kidney">肌酐单独看说明不了多少，要和据此算出的估算肾小球滤过率（eGFR）一起看，而这个估算所用的公式里含有年龄和性别。这里用的是只依据肌酐的版本，不含种族系数。\n\n关于 eGFR 偏低，最重要的一点是：单次结果分不清这是一次一过性的打击，还是一种持续的改变。肾脏病诊疗指南明确指出，不能凭一次结果就认定是慢性的：区分这两个问题至少需要相隔三个月，因此在这个间隔之后再查一次，就是通常的下一步。首次出现偏低的结果还应更早复查，即在两周之内，以排除突然下降（NICE NG203）。尿白蛋白是图景的另一半，以白蛋白/肌酐比值的形式随尿液样本录入。\n\n尿酸高于参考区间但没有症状，常常是不做处理的。风湿病学指南作出的是有条件推荐：在没有发作的情况下不对它进行治疗，即便同时存在肾脏病或心血管疾病也是如此。</string>
     <string name="lab_library_liver">谷丙转氨酶（ALT）和谷草转氨酶（AST）是酶，而不是对肝脏工作状况的测量；单次升高通常会先复查一次，然后才谈得上后续。如果要进一步查，通常最先做的是一项用来澄清的检查——用谷氨酰转肽酶（GGT）判断升高的碱性磷酸酶（ALP）究竟是不是来自肝脏——以及询问病史。\n\n大多数实验室印出的参考区间，比消化科指南所说的真正健康的正常值要宽，所以同一个数值，在不同实验室的化验单上既可能落在区间之内，也可能被标出来。你自己结果旁边印着的那个区间，就是那家实验室所用的区间。\n\n谷草转氨酶（AST）高于谷丙转氨酶（ALT）、同时每周饮酒量较大，这种组合是指南专门点出来的。人们熟悉的二比一这个比值，出现在指南的正文叙述里，而不是作为一条编号的推荐意见，所以它是一个经验法则，而不是一条界线。\n\n有一项指数可以由这些化验单上的数字算出，就是 FIB-4，它把年龄、谷草转氨酶（AST）、谷丙转氨酶（ALT）和血小板计数合在一起：age × AST ÷ (platelets × √ALT)。已发表的界值是 1.3 和 2.67，65 岁以上用 2.0 取代较低的那一个；据描述，它在 35 岁以下准确性较低。这里把它写出来是为了供人了解，本应用不会拿任何人的数值去算它。\n\n总胆红素升高，如果不拆成直接胆红素和间接胆红素，就无法解读，而那是要单独开的一项检查。</string>
     <string name="lab_library_blood">血常规通常是从血红蛋白低于世界卫生组织（WHO）阈值这一点读起的——男性 130 g/L，未孕女性 120 g/L，这两个数字适用的年龄范围是 15 至 65 岁。世界卫生组织（WHO）指出，不应按种族或族裔做任何调整。65 岁以上，支持某一阈值的证据很薄弱，所以成人的这条线只是一个粗略的参照，而不是一条分界。\n\n接下来往哪个方向查，取决于红细胞的大小，而这一项就在血常规上：细胞偏小指向铁，偏大指向维生素 B12、叶酸、甲状腺、肝脏或酒精，大小正常则又是另外一些方向。\n\n最难办的地方在铁蛋白。它既会随铁储备升高，也会随炎症升高，所以在感染期间测到的数值看着让人放心，实际上未必——世界卫生组织（WHO）建议在存在炎症时拿一个更高的数字来读它，并且要求看两项炎症指标，而本应用只有一项。消化科指南也是一样：在有贫血的人身上，它读铁蛋白所用的数字，比在没有贫血的人身上要高出不少。\n\n铁储备和血红蛋白恢复的节奏不一样：血红蛋白大约四周内就会变化，铁蛋白则要三到六个月。把这两项放在一起复查，意义不大。\n\n对有月经的人来说，经血流失是影响铁储备的可改变因素中最大的一项，而这一项本应用可以从你自己的周期记录里看到。</string>
     <string name="lab_library_inflammation">C 反应蛋白（CRP）回答的是两个很不一样的问题，取决于它有多高。低值这一端用高敏方法测定，用在心血管风险的讨论中。超过大约 10 mg/L，指南就不再把它当作风险数字，而是转去寻找感染或炎症——这时通常的一步是复查，因为生病期间测到的一次高值，说明不了任何人的基线水平。\n\nC 反应蛋白（CRP）本身的波动也非常大。它的个体内变异测得超过四成，这意味着两次读数要相差大约一倍，其间的差别才算得上不是噪声。采血那一周里的一次呼吸道感染，比任何饮食都更能解释这个数字，所以本应用不会试图把 C 反应蛋白（CRP）和你吃了什么联系起来。</string>
@@ -1974,7 +1981,7 @@
     <string name="advice_labs_alcohol_title">这里首先要看的是酒精</string>
     <string name="advice_labs_alcohol_body">%1$s 高于它的区间，而最近七天大约有 %2$s 个标准杯，人群数据开始出现拐点的位置是 %3$s。这项指标是最先受酒精影响的指标之一；复查前先戒几周酒，是弄清是否如此最省事的办法。</string>
     <string name="advice_labs_context_title">采血前后的那几天</string>
-    <string name="advice_labs_context_body">%1$s 落在区间之外，而且%2$s。仅这一点就会抬高这项指标，所以在从这个数字里读出什么之前，值得在平常状态下复查一次。</string>
+    <string name="advice_labs_context_body">%1$s 落在区间之外，而且%2$s。仅这一点就可能让这项指标偏移，所以在从这个数字里读出什么之前，值得在平常状态下复查一次。</string>
     <string name="advice_labs_context_exertion">采血前两天里有过一次高强度训练</string>
     <string name="advice_labs_context_protein">采血前几天平均每千克体重摄入超过 2 克蛋白质</string>
     <string name="advice_labs_context_water">采血前三天的饮水量远低于每日目标</string>

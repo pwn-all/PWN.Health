@@ -106,7 +106,9 @@ internal fun AllergySuggestion(rows: List<AllergenResult>, answer: AllergyAnswer
     val evidence = rows.filter(AllergenResult::positive).groupBy { it.foodAllergen() }
     val offered = Allergen.entries.filter { it in evidence && it !in answer.allergens() }
     if (offered.isEmpty()) return
-    var ticked by remember(offered) { mutableStateOf(offered.toSet()) }
+    // Saved as the ones unticked, so that a turn of the phone does not tick again what somebody eats without trouble.
+    var unticked by rememberSaveable(offered) { mutableStateOf(emptyList<Allergen>()) }
+    val ticked = offered.toSet() - unticked.toSet()
     PwnCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val title = stringResource(R.string.allergy_panel_suggest_title)
@@ -121,7 +123,7 @@ internal fun AllergySuggestion(rows: List<AllergenResult>, answer: AllergyAnswer
                 PwnTickRow(
                     label = stringResource(allergen.titleRes),
                     checked = allergen in ticked,
-                    onToggle = { ticked = if (allergen in ticked) ticked - allergen else ticked + allergen },
+                    onToggle = { unticked = if (allergen in ticked) unticked + allergen else unticked - allergen },
                     detail = found.joinToString(),
                 )
             }

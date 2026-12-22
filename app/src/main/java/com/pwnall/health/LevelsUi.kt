@@ -153,7 +153,8 @@ internal fun rememberAnnualXp(today: LocalDate): AnnualXp {
             today,
             zone,
             dao.daysSince(start),
-            dao.journalBetween(start, today.toString()),
+            // The two kinds the year counts, not a year of a watch's readings.
+            dao.journalOfKindsBetween(listOf(KIND_EAT, KIND_ACTIVITY), start, today.toString()),
             dao.appointments(),
             dao.appOpenDays(),
         )

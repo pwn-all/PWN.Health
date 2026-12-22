@@ -530,6 +530,14 @@ class DoctorReportSheetTest {
         }
     }
 
+    /** A sign goes with its figure, and a date's hyphen, a range's dash or a code's stay as they are. */
+    @Test
+    fun aSignedFigureIsKeptInOnePiece() {
+        assertEquals("الوزن \u2066−1.8\u2069 kg", isolateSigns("الوزن −1.8 kg"))
+        assertEquals("(\u2066+12%\u2069)", isolateSigns("(+12%)"))
+        listOf("2026-09-24", "3.9–6.1", "Omega-3", "B-12", "5.4").forEach { assertEquals(it, isolateSigns(it)) }
+    }
+
     // --- a row taller than a page ----------------------------------------------------------------
 
     /**

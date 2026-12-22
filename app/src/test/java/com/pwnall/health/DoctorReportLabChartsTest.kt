@@ -129,13 +129,13 @@ class DoctorReportLabChartsTest {
     }
 
     /**
-     * The shading is the newest row's band at the row's own decimals, one-sided where that band is: a
+     * The shading is the rows' band at the row's own decimals, one-sided where that band is: a
      * ceiling for LDL, a floor for HDL, both for ferritin. A triglyceride after food under a fasting
-     * one is shaded with the after-food band the newest row prints, and each point carries the word
-     * its row carries; a marker food does not move carries none.
+     * one was read against another band, and the chart shades neither; each point carries the word its
+     * row carries, and a marker food does not move carries none.
      */
     @Test
-    fun theShadedBandIsTheOneTheNewestRowPrints() {
+    fun theShadedBandIsTheOneEveryRowPrints() {
         val section = labs(
             listOf(
                 panel(
@@ -160,13 +160,13 @@ class DoctorReportLabChartsTest {
             ),
         )
 
-        listOf(LabMarker.LDL, LabMarker.HDL, LabMarker.FERRITIN, LabMarker.TRIGLYCERIDES).forEach { marker ->
+        listOf(LabMarker.LDL, LabMarker.HDL, LabMarker.FERRITIN).forEach { marker ->
             assertEquals("$marker", section.printedBand(marker), section.chartOf(marker)!!.band)
         }
         assertNull(section.chartOf(LabMarker.LDL)!!.band!!.low)
         assertNull(section.chartOf(LabMarker.HDL)!!.band!!.high)
-        // The after-food "up to 1.9", not the fasting "up to 1.6" the older point was graded against.
-        assertEquals(1.9, section.chartOf(LabMarker.TRIGLYCERIDES)!!.band!!.high!!, 0.0)
+        // "Up to 1.9" after food and "up to 1.6" fasting: one shade would contradict one of the rows.
+        assertNull(section.chartOf(LabMarker.TRIGLYCERIDES)!!.band)
         assertEquals(
             listOf(res(R.string.labs_fasting), res(R.string.labs_fed)),
             section.chartOf(LabMarker.TRIGLYCERIDES)!!.points().map(ChartPoint::note),
@@ -277,12 +277,15 @@ class DoctorReportLabChartsTest {
             listOf(
                 panel(panelA, mapOf(LabMarker.GLUCOSE to 4.9)),
                 panel(panelB, mapOf(LabMarker.GLUCOSE to 5.1)),
+                // The same fingerstick through the meter and through Health Connect.
                 meter(september, 7.9),
+                meter(september, 7.9).copy(measurementSource = "HEALTH_CONNECT"),
                 meter(september.plusDays(1), 8.4),
             ),
         )
 
-        assertTrue(section.rows.any { it.label == res(R.string.report_lab_other_glucose) })
+        val others = section.rows.single { it.label == res(R.string.report_lab_other_glucose) }
+        assertEquals(ReportText.Quantity(R.plurals.count_readings, 2), others.value)
         assertEquals(listOf(panelA, panelB), section.chartOf(LabMarker.GLUCOSE)!!.points().map(ChartPoint::day))
         assertEquals(1, section.charts.count { it.title == res(LabMarker.GLUCOSE.titleRes) })
     }
@@ -328,5 +331,37 @@ class DoctorReportLabChartsTest {
 
         assertTrue(section.rows.any { it.label == res(LabMarker.FERRITIN.titleRes) })
         assertTrue(section.charts.isEmpty())
+    }
+
+    /** Two results of one day are one place on the axis, and no chart. */
+    @Test
+    fun twoResultsOfOneDayAreNotAChart() {
+        val twice = listOf(
+            panel(panelB, mapOf(LabMarker.LDL to 3.2)),
+            panel(panelB, mapOf(LabMarker.LDL to 3.4)).copy(occurredAt = at(panelB, hour = 15)),
+        )
+
+        assertNull(labs(twice).chartOf(LabMarker.LDL))
+    }
+
+    /**
+     * An examination kept as a file with no figure on it is a row naming it and its day, or the section
+     * would say nothing was recorded. A panel with figures and a scan is not listed a second time.
+     */
+    @Test
+    fun aFileWithoutFiguresIsListed() {
+        fun file(values: Map<LabMarker, Double>) =
+            panel(
+                panelB,
+                values,
+            ).copy(measurementPayloadJson = labsPayload(values, true, attachments = "file:///scan.jpg"))
+        val scan = file(emptyMap()).copy(id = 7)
+        val typed = file(mapOf(LabMarker.LDL to 3.2)).copy(id = 8)
+
+        assertEquals(listOf(ReportText.Day(panelB)), labs(listOf(scan)).rows.map(ReportRow::value))
+        assertEquals(
+            1,
+            labs(listOf(scan, typed)).rows.count { it.value == ReportText.Day(panelB) },
+        )
     }
 }

@@ -101,8 +101,10 @@ fish_sea_bass_mixed_species;FISH;Сибас;Sea bass;на гриле;grilled;143
 mackerel;FISH;Скумбрия;Mackerel;запечённая;cooked;262;24;18;0;;;;75;150;макрель,baked mackerel,Fish, mackerel, grilled,Fish, mackerel, Atlantic, cooked, dry heat,Fish, mackerel, baked or broiled;;
 sardines;FISH;Сардины;Sardines;консервированные в масле;canned in oil;208;25;11;0;;;505;142;92=1 банка=1 can;сардина,canned sardines,Fish, sardine, Pacific,Fish, sardine, Atlantic;;
 crab;FISH;Крабовое мясо;Crab meat;варёное;cooked;97;19;1.5;0;;;395;53;100;краб,crab;;
-egg_boiled;DAIRY;Яйцо;Egg;варёное;;155;12.6;10.6;1.1;;;;373;50=1 шт.=1 egg|100=2 шт.=2 eggs;вареное яйцо,яйца вареные,boiled egg,яичница,fried egg,жареное,fried,Egg, whole, fried with butter,Egg, whole, fried with animal fat or meat drippings,Egg, whole, fried with cooking spray,Egg, whole, fried no added fat,Egg, whole, cooked, poached,Egg, whole, cooked, NS as to cooking method;;3.3
-cottage_cheese_5;DAIRY;Творог;Cottage cheese;без добавок;plain;121;17;5;3;;3;40;;180=1 пачка=1 pack|100;творог,tvorog,tvorog 5%,farmer cheese,quark,Topfen,twaróg,biały ser,tvaroh,Hüttenkäse,fiocchi di latte,queso cottage,queijo cottage,カッテージチーズ,코티지 치즈,茅屋奶酪,جبن قريش,keju cottage,творог нежирный,low fat cottage cheese,Творог 2%,Cottage cheese 2%,творог 1%,farmer's cheese;0|2|5|9|18;
+egg_boiled;DAIRY;Яйцо;Egg;варёное;;155;12.6;10.6;1.1;;;;373;50=1 шт.=1 egg|100=2 шт.=2 eggs;вареное яйцо,яйца вареные,boiled egg,Egg, whole, cooked, poached,Egg, whole, cooked, NS as to cooking method;;3.3
+egg_fried;DAIRY;Яичница;Fried egg;;;196;13.6;14.8;0.8;0;0.4;207;401;46=1 шт.=1 egg|92=из 2 яиц=2 eggs;глазунья,жареное яйцо,яйцо жареное,fried eggs,sunny side up,Egg, whole, fried with butter,Egg, whole, fried with animal fat or meat drippings,Egg, whole, fried with cooking spray,Egg, whole, fried no added fat;;4.3
+cottage_cheese_5;DAIRY;Творог;Tvorog;без добавок;farmer cheese, plain;121;17;5;3;;3;40;;180=1 пачка=1 pack|100;творог,tvorog,tvorog 5%,farmer cheese,quark,Topfen,twaróg,biały ser,tvaroh,творог нежирный,Творог 2%,творог 1%,farmer's cheese;0|2|5|9|18;
+cottage_cheese;DAIRY;Зернёный творог;Cottage cheese;в сливках;curds in cream;82;11;2.3;4.3;0;4.1;321;12;200=1 баночка=1 tub|100;творог зернёный,зернистый творог,домашний сыр,Hüttenkäse,fiocchi di latte,queso cottage,queijo cottage,カッテージチーズ,코티지 치즈,茅屋奶酪,جبن قريش,keju cottage,low fat cottage cheese,Cottage cheese 2%;;1.3
 danissimo_curd_dessert;DAIRY;Даниссимо творожный;Danissimo curd dessert;с фруктами, 5,5%;with fruit, 5.5% fat;135;5.5;5.5;15.8;;;;;130=1 стаканчик=1 pot;даниссимо,danissimo,данисимо,даниссимо творожный,творожный продукт даниссимо,danissimo творожок,творожок даниссимо;;
 milk_whole;DAIRY;Молоко;Milk;пастеризованное;pasteurized;61;3.2;3.3;4.8;;4.8;43;;250=1 стакан=1 glass;молоко,milk 3.2,whole milk,молоко 2.5,reduced fat milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin, reduced fat (2%),Молоко 2%,Milk 2%,молоко 0,fat free milk,Молоко обезжиренное,Skim milk,Молоко 1%,Milk 1%,Нежирное молоко,Low-fat milk,Milk, NFS;0.5|1.5|2.5|3.2|6;
 egg_scrambled;DAIRY;Яичница-болтунья;Scrambled eggs;без добавок;plain;149;10;11;1.6;;;;277;120=из 2 яиц=2 eggs;скрэмбл,болтунья,scrambled egg;;3.3
@@ -131,7 +133,7 @@ buckwheat;GRAIN;Гречка;Buckwheat;варёная;cooked;92;3.4;0.6;19.9;2.7
 buckwheat_with_meat;DISH;Гречка с мясом;Buckwheat with meat;по-купечески, со свининой, луком и морковью;merchant-style, with pork, onion and carrot;162;7.4;7.6;17.1;2.5;;293;20;300=1 тарелка=1 plate;гречка по-купечески,гречка по купечески,гречка со свининой,гречневая каша с мясом,гречка с тушенкой,grechka s myasom,grechka po-kupecheski,buckwheat with pork,kasha with meat;;2.1
 buckwheat_milk_porridge;GRAIN;Гречневая каша на молоке;Buckwheat milk porridge;с сахаром и маслом;with sugar and butter;108;3.8;3.7;16;1.6;4.6;148;10;250=1 тарелка=1 bowl;гречка с молоком,гречневая каша молочная,молочная гречка,grechka s molokom,grechnevaya kasha na moloke,buckwheat porridge with milk;;2
 oatmeal_water;GRAIN;Овсяная каша;Oatmeal;на воде;made with water;71;2.5;1.5;12;1.7;;;;250=1 тарелка=1 bowl;овсянка,porridge,Oatmeal, instant, plain, made with non-dairy milk, no added fat,Oatmeal, regular or quick, made with water, fat added,Cereals, oats, regular and quick and instant;;0.3
-pasta_cooked;GRAIN;Макароны;Pasta;варёные;cooked;131;5;1.1;25;1.8;;;;180|140=1 чашка=1 cup;паста,спагетти,cooked pasta,spaghetti,Pasta, cooked, enriched,Pasta, cooked, enriched, with added salt,Pasta, cooked, unenriched, with added salt;;
+pasta_cooked;GRAIN;Макароны;Pasta;варёные;cooked;158;5.8;0.9;30.9;1.8;0.6;1;0;180|140=1 чашка=1 cup;паста,спагетти,cooked pasta,spaghetti,Pasta, cooked, enriched,Pasta, cooked, enriched, with added salt,Pasta, cooked, unenriched, with added salt;;0.2
 brown_rice;GRAIN;Рис бурый;Brown rice;варёный;cooked;123;2.7;1;25.6;1.6;;;;150|195=1 чашка=1 cup;коричневый рис,brown cooked rice,Rice, brown, cooked, no added fat,Rice, brown, cooked, made with butter;;0.3
 oats_dry;GRAIN;Овсяные хлопья;Rolled oats;сухие;dry;379;13.2;6.5;67.7;10.1;1;;;40=1 порция сухих=1 dry serving;геркулес,овсянка сухая,oats;;1.1
 oatmeal_milk;GRAIN;Овсяная каша;Oatmeal;на молоке;made with milk;102;3.8;3;15.5;1.4;3.5;;;250=1 тарелка=1 bowl;овсянка на молоке,milk porridge;;
@@ -156,7 +158,7 @@ cornflakes;GRAIN;Кукурузные хлопья;Cornflakes;сухие;dry;357
 nesquik_cereal;GRAIN;Готовый завтрак Несквик;Nesquik cereal;шоколадные шарики, сухие;chocolate balls, dry, EU label;369;8.4;1.7;75.8;;24.9;176;;30=1 порция=1 serving|40=1 миска=1 bowl;nesquik,несквик,несквик шарики,nesquik cereal,шоколадные шарики,готовый завтрак несквик,nesquik шарики,несквик хлопья;;0.6
 frosties;GRAIN;Фростис;Kellogg's Frosties;кукурузные хлопья в сахарной глазури, сухие;sugar-frosted corn flakes, dry;375;4.5;0.6;87;2;37;327;;30=1 порция=1 serving|40=1 миска=1 bowl;frosties,фростис,kellogg's frosties,frosted flakes,хлопья в глазури,кукурузные хлопья в сахаре,фростиз,kellogs frosties;;0.1
 granola;GRAIN;Гранола;Granola;с орехами;with nuts;471;10;20;64;5.4;24;294;;45=1 порция=1 serving;мюсли запеченные,muesli;;
-potato_boiled;VEGETABLE;Картофель;Potato;;cooked;87;1.9;0.1;20.1;1.8;0.9;;;150|170=1 средний=1 medium;вареная картошка,boiled potatoes,печеная картошка,baked potato,запечённый,baked,Potato, baked, peel eaten,Potato, boiled, from fresh, peel eaten, NS as to fat,Potatoes, baked, flesh and skin,Potato, baked, peel eaten, with butter,Potato, boiled, from fresh, peel eaten, made with butter,Stewed potatoes,Potato, boiled, from fresh, peel eaten, no added fat,Potato, roasted, from fresh,Potato, roasted, from fresh, peel eaten, fat added,Potatoes, boiled, cooked in skin, flesh, without salt,Potatoes, yellow fleshed, roasted;;0
+potato_boiled;VEGETABLE;Картофель;Potato;;cooked;87;1.9;0.1;20.1;1.8;0.9;;;150|170=1 средний=1 medium;картошка,вареная картошка,boiled potatoes,печеная картошка,baked potato,запечённый,baked,Potato, baked, peel eaten,Potato, boiled, from fresh, peel eaten, NS as to fat,Potatoes, baked, flesh and skin,Potato, baked, peel eaten, with butter,Potato, boiled, from fresh, peel eaten, made with butter,Stewed potatoes,Potato, boiled, from fresh, peel eaten, no added fat,Potato, roasted, from fresh,Potato, roasted, from fresh, peel eaten, fat added,Potatoes, boiled, cooked in skin, flesh, without salt,Potatoes, yellow fleshed, roasted;;0
 mashed_potato;VEGETABLE;Картофельное пюре;Mashed potato;с молоком и маслом;with milk and butter;113;2;4.2;17;1.5;1.4;330;;200=1 порция=1 serving;пюре,mashed potatoes;;
 sweet_potato;VEGETABLE;Батат;Sweet potato;запечённый;baked;90;2;0.2;20.7;3.3;6.5;;;130=1 средний=1 medium;сладкий картофель,yam,Sweet potato, baked, no added fat;;
 tomato;VEGETABLE;Помидор;Tomato;свежий;raw;18;0.9;0.2;3.9;1.2;2.6;;;123=1 средний=1 medium;томат,помидоры,tomatoes,Tomatoes, red, ripe;;0
@@ -2305,7 +2307,7 @@ fried_chicken_drumstick_meat_and_skin_wi;FAST_FOOD;;Fried chicken drumstick;;;26
 restaurant_latino_arepa_unleavened_cornm;GRAIN;;Arepa;;;219;5.5;5.4;37.1;2.6;0.9;270;5;98=piece=piece;;;2.9
 breadstick_soft_prepared_with_garlic_and;FAST_FOOD;;Garlic parmesan breadsticks;;;343;12.2;12.9;44.5;2.4;1.1;539;7;43=breadstick=breadstick;;;3
 crispy_chicken_filet_sandwich_with_lettu;FAST_FOOD;;Crispy chicken sandwich;;;276;10.9;13.6;27.4;1.4;3.4;617;29;152=sandwich=sandwich;;;2.5
-strawberry_banana_smoothie_made_with_ice;FAST_FOOD;;Strawberry banana smoothie made with ice and low-fat yogurt;;;65;0.9;0.1;15.1;0.9;12.7;14;1;347=fl oz=fl oz;;;0
+strawberry_banana_smoothie_made_with_ice;FAST_FOOD;;Strawberry banana smoothie made with ice and low-fat yogurt;;;65;0.9;0.1;15.1;0.9;12.7;14;1;347=12 fl oz=12 fl oz;;;0
 grilled_chicken_bacon_and_tomato_club_sa;FAST_FOOD;;Chicken bacon club sandwich;;;220;17.2;8.1;19.9;1.2;4.7;630;46;268=sandwich=sandwich;;;3.1
 restaurant_italian_spaghetti_with_pomodo;DISH;;Spaghetti with tomato sauce;;;104;3.9;1.9;17.8;1.7;1.8;191;0;510=serving=serving;;;0.4
 restaurant_latino_arroz_con_grandules_ri;FAST_FOOD;;Restaurant, Latino, Arroz con grandules (rice and pigeonpeas);;;182;3.5;5;30.8;1.4;;583;;115=cup=cup|653=serving=serving;;;0.8
@@ -2614,7 +2616,7 @@ cream_heavy;DAIRY;;Cream;;;343;2;35.6;3.8;0;2.9;21;103;2.5=Guideline amount per 
 duck_peking;MEAT;Утка по-пекински;Peking duck;;;154;5.3;11.8;6.5;0.3;4.4;287;22;28.4=1 oz, cooked=1 oz, cooked|140=1 cup, diced, cooked=1 cup, diced, cooked;;;3.1
 egg_deviled;DAIRY;Фаршированные яйца;Deviled eggs;;;198;11.5;15.9;1.1;0;1.1;430;343;30=1 egg=1 egg;;;4
 fish_smoked;FISH;;Smoked fish;;;116;25.2;1;0;0;0;763;77;17=1 cubic inch=1 cubic inch|135=1 cup=1 cup;;;0.2
-fish_surimi;FISH;сурими;Surimi;;;99;15.2;0.9;6.8;0;0;143;30;28.4=oz=oz|85=oz=oz;;;0.2
+fish_surimi;FISH;сурими;Surimi;;;99;15.2;0.9;6.8;0;0;143;30;28.4=oz=oz|85=3 oz=3 oz;;;0.2
 gefilte_fish;FISH;;Gefilte fish;;;82;10.4;0.4;8.7;0.4;0.5;453;28;16=1 cubic inch=1 cubic inch|41=5 balls=5 balls|68=1 piece with broth=1 piece with broth;;;0.1
 lamb_ground;MEAT;;Ground lamb;;;281;24.6;19.5;0;0;0;388;96;17=1 cubic inch=1 cubic inch|20=1 oz yields=1 oz yields|85=1 patty=1 patty;;10|15|20;8.1
 lo_mein_nfs;GRAIN;;Lo mein;;;121;4.8;2.4;20.2;1.3;2.6;430;0;200=1 cup=1 cup;;;0.5
@@ -2698,7 +2700,7 @@ cheese_souffle;DISH;;Cheese souffle;;;207;9.4;16;6.4;0.1;2.4;314;157;95=1 cup=1 
 cheese_paneer;DAIRY;;Paneer;;;299;15.9;15.5;22.5;0;22.5;185;58;246=1 cup=1 cup;;;9
 cheese_romano;DAIRY;;Romano cheese;;;387;31.8;26.9;3.6;0;0.7;1433;104;28.4=oz=oz|142=package (5 oz)=package (5 oz);;;17.1
 cheese_tilsit;DAIRY;;Tilsit cheese;;;340;24.4;26;1.9;0;;753;102;28.4=oz=oz|170=package (6 oz)=package (6 oz);;;16.8
-crackers_milk;GRAIN;;Crackers, milk;;;446;7.6;13.8;71.7;3.4;10.3;687;11;11=cracker=cracker|14.2=oz=oz;;;2.9
+crackers_milk;GRAIN;;Crackers, milk;;;446;7.6;13.8;71.7;3.4;10.3;687;11;11=cracker=cracker|14.2=0.5 oz=0.5 oz;;;2.9
 dulce_de_leche;DAIRY;;Dulce de leche;;;315;6.8;7.3;55.4;0;49.7;129;29;19=tbsp=tbsp;;;4.5
 egg_yolk_raw;DAIRY;яичный желток;Egg yolk;;;322;15.9;26.5;3.6;0;0.6;48;1085;17=large=large|243=cup=cup;;;9.6
 empanada_beef;DISH;;Beef empanada;;;333;12.1;19.2;27.4;1.6;2.1;459;31;35=1 small/individual=1 small/individual|130=1 regular/large=1 regular/large;;;6.9
@@ -2713,7 +2715,7 @@ pepperoni_nfs;MEAT;;Pepperoni;;;504;19.2;46.3;1.2;0;0;1582;97;2=1 slice=1 slice|
 polish_sausage;MEAT;;Polish sausage;;;337;12.4;29.7;5;0;2.4;1062;73;10=1 cocktail or miniature link=1 cocktail or miniature link|15=1 slice=1 slice|20=1 breakfast size link=1 breakfast size link;;;9.9
 pork_carnitas;MEAT;;Pork carnitas;;;271;24.6;18.3;0;0;0;440;96;20=1 oz yields=1 oz yields|135=1 cup=1 cup;;;6.6
 rice_croquette;GRAIN;;Rice croquette;;;154;3.4;6.6;20.1;0.9;0.6;416;43;62=1 croquette (1-1/2" dia, 2" =1 croquette (1-1/2" dia, 2" ;;;1.7
-scrapple_pork;MEAT;;Scrapple;;;213;8.1;13.9;14.1;0.3;0.2;482;49;17=cubic inch=cubic inch|25=oz cooked=oz cooked|56=oz=oz;;;4.7
+scrapple_pork;MEAT;;Scrapple;;;213;8.1;13.9;14.1;0.3;0.2;482;49;17=cubic inch=cubic inch|25=oz cooked=oz cooked|56=2 oz=2 oz;;;4.7
 shepherd_s_pie;DISH;;Shepherd's pie;;;123;7.6;6.3;8.7;1.5;1.9;264;27;10=1 cubic inch=1 cubic inch|200=1 cup=1 cup|210=1 slice, any size=1 slice, any size;;;2.7
 shrimp_canned;FISH;;Canned shrimp;;;100;20.4;1.4;0;0;0;870;252;75=1 small can=1 small can|115=1 standard can=1 standard can;;;0.2
 strudel_apple;GRAIN;Яблочный штрудель;Apple strudel;;;274;3.3;11.2;41.1;2.2;25.8;135;6;28.4=oz=oz|71=piece=piece;;;2
@@ -2774,8 +2776,8 @@ crab_soft_shell;FISH;;Crab, soft shell;;;227;15.5;12.7;11.7;0.5;0.2;643;80;65=1 
 crayfish_cooked;FISH;Раки;Crayfish;готовые;cooked;97;20.2;1.2;0;0;0;73;144;15=1 crayfish=1 crayfish|135=1 cup=1 cup;Crayfish, fried,Crustaceans, crayfish, mixed species, farmed, cooked,Crustaceans, crayfish, mixed species, farmed, raw;;0.2
 crepe_with_meat;GRAIN;Блинчики с мясом;Crepe with meat;;;173;12.9;10.1;7.7;0.3;1.6;384;75;3.1=1 surface inch=1 surface inch|155=1 crepe with filling, any si=1 crepe with filling, any si;;;4
 duck_egg_cooked;DAIRY;Утиное яйцо;Duck egg;;;224;12;18.6;1.4;0;0.9;264;828;70=1 egg=1 egg|135=1 cup=1 cup;;;4.9
-fish_cisco_raw;FISH;;Fish, cisco, raw;;;98;19;1.9;0;0;;55;50;79=fillet=fillet|85=oz=oz;;;0.4
-fish_tuna_salad;FISH;;Tuna salad;;;187;16;9.3;9.4;0;;402;13;85=oz=oz|205=cup=cup;;;1.5
+fish_cisco_raw;FISH;;Fish, cisco, raw;;;98;19;1.9;0;0;;55;50;79=fillet=fillet|85=3 oz=3 oz;;;0.4
+fish_tuna_salad;FISH;;Tuna salad;;;187;16;9.3;9.4;0;;402;13;85=3 oz=3 oz|205=cup=cup;;;1.5
 ham_salad_spread;MEAT;;Ham salad spread;;;216;8.7;15.5;10.6;0;0;1075;37;15=tbsp=tbsp|28.4=oz=oz;;;5
 headcheese_pork;MEAT;Зельц;Headcheese;свиной;pork;157;13.8;10.9;0;0;0;941;69;28=slice (1 oz) (4" x 4" x 3/32=slice (1 oz) (4" x 4" x 3/32|45=g=g;;;3.4
 huevos_rancheros;DISH;;Huevos rancheros;;;121;6.7;6.7;8.8;1.7;2.3;418;175;118=1 egg=1 egg|135=1 cup=1 cup;;;1.7
@@ -2811,10 +2813,10 @@ egg_quail_whole;DAIRY;перепелиное яйцо;Quail egg;;;158;13.1;11.1;
 egg_white_dried;DAIRY;;Dried egg white;;;357;84.1;0.3;4.5;0;0;1299;0;7=tbsp=tbsp|107=cup, sifted=cup, sifted;;;0.1
 egg_whole_dried;DAIRY;яичный порошок;Egg powder;;;592;48;43.9;1.1;0;0.6;476;1630;5=tbsp=tbsp|85=cup, sifted=cup, sifted;;;15.1
 empanada_chicken;DISH;;Chicken empanada;;;309;12.6;16.5;27.4;1.6;2.1;460;42;35=1 small/individual=1 small/individual|130=1 regular/large=1 regular/large;;;5.6
-fish_tuna_fresh_2;FISH;;Bluefin tuna;;;184;29.9;6.3;0;0;;50;49;85=oz=oz;;;1.6
-fish_tuna_light_2;FISH;Тунец консервированный в масле;Canned tuna in oil;;;198;29.1;8.2;0;0;0;416;18;28.4=oz=oz|85=oz=oz|146=cup, solid or chunks=cup, solid or chunks;Fish, tuna, light, canned in oil, without salt;;1.5
-fish_tuna_white;FISH;;Albacore tuna;;;186;26.5;8.1;0;0;;50;31;85=oz=oz|178=can=can;;;1.3
-fish_tuna_white_2;FISH;;Fish, tuna, white, canned in water, without salt;;;128;23.6;3;0;0;;50;42;85=oz=oz|172=can=can;;;0.8
+fish_tuna_fresh_2;FISH;;Bluefin tuna;;;184;29.9;6.3;0;0;;50;49;85=3 oz=3 oz;;;1.6
+fish_tuna_light_2;FISH;Тунец консервированный в масле;Canned tuna in oil;;;198;29.1;8.2;0;0;0;416;18;28.4=oz=oz|85=3 oz=3 oz|146=cup, solid or chunks=cup, solid or chunks;Fish, tuna, light, canned in oil, without salt;;1.5
+fish_tuna_white;FISH;;Albacore tuna;;;186;26.5;8.1;0;0;;50;31;85=3 oz=3 oz|178=can=can;;;1.3
+fish_tuna_white_2;FISH;;Fish, tuna, white, canned in water, without salt;;;128;23.6;3;0;0;;50;42;85=3 oz=3 oz|172=can=can;;;0.8
 frankfurter_meat;MEAT;Сосиска;Frankfurter;;;290;10.3;25.8;4.2;0;;1090;77;52=serving (1 hot dog)=serving (1 hot dog);;;7.7
 garlic_bread_nfs;GRAIN;Чесночный хлеб;Garlic bread;;;349;8.3;16.6;41.6;2.5;3.7;620;0;39=1 small slice=1 small slice|41=1 piece/slice Texas Toast=1 piece/slice Texas Toast|79=1 medium slice=1 medium slice;;;5.3
 goose_egg_cooked;DAIRY;гусиное яйцо;Goose egg;;;224;12.9;18.1;1.3;0;0.9;256;799;144=1 egg=1 egg;;;4.8
@@ -2824,14 +2826,14 @@ milk_dry_nonfat;DAIRY;Сухое обезжиренное молоко;Skim milk
 milk_dry_nonfat_2;DAIRY;сухое обезжиренное молоко;Powdered skim milk;;;358;35.1;0.7;52.2;0;52.2;549;18;23=cup (makes 1 cup reconstitut=cup (makes 1 cup reconstitut|68=cup=cup|91=envelope (1-1/3 cup)=envelope (1-1/3 cup);;;0.5
 milk_goat_fluid;DAIRY;Козье молоко;Goat milk;;;69;3.6;4.1;4.5;0;4.5;50;11;30.5=fl oz=fl oz|244=cup=cup|976=quart=quart;;;2.7
 muffin_chocolate;GRAIN;;Chocolate muffin;;;395;6.5;18.8;50.9;1.9;26;339;51;10=1 bite size=1 bite size|25=1 miniature=1 miniature|70=1 small=1 small;;;4.7
-noodles_egg_dry;GRAIN;;Egg noodles, dry;;;384;14.2;4.4;71.3;3.3;1.9;21;84;38=cup=cup|57=oz=oz;;;1.2
+noodles_egg_dry;GRAIN;;Egg noodles, dry;;;384;14.2;4.4;71.3;3.3;1.9;21;84;38=cup=cup|57=2 oz=2 oz;;;1.2
 ostrich_fan_raw;MEAT;;Ostrich, raw;;;117;21.8;2.6;0;0;0;75;73;28.4=oz=oz|85=serving ( cooked from 4oz ra=serving ( cooked from 4oz ra;Ostrich, outside leg, raw;;0.9
-pork_fresh_loin;MEAT;Свиная корейка;Pork loin;;;198;19.7;12.6;0;0;0;50;63;113=oz=oz|117=chop, excluding refuse (yiel=chop, excluding refuse (yiel;;;4.4
-pork_fresh_loin_6;MEAT;;Pork blade chop;;;255;26.5;15.7;0;0;0;69;86;85=oz=oz|206=chop=chop;;;4.5
-pork_fresh_loin_11;MEAT;;Pork loin roast;;;231;27;12.8;0;0;0;83;76;85=oz=oz|900=roast=roast;;;4.9
-pork_fresh_loin_37;MEAT;;Pork country-style ribs;;;189;19.3;11.8;0;0;0;63;74;113=oz=oz|128=rib without refuse (Yield fr=rib without refuse (Yield fr;;;2.4
+pork_fresh_loin;MEAT;Свиная корейка;Pork loin;;;198;19.7;12.6;0;0;0;50;63;113=4 oz=4 oz|117=chop, excluding refuse (yiel=chop, excluding refuse (yiel;;;4.4
+pork_fresh_loin_6;MEAT;;Pork blade chop;;;255;26.5;15.7;0;0;0;69;86;85=3 oz=3 oz|206=chop=chop;;;4.5
+pork_fresh_loin_11;MEAT;;Pork loin roast;;;231;27;12.8;0;0;0;83;76;85=3 oz=3 oz|900=roast=roast;;;4.9
+pork_fresh_loin_37;MEAT;;Pork country-style ribs;;;189;19.3;11.8;0;0;0;63;74;113=4 oz=4 oz|128=rib without refuse (Yield fr=rib without refuse (Yield fr;;;2.4
 rice_flour_brown;GRAIN;;Brown rice flour;;;363;7.2;2.8;76.5;4.6;0.7;8;0;158=cup=cup;;;0.6
-rice_noodles_dry;GRAIN;Рисовая лапша;Rice noodles (dry);сухая;dry;364;6;0.6;80.2;1.6;0.1;182;0;57=oz=oz;;;0.1
+rice_noodles_dry;GRAIN;Рисовая лапша;Rice noodles (dry);сухая;dry;364;6;0.6;80.2;1.6;0.1;182;0;57=2 oz=2 oz;;;0.1
 roll_gluten_free;GRAIN;;Gluten-free roll;;;239;3.3;2.6;50.5;5.1;6.9;593;0;2.9=1 cubic inch=1 cubic inch|28=1 miniature/small roll=1 miniature/small roll|43=1 medium/regular/sandwich si=1 medium/regular/sandwich si;;;0.2
 roll_white_soft;GRAIN;;Soft white roll;;;279;9.8;3.9;50.1;1.8;7.3;494;0;2.9=1 cubic inch=1 cubic inch|28=1 miniature/small roll=1 miniature/small roll|43=1 medium/regular/sandwich si=1 medium/regular/sandwich si;;;0.8
 roll_whole_wheat;GRAIN;;Whole wheat roll;;;273;8.6;6.3;46;3.8;1.6;524;0;28=1 miniature/small roll=1 miniature/small roll|43=1 medium/regular/sandwich si=1 medium/regular/sandwich si;;;1.5
@@ -2853,17 +2855,17 @@ cornbread_stuffing;GRAIN;;Cornbread stuffing;;;179;2.9;8.8;21.9;2.9;0;526;0;200=
 croissants_butter;GRAIN;Круассан;Butter croissant;;;406;8.2;21;45.8;2.6;11.3;384;67;28=croissant, mini=croissant, mini|28.4=oz=oz|42=croissant, small=croissant, small;;;11.7
 croissants_cheese;GRAIN;Круассан с сыром;Cheese croissant;;;414;9.2;20.9;47;2.6;11.3;361;57;28.4=oz=oz|42=croissant, small=croissant, small|57=croissant, medium=croissant, medium;;;10.6
 egg_roll_meatless;DISH;;Vegetable egg roll;;;270;5.6;14.1;30;2.3;5.6;463;0;13=1 miniature egg roll=1 miniature egg roll|64=1 egg roll=1 egg roll;;;2.1
-fish_salmon_pink_3;FISH;горбуша;Pink salmon;;;136;24.6;4.2;0;0;0;378;83;85=oz=oz|242=can drained solids, bone and=can drained solids, bone and;;;0.8
-fish_carp_cooked;FISH;Карп;Carp;;;162;22.9;7.2;0;0;;63;84;85=oz=oz|170=fillet=fillet;;;1.4
-fish_cusk_cooked;FISH;;Cusk;;;112;24.4;0.9;0;0;;40;53;85=oz=oz|95=fillet=fillet;;;
-fish_ling_cooked;FISH;;Ling;;;111;24.4;0.8;0;0;;173;51;85=oz=oz|151=fillet=fillet;;;
+fish_salmon_pink_3;FISH;горбуша;Pink salmon;;;136;24.6;4.2;0;0;0;378;83;85=3 oz=3 oz|242=can drained solids, bone and=can drained solids, bone and;;;0.8
+fish_carp_cooked;FISH;Карп;Carp;;;162;22.9;7.2;0;0;;63;84;85=3 oz=3 oz|170=fillet=fillet;;;1.4
+fish_cusk_cooked;FISH;;Cusk;;;112;24.4;0.9;0;0;;40;53;85=3 oz=3 oz|95=fillet=fillet;;;
+fish_ling_cooked;FISH;;Ling;;;111;24.4;0.8;0;0;;173;51;85=3 oz=3 oz|151=fillet=fillet;;;
 fish_pompano_nfs;FISH;;Pompano;;cooked;244;23;16.3;0;0;0;296;66;17=1 cubic inch=1 cubic inch|20=1 oz yields=1 oz yields|90=1 small/regular fillet=1 small/regular fillet;Fish, pompano, grilled,Fish, pompano, baked or broiled;;5.5
-fish_salmon_chum_3;FISH;Кета;Chum salmon;;;154;25.8;4.8;0;0;;64;95;85=oz=oz|154=fillet=fillet;;;1.1
-fish_salmon_chum_6;FISH;Кета консервированная;Canned chum salmon;;;141;21.4;5.5;0;0;0;391;39;85=oz=oz|369=can=can;;;1.5
-fish_salmon_coho;FISH;Кижуч;Coho salmon;;;160;21.3;7.7;0;0;;47;51;85=oz=oz|159=fillet=fillet;;;1.8
-fish_salmon_pink_2;FISH;Горбуша консервированная;Canned pink salmon;;;129;19.7;5;0;0;0;403;55;85=oz=oz|411=can=can;;;0.9
-fish_scup_cooked;FISH;;Scup;;;135;24.2;3.5;0;0;;54;67;50=fillet=fillet|85=oz=oz;;;
-fish_spot_cooked;FISH;;Spot croaker;;;158;23.7;6.3;0;0;;37;77;50=fillet=fillet|85=oz=oz;;;1.9
+fish_salmon_chum_3;FISH;Кета;Chum salmon;;;154;25.8;4.8;0;0;;64;95;85=3 oz=3 oz|154=fillet=fillet;;;1.1
+fish_salmon_chum_6;FISH;Кета консервированная;Canned chum salmon;;;141;21.4;5.5;0;0;0;391;39;85=3 oz=3 oz|369=can=can;;;1.5
+fish_salmon_coho;FISH;Кижуч;Coho salmon;;;160;21.3;7.7;0;0;;47;51;85=3 oz=3 oz|159=fillet=fillet;;;1.8
+fish_salmon_pink_2;FISH;Горбуша консервированная;Canned pink salmon;;;129;19.7;5;0;0;0;403;55;85=3 oz=3 oz|411=can=can;;;0.9
+fish_scup_cooked;FISH;;Scup;;;135;24.2;3.5;0;0;;54;67;50=fillet=fillet|85=3 oz=3 oz;;;
+fish_spot_cooked;FISH;;Spot croaker;;;158;23.7;6.3;0;0;;37;77;50=fillet=fillet|85=3 oz=3 oz;;;1.9
 fish_tuna_canned;FISH;тунец консервированный;Canned tuna;;;85;19;0.9;0.1;0;0;219;36;75=1 pouch=1 pouch|75=1 small can=1 small can;;;0.2
 frozen_dinner_nfs;DISH;;Frozen dinner;;;146;6.8;8.4;10.9;1.2;1.4;268;41;312=1 meal (11 oz)=1 meal (11 oz);;;3.9
 ice_cream_sandwich;SWEET;;Ice cream sandwich;;;237;4.3;8.6;37.1;0;18.6;129;21;70=serving=serving;;;2.3
@@ -2893,11 +2895,11 @@ coffee_creamer_nfs;DAIRY;Сливки для кофе;Coffee creamer;;;136;1;10;
 cream_of_wheat_nfs;GRAIN;Манная каша;Cream of wheat;;;65;1.4;1.8;10.4;0.5;0;83;3;205=1 oz, dry, yields=1 oz, dry, yields|240=1 cup, cooked=1 cup, cooked;;;0.7
 egg_whole_pickled;DAIRY;;Pickled egg;;;154;12.5;10.5;1.1;0;1.1;392;370;50=1 egg=1 egg;;;3.2
 fish_cake_or_patty;FISH;Рыбная котлета;Fish cake;;;212;13.6;12.6;10.4;1.2;1;429;60;14=1 cubic inch=1 cubic inch|85=1 cake or patty=1 cake or patty;;;3.9
-fish_cisco_smoked;FISH;;Smoked cisco;;;177;16.4;11.9;0;0;0;481;32;28.4=oz=oz|85=oz=oz;;;1.7
-fish_cod_atlantic_2;FISH;Треска;Atlantic cod;;;105;22.8;0.9;0;0;0;78;55;85=oz=oz|180=fillet=fillet;;;0.2
-fish_cod_atlantic_4;FISH;;Salt cod;;;290;62.8;2.4;0;0;0;7027;152;28.4=oz=oz|80=piece (5-1/2" x 1-1/2" x 1/2=piece (5-1/2" x 1-1/2" x 1/2|85=oz=oz;;;0.5
-fish_pike_walleye;FISH;Судак;Walleye;;;119;24.5;1.6;0;0;;65;110;85=oz=oz|124=fillet=fillet;;;0.3
-fish_sucker_white;FISH;;White sucker;;;119;21.5;3;0;0;;51;53;85=oz=oz|124=fillet=fillet;;;0.6
+fish_cisco_smoked;FISH;;Smoked cisco;;;177;16.4;11.9;0;0;0;481;32;28.4=oz=oz|85=3 oz=3 oz;;;1.7
+fish_cod_atlantic_2;FISH;Треска;Atlantic cod;;;105;22.8;0.9;0;0;0;78;55;85=3 oz=3 oz|180=fillet=fillet;;;0.2
+fish_cod_atlantic_4;FISH;;Salt cod;;;290;62.8;2.4;0;0;0;7027;152;28.4=oz=oz|80=piece (5-1/2" x 1-1/2" x 1/2=piece (5-1/2" x 1-1/2" x 1/2|85=3 oz=3 oz;;;0.5
+fish_pike_walleye;FISH;Судак;Walleye;;;119;24.5;1.6;0;0;;65;110;85=3 oz=3 oz|124=fillet=fillet;;;0.3
+fish_sucker_white;FISH;;White sucker;;;119;21.5;3;0;0;;51;53;85=3 oz=3 oz|124=fillet=fillet;;;0.6
 frankfurter_turkey;MEAT;Сосиска из индейки;Turkey frankfurter;;;223;12.2;17.3;3.8;0;1.2;911;77;28.4=oz=oz|45=frankfurter=frankfurter;;;4
 ham_turkey_sliced;MEAT;;Turkey ham;;;134;19.6;5.8;0.9;0;0.5;1038;67;20=cubic inch=cubic inch|138=cup pieces=cup pieces;;;0.5
 hormel_cure_81_ham;MEAT;;Hormel, Cure 81 Ham;;;106;18.4;3.6;0.2;;0;1038;51;84=serving=serving;;;1.2
@@ -2918,48 +2920,48 @@ sushi_roll_avocado;DISH;;Avocado sushi roll;;;93;1.8;1.5;17.6;1.4;1.2;361;0;30=1
 sweet_rolls_cheese;SWEET;;Cheese sweet roll;;;360;7.1;18.3;43.7;1.2;;357;76;28.4=oz=oz|66=roll=roll;;;6.1
 tapioca_pearl_dry;GRAIN;;Tapioca pearls (dry);;;358;0.2;0;88.7;0.9;3.4;1;0;152=cup=cup;;;0
 tuna_salad_with_egg;FISH;;Tuna salad with egg;;;190;10.3;15.4;2.7;0.4;2;393;56;238=1 cup=1 cup;;;2.6
-turkey_whole_wing;MEAT;;Turkey wing;;;115;23.7;1.5;0.1;0;0.1;113;57;113=oz=oz|346=wing=wing;;;0.3
-veal_shoulder_arm_2;MEAT;;Veal shoulder;;;236;33.6;10.2;0;0;;87;148;85=oz=oz|173=steak, excluding refuse (yie=steak, excluding refuse (yie;;;4
+turkey_whole_wing;MEAT;;Turkey wing;;;115;23.7;1.5;0.1;0;0.1;113;57;113=4 oz=4 oz|346=wing=wing;;;0.3
+veal_shoulder_arm_2;MEAT;;Veal shoulder;;;236;33.6;10.2;0;0;;87;148;85=3 oz=3 oz|173=steak, excluding refuse (yie=steak, excluding refuse (yie;;;4
 yogurt_almond_milk;DAIRY;;Almond milk yogurt;;;128;3;7;13;1.5;7.8;49;0;150=1 5.3 oz container=1 5.3 oz container|150=1 container, NFS=1 container, NFS;;;0.5
 barley_flour_or_meal;GRAIN;;Barley flour;;;345;10.5;1.6;74.5;10.1;0.8;4;0;148=cup=cup;;;0.3
 barley_pearled_raw;GRAIN;;Pearl barley, dry;;;352;9.9;1.2;77.7;15.6;0.8;9;0;200=cup=cup;;;0.2
 beef_dried_chipped;MEAT;;Dried beef;;;153;31.1;1.9;2.8;0;2.7;2790;79;9=1 slice=1 slice|28.4=1 oz=1 oz;;;0.9
-beef_rib_back_ribs;MEAT;;Beef back ribs;;;239;19.1;17.9;0.5;0;0;60;70;113=oz=oz|1587=ribs=ribs;;;7
+beef_rib_back_ribs;MEAT;;Beef back ribs;;;239;19.1;17.9;0.5;0;0;60;70;113=4 oz=4 oz|1587=ribs=ribs;;;7
 bread_native_water;GRAIN;;Puerto Rican water bread;;;279;10.4;3.2;52.2;1.8;1.8;544;0;25=1 slice=1 slice;;;0.7
 bread_roll_mexican;GRAIN;;Mexican bread roll;;;318;10.7;5.8;55.8;2.2;3.5;506;1;98=piece=piece;;;1.4
 chicken_salad_spread;MEAT;;Chicken salad;;;200;11.6;13.5;7.4;0;0;653;30;208=1 cup=1 cup|213=1 can (7.5 oz)=1 can (7.5 oz);;;3.5
-crackers_matzo_egg;GRAIN;;Crackers, matzo, egg;;;391;12.3;2.1;78.6;2.8;;21;83;14.2=oz=oz|28=matzo=matzo;;;0.6
+crackers_matzo_egg;GRAIN;;Crackers, matzo, egg;;;391;12.3;2.1;78.6;2.8;;21;83;14.2=0.5 oz=0.5 oz|28=matzo=matzo;;;0.6
 crackers_multigrain;GRAIN;;Crackers, multigrain;;;482;7.1;20.4;67.6;3.5;12;883;0;14=crackers=crackers;;;3.3
-crackers_rusk_toast;GRAIN;;Crackers, rusk toast;;;407;13.5;7.2;72.3;;;253;78;10=rusk=rusk|14.2=oz=oz;;;1.4
+crackers_rusk_toast;GRAIN;;Crackers, rusk toast;;;407;13.5;7.2;72.3;;;253;78;10=rusk=rusk|14.2=0.5 oz=0.5 oz;;;1.4
 cream_half_and_half;DAIRY;;Half-and-half cream;;;131;3.1;11.5;4.3;0;4.1;61;35;2.5=Guideline amount per fl oz o=Guideline amount per fl oz o|15=1 individual container (.5 f=1 individual container (.5 f;;;7
 fish_curry_with_rice;DISH;;Fish curry with rice;;;107;4;3.4;15.2;1;1.6;309;14;200=1 cup=1 cup;;;0.8
-fish_burbot_cooked;FISH;Налим;Burbot;;;115;24.8;1;0;0;;124;77;85=oz=oz|90=fillet=fillet;;;0.2
-fish_pike_northern_2;FISH;Щука;Pike;сырая;raw;88;19.3;0.7;0;0;0;39;39;85=oz=oz|198=fillet=fillet;;;0.1
-fish_pike_northern_3;FISH;Щука;Northern pike;приготовленная;cooked;113;24.7;0.9;0;0;;49;50;85=oz=oz|155=fillet=fillet;;;0.1
-fish_roughy_orange;FISH;;Orange roughy;;;105;22.6;0.9;0;0;0;69;80;85=oz=oz;;;0
+fish_burbot_cooked;FISH;Налим;Burbot;;;115;24.8;1;0;0;;124;77;85=3 oz=3 oz|90=fillet=fillet;;;0.2
+fish_pike_northern_2;FISH;Щука;Pike;сырая;raw;88;19.3;0.7;0;0;0;39;39;85=3 oz=3 oz|198=fillet=fillet;;;0.1
+fish_pike_northern_3;FISH;Щука;Northern pike;приготовленная;cooked;113;24.7;0.9;0;0;;49;50;85=3 oz=3 oz|155=fillet=fillet;;;0.1
+fish_roughy_orange;FISH;;Orange roughy;;;105;22.6;0.9;0;0;0;69;80;85=3 oz=3 oz;;;0
 fish_salmon_canned;FISH;;Canned salmon;;;136;24.6;4.2;0;0;0;378;83;75=1 pouch=1 pouch|75=1 small can=1 small can;;;0.8
 fish_salmon_smoked;FISH;копчёный лосось;Smoked salmon;;;117;18.3;4.3;0;0;0;672;23;135=1 cup=1 cup;;;0.9
-fish_shad_american_2;FISH;;American shad;;;252;21.7;17.6;0;0;;65;96;85=oz=oz|144=fillet=fillet;;;
-fish_smelt_rainbow;FISH;корюшка;Rainbow smelt;;;97;17.6;2.4;0;0;0;60;70;85=oz=oz;;;0.5
-fish_trout_rainbow_2;FISH;Радужная форель;Rainbow trout;;;168;23.8;7.4;0;0;0;61;70;71=fillet=fillet|85=oz=oz;;;1.6
-fish_tuna_skipjack;FISH;;Skipjack tuna;;;132;28.2;1.3;0;0;;47;60;85=oz=oz|154=fillet=fillet;;;0.4
-frankfurter_chicken;MEAT;;Chicken frankfurter;;;223;15.5;16.2;2.7;0;2.7;1027;96;45=link=link|85=oz=oz;;;3.9
+fish_shad_american_2;FISH;;American shad;;;252;21.7;17.6;0;0;;65;96;85=3 oz=3 oz|144=fillet=fillet;;;
+fish_smelt_rainbow;FISH;корюшка;Rainbow smelt;;;97;17.6;2.4;0;0;0;60;70;85=3 oz=3 oz;;;0.5
+fish_trout_rainbow_2;FISH;Радужная форель;Rainbow trout;;;168;23.8;7.4;0;0;0;61;70;71=fillet=fillet|85=3 oz=3 oz;;;1.6
+fish_tuna_skipjack;FISH;;Skipjack tuna;;;132;28.2;1.3;0;0;;47;60;85=3 oz=3 oz|154=fillet=fillet;;;0.4
+frankfurter_chicken;MEAT;;Chicken frankfurter;;;223;15.5;16.2;2.7;0;2.7;1027;96;45=link=link|85=3 oz=3 oz;;;3.9
 goose_wild_roasted;MEAT;;Roast wild goose;;;304;25.1;21.8;0;0;0;232;91;140=1 cup, cooked, diced=1 cup, cooked, diced;;;6.8
 liver_paste_or_pate;MEAT;Печёночный паштет;Liver pâté;;;201;13.4;13.1;6.5;0;0;386;391;210=1 cup=1 cup;;;4
 lo_mein_with_shrimp;GRAIN;;Shrimp lo mein;;;121;8.6;2.2;16.2;1;2.1;363;44;200=1 cup=1 cup;;;0.5
-mollusks_snail_raw;FISH;;Mollusks, snail, raw;;;90;16.1;1.4;2;0;0;70;50;85=oz=oz;;;0.4
+mollusks_snail_raw;FISH;;Mollusks, snail, raw;;;90;16.1;1.4;2;0;0;70;50;85=3 oz=3 oz;;;0.4
 noodles_egg_cooked;GRAIN;яичная лапша;Egg noodles;;;138;4.5;2.1;25.2;1.2;0.4;165;29;160=cup=cup;;;0.4
-pasta_dry_enriched;GRAIN;;Pasta, dry;;;371;13;1.5;74.7;3.2;2.7;6;0;57=oz=oz|64=cup shells=cup shells|81=cup farfalle=cup farfalle;;;0.3
+pasta_dry_enriched;GRAIN;;Pasta, dry;;;371;13;1.5;74.7;3.2;2.7;6;0;57=2 oz=2 oz|64=cup shells=cup shells|81=cup farfalle=cup farfalle;;;0.3
 pate_truffle_flavor;MEAT;;Truffle pâté;;;327;11.2;28.5;6.3;;;807;105;56=serving 2 oz=serving 2 oz;;;10.1
-pork_fresh_backfat;MEAT;Сало;Pork back fat;;;812;2.9;88.7;0;0;0;11;57;113=oz=oz|453.6=lb=lb;;;32.2
+pork_fresh_backfat;MEAT;Сало;Pork back fat;;;812;2.9;88.7;0;0;0;11;57;113=4 oz=4 oz|453.6=lb=lb;;;32.2
 quaker_cap_n_crunch;GRAIN;;Cap'n Crunch cereal (Quaker);;;398;4.4;5.1;85.5;2.5;44.3;754;0;27=cup (1 NLEA serving)=cup (1 NLEA serving);;;3.4
 quinoa_ns_as_to_fat;GRAIN;Киноа с маслом;Quinoa with added fat;;;146;4.2;5.4;20.2;2.7;0.8;184;7;170=1 cup, cooked=1 cup, cooked;;;1.8
 rice_noodles_cooked;GRAIN;Рисовая лапша;Rice noodles;варёная;cooked;108;1.8;0.2;24;1;0;19;0;176=cup=cup;;;0
 rolls_dinner_plain;GRAIN;;Dinner roll;;;310;10.9;6.5;52;2;5.5;467;4;25=each (pan, dinner, or small =each (pan, dinner, or small |28=roll (1 oz)=roll (1 oz)|43=roll (hamburger, frankfurter=roll (hamburger, frankfurter;;;1.4
-sausage_turkey_hot;MEAT;;Spicy turkey sausage;;;158;15.1;8.8;4.7;0.3;3.2;916;53;56=oz=oz;;;3.4
+sausage_turkey_hot;MEAT;;Spicy turkey sausage;;;158;15.1;8.8;4.7;0.3;3.2;916;53;56=2 oz=2 oz;;;3.4
 turkey_bacon_cooked;MEAT;;Turkey bacon;;;368;29.5;25.9;4.2;0;4.2;2021;153;8=1 thin slice (yield after co=1 thin slice (yield after co|11=1 medium slice (yield after =1 medium slice (yield after |11=1 slice, NFS=1 slice, NFS;;;6.9
 turkey_wing_smoked;MEAT;;Smoked turkey wing;;;221;27.4;12.4;0;0;0;996;81;17=cubic inch, boneless=cubic inch, boneless|85=oz with bone, cooked (yield =oz with bone, cooked (yield ;;;
-veal_leg_top_round_2;MEAT;;Veal cutlet;;;151;31.9;2.6;0;0;0;88;72;44=cutlet=cutlet|85=oz=oz;;;1
+veal_leg_top_round_2;MEAT;;Veal cutlet;;;151;31.9;2.6;0;0;0;88;72;44=cutlet=cutlet|85=3 oz=3 oz;;;1
 yogurt_greek_fruit;DAIRY;Греческий йогурт с фруктами;Greek yogurt with fruit;;;106;7.3;3;12.3;0;12;37;10;100;;;1.6
 yogurt_coconut_milk;DAIRY;;Coconut milk yogurt;;;108;2.4;5.6;12.9;1.2;8.9;41;0;150=1 5.3 oz container=1 5.3 oz container|150=1 container, NFS=1 container, NFS;;;5.1
 bacon_and_beef_sticks;MEAT;;Bacon and beef sticks;;;517;29.1;44.2;0.8;0;0.8;1420;102;28=oz=oz;;;16
@@ -2971,30 +2973,30 @@ butter_oil_anhydrous;DAIRY;;Butter oil, anhydrous;;;876;0.3;99.5;0;0;0;2;256;12.
 casabe_cassava_bread;GRAIN;;Cassava bread;;;299;2.5;0.5;71.2;3.4;3.2;1185;0;100=1 piece (6" dia)=1 piece (6" dia);;;0.1
 cheese_mexican_blend;DAIRY;;Mexican blend cheese;;;384;23.5;32.1;0.1;0;0;607;95;28=cup shredded=cup shredded;;;16.1
 cheese_port_de_salut;DAIRY;;Port Salut cheese;;;352;23.8;28.2;0.6;0;0.6;534;123;17=cubic inch=cubic inch|28=slice (1 oz)=slice (1 oz)|28.4=oz=oz;;;16.7
-crackers_rye_wafers;GRAIN;;Crackers, rye, wafers;;;334;9.6;0.9;80.4;22.9;1;557;0;11=cracker (4-1/2" x 2-1/2" x 1=cracker (4-1/2" x 2-1/2" x 1|14.2=oz=oz|25=cracker, triple=cracker, triple;;;0.1
-crackers_rye_wafers_2;GRAIN;;Crackers, rye, wafers, seasoned;;;381;9;9.2;73.8;20.9;;887;0;14.2=oz=oz|22=cracker, triple=cracker, triple;;;1.3
-crackers_whole_wheat;GRAIN;;Crackers, whole-wheat;;;427;10.6;14.1;69.5;10.3;1.2;800;0;4.6=cracker=cracker|10=Triscuit Bits=Triscuit Bits|14.2=oz=oz;;;2.1
+crackers_rye_wafers;GRAIN;;Crackers, rye, wafers;;;334;9.6;0.9;80.4;22.9;1;557;0;11=cracker (4-1/2" x 2-1/2" x 1=cracker (4-1/2" x 2-1/2" x 1|14.2=0.5 oz=0.5 oz|25=cracker, triple=cracker, triple;;;0.1
+crackers_rye_wafers_2;GRAIN;;Crackers, rye, wafers, seasoned;;;381;9;9.2;73.8;20.9;;887;0;14.2=0.5 oz=0.5 oz|22=cracker, triple=cracker, triple;;;1.3
+crackers_whole_wheat;GRAIN;;Crackers, whole-wheat;;;427;10.6;14.1;69.5;10.3;1.2;800;0;4.6=cracker=cracker|10=Triscuit Bits=Triscuit Bits|14.2=0.5 oz=0.5 oz;;;2.1
 egg_roll_with_shrimp;DAIRY;;Egg roll, with shrimp;;;258;6.7;13.6;27.1;2;5.1;440;15;13=1 miniature egg roll=1 miniature egg roll|64=1 egg roll=1 egg roll;;;2
-fish_haddock_cooked;FISH;Пикша;Haddock;;;90;20;0.6;0;0;0;261;66;85=oz=oz|150=fillet=fillet;Fish, haddock, baked or broiled;;0.1
-fish_haddock_smoked;FISH;;Smoked haddock;;;116;25.2;1;0;0;0;763;77;17=cubic inch, boneless=cubic inch, boneless|28.4=oz, boneless=oz, boneless|85=oz=oz;;;0.2
-fish_lingcod_cooked;FISH;;Lingcod;;;109;22.6;1.4;0;0;;76;67;85=oz=oz|151=fillet=fillet;;;0.3
-fish_mullet_striped;FISH;Кефаль;Mullet;;;117;19.4;3.8;0;0;0;65;49;28.4=oz=oz|85=oz=oz|119=fillet=fillet;;;1.1
-fish_mullet_striped_2;FISH;;Striped mullet;;;150;24.8;4.9;0;0;;71;63;85=oz=oz|93=fillet=fillet;;;1.4
-fish_pollock_alaska;FISH;Минтай;Alaska pollock;;;111;23.5;1.2;0;0;0;419;86;60=fillet=fillet|85=oz=oz;;;0.2
-fish_salmon_chinook_2;FISH;Чавыча;Chinook salmon;;;231;25.7;13.4;0;0;;60;85;85=oz=oz|154=fillet=fillet;;;3.2
-fish_salmon_sockeye;FISH;нерка;Sockeye salmon;;;131;22.2;4.7;0;0;0;78;51;28.4=oz, boneless=oz, boneless|85=oz=oz|198=fillet=fillet;;;0.8
-fish_salmon_sockeye_3;FISH;Нерка консервированная;Canned sockeye salmon;;;167;23.6;7.4;0;0;0;408;79;85=oz=oz|337=can=can;;;1.4
+fish_haddock_cooked;FISH;Пикша;Haddock;;;90;20;0.6;0;0;0;261;66;85=3 oz=3 oz|150=fillet=fillet;Fish, haddock, baked or broiled;;0.1
+fish_haddock_smoked;FISH;;Smoked haddock;;;116;25.2;1;0;0;0;763;77;17=cubic inch, boneless=cubic inch, boneless|28.4=oz, boneless=oz, boneless|85=3 oz=3 oz;;;0.2
+fish_lingcod_cooked;FISH;;Lingcod;;;109;22.6;1.4;0;0;;76;67;85=3 oz=3 oz|151=fillet=fillet;;;0.3
+fish_mullet_striped;FISH;Кефаль;Mullet;;;117;19.4;3.8;0;0;0;65;49;28.4=oz=oz|85=3 oz=3 oz|119=fillet=fillet;;;1.1
+fish_mullet_striped_2;FISH;;Striped mullet;;;150;24.8;4.9;0;0;;71;63;85=3 oz=3 oz|93=fillet=fillet;;;1.4
+fish_pollock_alaska;FISH;Минтай;Alaska pollock;;;111;23.5;1.2;0;0;0;419;86;60=fillet=fillet|85=3 oz=3 oz;;;0.2
+fish_salmon_chinook_2;FISH;Чавыча;Chinook salmon;;;231;25.7;13.4;0;0;;60;85;85=3 oz=3 oz|154=fillet=fillet;;;3.2
+fish_salmon_sockeye;FISH;нерка;Sockeye salmon;;;131;22.2;4.7;0;0;0;78;51;28.4=oz, boneless=oz, boneless|85=3 oz=3 oz|198=fillet=fillet;;;0.8
+fish_salmon_sockeye_3;FISH;Нерка консервированная;Canned sockeye salmon;;;167;23.6;7.4;0;0;0;408;79;85=3 oz=3 oz|337=can=can;;;1.4
 fish_tilapia_cooked;FISH;тилапия;Tilapia;приготовленная;cooked;128;26.1;2.6;0;0;0;56;57;87=fillet=fillet;Fish, tilapia, grilled,Fish, tilapia, baked or broiled;;0.9
 flavored_rice_mixture;GRAIN;;Seasoned rice;;;127;1.9;4.3;19.8;0.4;0.6;296;1;218=1 cup=1 cup|486=1 package (6 oz) yields=1 package (6 oz) yields;;;0.9
 ice_cream_sundae_cone;DAIRY;;Ice cream sundae cone;;;254;3;14;28.9;1;21.3;115;15;100;;;2.7
-lamb_leg_shank_half;MEAT;Баранья нога;Lamb leg;;;225;26.4;12.4;0;0;;65;90;85=oz=oz|269=piece, cooked, excluding ref=piece, cooked, excluding ref;;;5.1
+lamb_leg_shank_half;MEAT;Баранья нога;Lamb leg;;;225;26.4;12.4;0;0;;65;90;85=3 oz=3 oz|269=piece, cooked, excluding ref=piece, cooked, excluding ref;;;5.1
 lo_mein_with_chicken;DISH;;Chicken lo mein;;;130;9.2;3.1;16.1;1;2.1;413;22;200=1 cup=1 cup;;;0.7
 noodles_egg_spinach_2;GRAIN;;Spinach egg noodles;;;132;5;1.6;24.2;2.3;0.7;12;33;160=cup=cup;;;0.4
 pasta_with_sauce_nfs;DISH;;Pasta with sauce;;;125;5.9;2.6;19.1;1.6;2.4;199;9;250=1 cup=1 cup;;;0.7
 pork_and_beef_sausage;MEAT;;Pork and beef sausage;;;333;15.9;28;2.4;0;1;840;74;10=1 cocktail or miniature link=1 cocktail or miniature link|15=1 slice=1 slice|18=1 cubic inch=1 cubic inch;;;10.1
-pork_cured_shoulder;MEAT;;Cured pork shoulder;;;280;20.4;21.4;0;0;0;1072;58;85=oz=oz|140=cup=cup;;;7.7
-pork_fresh_backribs;MEAT;Свиные рёбрышки;Pork back ribs;спинные (back ribs);back ribs;224;19.1;16.3;0;0;0;87;69;113=oz=oz;;;5.8
-pork_fresh_shoulder;MEAT;;Pork shoulder;;;236;17.2;18;0;0;0;65;71;113=oz=oz|453.6=lb=lb;;;6.2
+pork_cured_shoulder;MEAT;;Cured pork shoulder;;;280;20.4;21.4;0;0;0;1072;58;85=3 oz=3 oz|140=cup=cup;;;7.7
+pork_fresh_backribs;MEAT;Свиные рёбрышки;Pork back ribs;спинные (back ribs);back ribs;224;19.1;16.3;0;0;0;87;69;113=4 oz=4 oz;;;5.8
+pork_fresh_shoulder;MEAT;;Pork shoulder;;;236;17.2;18;0;0;0;65;71;113=4 oz=4 oz|453.6=lb=lb;;;6.2
 puerto_rican_pasteles;MEAT;;Puerto Rican pasteles;;;213;7.1;13.2;17.4;2.2;5.6;479;17;149=1 pastel (5-1/2" x 2-1/4" x =1 pastel (5-1/2" x 2-1/4" x ;;;2.6
 rice_fried_meatless;DISH;Жареный рис с овощами;Vegetable fried rice;;;174;3.8;3.2;32.5;1.1;0.6;361;18;166=1 cup=1 cup;;;0.5
 salami_italian_pork;MEAT;Салями;Italian salami;итальянская, свиная;Italian, pork;425;21.7;37;1.2;0;1.2;1890;80;28=oz=oz;;;13.1
@@ -3004,41 +3006,41 @@ soy_milk_unsweetened;DAIRY;;Soy milk, unsweetened;;;38;3.5;2.1;1.3;0;0.6;34;0;2.
 sushi_roll_vegetable;DISH;;Vegetable sushi roll;;;93;1.8;1.5;17.6;1.4;1.2;361;0;22=1 piece=1 piece|132=1 cup=1 cup;;;0.2
 tortilla_whole_wheat;GRAIN;;Whole wheat tortilla;;;310;9.8;9.8;45.9;9.8;2.4;617;0;33=1 small=1 small|45=1 medium=1 medium;;;4.9
 turkey_thigh_cooked;MEAT;;Turkey thigh;;;182;24.4;9.3;0.3;0;0;457;112;28.4=1 oz, boneless, cooked=1 oz, boneless, cooked|135=1 cup, diced, cooked=1 cup, diced, cooked;;;2.8
-veal_australian_rib;MEAT;;Veal rib;;;134;21.7;4.6;1.4;0;0;83;58;113=oz=oz|325=roast with bone=roast with bone;;;2
+veal_australian_rib;MEAT;;Veal rib;;;134;21.7;4.6;1.4;0;0;83;58;113=4 oz=4 oz|325=roast with bone=roast with bone;;;2
 yogurt_greek_2_fat_4;DAIRY;;Yogurt, Greek, 2% fat, strawberry banana, Chobani;;;88;8;1.7;10.2;0.7;;32;9;100;;;1
 yogurt_greek_nonfat_2;DAIRY;;Nonfat strawberry Greek yogurt;;;79;7.3;0.2;11.9;0.4;10.4;31;4;100;;;0.1
 yogurt_fruit_lowfat;DAIRY;Фруктовый йогурт;Fruit yogurt;;;105;4.9;1.4;18.6;0;2.9;58;6;170=container (6 oz)=container (6 oz)|227=container (8 oz)=container (8 oz)|245=cup (8 fl oz)=cup (8 fl oz);;;0.9
 almond_milk_chocolate;DRINK;;Chocolate almond milk;;;43;0.6;1.2;7.4;0.1;7;56;0;30.5=1 fl oz=1 fl oz|244=1 cup=1 cup;;;0.1
 amaranth_grain_cooked;GRAIN;;Amaranth, cooked;;;102;3.8;1.6;18.7;2.1;;6;;246=cup=cup;;;
-beef_round_top_round_3;MEAT;;Top round steak;;;224;30.7;10.3;0;0;0;40;92;85=oz=oz|326=piece, cooked, excluding ref=piece, cooked, excluding ref|347=steak (yield from raw steak =steak (yield from raw steak ;;;3.9
-bologna_beef_and_pork;MEAT;;Bologna, beef and pork;;;308;15.2;24.6;5.5;0;4.4;960;60;100=oz=oz;;;9.3
+beef_round_top_round_3;MEAT;;Top round steak;;;224;30.7;10.3;0;0;0;40;92;85=3 oz=3 oz|326=piece, cooked, excluding ref=piece, cooked, excluding ref|347=steak (yield from raw steak =steak (yield from raw steak ;;;3.9
+bologna_beef_and_pork;MEAT;;Bologna, beef and pork;;;308;15.2;24.6;5.5;0;4.4;960;60;100=3.5 oz=3.5 oz;;;9.3
 canadian_bacon_cooked;MEAT;;Canadian bacon;;;146;28.3;2.8;1.8;0;1.2;993;67;18=1 cubic inch, cooked=1 cubic inch, cooked|23=1 oz, raw (yield after cooki=1 oz, raw (yield after cooki|23=1 slice=1 slice;;;1
 cereals_oats_instant_6;GRAIN;;Instant oatmeal, maple and brown sugar;;;386;9.2;4.7;76.7;7.2;30.3;505;0;43=packet=packet;;;0.8
 coffee_creamer_powder;DAIRY;;Powdered coffee creamer;;;529;2.5;32.9;59.3;0;7.8;124;0;3=1 packet=1 packet|94=1 cup=1 cup;;;19.1
-crackers_matzo_plain;GRAIN;;Crackers, matzo, plain;;;395;10;1.4;83.7;3;0.3;0;0;14.2=oz=oz|28=matzo=matzo;;;0.2
-fish_bluefish_cooked;FISH;;Bluefish;;;159;25.7;5.4;0;0;;77;76;85=oz=oz|117=fillet=fillet;;;1.2
-fish_drum_freshwater_2;FISH;;Freshwater drum;;;153;22.5;6.3;0;0;;96;82;85=oz=oz|154=fillet=fillet;;;1.4
-fish_herring_pacific_3;FISH;;Pacific herring;;;250;21;17.8;0;0;;95;99;85=oz=oz|144=fillet=fillet;;;4.2
+crackers_matzo_plain;GRAIN;;Crackers, matzo, plain;;;395;10;1.4;83.7;3;0.3;0;0;14.2=0.5 oz=0.5 oz|28=matzo=matzo;;;0.2
+fish_bluefish_cooked;FISH;;Bluefish;;;159;25.7;5.4;0;0;;77;76;85=3 oz=3 oz|117=fillet=fillet;;;1.2
+fish_drum_freshwater_2;FISH;;Freshwater drum;;;153;22.5;6.3;0;0;;96;82;85=3 oz=3 oz|154=fillet=fillet;;;1.4
+fish_herring_pacific_3;FISH;;Pacific herring;;;250;21;17.8;0;0;;95;99;85=3 oz=3 oz|144=fillet=fillet;;;4.2
 fish_mackerel_canned;FISH;;Canned mackerel;;;156;23.2;6.3;0;0;0;379;79;75=1 standard can=1 standard can|135=1 cup=1 cup;;;1.9
 fish_mackerel_salted;FISH;;Salted mackerel;;;305;18.5;25.1;0;0;0;4450;95;17=cubic inch, boneless=cubic inch, boneless|80=piece (5-1/2" x 1-1/2" x 1/2=piece (5-1/2" x 1-1/2" x 1/2|136=cup, cooked=cup, cooked;;;7.2
-fish_mahimahi_cooked;FISH;;Mahi-mahi;;;109;23.7;0.9;0;0;;113;94;85=oz=oz|159=fillet=fillet;;;0.2
-fish_milkfish_cooked;FISH;;Milkfish;;;190;26.3;8.6;0;0;;92;67;85=oz=oz;;;
-fish_monkfish_cooked;FISH;;Monkfish;;;97;18.6;1.9;0;0;;23;32;85=oz=oz;;;
-fish_pompano_florida_2;FISH;;Florida pompano;;;211;23.7;12.1;0;0;;76;64;85=oz=oz|88=fillet=fillet;;;4.5
-fish_salmon_atlantic_4;FISH;Сёмга;Atlantic salmon;;;206;22.1;12.3;0;0;0;61;63;85=oz=oz|178=fillet=fillet;;;2.4
+fish_mahimahi_cooked;FISH;;Mahi-mahi;;;109;23.7;0.9;0;0;;113;94;85=3 oz=3 oz|159=fillet=fillet;;;0.2
+fish_milkfish_cooked;FISH;;Milkfish;;;190;26.3;8.6;0;0;;92;67;85=3 oz=3 oz;;;
+fish_monkfish_cooked;FISH;;Monkfish;;;97;18.6;1.9;0;0;;23;32;85=3 oz=3 oz;;;
+fish_pompano_florida_2;FISH;;Florida pompano;;;211;23.7;12.1;0;0;;76;64;85=3 oz=3 oz|88=fillet=fillet;;;4.5
+fish_salmon_atlantic_4;FISH;Сёмга;Atlantic salmon;;;206;22.1;12.3;0;0;0;61;63;85=3 oz=3 oz|178=fillet=fillet;;;2.4
 fish_sardines_canned;FISH;сардины;Canned sardines;;;208;24.6;11.4;0;0;0;307;142;12=1 sardine=1 sardine|17=1 cubic inch=1 cubic inch|75=1 standard can=1 standard can;;;1.5
-fish_tilefish_cooked;FISH;;Tilefish;;;147;24.5;4.7;0;0;;59;64;85=oz=oz|150=fillet=fillet;;;0.9
-fish_turbot_european;FISH;;Turbot;;;95;16.1;3;0;0;;150;48;85=oz=oz|204=fillet=fillet;;;0.8
-game_meat_elk_cooked;MEAT;;Elk;;;146;30.2;1.9;0;0;;61;73;85=oz=oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;0.7
+fish_tilefish_cooked;FISH;;Tilefish;;;147;24.5;4.7;0;0;;59;64;85=3 oz=3 oz|150=fillet=fillet;;;0.9
+fish_turbot_european;FISH;;Turbot;;;95;16.1;3;0;0;;150;48;85=3 oz=3 oz|204=fillet=fillet;;;0.8
+game_meat_elk_cooked;MEAT;;Elk;;;146;30.2;1.9;0;0;;61;73;85=3 oz=3 oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;0.7
 game_meat_elk_ground_2;MEAT;;Ground elk;;;193;26.6;8.7;0;0;0;85;78;85=serving ( 3 oz )=serving ( 3 oz )|95=patty ( yield from 104.1 g r=patty ( yield from 104.1 g r;;;4
 muffin_chocolate_chip;GRAIN;;Chocolate chip muffin;;;402;5.8;19;55.4;1.8;32.9;306;45;10=1 bite size=1 bite size|25=1 100 calorie package=1 100 calorie package|25=1 miniature=1 miniature;;;5.4
 muffin_fruit_low_fat;GRAIN;;Low-fat fruit muffin;;;255;4.2;4.2;50;4.2;27.1;413;28;10=1 bite size=1 bite size|25=1 miniature=1 miniature|70=1 small=1 small;;;1.6
 noodles_flat_crunchy;DISH;Хрустящая жареная лапша;Crispy fried noodles;;;521;10.3;31.7;51.9;1.9;0.2;378;0;45=cup=cup;;;4.9
 pepperoni_reduced_fat;MEAT;Пепперони с пониженной жирностью;Reduced-fat pepperoni;;;378;21.1;31.6;0.7;0;0.3;1756;108;2=1 slice=1 slice|140=1 cup, NFS=1 cup, NFS;;;11.4
-pork_cured_salt_pork;MEAT;;Salt pork;;;748;5;80.5;0;0;0;2684;86;113=oz=oz|227=oz=oz;;;29.4
-pork_fresh_leg_ham;MEAT;;Pork leg;;;182;20.3;10.6;0;0;0;73;63;113=oz=oz|453.6=lb=lb;;;3.5
-pork_fresh_spareribs;MEAT;;Pork spare ribs;;;277;15.5;23.4;0;0;0;81;80;113=oz=oz;;;7.5
-pork_fresh_spareribs_2;MEAT;Свиные рёбрышки;Pork spareribs;грудные (spare ribs), жирнее;spareribs;397;29.1;30.3;0;0;0;93;121;85=oz=oz|177=piece, cooked, excluding ref=piece, cooked, excluding ref;;;11.1
+pork_cured_salt_pork;MEAT;;Salt pork;;;748;5;80.5;0;0;0;2684;86;113=4 oz=4 oz|227=8 oz=8 oz;;;29.4
+pork_fresh_leg_ham;MEAT;;Pork leg;;;182;20.3;10.6;0;0;0;73;63;113=4 oz=4 oz|453.6=lb=lb;;;3.5
+pork_fresh_spareribs;MEAT;;Pork spare ribs;;;277;15.5;23.4;0;0;0;81;80;113=4 oz=4 oz;;;7.5
+pork_fresh_spareribs_2;MEAT;Свиные рёбрышки;Pork spareribs;грудные (spare ribs), жирнее;spareribs;397;29.1;30.3;0;0;0;93;121;85=3 oz=3 oz|177=piece, cooked, excluding ref=piece, cooked, excluding ref;;;11.1
 rice_fried_with_beef;DISH;Жареный рис с говядиной;Beef fried rice;;;178;7.9;4.1;27.6;0.9;0.5;313;29;198=1 cup=1 cup;;;0.9
 rice_fried_with_pork;DISH;;Pork fried rice;;;179;7.6;4.2;27.6;0.9;0.5;316;27;198=1 cup=1 cup;;;0.9
 rice_white_glutinous;GRAIN;;Glutinous rice, dry;;;370;6.8;0.6;81.7;2.8;;7;0;185=cup=cup;;;0.1
@@ -3055,123 +3057,123 @@ stew_pork_with_pasta;MEAT;;Pork stew with pasta;;;133;9.3;5.6;10.8;1.1;0.9;296;2
 sushi_topped_with_egg;DISH;;Egg sushi;;;119;7.3;5.2;10.2;0.4;0.7;338;212;50=1 piece=1 piece|150=1 cup=1 cup;;;1.7
 tuna_salad_with_cheese;FISH;;Tuna salad with cheese;;;214;11.3;17.6;2.9;0.4;1.9;440;34;238=1 cup=1 cup;;;4.1
 turkey_breast_smoked;MEAT;;Smoked turkey breast;;;95;20.9;0.7;1.3;0;0;1160;48;28=slice=slice;;;0.2
-turkey_whole_giblets_2;MEAT;;Turkey giblets;;;173;26.4;6.6;0;0;0;117;521;85=oz=oz|95=giblets=giblets;;;1.7
+turkey_whole_giblets_2;MEAT;;Turkey giblets;;;173;26.4;6.6;0;0;0;117;521;85=3 oz=3 oz|95=giblets=giblets;;;1.7
 vienna_sausage_canned;MEAT;;Vienna sausage;;;230;10.5;19.4;2.6;0;0;879;87;16=1 sausage (7/8" dia x 2" lon=1 sausage (7/8" dia x 2" lon|113=1 can (5 oz) yields=1 can (5 oz) yields;;;7.1
 waffles_plain_frozen;GRAIN;Вафли замороженные;Waffles, frozen;;;285;6.5;9.7;43;2.2;4.9;638;14;28.4=oz=oz|35=waffle, square (4" square) (=waffle, square (4" square) (;;;1.5
 yogurt_greek_vanilla;DAIRY;;Vanilla Greek yogurt;;;78;8.6;0.2;10.4;0.5;9.5;34;3;150=container (5.3 oz)=container (5.3 oz);;;0.1
 yogurt_fruit_low_fat_2;DAIRY;Йогурт фруктовый нежирный;Fruit yogurt, low fat;;;102;4.4;1.1;19.1;0;19.1;58;4;113=container (4 oz)=container (4 oz)|116=container, Dannon Sprinkl'in=container, Dannon Sprinkl'in|170=container (6 oz)=container (6 oz);;;0.7
 bagels_cinnamon_raisin;GRAIN;;Cinnamon raisin bagel;;;274;9.8;1.7;55.2;2.3;6;407;0;26=mini bagel (2-1/2" dia)=mini bagel (2-1/2" dia)|28.4=oz=oz|69=small bagel (3" dia)=small bagel (3" dia);;;0.3
-beef_chuck_clod_roast;MEAT;;Chuck roast;;;172;28.1;5.8;0;0;0;74;90;85=oz=oz;;;2.1
+beef_chuck_clod_roast;MEAT;;Chuck roast;;;172;28.1;5.8;0;0;0;74;90;85=3 oz=3 oz;;;2.1
 biryani_with_vegetables;DISH;;Vegetable biryani;;;109;1.9;3.2;17.9;1.2;1.2;177;9;172=1 cup=1 cup;;;1.7
 cheese_quiche_meatless;DISH;;Cheese quiche;;;365;11.9;29.2;13.7;0.8;2.2;361;159;11=1 cubic inch=1 cubic inch|113=1 individual quiche=1 individual quiche;;;14.9
 chicken_fillet_grilled;MEAT;Куриное филе;Chicken fillet;готовое;cooked;151;22.3;5.8;2.4;0;0;450;68;16=1 nugget=1 nugget|17=1 cubic inch=1 cubic inch|100=1 fillet=1 fillet;Chicken fillet, breaded;;0.9
 chicken_or_turkey_divan;MEAT;;Chicken divan;;;140;15.5;7.3;4;1.3;0.9;295;71;236=1 cup=1 cup;;;2.6
 chicken_with_mole_sauce;MEAT;;Chicken with mole sauce;;;137;19;5.6;3.2;0.3;2.1;542;78;244=1 cup=1 cup;;;1.7
-crustaceans_crab_blue;FISH;;Blue crab;;;83;17.9;0.7;0;0;0;563;97;28.4=oz=oz|85=oz=oz|125=can (6.5 oz), drained=can (6.5 oz), drained;;;0.2
+crustaceans_crab_blue;FISH;;Blue crab;;;83;17.9;0.7;0;0;0;563;97;28.4=oz=oz|85=3 oz=3 oz|125=can (6.5 oz), drained=can (6.5 oz), drained;;;0.2
 crustaceans_crab_blue_2;FISH;;Crab cakes;;;155;20.2;7.5;0.5;0;;330;150;60=cake=cake;;;1.5
 emu_fan_fillet_cooked;MEAT;;Emu;;;154;31.3;2.3;0;0;0;53;82;85=serving ( 3 oz )=serving ( 3 oz )|394=steak=steak;;;0.6
-fish_croaker_atlantic_2;FISH;;Atlantic croaker;;;104;17.8;3.2;0;0;0;56;61;79=fillet=fillet|85=oz=oz;;;1.1
+fish_croaker_atlantic_2;FISH;;Atlantic croaker;;;104;17.8;3.2;0;0;0;56;61;79=fillet=fillet|85=3 oz=3 oz;;;1.1
 fish_flounder_grilled;FISH;Камбала;Flounder;;;109;15.7;4.7;0;0;0;311;59;17=1 cubic inch=1 cubic inch|20=1 oz yields=1 oz yields|90=1 small/regular fillet=1 small/regular fillet;Fish, flounder, baked or broiled;;1.1
 fish_herring_atlantic_4;FISH;Сельдь маринованная;Pickled herring;;;262;14.2;18;9.6;0;7.7;870;13;15=piece (1-3/4" x 7/8" x 1/2")=piece (1-3/4" x 7/8" x 1/2")|20=cubic inch=cubic inch|28.4=oz, boneless=oz, boneless;;;2.4
-fish_mackerel_spanish_2;FISH;;Spanish mackerel;;;158;23.6;6.3;0;0;;66;73;85=oz=oz|146=fillet=fillet;;;1.8
-fish_pollock_atlantic;FISH;;Atlantic pollock;;;118;24.9;1.3;0;0;;110;91;85=oz=oz|151=fillet=fillet;;;0.2
-fish_rockfish_pacific_2;FISH;;Rockfish;;;109;22.2;1.6;0;0;0;89;61;85=oz=oz|149=fillet=fillet;;;0.4
-fish_sablefish_cooked;FISH;;Sablefish;;;250;17.2;19.6;0;0;;72;63;85=oz=oz|151=fillet=fillet;;;4.1
-fish_swordfish_cooked;FISH;;Swordfish;;;172;23.4;7.9;0;0;0;97;78;85=oz=oz|106=piece=piece;;;1.9
+fish_mackerel_spanish_2;FISH;;Spanish mackerel;;;158;23.6;6.3;0;0;;66;73;85=3 oz=3 oz|146=fillet=fillet;;;1.8
+fish_pollock_atlantic;FISH;;Atlantic pollock;;;118;24.9;1.3;0;0;;110;91;85=3 oz=3 oz|151=fillet=fillet;;;0.2
+fish_rockfish_pacific_2;FISH;;Rockfish;;;109;22.2;1.6;0;0;0;89;61;85=3 oz=3 oz|149=fillet=fillet;;;0.4
+fish_sablefish_cooked;FISH;;Sablefish;;;250;17.2;19.6;0;0;;72;63;85=3 oz=3 oz|151=fillet=fillet;;;4.1
+fish_swordfish_cooked;FISH;;Swordfish;;;172;23.4;7.9;0;0;0;97;78;85=3 oz=3 oz|106=piece=piece;;;1.9
 game_meat_deer_ground;MEAT;;Ground venison;;;157;21.8;7.1;0;0;0;75;80;28.4=oz=oz|85=patty (cooked from 4 oz raw)=patty (cooked from 4 oz raw);;;3.4
-game_meat_goat_cooked;MEAT;Козлятина;Goat meat;запечённая, дичь;roasted, game;143;27.1;3;0;0;0;86;75;85=oz=oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;0.9
+game_meat_goat_cooked;MEAT;Козлятина;Goat meat;запечённая, дичь;roasted, game;143;27.1;3;0;0;0;86;75;85=3 oz=3 oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;0.9
 general_mills_cheerios;GRAIN;;Cheerios;;;372;12.4;6.6;73.2;10.1;4.5;497;0;28=cup (1 NLEA serving)=cup (1 NLEA serving);;;1.6
 ham_smoked_extra_lean;MEAT;Постная копчёная ветчина;Lean smoked ham;;;141;18.5;2.7;10.7;0;10.7;1062;50;100;;;1.8
 injera_ethiopian_bread;GRAIN;;Injera;;;93;2.5;0.7;19.4;2.8;1;226;0;1.1=1 surface inch=1 surface inch|68=1 cup, pieces=1 cup, pieces|127=1 injera (12" dia)=1 injera (12" dia);;;0.2
 meat_loaf_made_with_ham;DISH;;Ham meatloaf;;;179;20.6;7.5;6.2;0.3;1.7;879;94;7=1 cocktail meatball=1 cocktail meatball|14=1 small meatball=1 small meatball|28=1 medium meatball=1 medium meatball;;;2.3
 milk_canned_condensed;DAIRY;сгущённое молоко;Sweetened condensed milk;;;321;7.9;8.7;54.4;0;54.4;127;34;38.2=fl oz=fl oz|306=cup=cup;;;5.5
 muffin_english_cheese;GRAIN;;Cheese English muffin;;;236;9.6;3.3;42.1;3.3;3.4;436;5;58=1 muffin=1 muffin;;;1.7
-noodles_japanese_soba;GRAIN;Лапша соба, сухая;Soba noodles, dry;;;336;14.4;0.7;74.6;;;792;0;57=oz=oz;;;0.1
+noodles_japanese_soba;GRAIN;Лапша соба, сухая;Soba noodles, dry;;;336;14.4;0.7;74.6;;;792;0;57=2 oz=2 oz;;;0.1
 noodles_japanese_soba_2;GRAIN;Лапша соба, варёная;Soba noodles, cooked;;;99;5.1;0.1;21.4;;;60;0;114=cup=cup;;;0
 oatmeal_instant_plain;GRAIN;Овсянка быстрого приготовления, готовая;Instant oatmeal, cooked;;;68;2.3;1.3;13.2;1.9;0.3;45;0;28.4=1 oz, cooked=1 oz, cooked|148=1 packet, dry, yields=1 packet, dry, yields|170=1 Keurig cup=1 Keurig cup;;;0.3
 oatmeal_instant_plain_3;GRAIN;Овсяная каша на молоке;Oatmeal with milk;;;111;5;3;17.1;1.9;4.2;73;7;28.4=1 oz, cooked=1 oz, cooked|148=1 packet, dry, yields=1 packet, dry, yields|170=1 Keurig cup=1 Keurig cup;;;1.3
 post_raisin_bran_cereal;GRAIN;;Raisin bran cereal;;;324;7.6;1.6;78.9;13.7;32.9;382;0;59=cup (1 NLEA serving)=cup (1 NLEA serving);;;0.3
 rice_brown_long_grain;GRAIN;;Brown rice, dry;;;367;7.5;3.2;76.2;3.6;0.7;5;0;185=cup=cup;;;0.6
 rice_cooked_with_milk;GRAIN;;Rice, cooked, with milk;;;144;5.1;2.3;25;0.3;4.9;357;9;200=1 cup, cooked=1 cup, cooked;;;1.3
-rice_puffed_fortified;GRAIN;;Puffed rice;;;402;6.3;0.5;89.8;1.7;;3;0;14=cup=cup|14.2=oz=oz;;;0.1
+rice_puffed_fortified;GRAIN;;Puffed rice;;;402;6.3;0.5;89.8;1.7;;3;0;14=cup=cup|14.2=0.5 oz=0.5 oz;;;0.1
 rice_white_long_grain;GRAIN;Рис белый (сухой);White rice, dry;;;365;7.1;0.7;80;1.3;0.1;5;0;185=cup=cup;;;0.2
-salmon_sockeye_canned_2;FISH;;Salmon, sockeye, canned, total can contents;;;153;20.6;7.2;0;0;0;433;67;85=oz=oz|417=can total can contents=can total can contents;;;1.5
+salmon_sockeye_canned_2;FISH;;Salmon, sockeye, canned, total can contents;;;153;20.6;7.2;0;0;0;433;67;85=3 oz=3 oz|417=can total can contents=can total can contents;;;1.5
 sausage_berliner_pork;MEAT;;Berliner sausage;;;230;15.3;17.2;2.6;0;2.4;1297;46;23=slice=slice|28.4=oz=oz;;;6.1
 soup_cream_of_mushroom;DISH;;Cream of mushroom soup;;;74;2.1;4.8;5.7;1.2;1.7;242;12;255=1 cup=1 cup|440=1 individual container=1 individual container;;;2.5
-spaghetti_spinach_dry;GRAIN;;Spinach spaghetti (dry);;;372;13.3;1.6;74.8;10.6;2.7;36;0;57=oz=oz;;;0.2
+spaghetti_spinach_dry;GRAIN;;Spinach spaghetti (dry);;;372;13.3;1.6;74.8;10.6;2.7;36;0;57=2 oz=2 oz;;;0.2
 stuffed_jalapeno_pepper;SNACK;;Stuffed jalapeño peppers;;;241;8.8;15.9;16.5;2.5;3.7;444;141;25=1 jalapeno pepper=1 jalapeno pepper;;;6.3
 sushi_topped_with_crab;DAIRY;;Sushi, topped with crab;;;95;3.9;0.3;18.6;0.8;3;474;7;35=1 piece=1 piece|140=1 cup=1 cup;;;0.1
 sushi_topped_with_tuna;DISH;;Tuna sushi;;;100;9.7;0.3;13.4;0.6;0.8;306;14;35=1 piece=1 piece|140=1 cup=1 cup;;;0.1
 turnover_or_lean_pocket;GRAIN;;Turnover;;;208;10.6;7.5;24.4;1.4;2.9;378;29;35=1 small/individual=1 small/individual|130=1 regular/large=1 regular/large;;;2.1
-veal_australian_shank;MEAT;;Veal shank;;;122;20.4;4.5;0;0;0;98;59;113=oz=oz|330=roast with bone=roast with bone;;;1.7
+veal_australian_shank;MEAT;;Veal shank;;;122;20.4;4.5;0;0;0;98;59;113=4 oz=4 oz|330=roast with bone=roast with bone;;;1.7
 almond_milk_unsweetened;DRINK;;Unsweetened almond milk;;;15;0.6;1.2;0.3;0;0;60;0;2.5=Guideline amount per fl oz o=Guideline amount per fl oz o|30.5=1 fl oz=1 fl oz|61=Guideline amount per cup of =Guideline amount per cup of ;;;0.1
 amaranth_grain_uncooked;GRAIN;;Amaranth, dry;;;371;13.6;7;65.2;6.7;1.7;4;0;193=cup=cup;;;1.5
 beef_and_rice_with_gravy;DISH;;Beef and rice with gravy;;;137;6.3;5.1;16;0.2;0.1;315;15;222=1 cup=1 cup;;;1.1
 beef_with_mushroom_sauce;MEAT;;Beef with mushroom sauce;;;163;22;7.5;1.8;0.1;0.6;355;64;17=1 cubic inch=1 cubic inch|65=1 slice with sauce=1 slice with sauce;;;2.7
-beef_brisket_flat_half_5;MEAT;Говяжья грудинка, плоская часть;Beef brisket, flat half;;;165;20.3;9.3;0;0;0;80;67;113=oz=oz|1855=piece=piece;;;3.6
-beef_chuck_blade_roast_7;MEAT;;Beef chuck roast;;;253;31.1;13.3;0;0;0;71;106;85=oz=oz|191=piece, cooked, excluding ref=piece, cooked, excluding ref;;;5.2
+beef_brisket_flat_half_5;MEAT;Говяжья грудинка, плоская часть;Beef brisket, flat half;;;165;20.3;9.3;0;0;0;80;67;113=4 oz=4 oz|1855=piece=piece;;;3.6
+beef_chuck_blade_roast_7;MEAT;;Beef chuck roast;;;253;31.1;13.3;0;0;0;71;106;85=3 oz=3 oz|191=piece, cooked, excluding ref=piece, cooked, excluding ref;;;5.2
 beef_cured_corned_beef_3;MEAT;;Beef, cured, corned beef, canned;;;250;27.1;14.9;0;0;0;897;86;21=slice (3/4 oz)=slice (3/4 oz)|28.4=oz=oz;;;6.2
 beerwurst_pork_and_beef;MEAT;;Beerwurst;;;276;14;22.5;4.3;0.9;0;732;62;56=serving 2 oz=serving 2 oz;;;8.4
 clams_steamed_or_boiled;FISH;Моллюски;Clams;готовые;cooked;109;18.6;1.2;4.5;0;0;71;38;15=1 clam=1 clam|135=1 cup=1 cup;Clams, fried,Clams, baked or broiled;;0.2
 crackers_water_biscuits;GRAIN;;Water biscuits;;;384;7.1;7.1;72.8;7.1;0;571;0;14=cracker 1 serving=cracker 1 serving;;;0
 crackers_wheat_regular;GRAIN;;Crackers, wheat, regular;;;455;7.3;16.4;70.7;6.9;15.5;699;0;14.5=crackers 1 serving=crackers 1 serving|34=crackers 1 serving=crackers 1 serving;;;3.2
-crustaceans_crab_queen_2;FISH;;Snow crab;;;115;23.7;1.5;0;0;;691;71;85=oz=oz;;;0.2
-fish_butterfish_cooked;FISH;;Butterfish;;;187;22.1;10.3;0;0;;114;83;25=fillet=fillet|85=oz=oz;;;
-fish_halibut_greenland_2;FISH;;Greenland halibut;;;239;18.4;17.7;0;0;;103;59;85=oz=oz|159=fillet=fillet;;;3.1
-fish_roe_mixed_species;FISH;Икра;Fish roe;рыбная, смешанных видов;mixed species;204;28.6;8.2;1.9;0;;117;479;28.4=oz=oz|85=oz=oz;;;1.9
-fish_sheepshead_cooked;FISH;;Sheepshead;;;126;26;1.6;0;0;;73;64;85=oz=oz|186=fillet=fillet;;;0.4
-fish_wolffish_atlantic;FISH;Зубатка;Wolffish;;;123;22.4;3.1;0;0;;109;59;85=oz=oz|119=fillet=fillet;;;0.5
+crustaceans_crab_queen_2;FISH;;Snow crab;;;115;23.7;1.5;0;0;;691;71;85=3 oz=3 oz;;;0.2
+fish_butterfish_cooked;FISH;;Butterfish;;;187;22.1;10.3;0;0;;114;83;25=fillet=fillet|85=3 oz=3 oz;;;
+fish_halibut_greenland_2;FISH;;Greenland halibut;;;239;18.4;17.7;0;0;;103;59;85=3 oz=3 oz|159=fillet=fillet;;;3.1
+fish_roe_mixed_species;FISH;Икра;Fish roe;рыбная, смешанных видов;mixed species;204;28.6;8.2;1.9;0;;117;479;28.4=oz=oz|85=3 oz=3 oz;;;1.9
+fish_sheepshead_cooked;FISH;;Sheepshead;;;126;26;1.6;0;0;;73;64;85=3 oz=3 oz|186=fillet=fillet;;;0.4
+fish_wolffish_atlantic;FISH;Зубатка;Wolffish;;;123;22.4;3.1;0;0;;109;59;85=3 oz=3 oz|119=fillet=fillet;;;0.5
 focaccia_italian_plain;GRAIN;;Focaccia;;;249;8.8;7.9;35.8;1.8;1.8;561;0;4=1 surface inch=1 surface inch|57=1 slice=1 slice;;;0.9
 game_meat_bison_ground_2;MEAT;;Ground bison;;;238;23.8;15.1;0;0;0;73;83;85=serving ( 3 oz )=serving ( 3 oz )|87=patty ( yield from 112.7 g r=patty ( yield from 112.7 g r;;;6.5
 game_meat_bison_ribeye_2;MEAT;;Bison ribeye steak;;;177;29.4;5.7;0;0;0;52;79;85=serving ( 3 oz )=serving ( 3 oz )|179=steak ( yield from 232.8 g r=steak ( yield from 232.8 g r;;;2.2
-game_meat_horse_cooked;MEAT;Конина;Horse meat;;;175;28.1;6;0;0;;55;68;85=oz=oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;1.9
-game_meat_moose_cooked;MEAT;;Moose meat;;;134;29.3;1;0;0;0;69;78;85=oz=oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;0.3
+game_meat_horse_cooked;MEAT;Конина;Horse meat;;;175;28.1;6;0;0;;55;68;85=3 oz=3 oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;1.9
+game_meat_moose_cooked;MEAT;;Moose meat;;;134;29.3;1;0;0;0;69;78;85=3 oz=3 oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;0.3
 ham_chopped_not_canned;MEAT;;Chopped ham;;;221;16.5;16.7;5;0;5;1194;59;21=slice (4-1/4" x 4-1/4" x 1/1=slice (4-1/4" x 4-1/4" x 1/1|28=slice (1 oz) (4" x 4" x 3/32=slice (1 oz) (4" x 4" x 3/32;;;
 jellyfish_dried_salted;FISH;;Dried jellyfish;;;36;5.5;1.4;0;0;0;9690;5;58=cup=cup;;;0.3
 livers_chicken_chopped;MEAT;Рубленая куриная печень;Chopped chicken liver;;;226;12.9;17.7;2.9;0.4;1.2;1047;315;208=1 cup=1 cup;;;5.3
 meat_loaf_made_with_beef;MEAT;;Meatloaf;;;199;17.5;10.7;7.2;0.4;1.8;416;76;7=1 cocktail meatball=1 cocktail meatball|14=1 small meatball=1 small meatball|19=1 cubic inch=1 cubic inch;;;4
 milk_canned_evaporated_2;DAIRY;;Evaporated milk;;;134;6.8;7.6;10;0;10;106;29;31.5=fl oz=fl oz|126=cup=cup|252=cup=cup;;;4.6
-noodles_japanese_somen;GRAIN;;Somen noodles, dry;;;356;11.3;0.8;74.1;4.3;;1840;0;57=oz=oz;;;0.1
+noodles_japanese_somen;GRAIN;;Somen noodles, dry;;;356;11.3;0.8;74.1;4.3;;1840;0;57=2 oz=2 oz;;;0.1
 noodles_japanese_somen_2;GRAIN;;Somen noodles, cooked;;;131;4;0.2;27.5;;;161;0;176=cup=cup;;;0
 pasta_gluten_free_corn_2;GRAIN;;Gluten-free corn pasta;;;126;2.6;0.7;27.9;4.8;;0;0;140=cup=cup;;;0.1
-pork_pickled_pork_hocks;MEAT;;Pickled pork hocks;;;171;19.1;10.5;0;0;0;1050;89;117=oz=oz;;;3.2
-quail_breast_meat_only;MEAT;;Quail breast;;;123;22.6;3;0;0;;55;58;56=breast=breast|85=oz=oz|208=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-;;;0.9
+pork_pickled_pork_hocks;MEAT;;Pickled pork hocks;;;171;19.1;10.5;0;0;0;1050;89;117=4 oz=4 oz;;;3.2
+quail_breast_meat_only;MEAT;;Quail breast;;;123;22.6;3;0;0;;55;58;56=breast=breast|85=3 oz=3 oz|208=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-;;;0.9
 rice_fried_with_shrimp;DISH;Жареный рис с креветками;Fried rice with shrimp;;;166;6.7;3;27.9;0.9;0.5;324;47;198=1 cup=1 cup;;;0.5
 roll_white_hot_dog_bun;GRAIN;Булочка для хот-дога;Hot dog bun;;;267;9.4;3.6;49.2;2.3;5.3;450;0;45=1 hot dog bun=1 hot dog bun|83=1 foot long hot dog bun=1 foot long hot dog bun;;;0.8
 sausage_italian_turkey;MEAT;;Italian turkey sausage;;;158;15.1;8.8;4.7;0.9;3.2;928;53;56=serving 2 oz=serving 2 oz;;;3.4
 soup_cream_of_vegetable;DISH;;Cream of vegetable soup;;;78;1.4;4.7;7.8;1.1;1.7;245;12;255=1 cup=1 cup|440=1 individual container=1 individual container;;;2.5
 spinach_quiche_meatless;DISH;;Spinach quiche;;;299;10.3;23.5;11.7;1;1.9;317;127;11=1 cubic inch=1 cubic inch|113=1 individual quiche=1 individual quiche;;;11.9
-turkey_all_classes_leg_2;MEAT;;Turkey leg;;;208;27.9;9.8;0;0;0;77;85;71=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|85=oz=oz|546=leg, bone removed=leg, bone removed;;;3.1
-turkey_whole_meat_only_2;MEAT;Индейка запечённая;Roast turkey;;;159;29.1;3.8;0;0;0;101;101;85=oz=oz;;;1.1
-wheat_puffed_fortified;GRAIN;;Puffed wheat;;;364;14.7;1.2;79.6;4.4;;4;0;12=cup=cup|14.2=oz=oz;;;0.2
+turkey_all_classes_leg_2;MEAT;;Turkey leg;;;208;27.9;9.8;0;0;0;77;85;71=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|85=3 oz=3 oz|546=leg, bone removed=leg, bone removed;;;3.1
+turkey_whole_meat_only_2;MEAT;Индейка запечённая;Roast turkey;;;159;29.1;3.8;0;0;0;101;101;85=3 oz=3 oz;;;1.1
+wheat_puffed_fortified;GRAIN;;Puffed wheat;;;364;14.7;1.2;79.6;4.4;;4;0;12=cup=cup|14.2=0.5 oz=0.5 oz;;;0.2
 yogurt_greek_blueberry;DAIRY;;Greek yogurt with blueberries;;;82;7.2;0.2;12.8;0.5;10.3;32;4;100;;;0
 yogurt_greek_with_oats;DAIRY;;Greek yogurt with oats;;;149;9.2;3.7;20;1.5;10.7;58;6;150=1 5.3 oz container=1 5.3 oz container|150=1 container, NFS=1 container, NFS;;;0.8
 yogurt_vanilla_low_fat_2;DAIRY;Ванильный йогурт;Vanilla yogurt;;;85;4.9;1.2;13.8;0;13.8;66;5;113=container (4 oz)=container (4 oz)|170=container (6 oz)=container (6 oz)|227=container (8 oz)=container (8 oz);;;0.8
 barbecue_beef_with_sauce;MEAT;;Barbecue beef;;;228;19.8;10.8;12.2;0.3;10;596;67;60=1 slice=1 slice|240=1 cup=1 cup;;;4.1
-beef_round_eye_of_round;MEAT;;Beef, round, eye of round;;;173;21.7;8.9;0;0;0;55;70;113=oz=oz|453.6=lb=lb;;;3.5
+beef_round_eye_of_round;MEAT;;Beef, round, eye of round;;;173;21.7;8.9;0;0;0;55;70;113=4 oz=4 oz|453.6=lb=lb;;;3.5
 bread_cornbread_dry_mix_3;GRAIN;;Cornbread;;;330;6.6;9.6;54.5;2.3;16.1;599;57;28.4=oz=oz|51=muffin=muffin|60=piece=piece;;;3.7
 bread_gluten_free_white_3;GRAIN;;Gluten-free white bread;;;298;5.4;8;51.1;5.5;11.3;515;;28=slice=slice;;;0.6
 cereals_farina_enriched;GRAIN;;Cereals, farina, enriched;;;360;11.6;1.4;73.2;4.2;0.6;124;0;11=tbsp=tbsp|176=cup=cup;;;0.2
 cereals_farina_enriched_3;GRAIN;Манная каша;Semolina porridge;на воде;cooked with water;53;1.8;0.3;10.9;0.8;0.8;126;0;233=cup=cup;Cream of wheat, instant, made with water, fat added;;0.1
 cheese_swiss_low_sodium;DAIRY;Швейцарский сыр, пониженное содержание натрия;Swiss cheese, low sodium;;;374;28.4;27.4;3.4;0;1.3;14;92;15=cubic inch=cubic inch|28=slice=slice|108=cup, shredded=cup, shredded;;;17.7
-chicken_canned_no_broth;MEAT;;Canned chicken;;;185;25.3;8.1;0.9;0;0;482;50;85=oz=oz|125=can (5 oz) yields=can (5 oz) yields|205=cup=cup;;;2.2
-chicken_dark_meat_thigh_2;MEAT;;Chicken, dark meat, thigh, meat only, with added solution;;;110;19.1;3.7;0;0;0;156;87;113=oz=oz|148=thigh without skin=thigh without skin|191=thigh with skin=thigh with skin;;;0.9
-chicken_dark_meat_thigh_3;MEAT;куриное бедро с кожей;Chicken thigh with skin;;;215;20.7;14.6;0.2;0;0;185;125;85=oz=oz|132=thigh without skin=thigh without skin|158=thigh with skin=thigh with skin;;;3.9
+chicken_canned_no_broth;MEAT;;Canned chicken;;;185;25.3;8.1;0.9;0;0;482;50;85=3 oz=3 oz|125=can (5 oz) yields=can (5 oz) yields|205=cup=cup;;;2.2
+chicken_dark_meat_thigh_2;MEAT;;Chicken, dark meat, thigh, meat only, with added solution;;;110;19.1;3.7;0;0;0;156;87;113=4 oz=4 oz|148=thigh without skin=thigh without skin|191=thigh with skin=thigh with skin;;;0.9
+chicken_dark_meat_thigh_3;MEAT;куриное бедро с кожей;Chicken thigh with skin;;;215;20.7;14.6;0.2;0;0;185;125;85=3 oz=3 oz|132=thigh without skin=thigh without skin|158=thigh with skin=thigh with skin;;;3.9
 chicken_ground_crumbles;MEAT;Куриный фарш;Ground chicken;;;189;23.3;10.9;0;0;0;75;107;85=oz crumbled=oz crumbled;Chicken, ground, raw;2|5|7|10|15;3.1
 cookies_coconut_macaroon;SWEET;;Coconut macaroons;;;460;3;22.6;61.2;5.1;45.2;241;0;36=cookie 1 serving=cookie 1 serving;;;20.1
 crackers_crispbread_rye;GRAIN;;Crackers, crispbread, rye;;;366;7.9;1.3;82.2;16.5;1.1;410;0;2=wafer, thin=wafer, thin|5.8=cracker, Norwegian flatbread=cracker, Norwegian flatbread|10=crispbread=crispbread;;;0.1
-crackers_wheat_low_salt;GRAIN;;Crackers, wheat, low salt;;;473;8.6;20.6;64.9;4.5;13;190;0;2=cracker=cracker|2=cracker, thin square=cracker, thin square|14.2=oz=oz;;;5.2
-crackers_wheat_sandwich;GRAIN;;Crackers, wheat, sandwich;;;497;9.8;25;58.2;3.1;;839;7;7=cracker, sandwich=cracker, sandwich|14.2=oz=oz;;;4.1
+crackers_wheat_low_salt;GRAIN;;Crackers, wheat, low salt;;;473;8.6;20.6;64.9;4.5;13;190;0;2=cracker=cracker|2=cracker, thin square=cracker, thin square|14.2=0.5 oz=0.5 oz;;;5.2
+crackers_wheat_sandwich;GRAIN;;Crackers, wheat, sandwich;;;497;9.8;25;58.2;3.1;;839;7;7=cracker, sandwich=cracker, sandwich|14.2=0.5 oz=0.5 oz;;;4.1
 duck_domesticated_liver;MEAT;;Duck liver;;;136;18.7;4.6;3.5;0;;140;515;10=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|44=liver=liver;;;1.4
 duck_roasted_skin_eaten;MEAT;Утка запечённая;Roast duck;;;336;18.9;28.2;0;0;0;221;84;50=1 wing (yield after cooking,=1 wing (yield after cooking,|90=1 leg (drumstick and thigh) =1 leg (drumstick and thigh) ;;;9.6
 frankfurter_beef_heated;MEAT;Сосиска говяжья;Beef frankfurter;;;322;11.7;29.4;2.7;0;1.3;852;58;48=frankfurter=frankfurter|451=package=package;;;11.6
 frozen_dessert_non_dairy;SWEET;;Non-dairy frozen dessert;;;159;0.9;9.3;18.2;0.1;17.5;39;0;21=1 fl oz=1 fl oz|165=1 cup=1 cup;;;7
-game_meat_buffalo_water_2;MEAT;;Water buffalo meat;;;131;26.8;1.8;0;0;;56;61;85=oz=oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;0.6
+game_meat_buffalo_water_2;MEAT;;Water buffalo meat;;;131;26.8;1.8;0;0;;56;61;85=3 oz=3 oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;0.6
 ice_cream_cookie_sandwich;DAIRY;;Ice cream cookie sandwich;;;240;3.7;7.4;39.6;1.2;21.3;162;6;82=serving=serving;;;1.7
 kefir_lowfat_strawberry;DAIRY;;Strawberry kefir;;;62;3.4;0.9;10.2;0;9.2;37;5;247=cup=cup|989=bottle=bottle;;;0.5
 kibby_puerto_rican_style;DISH;Киббе;Kibbeh;жареные крокеты из булгура с говядиной;fried bulgur and beef croquettes;168;8.8;7.2;18;3.1;0.8;558;24;55=1 fritter (3" x 3" x 1/2")=1 fritter (3" x 3" x 1/2");;;2.7
-mollusks_oyster_pacific;FISH;;Mollusks, oyster, Pacific;;;81;9.4;2.3;5;0;;106;50;50=medium=medium|85=oz=oz;;;0.5
-mollusks_oyster_pacific_2;FISH;;Pacific oyster, cooked;;;163;18.9;4.6;9.9;0;0;212;100;25=medium=medium|85=oz=oz;;;1
+mollusks_oyster_pacific;FISH;;Mollusks, oyster, Pacific;;;81;9.4;2.3;5;0;;106;50;50=medium=medium|85=3 oz=3 oz;;;0.5
+mollusks_oyster_pacific_2;FISH;;Pacific oyster, cooked;;;163;18.9;4.6;9.9;0;0;212;100;25=medium=medium|85=3 oz=3 oz;;;1
 muffin_english_oat_bran;GRAIN;;Oat bran English muffin;;;269;8.4;4.4;48.5;4;8.1;447;0;58=1 muffin=1 muffin;;;0.7
 ostrich_top_loin_cooked;MEAT;;Ostrich meat;;;155;28.1;3.9;0;0;0;77;93;85=serving ( 3 oz )=serving ( 3 oz );;;1.3
 pate_goose_liver_smoked;MEAT;;Goose liver pâté;;;462;11.4;43.8;4.7;0;;697;150;13=tbsp=tbsp|28.4=oz=oz;;;14.4
@@ -3185,17 +3187,17 @@ spaghetti_sauce_with_meat;DISH;;Meat pasta sauce;;;90;5.9;4.4;6.5;1.5;4.5;412;18
 spaghetti_sauce_fat_free;DISH;;Fat-free spaghetti sauce;;;24;1.2;0.3;5.3;1.5;3.6;474;0;260=1 cup=1 cup;;;0
 sushi_topped_with_shrimp;DISH;;Shrimp sushi;;;103;9.1;0.7;13.9;0.6;0.8;329;73;35=1 piece=1 piece|140=1 cup=1 cup;;;0.2
 turkey_or_chicken_sausage;MEAT;;Chicken sausage;;;193;19.6;12.2;1.1;0;0;705;92;10=1 cocktail or miniature link=1 cocktail or miniature link|15=1 slice=1 slice|18=1 cubic inch=1 cubic inch;;;3
-turkey_all_classes_wing;MEAT;;Turkey wings;;;229;27.4;12.4;0;0;0;61;81;24=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|85=oz=oz|186=wing, bone removed=wing, bone removed;;;3.4
+turkey_all_classes_wing;MEAT;;Turkey wings;;;229;27.4;12.4;0;0;0;61;81;24=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|85=3 oz=3 oz|186=wing, bone removed=wing, bone removed;;;3.4
 turkey_drumstick_cooked;MEAT;;Turkey drumstick;;;144;28.5;3.4;0;0;0;455;88;130=1 small drumstick (from hen,=1 small drumstick (from hen,|135=1 cup, cooked, diced=1 cup, cooked, diced;;;1
 turkey_white_rotisserie;MEAT;;Rotisserie turkey breast;;;112;13.5;3;7.7;0.4;4;1200;55;48=oz (1 serving)=oz (1 serving);;;0.1
 wheat_flour_white_bread;GRAIN;Хлебопекарная мука;Bread flour;;;361;12;1.7;72.5;2.4;0.3;2;0;137=cup=cup;;;0.2
 whipped_topping_fat_free;DAIRY;;Fat-free whipped topping;;;224;3;13.1;23.6;0;23.6;72;2;75=1 cup=1 cup;;;11.3
 yogurt_greek_strawberry;DAIRY;;Strawberry Greek yogurt;;;82;8.1;0.1;12.1;0.6;11.3;33;4;150=container (5.3 oz)=container (5.3 oz);;;0.1
-yogurt_greek_strawberry_2;DAIRY;;Greek yogurt with strawberry;;;106;8.2;2.9;11.7;1;11;34;13;150=oz=oz;;;1.8
-beef_australian_imported_5;MEAT;;Wagyu beef;;;206;19.7;14.1;0;0;0;63;60;113=oz=oz|152=steak=steak;;;6.1
-beef_australian_imported_23;MEAT;;Beef round;;;130;21.4;4.9;0;0;0;71;54;113=oz=oz|337=roast=roast;;;2
-beef_loin_top_loin_steak_2;MEAT;;New York strip steak;;;202;29.5;8.4;0;0;0;61;91;85=oz=oz|150=steak, excluding refuse (yie=steak, excluding refuse (yie;;;3.4
-beef_round_outside_round_2;MEAT;;Beef round steak;;;191;27.2;8.3;0;0;0;57;78;85=oz=oz|225=steak=steak;;;3
+yogurt_greek_strawberry_2;DAIRY;;Greek yogurt with strawberry;;;106;8.2;2.9;11.7;1;11;34;13;150=5.3 oz=5.3 oz;;;1.8
+beef_australian_imported_5;MEAT;;Wagyu beef;;;206;19.7;14.1;0;0;0;63;60;113=4 oz=4 oz|152=steak=steak;;;6.1
+beef_australian_imported_23;MEAT;;Beef round;;;130;21.4;4.9;0;0;0;71;54;113=4 oz=4 oz|337=roast=roast;;;2
+beef_loin_top_loin_steak_2;MEAT;;New York strip steak;;;202;29.5;8.4;0;0;0;61;91;85=3 oz=3 oz|150=steak, excluding refuse (yie=steak, excluding refuse (yie;;;3.4
+beef_round_outside_round_2;MEAT;;Beef round steak;;;191;27.2;8.3;0;0;0;57;78;85=3 oz=3 oz|225=steak=steak;;;3
 beef_steak_country_fried;DISH;Стейк в панировке;Country fried steak;;;306;19.9;21.1;7.9;0.3;0.1;432;66;17=1 cubic inch=1 cubic inch|20=1 oz yields=1 oz yields|30=1 piece/slice, any size=1 piece/slice, any size;;;5.9
 bratwurst_chicken_cooked;MEAT;;Chicken bratwurst;;;176;19.4;10.3;0;0;0;72;71;84=serving 2.96 oz=serving 2.96 oz;;;
 cereals_corn_grits_white;GRAIN;;Cereals, corn grits, white;;;370;7.7;1.8;79.1;4.6;0.6;1;0;9.7=tbsp=tbsp|156=cup=cup;;;0.3
@@ -3203,12 +3205,12 @@ cereals_corn_grits_white_2;GRAIN;Кукурузная каша;Corn grits (cooke
 cheese_swiss_reduced_fat;DAIRY;;Cheese, Swiss, reduced fat;;;179;28.4;5.1;3.4;0;1.3;199;35;9=1 cracker-size slice=1 cracker-size slice|15=1 cubic inch=1 cubic inch|21=1 slice=1 slice;;;3.3
 cheese_parmesan_shredded;DAIRY;Пармезан;Parmesan cheese;тёртый стружкой;shredded;415;37.9;27.3;3.4;0;0.9;1696;72;5=tbsp=tbsp;;;17.4
 chicken_roasting_giblets_2;MEAT;;Chicken, roasting, giblets, cooked, simmered;;;165;26.8;5.2;0.9;0;;60;357;15=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|145=cup, chopped or diced=cup, chopped or diced;;;1.6
-fish_perch_mixed_species_2;FISH;Окунь;Perch;;cooked;117;24.9;1.2;0;0;;79;115;46=fillet=fillet|85=oz=oz;Fish, perch, grilled,Fish, perch, baked or broiled;;0.2
+fish_perch_mixed_species_2;FISH;Окунь;Perch;;cooked;117;24.9;1.2;0;0;;79;115;46=fillet=fillet|85=3 oz=3 oz;Fish, perch, grilled,Fish, perch, baked or broiled;;0.2
 fish_salmon_cake_or_patty;FISH;;Salmon cake;;;285;16.1;22.1;4.5;0.3;0.7;404;83;17=1 cubic inch=1 cubic inch|85=1 ball=1 ball|85=1 cake or patty=1 cake or patty;;;4
-fish_shark_mixed_species;FISH;;Shark;;;130;21;4.5;0;0;0;79;51;85=oz=oz;;;0.9
+fish_shark_mixed_species;FISH;;Shark;;;130;21;4.5;0;0;0;79;51;85=3 oz=3 oz;;;0.9
 fish_tofu_and_vegetables;DISH;;Fish with tofu and vegetables;;;177;4;16;4.5;1.1;1.6;22;57;63=1 cup=1 cup;;;2.4
-guinea_hen_meat_only_raw;MEAT;Цесарка;Guinea fowl;;;110;20.6;2.5;0;0;;69;63;85=oz=oz|264=guinea=guinea|275=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-;;;0.6
-lamb_australian_imported_3;MEAT;;Lamb shank;;;195;18.9;12.7;0;;;96;67;28.4=oz=oz|85=oz=oz|453.6=lb=lb;;;6
+guinea_hen_meat_only_raw;MEAT;Цесарка;Guinea fowl;;;110;20.6;2.5;0;0;;69;63;85=3 oz=3 oz|264=guinea=guinea|275=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-;;;0.6
+lamb_australian_imported_3;MEAT;;Lamb shank;;;195;18.9;12.7;0;;;96;67;28.4=oz=oz|85=3 oz=3 oz|453.6=lb=lb;;;6
 milk_shakes_thick_vanilla;DAIRY;;Milk shakes, thick vanilla;;;112;3.9;3;17.8;0;17.8;95;12;28.4=fl oz=fl oz|313=container (11 oz)=container (11 oz);;;1.9
 roll_ns_as_to_major_flour;GRAIN;Булочка;Bread roll;;;279;9.8;3.9;50.1;1.8;7.3;494;0;28=1 miniature/small roll=1 miniature/small roll|43=1 medium/regular/sandwich si=1 medium/regular/sandwich si;;;0.8
 roll_white_hamburger_bun;GRAIN;Булочка для гамбургера;Hamburger bun;;;267;9.4;3.6;49.2;2.3;5.3;450;0;28=1 miniature/small hamburger =1 miniature/small hamburger |52=1 hamburger bun=1 hamburger bun;;;0.8
@@ -3217,8 +3219,8 @@ sorghum_flour_whole_grain;GRAIN;;Sorghum flour, whole-grain;;;359;8.4;3.3;76.6;6
 spaghetti_spinach_cooked;GRAIN;;Spinach spaghetti;;;130;4.6;0.6;26.1;;;14;0;140=cup=cup;;;0.1
 squab_pigeon_meat_only;MEAT;;Squab (pigeon);;;142;17.5;7.5;0;0;;51;90;168=squab=squab|251=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-;;;2
 turkey_dark_meat_roasted;MEAT;;Turkey dark meat;;;167;26.9;6;0;0;0;458;119;28.4=1 oz, boneless, cooked, skin=1 oz, boneless, cooked, skin|30=1 small or thin slice=1 small or thin slice|60=1 medium slice=1 medium slice;;;1.8
-veal_foreshank_osso_buco;MEAT;;Osso buco;;;157;29.1;4.5;0;0;0;90;92;85=oz=oz|187=shank cross cut=shank cross cut;;;1.7
-veal_shoulder_blade_chop;MEAT;;Veal shoulder chop;;;199;25.7;10.6;0.1;0;0;111;78;85=oz=oz|352=chop=chop;;;3.7
+veal_foreshank_osso_buco;MEAT;;Osso buco;;;157;29.1;4.5;0;0;0;90;92;85=3 oz=3 oz|187=shank cross cut=shank cross cut;;;1.7
+veal_shoulder_blade_chop;MEAT;;Veal shoulder chop;;;199;25.7;10.6;0.1;0;0;111;78;85=3 oz=3 oz|352=chop=chop;;;3.7
 waffle_buttermilk_frozen;GRAIN;;Buttermilk waffles;;;309;7.4;9.5;48.4;2.6;4.4;710;13;28=oz=oz|33=waffle round (4" dia)=waffle round (4" dia);;;2.3
 beef_and_noodles_with_gravy;DISH;;Beef and noodles with gravy;;;139;7.7;5.1;15.4;0.7;0.3;304;32;249=1 cup=1 cup;;;1.2
 cheese_white_queso_blanco;DAIRY;;Queso blanco;;;310;20.4;24.3;2.5;;1.8;704;70;118=cup, crumbled=cup, crumbled;;;13.7
@@ -3227,19 +3229,19 @@ chicken_heart_all_classes;MEAT;Куриные сердечки;Chicken hearts;;;
 cornmeal_mush_ns_as_to_fat;GRAIN;;Cornmeal mush;;;71;1.1;1.8;12.2;0.6;0.3;82;3;50=1 strip or slice=1 strip or slice|190=1 oz, dry, yields=1 oz, dry, yields|240=1 cup, cooked=1 cup, cooked;;;0.7
 doughnuts_cake_type_plain_2;SWEET;;Glazed doughnut;;;426;5.2;22.9;50.8;1.5;;402;32;28.4=oz=oz|45=doughnut, medium (approx 3" =doughnut, medium (approx 3" ;;;5.9
 eggplant_and_meat_casserole;DISH;;Eggplant and meat casserole;;;96;7.1;5.5;4.7;1.5;2.9;176;54;14.3=1 cubic inch=1 cubic inch|86=1 piece (3" x 2" x 1")=1 piece (3" x 2" x 1");;;1.9
-fish_ocean_perch_atlantic_2;FISH;Морской окунь;Ocean perch;;;96;18.5;1.9;0;0;0;347;63;50=fillet=fillet|85=oz=oz;;;0.3
-fish_sunfish_pumpkin_seed;FISH;;Pumpkinseed sunfish;;;114;24.9;0.9;0;0;;103;86;37=fillet=fillet|85=oz=oz;;;0.2
+fish_ocean_perch_atlantic_2;FISH;Морской окунь;Ocean perch;;;96;18.5;1.9;0;0;0;347;63;50=fillet=fillet|85=3 oz=3 oz;;;0.3
+fish_sunfish_pumpkin_seed;FISH;;Pumpkinseed sunfish;;;114;24.9;0.9;0;0;;103;86;37=fillet=fillet|85=3 oz=3 oz;;;0.2
 flounder_with_crab_stuffing;FISH;;Flounder with crab stuffing;;;136;15.1;5.5;5.7;0.3;0.8;427;73;210=1 piece=1 piece;;;1.2
-game_meat_antelope_cooked;MEAT;;Antelope;;;150;29.4;2.7;0;0;;54;126;85=oz=oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;1
+game_meat_antelope_cooked;MEAT;;Antelope;;;150;29.4;2.7;0;0;;54;126;85=3 oz=3 oz|340=piece, cooked (yield from 1 =piece, cooked (yield from 1 ;;;1
 ham_and_cheese_loaf_or_roll;MEAT;;Ham and cheese loaf;;;241;13.6;18.7;4;0;0;1000;58;28=slice (1 oz) (4" x 4" x 3/32=slice (1 oz) (4" x 4" x 3/32|57=slices=slices;;;7
 hash_ns_as_to_type_of_meat;DISH;;Meat hash;;;164;8.7;10.2;9.3;1.1;0.3;412;32;190=1 cup=1 cup;;;4.3
-lamb_new_zealand_imported_42;MEAT;;Lamb tenderloin;;;157;27.9;5;0;0;0;59;94;85=oz=oz;;;1.9
+lamb_new_zealand_imported_42;MEAT;;Lamb tenderloin;;;157;27.9;5;0;0;0;59;94;85=3 oz=3 oz;;;1.9
 light_ice_cream_creamsicle;DAIRY;;Light ice cream, Creamsicle;;;165;1.5;3.1;32.8;0;18.5;46;8;100;;;1.8
 luncheon_meat_pork_canned;MEAT;;Canned luncheon meat;;;334;12.5;30.3;2.1;0;0;1289;62;21=slice (4-1/4" x 4-1/4" x 1/1=slice (4-1/4" x 4-1/4" x 1/1|28.4=oz=oz;;;10.8
 milk_indian_buffalo_fluid;DAIRY;;Buffalo milk;;;97;3.8;6.9;5.2;0;;52;19;244=cup=cup|976=quart=quart;;;4.6
-noodles_chinese_chow_mein;GRAIN;;Chow mein noodles;;;471;10.9;21.2;63.6;6.7;0;866;0;28=cup dry=cup dry|43=oz=oz;;;6.7
+noodles_chinese_chow_mein;GRAIN;;Chow mein noodles;;;471;10.9;21.2;63.6;6.7;0;866;0;28=cup dry=cup dry|43=1.5 oz=1.5 oz;;;6.7
 pate_chicken_liver_canned;MEAT;Паштет из куриной печени;Chicken liver pâté;;;201;13.4;13.1;6.5;0;0;386;391;13=tbsp=tbsp|28.4=oz=oz;;;4
-pheasant_breast_meat_only;MEAT;;Pheasant breast;;;133;24.4;3.2;0;0;;33;58;85=oz=oz|169=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|182=breast, bone and skin remove=breast, bone and skin remove;;;1.1
+pheasant_breast_meat_only;MEAT;;Pheasant breast;;;133;24.4;3.2;0;0;;33;58;85=3 oz=3 oz|169=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|182=breast, bone and skin remove=breast, bone and skin remove;;;1.1
 scallops_steamed_or_boiled;FISH;Морской гребешок;Scallops;приготовленные;cooked;87;15.2;0.6;4;0;0;301;30;15=1 scallop=1 scallop|135=1 cup=1 cup;Scallops, fried,Mollusks, scallop, mixed species, cooked, breaded and fried,Scallops, grilled,Scallops, baked or broiled;;0.2
 turnover_or_hot_pocket_nfs;GRAIN;;Hot pocket;;;260;10.3;11.9;27.9;1.6;3.9;536;19;35=1 small/individual=1 small/individual|130=1 regular/large=1 regular/large;;;4.8
 veggie_burger_patty_no_bun;MEAT;;Veggie burger patty;;;177;15.7;6.3;14.3;4.9;1.1;569;5;100=1 patty=1 patty|125=1 cup=1 cup;;;1.4
@@ -3253,29 +3255,29 @@ cheese_mexican_queso_anejo;DAIRY;;Queso añejo;;;373;21.4;30;4.6;0;4.6;1131;105;
 chicken_or_turkey_cacciatore;DISH;;Chicken cacciatore;;;174;13.2;10.6;6.9;1.1;1.6;664;58;24=1 slice of chicken with sauc=1 slice of chicken with sauc|48=1 slice of turkey with sauce=1 slice of turkey with sauce|59=1 chicken wing with sauce=1 chicken wing with sauce;;;2.6
 chicken_or_turkey_parmigiana;MEAT;;Chicken parmigiana;;;174;16.2;8.3;8.3;0.8;1.7;414;73;106=1 thigh with sauce and chees=1 thigh with sauce and chees|159=1/2 breast with sauce and ch=1/2 breast with sauce and ch|182=1 patty with sauce and chees=1 patty with sauce and chees;;;2.6
 chicken_or_turkey_tetrazzini;MEAT;;Chicken or turkey tetrazzini;;;119;12;4.8;7;0.5;0.2;386;38;246=1 cup=1 cup;;;1.7
-chicken_broiler_rotisserie_2;MEAT;;Rotisserie chicken thigh;;;193;24.1;10.7;0;0;0;335;128;85=oz=oz|95=thigh=thigh;;;2.8
-chicken_broiler_rotisserie_4;MEAT;;Rotisserie chicken breast;;;175;26.4;7.7;0.1;0;0.1;329;90;85=oz=oz|384=breast=breast;;;2
-chicken_broiler_rotisserie_5;MEAT;;Rotisserie chicken drumstick;;;206;25.6;11.5;0.1;0;0.1;392;149;71=drumstick=drumstick|85=oz=oz;;;2.9
-chicken_broiler_rotisserie_8;MEAT;;Rotisserie chicken wing;;;186;28.3;7.8;0.5;0;0.5;725;134;51=wing=wing|85=oz=oz;;;2.1
+chicken_broiler_rotisserie_2;MEAT;;Rotisserie chicken thigh;;;193;24.1;10.7;0;0;0;335;128;85=3 oz=3 oz|95=thigh=thigh;;;2.8
+chicken_broiler_rotisserie_4;MEAT;;Rotisserie chicken breast;;;175;26.4;7.7;0.1;0;0.1;329;90;85=3 oz=3 oz|384=breast=breast;;;2
+chicken_broiler_rotisserie_5;MEAT;;Rotisserie chicken drumstick;;;206;25.6;11.5;0.1;0;0.1;392;149;71=drumstick=drumstick|85=3 oz=3 oz;;;2.9
+chicken_broiler_rotisserie_8;MEAT;;Rotisserie chicken wing;;;186;28.3;7.8;0.5;0;0.5;725;134;51=wing=wing|85=3 oz=3 oz;;;2.1
 corn_flour_yellow_degermed;GRAIN;Кукурузная мука;Corn flour;;;375;5.6;1.4;82.8;1.9;0.6;1;0;126=cup=cup;;;0.2
 cornmeal_degermed_enriched;GRAIN;Кукурузная крупа;Cornmeal;;;370;7.1;1.8;79.5;3.9;1.6;7;0;157=cup=cup;;;0.2
-crackers_matzo_whole_wheat;GRAIN;;Crackers, matzo, whole-wheat;;;351;13.1;1.5;78.9;11.8;;2;0;14.2=oz=oz|28=matzo=matzo;;;0.2
+crackers_matzo_whole_wheat;GRAIN;;Crackers, matzo, whole-wheat;;;351;13.1;1.5;78.9;11.8;;2;0;14.2=0.5 oz=0.5 oz|28=matzo=matzo;;;0.2
 crackers_melba_toast_plain;GRAIN;;Crackers, melba toast, plain;;;390;12.1;3.2;76.6;6.3;;19;0;3=melba round=melba round|5=piece (3-3/4" x 1-3/4" x 1/8=piece (3-3/4" x 1-3/4" x 1/8|5=toast=toast;;;0.5
-crackers_melba_toast_wheat;GRAIN;;Crackers, melba toast, wheat;;;374;12.9;2.3;76.4;7.4;;837;0;5=toast=toast|14.2=oz=oz;;;0.3
+crackers_melba_toast_wheat;GRAIN;;Crackers, melba toast, wheat;;;374;12.9;2.3;76.4;7.4;;837;0;5=toast=toast|14.2=0.5 oz=0.5 oz;;;0.3
 crackers_saltines_fat_free;GRAIN;;Crackers, saltines, fat-free;;;393;10.5;1.6;82.3;2.7;0.4;849;0;15=saltines=saltines|30=saltines=saltines;;;0.2
 crackers_wheat_reduced_fat;GRAIN;;Crackers, wheat, reduced fat;;;444;9.3;13.4;71.5;3.4;15;776;0;1.8=cracker=cracker|29=crackers, Wheat Thins=crackers, Wheat Thins|29=serving=serving;;;2.1
-crustaceans_crab_dungeness_2;FISH;;Dungeness crab;;;110;22.3;1.2;0.9;0;;378;76;85=oz=oz|127=crab=crab;;;0.2
+crustaceans_crab_dungeness_2;FISH;;Dungeness crab;;;110;22.3;1.2;0.9;0;;378;76;85=3 oz=3 oz|127=crab=crab;;;0.2
 dessert_topping_pressurized;DAIRY;;Whipped topping (aerosol);;;264;1;22.3;16.1;0;16.1;62;0;4=tbsp=tbsp|70=cup=cup;;;18.9
 egg_white_omelet_scrambled_7;DAIRY;;Egg white omelette with cheese;;;135;11.5;8.7;2.6;0.1;0.9;408;18;61=1 egg white=1 egg white|135=1 cup=1 cup;;;3.3
 fish_ns_as_to_type_steamed;FISH;Рыба на пару;Fish, steamed;;;171;23.4;8.1;0;0;0;191;66;17=1 cubic inch=1 cubic inch|20=1 oz yields=1 oz yields|90=1 small/regular fillet=1 small/regular fillet;;;1.9
-fish_grouper_mixed_species;FISH;;Grouper;;;92;19.4;1;0;0;;53;37;85=oz=oz|259=fillet=fillet;;;0.1
-fish_whiting_mixed_species_2;FISH;Мерланг;Whiting;приготовленный;cooked;116;23.5;1.7;0;0;0;132;84;72=fillet=fillet|85=oz=oz;Fish, whiting, grilled,Fish, whiting, steamed,Fish, whiting, baked or broiled;;0.4
+fish_grouper_mixed_species;FISH;;Grouper;;;92;19.4;1;0;0;;53;37;85=3 oz=3 oz|259=fillet=fillet;;;0.1
+fish_whiting_mixed_species_2;FISH;Мерланг;Whiting;приготовленный;cooked;116;23.5;1.7;0;0;0;132;84;72=fillet=fillet|85=3 oz=3 oz;Fish, whiting, grilled,Fish, whiting, steamed,Fish, whiting, baked or broiled;;0.4
 ham_luncheon_meat_loaf_type;MEAT;;Ham luncheon meat;;;117;18;4.4;1.6;0;1.6;1193;53;28=1 slice, NFS=1 slice, NFS|56=Guideline amount on regular =Guideline amount on regular ;;;1.4
 jambalaya_with_meat_and_rice;DISH;;Jambalaya;;;161;13.8;8;8.7;0.7;0.9;379;58;244=1 cup=1 cup;;;2.2
 meatballs_swedish_in_gravy;DISH;;Swedish meatballs;;;112;9.9;3.4;10.3;0.8;1.2;255;14;258=1 meal (9.1 oz)=1 meal (9.1 oz);;;1.2
 milk_shakes_thick_chocolate;DRINK;Шоколадный молочный коктейль;Chocolate milkshake;;;119;3;2.7;21.1;0.3;20.9;111;11;28.4=fl oz=fl oz|300=container (10.6 oz)=container (10.6 oz);;;1.7
-mollusks_whelk_unspecified;FISH;;Mollusks, whelk, unspecified;;;137;23.8;0.4;7.8;0;0;206;65;85=oz=oz;;;0
-mollusks_whelk_unspecified_2;FISH;;Whelk, cooked;;;275;47.7;0.8;15.5;0;;412;130;85=oz=oz;;;0.1
+mollusks_whelk_unspecified;FISH;;Mollusks, whelk, unspecified;;;137;23.8;0.4;7.8;0;0;206;65;85=3 oz=3 oz;;;0
+mollusks_whelk_unspecified_2;FISH;;Whelk, cooked;;;275;47.7;0.8;15.5;0;;412;130;85=3 oz=3 oz;;;0.1
 pancakes_plain_reduced_fat;GRAIN;;Reduced-fat pancakes;;;269;5.7;1.9;57.3;1;8.6;429;24;105=serving 3 pancakes=serving 3 pancakes;;;0
 pastrami_beef_98_fat_free;MEAT;Пастрами из постной говядины;Pastrami, lean (98% fat-free);;;95;19.6;1.2;1.5;0;0;1010;47;57=serving 6 slices=serving 6 slices;;;0
 pork_sausage_reduced_sodium;MEAT;;Reduced sodium pork sausage;;;233;19.9;11.1;13.2;0;0.8;415;39;10=1 cocktail or miniature link=1 cocktail or miniature link|15=1 slice=1 slice|16=1 cubic inch=1 cubic inch;;;2.9
@@ -3298,7 +3300,7 @@ cheese_muenster_reduced_fat;DAIRY;;Cheese, Muenster, reduced fat;;;271;24.7;17.6
 cheese_dry_white_queso_seco;DAIRY;;Queso seco;;;325;24.5;24.4;2;;0.6;1808;78;97=cup grated=cup grated;;;13.7
 cheese_processed_cheese_food;DAIRY;Плавленый сыр;Processed cheese;;;307;16.1;23.1;8.8;0;6.2;1279;78;16=1 Handi-Snack cheese contain=1 Handi-Snack cheese contain|21=1 slice=1 slice;;;12.9
 chicken_or_turkey_cordon_bleu;MEAT;;Chicken cordon bleu;;;210;22.6;9.2;9.3;0.6;0.6;589;85;140=1 cup=1 cup|229=1 roll (1/2 breast with ham =1 roll (1/2 breast with ham ;;;3.3
-chicken_patty_frozen_cooked;DISH;Куриная котлета;Chicken patty;панированная;breaded;287;14.8;19.6;12.8;0.3;0;532;43;60=patty=patty|85=oz=oz;Chicken patty, breaded;;3.7
+chicken_patty_frozen_cooked;DISH;Куриная котлета;Chicken patty;панированная;breaded;287;14.8;19.6;12.8;0.3;0;532;43;60=patty=patty|85=3 oz=3 oz;Chicken patty, breaded;;3.7
 chicken_gizzard_all_classes_2;MEAT;Куриные желудки;Chicken gizzards;;;154;30.4;2.7;0;0;0;56;370;145=cup chopped or dice=cup chopped or dice;;;0.7
 coconut_milk_used_in_cooking;DAIRY;Кокосовое молоко;Coconut milk;;;230;2.3;23.8;5.5;2.2;3.3;15;0;30=1 fl oz=1 fl oz;;;21.1
 cream_whipped_cream_topping;DAIRY;Взбитые сливки;Whipped cream;;;257;3.2;22.2;12.5;0;8;8;76;3=tbsp=tbsp|60=cup=cup;;;13.8
@@ -3306,13 +3308,13 @@ creamed_chipped_or_dried_beef;MEAT;;Creamed chipped beef;;;133;7.7;8.1;7.6;0.1;4
 dove_cooked_includes_squab;MEAT;;Dove;;;213;23.9;13;0;0;0;57;116;140=cup, chopped or diced=cup, chopped or diced;;;3.7
 duck_domesticated_meat_only_2;MEAT;;Duck, domesticated, meat only, cooked, roasted;;;201;23.5;11.2;0;0;0;65;89;100=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|140=cup, chopped or diced=cup, chopped or diced|221=duck=duck;;;4
 dukboki_or_tteokbokki_korean;DISH;;Tteokbokki;;;131;4.1;4;19.6;0.8;1.5;198;6;250=1 cup=1 cup;;;0.9
-fish_seatrout_mixed_species_2;FISH;;Sea trout;;;133;21.5;4.6;0;0;;74;106;85=oz=oz|186=fillet=fillet;;;1.3
-fish_sturgeon_mixed_species;FISH;Осетрина;Sturgeon;;;105;16.1;4;0;0;0;54;60;85=oz=oz;;;0.9
-fish_sturgeon_mixed_species_3;FISH;;Smoked sturgeon;;;173;31.2;4.4;0;0;0;739;80;28.4=oz=oz|85=oz=oz;;;1
+fish_seatrout_mixed_species_2;FISH;;Sea trout;;;133;21.5;4.6;0;0;;74;106;85=3 oz=3 oz|186=fillet=fillet;;;1.3
+fish_sturgeon_mixed_species;FISH;Осетрина;Sturgeon;;;105;16.1;4;0;0;0;54;60;85=3 oz=3 oz;;;0.9
+fish_sturgeon_mixed_species_3;FISH;;Smoked sturgeon;;;173;31.2;4.4;0;0;0;739;80;28.4=oz=oz|85=3 oz=3 oz;;;1
 macaroni_vegetable_enriched_2;GRAIN;;Vegetable pasta;;;128;4.5;0.1;26.6;4.3;1.1;6;0;134=cup spiral shaped=cup spiral shaped;;;0
 pastry_egg_and_cheese_filled;GRAIN;;Egg and cheese pastry;;;349;8.4;15.7;43.8;1.6;6.2;216;68;142=1 kolache=1 kolache;;;7
 pastry_meat_poultry_filled;GRAIN;;Meat-filled pastry;;;341;11.5;19.2;30.9;1.1;4.6;398;74;85=1 kolache=1 kolache;;;7.6
-pork_cured_breakfast_strips;MEAT;;Pork breakfast strips;;;388;11.7;37.2;0.7;0;;987;69;68=slices=slices|85=oz=oz|340=package (12 oz)=package (12 oz);;;12.9
+pork_cured_breakfast_strips;MEAT;;Pork breakfast strips;;;388;11.7;37.2;0.7;0;;987;69;68=slices=slices|85=3 oz=3 oz|340=package (12 oz)=package (12 oz);;;12.9
 rice_flour_white_unenriched;GRAIN;Рисовая мука;Rice flour;;;366;6;1.4;80.1;2.4;0.1;0;0;158=cup=cup;;;0.4
 rolls_hard_includes_kaiser;GRAIN;;Kaiser roll;;;293;9.9;4.3;52.7;2.3;1.8;544;0;28.4=oz=oz|57=roll (3-1/2" dia)=roll (3-1/2" dia);;;0.6
 sausage_and_peppers_no_sauce;DISH;;Sausage and peppers;;;247;14;19.9;3.3;0.3;1.9;551;61;154=1 cup=1 cup;;;6.9
@@ -3321,31 +3323,31 @@ wheat_kamut_khorasan_cooked;GRAIN;;Kamut (khorasan wheat), cooked;;;132;5.7;0.8;
 yogurt_fruit_variety_nonfat_2;DAIRY;Обезжиренный фруктовый йогурт;Nonfat fruit yogurt;;;95;4.4;0.2;19;0;19;58;2;125=container (4.4 oz)=container (4.4 oz)|170=container (6 oz)=container (6 oz)|227=container (8 oz)=container (8 oz);;;0.1
 buckwheat_groats_roasted_dry;GRAIN;;Buckwheat, dry;;;346;11.7;2.7;75;10.3;;11;0;164=cup=cup;;;0.6
 cheese_provolone_reduced_fat;DAIRY;;Cheese, provolone, reduced fat;;;274;24.7;17.6;3.5;0;0.6;615;55;14.3=cubic inch=cubic inch|28=slice (1 oz)=slice (1 oz)|28.4=oz=oz;;;11.3
-chicken_capons_meat_and_skin_2;MEAT;;Roast capon;;;229;29;11.7;0;0;;49;86;85=oz=oz|196=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|637=capon, bone removed=capon, bone removed;;;3.3
+chicken_capons_meat_and_skin_2;MEAT;;Roast capon;;;229;29;11.7;0;0;;49;86;85=3 oz=3 oz|196=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|637=capon, bone removed=capon, bone removed;;;3.3
 cookies_oatmeal_with_raisins;SWEET;;Oatmeal raisin cookie;;;441;5.9;15.8;69;3.3;33.1;322;;24=cookie=cookie|28.4=oz=oz;;;5.4
-crackers_matzo_egg_and_onion;GRAIN;;Crackers, matzo, egg and onion;;;391;10;3.9;77.1;5;;285;45;14.2=oz=oz|28=matzo=matzo;;;0.9
+crackers_matzo_egg_and_onion;GRAIN;;Crackers, matzo, egg and onion;;;391;10;3.9;77.1;5;;285;45;14.2=0.5 oz=0.5 oz|28=matzo=matzo;;;0.9
 crackers_snack_goya_crackers;GRAIN;;Crackers, snack, Goya Crackers;;;433;14.2;13.3;64.3;3.8;2.4;665;;12.7=cracker=cracker|30=serving (1 NLEA serving - ab=serving (1 NLEA serving - ab;;;6.3
-crustaceans_crab_alaska_king;FISH;Королевский краб;King crab;;;97;19.4;1.5;0;0;;1072;53;85=oz=oz|134=leg=leg;;;0.1
-crustaceans_crab_alaska_king_2;FISH;Крабовые палочки;Imitation crab (surimi);;;95;7.6;0.5;15;0.5;6.2;529;20;85=oz=oz;;;0.2
-fish_whitefish_mixed_species_2;FISH;;Whitefish;;;134;19.1;5.9;0;0;0;51;60;85=oz=oz|198=fillet=fillet;;;0.9
-fish_whitefish_mixed_species_3;FISH;;Fish, whitefish, mixed species, smoked;;;108;23.4;0.9;0;0;0;1019;33;17=cubic inch, boneless=cubic inch, boneless|28.4=oz, boneless=oz, boneless|85=oz=oz;;;0.2
+crustaceans_crab_alaska_king;FISH;Королевский краб;King crab;;;97;19.4;1.5;0;0;;1072;53;85=3 oz=3 oz|134=leg=leg;;;0.1
+crustaceans_crab_alaska_king_2;FISH;Крабовые палочки;Imitation crab (surimi);;;95;7.6;0.5;15;0.5;6.2;529;20;85=3 oz=3 oz;;;0.2
+fish_whitefish_mixed_species_2;FISH;;Whitefish;;;134;19.1;5.9;0;0;0;51;60;85=3 oz=3 oz|198=fillet=fillet;;;0.9
+fish_whitefish_mixed_species_3;FISH;;Fish, whitefish, mixed species, smoked;;;108;23.4;0.9;0;0;0;1019;33;17=cubic inch, boneless=cubic inch, boneless|28.4=oz, boneless=oz, boneless|85=3 oz=3 oz;;;0.2
 goose_domesticated_meat_only_2;MEAT;;Goose, domesticated, meat only, cooked, roasted;;;238;29;12.7;0;0;;76;96;143=unit (yield from 1 lb ready-=unit (yield from 1 lb ready-|591=goose=goose;;;4.6
 grape_leaves_stuffed_with_rice;DISH;;Stuffed grape leaves with rice;;;168;2.3;11.9;13.9;3.1;2.8;166;0;56=1 roll=1 roll;;;1.9
 lamb_rib_separable_lean_only;MEAT;;Lamb ribs;;;169;20;9.2;0;0;;72;66;28.4=oz=oz|453.6=lb=lb;;;3.3
-lamb_rib_separable_lean_only_2;MEAT;;Rack of lamb;;;235;27.7;12.9;0;0;0;85;91;85=oz=oz|147=piece, cooked, excluding ref=piece, cooked, excluding ref;;;4.7
+lamb_rib_separable_lean_only_2;MEAT;;Rack of lamb;;;235;27.7;12.9;0;0;0;85;91;85=3 oz=3 oz|147=piece, cooked, excluding ref=piece, cooked, excluding ref;;;4.7
 lasagna_with_chicken_or_turkey;DISH;;Chicken lasagna;;;205;13.7;10.4;14;1;2.2;387;44;20.7=1 surface inch=1 surface inch|206=1 piece (1/6 of 8" square, a=1 piece (1/6 of 8" square, a|232=1 piece (1/8 of 7" x 12", ap=1 piece (1/8 of 7" x 12", ap;;;5.2
 lasagna_with_meat_home_recipe;DISH;Домашняя лазанья с мясом;Homemade lasagna with meat;;;206;13.6;10.9;13.1;1.1;1.5;416;43;20.7=1 surface inch=1 surface inch|206=1 piece (1/6 of 8" square, a=1 piece (1/6 of 8" square, a|232=1 piece (1/8 of 7" x 12", ap=1 piece (1/8 of 7" x 12", ap;;;5.6
 nabisco_nabisco_ritz_crackers;GRAIN;;Nabisco, Nabisco Ritz Crackers;;;492;7.2;23.2;63.5;2.3;8.1;882;;3.3=cracker=cracker|16=cracker (1 NLEA serving)=cracker (1 NLEA serving);;;5.5
 oat_flour_partially_debranned;GRAIN;Овсяная мука;Oat flour;;;404;14.7;9.1;65.7;6.5;0.8;19;0;104=cup=cup;;;1.6
-pasta_homemade_made_with_egg;GRAIN;;Fresh egg pasta;;;130;5.3;1.7;23.5;;;83;41;57=oz=oz;;;0.4
+pasta_homemade_made_with_egg;GRAIN;;Fresh egg pasta;;;130;5.3;1.7;23.5;;;83;41;57=2 oz=2 oz;;;0.4
 ravioli_meat_filled_no_sauce;DISH;Равиоли с мясом;Meat ravioli;;;190;12.6;7.4;17.7;0.6;0.2;770;99;15=1 piece=1 piece|160=1 cup=1 cup;;;2.7
 rice_cooked_with_coconut_milk;GRAIN;;Coconut rice;;;267;3.6;17.2;26.6;1.9;3.3;182;0;200=1 cup=1 cup;;;15.2
 sausage_summer_pork_and_beef;MEAT;;Summer sausage;;;426;19.4;37.9;1.8;0.2;0.1;1483;89;28.4=oz=oz;;;10.5
-veal_rib_separable_lean_only_3;MEAT;;Veal ribs;;;177;25.8;7.4;0;0;;97;115;85=oz=oz|215=piece, cooked, excluding ref=piece, cooked, excluding ref;;;2.1
+veal_rib_separable_lean_only_3;MEAT;;Veal ribs;;;177;25.8;7.4;0;0;;97;115;85=3 oz=3 oz|215=piece, cooked, excluding ref=piece, cooked, excluding ref;;;2.1
 vermicelli_made_from_soybeans;GRAIN;;Glass noodles;;;126;0;0;31.4;1.5;6.7;3;0;140=1 cup=1 cup;;;0
 yogurt_chocolate_nonfat_milk;DAIRY;;Chocolate yogurt;;;112;3.5;0;23.5;1.2;15;135;1;170=container (6 oz)=container (6 oz);;;0
 beef_rib_large_end_ribs_6_9;MEAT;;Beef rib roast;;;316;16.3;27.3;0;0;;55;71;28.4=oz=oz|453.6=lb=lb;;;11.3
-beef_round_eye_of_round_roast;MEAT;;Beef, round, eye of round roast;;;167;29.7;4.5;0;0;0;67;76;85=oz=oz|333=piece, cooked, excluding ref=piece, cooked, excluding ref|346=roast (yield from 436 g raw =roast (yield from 436 g raw ;;;1.6
+beef_round_eye_of_round_roast;MEAT;;Beef, round, eye of round roast;;;167;29.7;4.5;0;0;0;67;76;85=3 oz=3 oz|333=piece, cooked, excluding ref=piece, cooked, excluding ref|346=roast (yield from 436 g raw =roast (yield from 436 g raw ;;;1.6
 bread_lard_puerto_rican_style;GRAIN;;Bread, lard, Puerto Rican style;;;282;7.3;3.3;56.1;2;7;433;2;25=1 slice=1 slice;;;1
 butter_clarified_butter_ghee;DAIRY;Топлёное масло;Ghee;;;900;0;100;0;0;0;0;300;100;;;
 crackers_flavored_fish_shaped;GRAIN;;Crackers, flavored, fish-shaped;;;463;10.2;17.7;65.7;3.1;1.2;970;;5.2=goldfish=goldfish;;;2.1
@@ -3354,9 +3356,9 @@ doughnuts_cake_type_chocolate;GRAIN;;Doughnuts, cake-type, chocolate;;;417;4.5;1
 egg_roll_with_beef_and_or_pork;DISH;;Beef egg roll;;;272;7.6;14.7;27;2;5.1;447;9;13=1 miniature roll=1 miniature roll|64=1 egg roll=1 egg roll;;;2.4
 egg_salad_made_with_mayonnaise;DAIRY;;Egg salad;;;257;10.3;23.1;1;0;1;378;307;68=1 medium egg=1 medium egg|74=1 large egg=1 large egg;;;4.9
 fish_catfish_baked_or_broiled;FISH;Сом;Catfish;готовый;cooked;189;18.9;11.9;0;0;0;337;72;17=1 cubic inch=1 cubic inch|20=1 oz yields=1 oz yields|90=1 small/regular fillet=1 small/regular fillet;Fish, catfish, fried,Fish, catfish, channel, cooked, breaded and fried,Fish, catfish, channel, farmed, cooked;;2.8
-fish_yellowtail_mixed_species;FISH;;Yellowtail;;;187;29.7;6.7;0;0;;50;71;85=oz=oz|146=fillet=fillet;;;
+fish_yellowtail_mixed_species;FISH;;Yellowtail;;;187;29.7;6.7;0;0;;50;71;85=3 oz=3 oz|146=fillet=fillet;;;
 grits_instant_made_with_water_3;GRAIN;;Instant grits;;;85;1.4;2.9;14.4;0.8;0.3;228;5;148=1 packet, dry, yields=1 packet, dry, yields|185=1 oz, dry, yields=1 oz, dry, yields|240=1 cup, cooked=1 cup, cooked;;;1.1
-kielbasa_fully_cooked_grilled;MEAT;;Kielbasa;;;337;12.4;29.7;5;0;2.4;1062;73;85=oz=oz|367=link=link;;;9.9
+kielbasa_fully_cooked_grilled;MEAT;;Kielbasa;;;337;12.4;29.7;5;0;2.4;1062;73;85=3 oz=3 oz|367=link=link;;;9.9
 lamb_loin_separable_lean_only;MEAT;;Lamb loin;;;143;20.9;5.9;0;0;;68;66;28.4=oz=oz|65=chop, excluding refuse (yiel=chop, excluding refuse (yiel;;;2.1
 meat_spread_or_potted_meat_nfs;MEAT;;Potted meat spread;;;235;7.7;17.3;11.9;0.2;0;1013;38;156=1 can (5.5 oz)=1 can (5.5 oz)|225=1 cup=1 cup;;;6
 salmon_nuggets_breaded_frozen;FISH;;Salmon nuggets;;;212;12.7;11.7;14;0;;173;26;28.4=oz=oz;;;1.6
@@ -3366,7 +3368,7 @@ stewed_goat_puerto_rican_style;MEAT;;Stewed goat, Puerto Rican style;;;265;22.3;
 stewed_pork_puerto_rican_style;DISH;;Puerto Rican stewed pork;;;200;17.9;12.7;2.8;0.6;1.3;579;54;200=1 cup=1 cup;;;3
 textured_vegetable_protein_dry;MEAT;;Textured vegetable protein;;;366;51.1;3.3;32.9;17.5;16.4;2;0;68=1 cup, NFS=1 cup, NFS|68=1 cup, coarse grain=1 cup, coarse grain;;;0.1
 turnover_or_hot_pocket_chicken;DISH;;Chicken turnover;;;215;10.7;8.2;24.5;1.3;2.7;456;29;35=1 small/individual=1 small/individual|130=1 regular/large=1 regular/large;;;2.3
-veal_loin_separable_lean_only_3;MEAT;;Veal loin;;;175;26.3;6.9;0;0;0;96;106;85=oz=oz|208=piece, cooked, excluding ref=piece, cooked, excluding ref;;;2.6
+veal_loin_separable_lean_only_3;MEAT;;Veal loin;;;175;26.3;6.9;0;0;0;96;106;85=3 oz=3 oz|208=piece, cooked, excluding ref=piece, cooked, excluding ref;;;2.6
 waffles_chocolate_chip_frozen;GRAIN;;Chocolate chip waffles;;;297;5.8;10.1;45.7;1.5;13.1;529;21;70=waffles=waffles;;;3.6
 wheat_flour_white_all_purpose;GRAIN;Пшеничная мука;Wheat flour;;;364;10.3;1;76.3;2.7;0.3;2;0;125=cup=cup;;;0.1
 antipasto_with_ham_fish_cheese;DISH;;Antipasto;;;158;11.6;10.7;3.8;1.1;1.5;854;39;115=1 cup=1 cup;;;4.6
@@ -3384,12 +3386,12 @@ crackers_cream_gamesa_sabrosas;GRAIN;;Crackers, cream, Gamesa Sabrosas;;;484;7;2
 egg_roll_with_chicken_or_turkey;DISH;;Chicken egg roll;;;266;7.6;14.1;27;2;5.1;449;11;13=1 miniature egg roll=1 miniature egg roll|64=1 egg roll=1 egg roll;;;2.1
 grits_with_cheese_ns_as_to_fat;GRAIN;;Cheese grits;;;108;3.6;5.3;11.4;0.6;0.1;143;13;148=1 packet, dry, yields=1 packet, dry, yields|185=1 oz, dry, yields=1 oz, dry, yields|240=1 cup, cooked=1 cup, cooked;;;2.7
 macaroni_or_pasta_salad_with_egg;DISH;;Pasta salad with egg;;;215;5.2;11.4;22.5;1.3;1.8;197;39;204=1 cup=1 cup;;;1.9
-meatballs_frozen_italian_style;MEAT;;Italian-style meatballs;;;286;14.4;22.2;8.1;2.3;3.5;666;66;56=pieces=pieces|85=oz=oz;;;7.6
-mollusks_scallop_bay_and_sea;FISH;;Mollusks, scallop, (bay and sea);;;111;20.5;0.8;5.4;0;0;667;41;85=oz=oz;;;0.2
-mollusks_scallop_mixed_species;FISH;;Mollusks, scallop, mixed species;;;69;12.1;0.5;3.2;0;0;392;24;30=unit 2 large or 5 small=unit 2 large or 5 small|85=oz=oz;;;0.1
-mollusks_scallop_mixed_species_3;FISH;;Imitation scallops;;;99;12.8;0.4;10.6;0;;795;22;85=oz=oz;;;0.1
+meatballs_frozen_italian_style;MEAT;;Italian-style meatballs;;;286;14.4;22.2;8.1;2.3;3.5;666;66;56=pieces=pieces|85=3 oz=3 oz;;;7.6
+mollusks_scallop_bay_and_sea;FISH;;Mollusks, scallop, (bay and sea);;;111;20.5;0.8;5.4;0;0;667;41;85=3 oz=3 oz;;;0.2
+mollusks_scallop_mixed_species;FISH;;Mollusks, scallop, mixed species;;;69;12.1;0.5;3.2;0;0;392;24;30=unit 2 large or 5 small=unit 2 large or 5 small|85=3 oz=3 oz;;;0.1
+mollusks_scallop_mixed_species_3;FISH;;Imitation scallops;;;99;12.8;0.4;10.6;0;;795;22;85=3 oz=3 oz;;;0.1
 oatmeal_instant_fruit_flavored;GRAIN;;Flavored instant oatmeal;;;100;2.3;1.2;20.1;1.9;8.3;131;0;28.4=1 oz, cooked=1 oz, cooked|163=1 packet, dry, yields=1 packet, dry, yields|170=1 Keurig cup=1 Keurig cup;;;0.2
-pasta_fresh_refrigerated_plain;GRAIN;;Fresh pasta, uncooked;;;288;11.3;2.3;54.7;;;26;73;128=oz=oz;;;0.3
+pasta_fresh_refrigerated_plain;GRAIN;;Fresh pasta, uncooked;;;288;11.3;2.3;54.7;;;26;73;128=4.5 oz=4.5 oz;;;0.3
 pie_crust_standard_type_frozen_2;GRAIN;;Pie crust;;;508;6.5;28.6;56.2;3.3;4.2;467;0;154=pie crust (average weight of=pie crust (average weight of;;;9.3
 pie_mince_prepared_from_recipe;GRAIN;;Pie, mince, prepared from recipe;;;289;2.6;10.8;48;2.6;28.3;254;0;28.4=oz=oz|165=piece (1/8 of 9" dia)=piece (1/8 of 9" dia);;;2.7
 ravioli_cheese_filled_no_sauce;DISH;Равиоли с сыром;Cheese ravioli;;;173;7.4;6.2;21.7;0.7;0.2;646;94;15=1 piece=1 piece|160=1 cup=1 cup;;;3.1
@@ -3406,7 +3408,7 @@ nabisco_nabisco_grahams_crackers;GRAIN;;Nabisco, Nabisco Grahams Crackers;;;424;
 octopus_salad_puerto_rican_style;FISH;;Octopus salad;;;170;9.7;11.9;5.6;1;2.1;129;29;180=1 cup=1 cup;;;1.9
 pie_pecan_commercially_prepared;GRAIN;;Pecan pie;;;407;4.5;16.7;59.6;2.1;25.2;275;42;28.4=oz=oz|133=slice=slice|833=pie=pie;;;2.6
 quiche_with_meat_poultry_or_fish;GRAIN;;Meat quiche;;;387;15.5;30.6;12.1;0.7;1.9;570;153;11=1 cubic inch=1 cubic inch|113=1 individual quiche=1 individual quiche;;;14.7
-spaghetti_protein_fortified_dry;GRAIN;;Spaghetti, protein-fortified, dry;;;374;21.8;2.2;65.7;2.4;;8;0;57=oz=oz;;;0.3
+spaghetti_protein_fortified_dry;GRAIN;;Spaghetti, protein-fortified, dry;;;374;21.8;2.2;65.7;2.4;;8;0;57=2 oz=2 oz;;;0.3
 tortellini_meat_filled_no_sauce;DISH;;Meat tortellini;;;190;12.3;7.5;18;0.6;0.2;434;120;190=1 cup=1 cup;;;2.5
 tuna_and_rice_with_mushroom_sauce;FISH;;Tuna and rice with mushroom sauce;;;128;4.6;5.2;15.4;0.4;0.6;298;6;248=1 cup=1 cup;;;0.9
 turnover_or_breakfast_pocket_egg;GRAIN;;Breakfast pocket with egg;;;265;10;11.3;30.9;1.5;3.2;483;98;35=1 small/individual=1 small/individual|130=1 regular/large=1 regular/large;;;3.4
@@ -3430,7 +3432,7 @@ crab_salad_made_with_imitation_crab;DISH;Крабовый салат;Crab salad 
 dessert_topping_semi_solid_frozen;DAIRY;;Dessert topping, semi solid, frozen;;;318;1.2;25.3;23.1;0;23.1;25;0;4=tbsp=tbsp|75=cup=cup;;;21.8
 ice_cream_cones_cake_or_wafer_type;SWEET;;Ice cream cone (wafer);;;417;8.1;6.9;79;3;6;256;0;4=cone=cone|28.4=oz=oz|29=large waffle cone=large waffle cone;;;1.2
 macaroni_or_pasta_salad_with_cheese;DAIRY;;Macaroni or pasta salad with cheese;;;246;6.9;14.4;21.8;1.3;1.7;262;18;204=1 cup=1 cup;;;4.1
-mollusks_cuttlefish_mixed_species;FISH;Каракатица;Cuttlefish;;;158;32.5;1.4;1.6;0;;744;224;85=oz=oz;;;0.2
+mollusks_cuttlefish_mixed_species;FISH;Каракатица;Cuttlefish;;;158;32.5;1.4;1.6;0;;744;224;85=3 oz=3 oz;;;0.2
 muffins_corn_prepared_from_recipe;GRAIN;;Corn muffin;;;316;7.1;12.3;44.2;;;585;42;28.4=oz=oz|57=muffin (2-3/4" dia x 2")=muffin (2-3/4" dia x 2");;;2.3
 pasta_with_cream_sauce_home_recipe;DISH;;Pasta with cream sauce;;;154;4;7.7;16.9;0.9;0.7;266;21;250=1 cup=1 cup;;;4.2
 pasta_whole_grain_51_whole_wheat;GRAIN;;Whole wheat pasta, dry;;;362;13.5;2.7;73.1;10.1;2.6;11;;64=cup shells=cup shells|81=cup farfalle=cup farfalle|90=cup lasagne=cup lasagne;;;0.3
@@ -3441,8 +3443,8 @@ rolls_hamburger_whole_grain_white;GRAIN;;Whole grain hamburger bun;;;255;9.3;3.5
 tortellini_cheese_filled_no_sauce;DISH;Тортеллини с сыром;Cheese tortellini;;;236;10.4;5.6;36.1;1.5;0.7;156;32;4.8=1 piece=1 piece|150=1 cup=1 cup;;;2.8
 vodka_sauce_with_tomatoes_and_cream;DISH;;Vodka sauce;;;75;1.1;6.6;3.6;1.3;2.5;247;14;260=1 cup=1 cup;;;3
 crackers_whole_grain_sandwich_type;GRAIN;;Crackers, whole grain, sandwich-type;;;465;14.1;21.2;54.6;9.4;9.4;635;0;43=cracker 1 serving=cracker 1 serving;;;4.5
-crustaceans_crayfish_mixed_species;FISH;;Crustaceans, crayfish, mixed species;;;77;16;0.9;0;0;0;58;114;27=crayfish=crayfish|85=oz=oz;;;0.2
-crustaceans_crayfish_mixed_species_2;FISH;;Crustaceans, crayfish, mixed species, wild, cooked;;;82;16.8;1.2;0;0;0;94;133;85=oz=oz;;;0.2
+crustaceans_crayfish_mixed_species;FISH;;Crustaceans, crayfish, mixed species;;;77;16;0.9;0;0;0;58;114;27=crayfish=crayfish|85=3 oz=3 oz;;;0.2
+crustaceans_crayfish_mixed_species_2;FISH;;Crustaceans, crayfish, mixed species, wild, cooked;;;82;16.8;1.2;0;0;0;94;133;85=3 oz=3 oz;;;0.2
 macaroni_or_pasta_salad_with_chicken;DISH;;Chicken pasta salad;;;213;7.8;10.8;20.9;1.2;1.6;225;22;204=1 cup=1 cup;;;1.8
 muffins_plain_prepared_from_recipe;GRAIN;;Muffins, plain, prepared from recipe;;;296;6.9;11.4;41.4;2.7;;467;39;28.4=oz=oz|57=muffin=muffin;;;2.2
 pasta_gluten_free_brown_rice_flour;GRAIN;;Gluten-free brown rice pasta;;;138;3.5;1.7;32.2;1.7;0;4;0;131=cup elbows not packed=cup elbows not packed|131=cup penne not packed=cup penne not packed|136=cup spirals not packed=cup spirals not packed;;;0.2
@@ -3473,7 +3475,7 @@ wonton_dumpling_or_pot_sticker_fried;DISH;;Fried dumplings;;;192;8.8;11.1;14.1;1
 beef_chow_mein_or_chop_suey_no_noodles;GRAIN;;Beef chow mein or chop suey, no noodles;;;82;10.8;2.6;3.9;0.8;1.8;253;25;220=1 cup=1 cup;;;0.8
 cake_gingerbread_prepared_from_recipe;SWEET;;Gingerbread;;;356;3.9;16.4;49.2;;;327;32;28.4=oz=oz|74=piece (1/9 of 8" square)=piece (1/9 of 8" square);;;4.1
 cookies_oatmeal_commercially_prepared;GRAIN;Овсяное печенье;Oatmeal cookies;;;450;6.2;18.1;68.7;2.8;24.7;520;0;18=large=large|25=cookie, big (3-1/2" - 4" dia=cookie, big (3-1/2" - 4" dia|28.4=oz=oz;;;4.5
-crackers_standard_snack_type_sandwich;GRAIN;;Crackers, standard snack-type, sandwich;;;477;9.3;21.1;61.7;1.9;3.2;978;2;7=cracker, sandwich=cracker, sandwich|14.2=oz=oz;;;6.1
+crackers_standard_snack_type_sandwich;GRAIN;;Crackers, standard snack-type, sandwich;;;477;9.3;21.1;61.7;1.9;3.2;978;2;7=cracker, sandwich=cracker, sandwich|14.2=0.5 oz=0.5 oz;;;6.1
 muffin_english_wheat_or_cracked_wheat;GRAIN;;Muffin, English, wheat or cracked wheat;;;223;8.7;2;44.8;4.6;1.6;353;0;58=1 muffin=1 muffin;;;0.3
 muffin_english_wheat_or_cracked_wheat_2;GRAIN;;Muffin, English, wheat or cracked wheat, with raisins;;;230;8.2;1.8;47.9;4.6;7.3;323;0;58=1 muffin=1 muffin;;;0.3
 pie_banana_cream_prepared_from_recipe;GRAIN;;Pie, banana cream, prepared from recipe;;;269;4.4;13.6;32.9;0.7;12.1;240;51;28.4=oz=oz|144=piece (1/8 of 9" dia)=piece (1/8 of 9" dia)|1186=pie (9" dia)=pie (9" dia);;;3.8
@@ -3488,7 +3490,7 @@ pie_chocolate_mousse_prepared_from_mix;SWEET;;Chocolate mousse pie;;;260;3.5;15.
 ravioli_cheese_filled_with_cream_sauce;DISH;;Cheese ravioli in cream sauce;;;160;6.1;7.9;16.2;0.5;1.7;475;66;38=1 piece=1 piece|250=1 cup=1 cup;;;3.1
 rolls_hamburger_or_hot_dog_whole_wheat;GRAIN;;Whole wheat burger or hot dog bun;;;269;12.4;4.4;44.9;6.1;5.9;477;0;56=roll=roll;;;0.9
 wonton_dumpling_or_pot_sticker_steamed;DISH;;Steamed dumplings;;;113;6.9;4.6;11.1;1.2;2.3;368;14;25=1 item, any size=1 item, any size|75=1 cup=1 cup;;;1.4
-crustaceans_spiny_lobster_mixed_species;FISH;;Crustaceans, spiny lobster, mixed species;;;143;26.4;1.9;3.1;0;;227;90;85=oz=oz|163=lobster=lobster;;;0.3
+crustaceans_spiny_lobster_mixed_species;FISH;;Crustaceans, spiny lobster, mixed species;;;143;26.4;1.9;3.1;0;;227;90;85=3 oz=3 oz|163=lobster=lobster;;;0.3
 egg_omelet_or_scrambled_egg_ns_as_to_fat;DAIRY;омлет;Omelette;;;185;11.6;15;0.9;0;0.2;248;388;55=1 egg=1 egg|135=1 cup=1 cup;;;4.5
 fried_fish_with_sauce_puerto_rican_style;DISH;;Fried fish with sauce, Puerto Rican style;;;155;11.8;10.3;3.4;0.8;1.7;662;39;213=1 slice (4" x 3-1/2" x 1/2")=1 slice (4" x 3-1/2" x 1/2");;;2
 macaroni_or_pasta_salad_with_tuna_and_eg;DISH;;Pasta salad with tuna and egg;;;197;7.1;10;19.4;1.1;1.5;200;39;204=1 cup=1 cup;;;1.7
@@ -3511,7 +3513,7 @@ puffs_fried_crab_meat_and_cream_cheese_f;DISH;;Crab rangoon;;;314;9.4;15.1;35.1;
 tuna_noodle_casserole_with_cream_or_whit;DISH;;Tuna noodle casserole;;;168;10.1;7.3;15.4;0.7;2.2;249;37;224=1 cup=1 cup;;;3.3
 cannelloni_cheese_and_spinach_filled_no_;DISH;;Cannelloni with cheese and spinach;;;157;6.3;6.5;18.4;1.1;0.8;618;44;74=1 cannelloni=1 cannelloni|208=1 cup=1 cup;;;2.6
 seafood_garden_salad_with_seafood_lettuc_3;FISH;;Seafood garden salad;;;64;8.4;2;2.4;0.7;1;256;110;95=1 cup=1 cup;;;0.6
-fish_flatfish_flounder_and_sole_species__2;FISH;;Sole;;;86;15.2;2.4;0;0;0;363;56;85=oz=oz|127=fillet=fillet;;;0.5
+fish_flatfish_flounder_and_sole_species__2;FISH;;Sole;;;86;15.2;2.4;0;0;0;363;56;85=3 oz=3 oz|127=fillet=fillet;;;0.5
 macaroni_or_noodles_creamed_with_cheese_;DAIRY;;Macaroni or noodles, creamed, with cheese and tuna;;;143;7.8;4.5;17.4;1;0.5;252;19;230=1 cup=1 cup;;;2.3
 pasta_with_tomato_based_sauce_and_beans_;DISH;;Pasta with tomato sauce and beans;;;125;5.2;2.3;20.9;3;2.2;250;1;227=1 cup=1 cup;;;0.3
 fish_with_cream_or_white_sauce_not_tuna_;FISH;;Fish in cream sauce;;;116;17.1;3.6;2.8;0;1.4;343;45;249=1 cup=1 cup;;;1.5
@@ -3669,7 +3671,7 @@ wine_cooler;DRINK;;Wine cooler;;;68;0;0;10.1;0;9.8;5;0;30=1 fl oz=1 fl oz|135=1 
 wine_light;DRINK;;Light wine;;;49;0.1;0;1.2;0;1.1;7;0;30=1 fl oz=1 fl oz|180=1 glass=1 glass;;;0
 apple_dried;FRUIT;Сушёные яблоки;Dried apples;;;243;0.9;0.3;65.9;8.7;57.2;87;0;8=1 slice/chunk=1 slice/chunk|90=1 cup=1 cup;;;0.1
 arugula_raw;VEGETABLE;Руккола;Arugula;;;25;2.6;0.7;3.6;1.6;2;27;0;2=leaf=leaf|10=cup=cup;;;0.1
-banana_chips;SNACK;;Banana chips;;;519;2.3;33.6;58.4;7.7;35.3;6;0;28.4=oz=oz|42=oz=oz|85=oz=oz;;;29
+banana_chips;SNACK;;Banana chips;;;519;2.3;33.6;58.4;7.7;35.3;6;0;28.4=oz=oz|42=1.5 oz=1.5 oz|85=3 oz=3 oz;;;29
 banana_split;SWEET;;Banana split;;;199;2.4;6.9;32.6;1;24.2;97;24;490=1 banana split=1 banana split;;;4.1
 bananas_raw;FRUIT;;Bananas, raw;;;89;1.1;0.3;22.8;2.6;12.2;1;0;81=extra small (less than 6" lo=extra small (less than 6" lo|101=small (6" to 6-7/8" long)=small (6" to 6-7/8" long)|118=medium (7" to 7-7/8" long)=medium (7" to 7-7/8" long);;;0.1
 berries_nfs;FRUIT;Ягоды;Berries;;;44;0.7;0.2;9.9;2;6.2;0;0;150=1 cup=1 cup;;;0
@@ -3997,7 +3999,7 @@ slush_frozen_drink;DRINK;;Slushie;;;28;0;0;7.7;0;7.7;10;0;30=1 fl oz=1 fl oz|240
 sun_dried_tomatoes;VEGETABLE;;Sun-dried tomatoes;;;258;14.1;3;55.8;12.3;37.6;107;0;5=1 piece=1 piece|55=1 cup=1 cup;;;0.4
 sweet_potato_chips;SNACK;;Sweet potato chips;;;529;2.9;32.2;56.5;8.8;8.8;227;0;2=1 chip=1 chip|18=1 100 calorie package=1 100 calorie package|25=1 cup=1 cup;;;2.9
 syrups_sugar_free;SWEET;;Sugar-free syrup;;;51;0.8;0;12;0.7;0;210;0;15=tbsp=tbsp|240=cup=cup;;;0
-tea_black_brewed;DRINK;Чёрный чай;Black tea;;;1;0;0;0.3;0;0;3;0;29.6=fl oz=fl oz|178=fl oz=fl oz|237=cup (8 fl oz)=cup (8 fl oz);;;0
+tea_black_brewed;DRINK;Чёрный чай;Black tea;;;1;0;0;0.3;0;0;3;0;29.6=fl oz=fl oz|178=6 fl oz=6 fl oz|237=cup (8 fl oz)=cup (8 fl oz);;;0
 tea_hot_hibiscus;DRINK;Каркаде;Hibiscus tea;;;0;0;0;0;0;0;4;0;30=1 fl oz=1 fl oz|240=1 cup=1 cup|360=1 small=1 small;;;0
 tea_iced_bottled_5;DRINK;;Unsweetened iced tea;;;0;0;0;0;0;0;2;0;23=1 fl oz (with ice)=1 fl oz (with ice)|30=1 fl oz (NFS)=1 fl oz (NFS)|30=1 fl oz (no ice)=1 fl oz (no ice);;;0
 tea_iced_bottled_7;DRINK;;Tea, iced, bottled, green;;;27;0;0.2;6.2;0;5.3;21;0;23=1 fl oz (with ice)=1 fl oz (with ice)|31=1 fl oz (NFS)=1 fl oz (NFS)|31=1 fl oz (no ice)=1 fl oz (no ice);;;0
@@ -4005,7 +4007,7 @@ tea_iced_bottled_9;DRINK;;Unsweetened green iced tea;;;0;0;0;0;0;0;7;0;23=1 fl o
 tea_iced_instant;DRINK;Холодный чай без сахара;Instant iced tea, unsweetened;;;1;0;0;0.2;0;0;4;0;23=1 fl oz (with ice)=1 fl oz (with ice)|30=1 fl oz (NFS)=1 fl oz (NFS)|30=1 fl oz (no ice)=1 fl oz (no ice);;;0
 tofu_raw_regular;VEGETABLE;Тофу мягкий;Tofu, soft;;;76;8.1;4.8;1.9;0.3;0.6;7;0;116=block=block|124=cup=cup;Soybean curd, deep fried,Tofu, fried;;0.7
 tomato_juice_100;DRINK;Томатный сок;Tomato juice;;;23;0.9;0.3;4.3;0.4;2.6;236;0;23=1 fl oz (with ice)=1 fl oz (with ice)|31=1 fl oz (NFS)=1 fl oz (NFS)|31=1 fl oz (no ice)=1 fl oz (no ice);;;0
-trail_mix_regular;SNACK;;Trail mix, regular;;;462;13.8;29.4;44.9;;;229;0;28.4=oz=oz|42=oz=oz|150=cup=cup;;;5.5
+trail_mix_regular;SNACK;;Trail mix, regular;;;462;13.8;29.4;44.9;;;229;0;28.4=oz=oz|42=1.5 oz=1.5 oz|150=cup=cup;;;5.5
 vegetable_oil_nfs;VEGETABLE;Растительное масло;Vegetable oil;;;900;0;100;0;0;0;0;0;14=1 tablespoon=1 tablespoon|224=1 cup=1 cup;;;
 vegetable_smoothie;DRINK;;Vegetable smoothie;;;89;2.8;6.6;5.8;2.8;2.6;38;4;27=1 fl oz=1 fl oz|216=1 cup=1 cup;;;1.4
 vegetarian_fillets;VEGETABLE;;Vegetarian fillet;;;290;23;18;9;6.1;0.8;490;0;85=fillet=fillet;;;2.9
@@ -4069,7 +4071,7 @@ tea_instant_lemon;DRINK;;Instant lemon tea powder;;;385;0.6;0.3;97.6;0;;5;0;23=s
 tea_instant_lemon_5;DRINK;;Lemon iced tea;;;35;0;0.1;8.6;0.1;8.3;2;0;259=cup (8 fl oz)=cup (8 fl oz);;;0
 tomatoes_red_ripe_2;VEGETABLE;;Canned tomatoes;;;16;0.8;0.2;3.5;1.9;2.5;115;0;15=tbsp=tbsp|82=small=small|111=medium=medium;;;0
 tomatoes_scalloped;DISH;;Scalloped tomatoes;;;110;2.7;5;14.1;1.9;3.7;216;12;240=1 cup=1 cup;;;2.5
-trail_mix_tropical;SNACK;;Trail mix, tropical;;;442;6.3;17.1;65.6;;;95;0;28.4=oz=oz|42=oz=oz|140=cup=cup;;;8.5
+trail_mix_tropical;SNACK;;Trail mix, tropical;;;442;6.3;17.1;65.6;;;95;0;28.4=oz=oz|42=1.5 oz=1.5 oz|140=cup=cup;;;8.5
 vegetables_pickled;VEGETABLE;;Pickled vegetables;;;46;0.9;0.2;10.2;1.6;7.5;983;0;160=1 cup=1 cup;;;0.1
 waffle_gluten_free;SWEET;;Gluten-free waffles;;;263;2.7;8.8;43;1.4;1.7;505;0;2.5=1 surface inch=1 surface inch|3.7=1 surface inch, Belgian waff=1 surface inch, Belgian waff|10=1 miniature/bite size waffle=1 miniature/bite size waffle;;;0.8
 waffle_whole_grain;SWEET;;Whole grain waffles;;;364;9.2;19.2;38.6;3.8;8.1;847;80;2.5=1 surface inch=1 surface inch|3.7=1 surface inch, Belgian waff=1 surface inch, Belgian waff|10=1 miniature/bite size waffle=1 miniature/bite size waffle;;;4.2
@@ -4261,7 +4263,7 @@ malabar_spinach_cooked;VEGETABLE;;Malabar spinach;;;23;3;0.8;2.7;2.1;;55;0;17=bu
 mixed_salad_greens_raw;VEGETABLE;;Mixed salad greens;;;21;1.3;0.2;3.4;1.4;1;41;0;35=1 cup=1 cup|70=Guideline amount in salad=Guideline amount in salad;;;0
 mushroom_asian_cooked;VEGETABLE;;Asian mushrooms;;;44;2.4;0.2;8.2;4.2;2;117;0;145=1 cup=1 cup;;;0.1
 mushrooms_maitake_raw;VEGETABLE;;Maitake mushrooms;;;31;1.9;0.2;7;2.7;2.1;1;0;1.1=piece whole=piece whole|70=cup diced=cup diced;;;0
-ocean_spray_cran_grape;DRINK;;Ocean Spray, Cran Grape;;;54;0.2;0;13.2;0.6;12.6;19;1;240=fl oz=fl oz;;;0
+ocean_spray_cran_grape;DRINK;;Ocean Spray, Cran Grape;;;54;0.2;0;13.2;0.6;12.6;19;1;240=8 fl oz=8 fl oz;;;0
 peach_canned_in_syrup;FRUIT;;Canned peaches in syrup;;;54;0.4;0.1;13.6;1.2;12.4;3;0;20=1 slice/chunk=1 slice/chunk|75=1 half=1 half|113=1 snack size container=1 snack size container;;;0
 peppers_hungarian_raw;VEGETABLE;;Hungarian pepper;;;29;0.8;0.4;6.7;1;3.5;1;0;27=pepper=pepper;;;0.1
 peppers_sweet_pickled;VEGETABLE;;Pickled peppers;;;43;0.7;0.1;9.6;0.9;7.6;944;0;30=1 whole=1 whole|150=1 cup=1 cup;;;0.1
@@ -4290,7 +4292,7 @@ cookie_vanilla_sandwich;SWEET;;Vanilla sandwich cookie;;;483;4.5;20;72.1;1.5;39.
 cranberry_juice_cocktail;DRINK;Клюквенный сок;Cranberry juice;;;52;0;0.3;12.2;;11.4;2;;271=cup=cup;;;
 crisped_rice_bar_almond;SNACK;;Almond crisped rice bar;;;458;7;20.4;64.6;3.6;;234;0;28=bar (1 oz)=bar (1 oz);;;3.8
 doughnut_custard_filled;SWEET;;Custard-filled doughnut;;;363;5.2;18.9;42.9;1.7;21.6;287;24;80=1 doughnut=1 doughnut|80=1 stick/twist=1 stick/twist;;;7.8
-energy_drink_sugar_free;DRINK;;Sugar-free energy drink;;;4;0.4;0;0.4;0;0;42;0;240=fl oz=fl oz;;;0
+energy_drink_sugar_free;DRINK;;Sugar-free energy drink;;;4;0.4;0;0.4;0;0;42;0;240=8 fl oz=8 fl oz;;;0
 escarole_cooked_boiled;VEGETABLE;;Escarole;;;15;1.1;0.2;3.1;2.8;0.2;19;0;150=cup=cup;;;0
 frostings_white_fluffy;SWEET;;White frosting;;;371;2.3;0;94.9;0;;234;0;17=package=package|207=package=package;;;
 frozen_yogurt_chocolate;SWEET;;Chocolate frozen yogurt;;;131;3;3.6;21.6;2.3;19.2;63;13;160=1 scoop=1 scoop|160=1 small ice cream cup=1 small ice cream cup|175=1 cup=1 cup;;;2.3
@@ -4307,7 +4309,7 @@ mushrooms_fresh_cooked;VEGETABLE;;Mushrooms, fresh, cooked;;;39;3.6;0.4;5.2;2.2;
 mushrooms_straw_canned;VEGETABLE;;Straw mushrooms;;;32;3.8;0.7;4.6;2.5;;384;0;5.5=piece=piece|182=cup=cup;;;0.1
 mushrooms_white_cooked;VEGETABLE;Шампиньоны;White mushrooms;;;28;2.2;0.5;5.3;2.2;2.3;238;0;9.8=tbsp=tbsp|12=mushroom=mushroom|156=cup pieces=cup pieces;;;0.1
 orange_canned_in_syrup;FRUIT;;Canned oranges in syrup;;;55;0.6;0;14.1;0.7;13.4;5;0;8=1 section/slice=1 section/slice|113=1 snack size container=1 snack size container;;;0
-oriental_mix_rice_based;SNACK;;Rice cracker mix;;;506;17.3;25.6;51.6;13.2;3;413;0;28.4=oz=oz|57=oz=oz;;;3.8
+oriental_mix_rice_based;SNACK;;Rice cracker mix;;;506;17.3;25.6;51.6;13.2;3;413;0;28.4=oz=oz|57=2 oz=2 oz;;;3.8
 parsnips_cooked_boiled;VEGETABLE;Пастернак;Parsnips;;;71;1.3;0.3;17;3.6;4.8;10;0;78=cup slices=cup slices|160=parsnip (9" long)=parsnip (9" long);;;0.1
 peaches_dried_sulfured_3;FRUIT;;Stewed dried peaches;;;77;1.2;0.2;19.7;2.7;17;2;0;258=cup=cup;;;0
 pie_peanut_butter_cream;SWEET;;Peanut butter cream pie;;;421;5.9;30.1;33.1;1.1;21.7;236;51;18.9=1 surface inch=1 surface inch|150=1 individual pie=1 individual pie|150=1 slice, any size=1 slice, any size;;;12.6
@@ -4404,7 +4406,7 @@ lotus_root_cooked_boiled;VEGETABLE;;Lotus root;;;66;1.6;0.1;16;3.1;0.5;45;0;60=c
 mushrooms_portabella_raw;VEGETABLE;;Mushrooms, portabella, raw;;;22;2.1;0.3;3.9;1.3;2.5;9;0;84=piece whole=piece whole|86=cup diced=cup diced;;;0
 mushrooms_shiitake_dried;VEGETABLE;;Dried shiitake mushrooms;;;296;9.6;1;75.4;11.5;2.2;13;0;3.6=mushroom=mushroom|15=mushrooms=mushrooms;;;0.2
 nance_frozen_unsweetened;FRUIT;;Nance;;;73;0.7;1.2;17;7.5;8.3;3;;9.8=fruit without pits, thawed=fruit without pits, thawed|112=cup without pits, thawed=cup without pits, thawed;;;
-ocean_spray_cran_lemonade;DRINK;;Ocean Spray, Cran Lemonade;;;45;0.1;0;11.1;0.6;10.4;52;0;247=fl oz=fl oz;;;0
+ocean_spray_cran_lemonade;DRINK;;Ocean Spray, Cran Lemonade;;;45;0.1;0;11.1;0.6;10.4;52;0;247=8 fl oz=8 fl oz;;;0
 orange_canned_juice_pack;FRUIT;;Orange, canned, juice pack;;;37;0.6;0;9.6;0.7;8.9;5;0;8=1 section/slice=1 section/slice|113=1 snack size container=1 snack size container;;;0
 peanuts_all_types_cooked;VEGETABLE;;Peanuts, all types, cooked;;;318;13.5;22;21.3;8.8;2.5;751;0;28=nuts=nuts|28.4=oz shelled=oz shelled|63=cup in shell, edible yield=cup in shell, edible yield;;;3.1
 plums_canned_heavy_syrup;FRUIT;;Canned plums in syrup;;;89;0.4;0.1;23.1;1.5;21.6;19;0;183=cup, with pits, yields=cup, with pits, yields;;;0
@@ -4419,7 +4421,7 @@ radishes_oriental_cooked_2;VEGETABLE;Дайкон;Daikon radish;варёный;c
 spinach_salad_no_dressing;VEGETABLE;;Spinach salad;;;84;7;5.1;2.1;1.2;0.5;220;86;74=1 cup=1 cup;;;1.6
 summer_squash_yellow_raw;VEGETABLE;;Yellow squash;;;19;1;0.3;3.9;1;2.9;2;0;10=1 slice=1 slice|115=1 cup=1 cup;;;0.1
 tea_black_ready_to_drink;DRINK;;Sweetened iced tea;;;45;0;0.2;10.8;0;9.5;3;0;271=cup=cup;;;0
-tea_green_ready_to_drink_3;DRINK;;Tea, green, ready to drink, unsweetened;;;0;0;0;0;0;0;7;0;473=fl oz=fl oz;;;0
+tea_green_ready_to_drink_3;DRINK;;Tea, green, ready to drink, unsweetened;;;0;0;0;0;0;0;7;0;473=16 fl oz=16 fl oz;;;0
 tea_green_ready_to_drink_5;DRINK;Зелёный чай сладкий, бутилированный;Bottled green tea, sweetened;;;27;0;0.2;6.2;0;5.3;21;0;270=cup=cup;;;0
 waffle_plain_reduced_fat;SWEET;Вафли с пониженной жирностью;Reduced-fat waffles;;;292;9.7;7.3;46.8;1.5;3.7;505;47;10=1 miniature/bite size waffle=1 miniature/bite size waffle|35=1 stick=1 stick|40=1 waffle=1 waffle;;;1.8
 beans_adzuki_mature_seeds_2;VEGETABLE;;Adzuki beans;;;128;7.5;0.1;24.8;7.3;;8;0;230=cup=cup;;;0
@@ -4443,7 +4445,7 @@ jams_preserves_marmalades;SWEET;;Jams, preserves, marmalades;;;212;0;0;52.9;0.9;
 margarita_mix_nonalcoholic;DRINK;;Margarita mix (nonalcoholic);;;87;0.1;0.1;21.4;0;21.4;102;0;31=1 fl oz=1 fl oz;;;0
 pineapple_canned_in_syrup;FRUIT;;Canned pineapple in syrup;;;62;0.4;0.1;15.6;0.7;14.9;1;0;15=1 chunk=1 chunk|56=1 slice/ring=1 slice/ring|113=1 snack size container=1 snack size container;;;0
 popcorn_microwave_low_fat;SNACK;Нежирный попкорн для микроволновки;Low-fat microwave popcorn;;;424;12.6;9.5;72;14.2;0.9;629;0;28.4=oz=oz;;;1.4
-pork_skins_barbecue_flavor;SNACK;;Barbecue pork rinds;;;538;57.9;31.8;1.6;;;2667;115;14.2=oz=oz|28.4=oz=oz;;;11.6
+pork_skins_barbecue_flavor;SNACK;;Barbecue pork rinds;;;538;57.9;31.8;1.6;;;2667;115;14.2=0.5 oz=0.5 oz|28.4=oz=oz;;;11.6
 potato_chips_cheese_flavor;SNACK;;Cheese potato chips;;;496;8.5;27.2;57.7;5.2;;458;4;28.4=oz=oz|170=bag (6 oz)=bag (6 oz);;;8.6
 pretzels_soft_from_frozen_7;SNACK;;Soft pretzel with cheese;;;339;10.2;5.4;62.4;1.5;0.5;310;8;14=1 bite size/nugget=1 bite size/nugget|25=1 pretzel stick=1 pretzel stick|71=1 medium/regular=1 medium/regular;;;2.1
 pretzels_soft_gluten_free;SNACK;;Pretzels, soft, gluten free;;;297;4;5.7;57.3;4;3.8;839;0;14=1 bite size/nugget=1 bite size/nugget|21=1 pretzel stick=1 pretzel stick|95=1 medium/regular=1 medium/regular;;;1.8
@@ -4472,8 +4474,8 @@ granola_bars_soft_uncoated_5;SNACK;;Chocolate chip granola bar;;;418;5.7;16.6;70
 granola_bites_mixed_flavors;SNACK;;Granola bites;;;451;7.2;17.5;66.3;5.7;30;167;0;20=package=package;;;9.9
 ice_creams_chocolate_light_2;SWEET;;Light chocolate ice cream;;;173;3.5;5.7;26.8;0.9;5.7;75;16;72=serving 1/2 cup=serving 1/2 cup;;;3.6
 light_ice_cream_bar_vanilla;SWEET;;Light ice cream bar, vanilla;;;236;3.2;16.6;18.8;0.1;10.5;64;20;50=1 miniature=1 miniature|75=1 bar=1 bar;;;13.1
-ocean_spray_light_cranberry;DRINK;;Ocean Spray, Light Cranberry;;;19;0.2;0;4.7;0.7;4;15;0;248=fl oz=fl oz;;;0
-orange_pineapple_juice_blend;FRUIT;;Orange pineapple juice;;;51;0.4;0.1;12.2;0.2;10.6;4;0;246=fl oz=fl oz;;;0
+ocean_spray_light_cranberry;DRINK;;Ocean Spray, Light Cranberry;;;19;0.2;0;4.7;0.7;4;15;0;248=8 fl oz=8 fl oz;;;0
+orange_pineapple_juice_blend;FRUIT;;Orange pineapple juice;;;51;0.4;0.1;12.2;0.2;10.6;4;0;246=8 fl oz=8 fl oz;;;0
 popcorn_ready_to_eat_plain;SNACK;Попкорн;Ready-to-eat popcorn;;bagged, popped in oil;482;10.2;23.3;61.2;11.4;0.7;616;0;11=1 cup=1 cup|28=1 small single serving bag=1 small single serving bag;Popcorn, ready-to-eat, butter flavored;;3.1
 pretzels_soft_ready_to_eat_6;SNACK;;Cinnamon sugar soft pretzel;;;374;6.2;6.1;74;2.1;19.7;248;10;14=1 bite size/nugget=1 bite size/nugget|25=1 pretzel stick=1 pretzel stick|74=1 small=1 small;;;2.9
 rambutan_canned_syrup_pack;FRUIT;;Rambutan, canned, syrup pack;;;82;0.7;0.2;20.9;0.9;;11;0;9=fruit=fruit|150=cup, drained=cup, drained|214=cup=cup;;;
@@ -4481,7 +4483,7 @@ shake_fast_food_strawberry;DRINK;;Strawberry milkshake;;;113;3.4;2.8;18.9;0.4;;8
 soft_drink_cream_soda_diet;DRINK;;Diet cream soda;;;0;0.1;0;0;0;0;6;0;23=1 fl oz (with ice)=1 fl oz (with ice)|30=1 fl oz (NFS)=1 fl oz (NFS)|30=1 fl oz (no ice)=1 fl oz (no ice);;;0
 soft_drink_ginger_ale_diet;DRINK;;Diet ginger ale;;;0;0.1;0;0;0;0;6;0;23=1 fl oz (with ice)=1 fl oz (with ice)|30=1 fl oz (NFS)=1 fl oz (NFS)|30=1 fl oz (no ice)=1 fl oz (no ice);;;0
 tortilla_chips_nacho_cheese;SNACK;;Nacho cheese tortilla chips;;;519;7.4;27.4;60.8;5.1;2.6;691;0;28.4=oz=oz;;;3.9
-trail_mix_regular_unsalted;SNACK;;Trail mix, regular, unsalted;;;462;13.8;29.4;44.9;;;10;0;28.4=oz=oz|42=oz=oz|150=cup=cup;;;5.5
+trail_mix_regular_unsalted;SNACK;;Trail mix, regular, unsalted;;;462;13.8;29.4;44.9;;;10;0;28.4=oz=oz|42=1.5 oz=1.5 oz|150=cup=cup;;;5.5
 cake_or_cupcake_black_forest;SWEET;;Black forest cake;;;228;3.5;10.7;31.3;1.7;18.3;214;55;120=1 cup=1 cup|200=1 piece/slice, any size=1 piece/slice, any size;;;3.7
 candies_almond_joy_candy_bar;SWEET;;Almond Joy;;;479;4.1;26.9;59.5;5;48.3;142;4;19=bar snack size=bar snack size|49=package 1.76 oz=package 1.76 oz;;;17.6
 candies_hersheys_payday_bar;SWEET;;Candies, Hersheys, Payday Bar;;;490;13.4;25;52.9;3.8;40.3;231;0;52=serving=serving;;;4.8
@@ -4500,7 +4502,7 @@ currants_european_black_raw;FRUIT;Чёрная смородина;Blackcurrant;;
 danish_pastry_plain_or_spice;SWEET;;Danish pastry;;;403;7;22.4;44.6;1.3;19.8;414;21;6.5=1 cubic inch=1 cubic inch|28=1 miniature=1 miniature|28=1 pecan swirl=1 pecan swirl;;;5.7
 fruit_juice_blend_100_juice;DRINK;Мультифруктовый сок;Mixed fruit juice;;;50;0.2;0.1;12.5;0.2;10.9;7;0;23=1 fl oz (with ice)=1 fl oz (with ice)|31=1 fl oz (NFS)=1 fl oz (NFS)|31=1 fl oz (no ice)=1 fl oz (no ice);;;0
 ice_cream_sandwich_chocolate;SWEET;;Chocolate ice cream sandwich;;;270;4.5;11.8;39.3;1.8;28.4;202;26;75=1 sandwich=1 sandwich;;;6.2
-ocean_spray_cran_pomegranate;DRINK;;Ocean Spray, Cran Pomegranate;;;47;0.1;0;12.6;0.6;12;12;0;248=fl oz=fl oz;;;0
+ocean_spray_cran_pomegranate;DRINK;;Ocean Spray, Cran Pomegranate;;;47;0.1;0;12.6;0.6;12;12;0;248=8 fl oz=8 fl oz;;;0
 pineapple_canned_water_pack;FRUIT;;Canned pineapple in water;;;32;0.4;0.1;8.3;0.8;7.5;1;0;47=slice or ring (3" dia) with =slice or ring (3" dia) with |246=cup, crushed, sliced, or chu=cup, crushed, sliced, or chu;;;0
 plums_dried_prunes_stewed;FRUIT;;Stewed prunes;;;107;1;0.2;28.1;3.1;25;1;0;248=cup, pitted=cup, pitted;;;0
 pretzels_hard_cheese_filled;SNACK;;Cheese-filled pretzels;;;463;9.8;16.9;66.5;3.6;17.6;1117;5;3=1 miniature/bite size=1 miniature/bite size|25=1 100 calorie package=1 100 calorie package;;;9.7
@@ -4525,7 +4527,7 @@ cranberry_sauce_whole_canned;FRUIT;;Cranberry sauce, whole, canned;;;158;0.8;0.1
 ice_cream_soft_serve_vanilla;SWEET;;Soft-serve ice cream;;;180;4.8;4.8;29.5;0.3;22.1;74;27;175=1 cup=1 cup;;;2.9
 light_ice_cream_bar_chocolate;SWEET;;Light ice cream bar, chocolate;;;240;3.3;16.9;19.7;1;11.1;55;16;75=1 bar=1 bar;;;13.4
 mangosteen_canned_syrup_pack;FRUIT;;Canned mangosteen;;;73;0.4;0.6;17.9;1.8;;7;0;196=cup, drained=cup, drained|216=cup=cup;;;
-monster_energy_drink_low_carb;DRINK;;Monster Energy low carb;;;5;0;0;1.4;0;1.4;75;0;240=fl oz=fl oz;;;0
+monster_energy_drink_low_carb;DRINK;;Monster Energy low carb;;;5;0;0;1.4;0;1.4;75;0;240=8 fl oz=8 fl oz;;;0
 pitanga_surinam_cherry_raw;FRUIT;;Surinam cherry;;;33;0.8;0.4;7.5;;;3;0;7=fruit without refuse=fruit without refuse|173=cup=cup;;;
 popcorn_oil_popped_microwave;SNACK;;Popcorn, oil-popped, microwave;;;583;7.3;43.5;45.1;8.1;0.5;909;0;11=cup=cup|28.4=oz=oz;;;6.8
 pudding_tapioca_ready_to_eat;SWEET;;Tapioca pudding;;;130;1.9;3.9;21.7;0;14.9;145;1;110=1 snack size container=1 snack size container|260=1 cup=1 cup;;;1
@@ -4546,7 +4548,7 @@ crackers_wheat_reduced_sodium;SNACK;;Crackers, wheat, reduced sodium;;;443;8.8;1
 crackers_whole_grain_sandwich;SNACK;;Crackers, whole grain, sandwich;;;465;14.1;21.2;54.6;9.4;9.4;635;0;3=1 miniature/bite size=1 miniature/bite size|5=1 sandwich=1 sandwich;;;4.5
 cranberry_orange_relish_canned;FRUIT;;Cranberry-orange relish, canned;;;178;0.3;0.1;46.2;0;;32;0;275=cup=cup;;;0
 frozen_novelties_ice_type_pop;SWEET;;Ice pop;;;24;0;0;5.9;0;1.5;10;0;55=serving 1.75 fl oz pop=serving 1.75 fl oz pop;;;0
-ocean_spray_ruby_red_cranberry;DRINK;;Ocean Spray, Ruby Red cranberry;;;45;0.1;0;11.6;0.6;11;11;0;227=fl oz=fl oz;;;0
+ocean_spray_ruby_red_cranberry;DRINK;;Ocean Spray, Ruby Red cranberry;;;45;0.1;0;11.6;0.6;11;11;0;227=8 fl oz=8 fl oz;;;0
 potato_chips_barbecue_flavored;SNACK;чипсы барбекю;Barbecue potato chips;;;487;6.5;31.1;55.9;3.8;5.5;545;0;2=1 chip=1 chip|18=1 100 calorie package=1 100 calorie package|25=1 cup=1 cup;;;4
 sweeteners_tabletop_aspartame;SWEET;;Sweeteners, tabletop, aspartame;;;365;2.2;0;89.1;0;80.7;0;0;1=serving 1 packet=serving 1 packet|3.5=tsp=tsp|5=5 пакетиков=5 packets;;;0
 sweeteners_tabletop_sucralose;SWEET;;Sucralose sweetener;;;336;0;0;91.2;0;80.3;0;0;1=serving 1 packet=serving 1 packet|5=5 пакетиков=5 packets;;;0
@@ -4579,7 +4581,7 @@ granola_bar_kashi_tlc_bar_chewy;SNACK;;Granola bar, Kashi TLC Bar, chewy;;;429;1
 granola_bar_chewy_reduced_sugar;SNACK;;Granola bar, chewy, reduced sugar;;;412;5.5;12.5;69.4;3.1;20.8;312;0;24=bar=bar;;;5
 granola_bar_fruit_filled_nonfat;SNACK;;Fruit-filled granola bar;;;342;5.9;0.9;77.6;7.4;45.2;16;0;100;;;0.2
 malted_drink_mix_natural_powder_2;DRINK;;Malted milk drink;;;88;3.9;3.6;10.2;0.1;9.6;79;12;265=cup (8 fl oz)=cup (8 fl oz);;;2
-ocean_spray_diet_cranberry_juice;DRINK;;Ocean Spray, Diet Cranberry Juice;;;4;0.1;0;0.8;0.6;0.2;7;0;237=fl oz=fl oz;;;0
+ocean_spray_diet_cranberry_juice;DRINK;;Ocean Spray, Diet Cranberry Juice;;;4;0.1;0;0.8;0.6;0.2;7;0;237=8 fl oz=8 fl oz;;;0
 acerola_west_indian_cherry_raw;FRUIT;;Acerola;;;32;0.4;0.3;7.7;1.1;;7;0;4.8=fruit without refuse=fruit without refuse|98=cup=cup;;;0.1
 baking_chocolate_mexican_squares;SWEET;;Baking chocolate, mexican, squares;;;426;3.6;15.6;77.4;4;69.4;3;0;20=tablet=tablet;;;8.6
 boysenberries_frozen_unsweetened;FRUIT;;Boysenberries;;;50;1.1;0.3;12.2;5.3;6.9;1;0;132=cup, unthawed=cup, unthawed|284=package (10 oz)=package (10 oz);;;0
@@ -4591,16 +4593,16 @@ carbonated_cola_without_caffeine;DRINK;;Caffeine-free cola;;;41;0;0;10.6;0;10.6;
 cereal_or_granola_bar_lowfat_nfs;SNACK;;Cereal or granola bar, lowfat, NFS;;;408;4.2;8.3;79.2;4.2;29.2;313;0;24=1 bar=1 bar|35=1 Sunbelt bar=1 Sunbelt bar;;;2.1
 coffee_latte_with_non_dairy_milk;DRINK;;Latte with non-dairy milk;;;28;1;1.4;2.8;0.1;1.7;44;0;30=1 fl oz=1 fl oz|240=1 cup (8 fl oz)=1 cup (8 fl oz)|360=1 small=1 small;;;0.1
 coffee_ready_to_drink_milk_based;DRINK;Кофейный напиток с молоком;Bottled coffee drink with milk;;;71;2;1.4;12.6;0;10.7;26;5;262=cup=cup;;;0
-corn_based_extruded_onion_flavor;SNACK;;Corn-based, extruded, onion-flavor;;;499;7.7;22.6;65.1;3.9;4.8;950;0;28.4=oz=oz|57=oz=oz;;;4.3
+corn_based_extruded_onion_flavor;SNACK;;Corn-based, extruded, onion-flavor;;;499;7.7;22.6;65.1;3.9;4.8;950;0;28.4=oz=oz|57=2 oz=2 oz;;;4.3
 crackers_woven_wheat_reduced_fat;SNACK;;Crackers, woven wheat, reduced fat;;;416;11.3;7.6;75.5;10.9;1.2;745;0;5=1 cracker=1 cracker|45=1 small or medium single ser=1 small or medium single ser;;;1.1
 cranberry_sauce_canned_sweetened;FRUIT;;Cranberry sauce, canned, sweetened;;;159;0.9;0.1;40.4;1.1;31.8;5;0;57=slice (1/2" thick, approx 8 =slice (1/2" thick, approx 8 |277=cup=cup;;;0
 energy_drink_red_bull_sugar_free;DRINK;;Red Bull sugar-free;;;5;0.2;0.1;0.7;0;0;83;0;250=serving 8.3 fl oz can=serving 8.3 fl oz can;;;0
 graham_crackers_chocolate_covered;SWEET;;Chocolate-covered graham crackers;;;500;4;25.8;66.8;2.2;37.3;265;1;10=1 Keebler Deluxe Graham=1 Keebler Deluxe Graham|21=1 100 calorie package=1 100 calorie package;;;17.2
 ice_cream_cone_scooped_chocolate;SWEET;;Chocolate ice cream cone;;;224;4;10.8;30.2;1.3;24.6;83;33;125=1 cone=1 cone;;;6.6
-ocean_spray_white_cranberry_peach;DRINK;;Ocean Spray, White Cranberry Peach;;;45;0.1;0;11.9;0.6;11.3;11;0;247=fl oz=fl oz;;;0
+ocean_spray_white_cranberry_peach;DRINK;;Ocean Spray, White Cranberry Peach;;;45;0.1;0;11.9;0.6;11.3;11;0;247=8 fl oz=8 fl oz;;;0
 popcorn_home_prepared_oil_popped;SNACK;Попкорн на масле;Oil-popped popcorn;;;500;9;28.1;58.1;10;0.5;3;0;8=cup=cup|28.4=oz=oz;;;5
 pretzels_soft_filled_with_cheese;SNACK;;Cheese-filled soft pretzel;;;339;10.2;5.4;62.4;1.5;0.5;310;8;14=1 bite size/nugget=1 bite size/nugget|25=1 pretzel stick=1 pretzel stick|99=1 medium/regular=1 medium/regular;;;2.1
-sesame_sticks_wheat_based_salted;SNACK;;Sesame sticks;;;541;10.9;36.7;46.5;2.8;0.2;1488;0;28.4=oz=oz|57=oz=oz;;;6.5
+sesame_sticks_wheat_based_salted;SNACK;;Sesame sticks;;;541;10.9;36.7;46.5;2.8;0.2;1488;0;28.4=oz=oz|57=2 oz=2 oz;;;6.5
 sopaipilla_without_syrup_or_honey;SWEET;;Sopaipilla;;;367;5.8;20.2;41.5;1.4;0.1;898;0;4.4=1 surface inch=1 surface inch|10=1 sopaipilla (1 1/2" x 1 1/2=1 sopaipilla (1 1/2" x 1 1/2;;;4.9
 candies_reese_s_peanut_butter_cups;SWEET;;Reese's Peanut Butter Cups;;;515;10.2;30.5;55.4;3.6;47.2;357;6;7=miniature=miniature|17=package 0.6 oz 1 cup=package 0.6 oz 1 cup|45=package 1.6 oz 2 cups=package 1.6 oz 2 cups;;;10.7
 candies_special_dark_chocolate_bar;SWEET;;Candies, Special Dark Chocolate Bar;;;556;5.5;32.4;60.5;6.5;47.6;6;5;17=bar=bar|41=bar 1.45 oz=bar 1.45 oz|42=blocks=blocks;;;
@@ -4622,7 +4624,7 @@ crackers_woven_wheat_reduced_sodium;SNACK;;Crackers, woven wheat, reduced sodium
 custard_apple_bullock_s_heart_raw;FRUIT;;Custard apple;;;101;1.7;0.6;25.2;2.4;;4;0;100;;;0.2
 lemonade_powder_prepared_with_water;DRINK;Лимонад из порошка;Lemonade from powder;;;14;0;0;3.6;0;3.5;6;0;33=fl oz=fl oz|264=cup 8 fl oz=cup 8 fl oz;;;0
 v8_v_fusion_juices_strawberry_banana;DRINK;;V8 V-fusion Juices, Strawberry Banana;;;49;0.4;0;11.8;0;10.2;28;;246=serving 8 oz=serving 8 oz;;;
-almond_milk_sweetened_vanilla_flavor;DRINK;;Almond milk, sweetened, vanilla flavor;;;38;0.4;1;6.6;0.4;6.2;63;0;240=cup=cup|240=fl oz=fl oz;;;0
+almond_milk_sweetened_vanilla_flavor;DRINK;;Almond milk, sweetened, vanilla flavor;;;38;0.4;1;6.6;0.4;6.2;63;0;240=cup=cup|240=8 fl oz=8 fl oz;;;0
 grapes_american_type_slip_skin_raw;FRUIT;;Concord grapes;;;67;0.6;0.3;17.1;0.9;16.2;2;0;2.4=grape=grape|92=cup=cup;;;0.1
 tangerines_mandarin_oranges_canned;FRUIT;;Canned mandarin oranges;;;38;0.8;0;9.4;1.2;8.2;5;0;189=cup=cup;;;0
 cereal_or_granola_bar_with_rice_cereal;SNACK;;Cereal or granola bar, with rice cereal;;;417;3.4;9;80.5;0;19.4;351;0;28=1 Rice Krispies bar=1 Rice Krispies bar|28=1 bar=1 bar;;;1.4
@@ -4632,7 +4634,7 @@ formulated_bar_south_beach_protein_bar;SNACK;;Formulated Bar, South Beach protei
 breakfast_bar_date_with_yogurt_coating;SNACK;;Breakfast bar, date, with yogurt coating;;;348;3.7;7.3;70.9;4.6;46.4;350;0;45=1 Jenny's Cuisine bar=1 Jenny's Cuisine bar|45=1 bar=1 bar;;;1.1
 crackers_sandwich_peanut_butter_filled;SNACK;;Peanut butter sandwich crackers;;;494;11.5;24.5;58.4;2.3;10.5;801;0;3=1 miniature/bite size=1 miniature/bite size|7=1 sandwich=1 sandwich;;;4.8
 granola_bar_soft_milk_chocolate_coated;SNACK;;Granola bar, soft, milk chocolate coated;;;536;9.6;31.2;54.1;3.8;23.6;193;12;28.4=oz=oz;;;17.1
-trail_mix_regular_with_chocolate_chips;SNACK;;Trail mix with chocolate chips;;;484;14.2;31.9;44.9;5;23.9;121;4;28.4=oz=oz|42=oz=oz|146=cup=cup;;;6.1
+trail_mix_regular_with_chocolate_chips;SNACK;;Trail mix with chocolate chips;;;484;14.2;31.9;44.9;5;23.9;121;4;28.4=oz=oz|42=1.5 oz=1.5 oz|146=cup=cup;;;6.1
 cereal_or_granola_bar_reduced_sugar_nfs;SNACK;;Cereal or granola bar, reduced sugar, NFS;;;412;5.5;12.5;69.4;3.1;20.8;312;0;24=1 bar=1 bar;;;5
 granola_bar_general_mills_nature_valley_2;SNACK;;Granola bar, General Mills, Nature Valley, with yogurt coating;;;423;5.7;11.4;74.3;4.4;40;271;0;35=bar=bar;;;1.4
 popcorn_movie_theater_with_added_butter;SNACK;;Popcorn, movie theater, with added butter;;;656;5;58.8;31.6;5.4;0.3;756;52;14=1 cup=1 cup|84=1 kids size order=1 kids size order;;;35.5
@@ -4662,7 +4664,7 @@ cereal_or_granola_bar_coated_with_non_ch;SNACK;;Cereal or granola bar, coated wi
 fruit_juice_smoothie_bolthouse_farms_str;FRUIT;;Fruit juice smoothie, Bolthouse Farms, strawberry banana;;;52;0.4;0.3;12.4;0.6;10.3;5;0;233=cup=cup;;;0.1
 pretzels_gluten_free_made_with_cornstarc;SNACK;;Gluten-free pretzels;;;389;3.5;6.7;78.6;3.3;4.2;1567;0;30=serving=serving;;;3.3
 formulated_bar_zone_perfect_classic_crun;SNACK;;Formulated bar, Zone Perfect Classic Crunch BAR, mixed flavors;;;426;30;14;45;2;27;444;8;50=bar=bar;;;4.5
-pretzels_hard_whole_wheat_including_both;SNACK;;Whole wheat pretzels;;;362;11.1;2.6;81.3;7.7;;203;0;28.4=oz=oz|57=oz=oz;;;0.6
+pretzels_hard_whole_wheat_including_both;SNACK;;Whole wheat pretzels;;;362;11.1;2.6;81.3;7.7;;203;0;28.4=oz=oz|57=2 oz=2 oz;;;0.6
 formulated_bar_slim_fast_optima_meal_bar;SNACK;;Formulated bar, Slim-fast Optima meal bar, milk chocolate peanut;;;386;16.2;8.9;60.2;5.1;25;253;7;55=bar=bar;;;5.4
 fruit_salad_pineapple_and_papaya_and_ban;FRUIT;;Tropical fruit salad;;;86;0.4;0.1;22.4;1.3;;2;0;257=cup=cup;;;0
 cereal_or_granola_bar_general_mills_natu_3;SNACK;;Cereal or granola bar (General Mills Nature Valley Crunchy Granola Bar;;;471;10.1;19.8;64.4;5.3;28.6;294;0;21=1 bar=1 bar|42=1 package (2 bars)=1 package (2 bars);;;2.4
@@ -4733,7 +4735,7 @@ nutritional_drink_or_shake_ready_to_drin_11;DRINK;;Meal replacement shake;;;105;
 nutritional_drink_or_shake_high_protein__2;DRINK;Протеиновый коктейль;Protein shake;;;61;6.6;3.4;0.8;0.4;0.6;72;4;32=1 fl oz=1 fl oz|256=1 cup=1 cup;;;0.5
 nuts_coconut_cream_raw_liquid_expressed_;NUTS;;Coconut cream;;;330;3.6;34.7;6.7;2.2;;4;0;15=tbsp=tbsp|240=cup=cup;;;30.8
 seeds_sunflower_seed_butter_with_salt_ad;NUTS;;Seeds, sunflower seed butter, with salt added (Includes foods for USDA;;;617;17.3;55.2;23.3;5.7;10.5;331;0;16=tbsp=tbsp|28.4=oz=oz;;;4.7
-beef_loin_top_sirloin_cap_steak;MEAT;Пиканья;Top sirloin cap steak (picanha);;;181;28.3;7.2;0.7;0;0;62;84;85=oz=oz|161=steak=steak;;;2.6
+beef_loin_top_sirloin_cap_steak;MEAT;Пиканья;Top sirloin cap steak (picanha);;;181;28.3;7.2;0.7;0;0;62;84;85=3 oz=3 oz|161=steak=steak;;;2.6
 cheesefurter_cheese_smokie_pork;MEAT;;Cheese-filled pork sausage;;;328;14.1;29;1.5;0;1.5;1082;68;100=links=links;;;10.5
 kielbasa_polish_turkey_and_beef;MEAT;;Turkey and beef kielbasa;;;226;13.1;17.6;3.9;0;0;1200;70;56=serving 2 oz=serving 2 oz;;;6.2
 liver_beef_or_calves_and_onions;DISH;;Liver and onions;;;129;16.7;3.6;7;0.5;1.8;276;232;22=1 cubic inch, cooked=1 cubic inch, cooked|143=1 slice with onions=1 slice with onions;;;1.7
@@ -4743,21 +4745,21 @@ goose_domesticated_meat_and_skin;MEAT;Гусь;Roast goose;;;305;25.2;21.9;0;0;0
 sausage_and_rice_with_cheese_sauce;DISH;;Sausage and rice with cheese sauce;;;151;6.3;7.6;13.9;0.2;0.2;373;21;244=1 cup=1 cup;;;3.3
 sausage_smoked_link_sausage_pork;MEAT;;Smoked pork sausage;;;309;12;28.2;0.9;0;0.9;827;61;16=link, little (2" long x 3/4"=link, little (2" long x 3/4"|68=link (4" long x 1-1/8" dia)=link (4" long x 1-1/8" dia);;;9.3
 turkey_breast_sliced_prepackaged;MEAT;;Sliced turkey breast;;;106;14.8;3.8;2.2;0;0.9;898;49;16=slice=slice;;;0.9
-turkey_drumstick_from_whole_bird_3;MEAT;;Turkey, drumstick, from whole bird, meat only, with added solution;;;115;19.3;4.1;0.1;0;0.1;167;79;113=oz=oz|359=drumstick=drumstick;;;1.1
-turkey_light_or_dark_meat_smoked;MEAT;;Smoked turkey;;;162;29.3;5;0;0;0;996;76;28=medium slice (approx 3" x 2"=medium slice (approx 3" x 2"|42=thick slice (approx 3" x 2" =thick slice (approx 3" x 2" |85=oz=oz;;;1.4
-veal_sirloin_separable_lean_only_3;MEAT;;Veal sirloin;;;168;26.3;6.2;0;0;;85;104;85=oz=oz|251=piece, cooked, excluding ref=piece, cooked, excluding ref;;;2.4
-beef_bottom_sirloin_tri_tip_roast;MEAT;;Beef tri-tip;;;165;20.6;8.6;0;0;0;52;66;113=oz=oz|261=roast=roast;;;3.1
-beef_bottom_sirloin_tri_tip_roast_2;MEAT;;Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed t;;;221;25.7;12.4;0;0;0;50;85;85=oz=oz|591=roast (yield from 714 g raw =roast (yield from 714 g raw ;;;4.5
+turkey_drumstick_from_whole_bird_3;MEAT;;Turkey, drumstick, from whole bird, meat only, with added solution;;;115;19.3;4.1;0.1;0;0.1;167;79;113=4 oz=4 oz|359=drumstick=drumstick;;;1.1
+turkey_light_or_dark_meat_smoked;MEAT;;Smoked turkey;;;162;29.3;5;0;0;0;996;76;28=medium slice (approx 3" x 2"=medium slice (approx 3" x 2"|42=thick slice (approx 3" x 2" =thick slice (approx 3" x 2" |85=3 oz=3 oz;;;1.4
+veal_sirloin_separable_lean_only_3;MEAT;;Veal sirloin;;;168;26.3;6.2;0;0;;85;104;85=3 oz=3 oz|251=piece, cooked, excluding ref=piece, cooked, excluding ref;;;2.4
+beef_bottom_sirloin_tri_tip_roast;MEAT;;Beef tri-tip;;;165;20.6;8.6;0;0;0;52;66;113=4 oz=4 oz|261=roast=roast;;;3.1
+beef_bottom_sirloin_tri_tip_roast_2;MEAT;;Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed t;;;221;25.7;12.4;0;0;0;50;85;85=3 oz=3 oz|591=roast (yield from 714 g raw =roast (yield from 714 g raw ;;;4.5
 roast_beef_deli_style_prepackaged;MEAT;;Sliced roast beef;;;115;18.6;3.7;0.6;0;0.3;853;51;9.3=slice oval=slice oval|13.8=slice rectangle=slice rectangle;;;1.3
 thuringer_cervelat_summer_sausage;MEAT;Сервелат;Cervelat (summer sausage);;;362;17.4;30.4;3.3;0;0.8;1300;74;56=oz 1 serving=oz 1 serving;;;11.5
-chicken_broilers_or_fryers_giblets_3;MEAT;Куриные потроха;Chicken giblets;;;157;27.1;4.5;0;0;0;67;442;85=oz=oz|145=cup chopped or dice=cup chopped or dice;;;1.3
+chicken_broilers_or_fryers_giblets_3;MEAT;Куриные потроха;Chicken giblets;;;157;27.1;4.5;0;0;0;67;442;85=3 oz=3 oz|145=cup chopped or dice=cup chopped or dice;;;1.3
 cornish_game_hen_cooked_skin_eaten;MEAT;;Cornish hen;;;257;22.1;18.1;0;0;0;386;130;20=1 wing (yield after cooking,=1 wing (yield after cooking,|55=1 breast=1 breast|60=1 leg (drumstick and thigh) =1 leg (drumstick and thigh) ;;;5
 lamb_foreshank_separable_lean_only;MEAT;;Lean lamb shank;;;120;21.1;3.3;0;0;;79;69;28.4=oz=oz|453.6=lb=lb;;;1.2
 luncheon_meat_pork_with_ham_minced;MEAT;;Luncheon meat, pork with ham, minced;;;315;13.4;26.6;4.6;0;0;1411;71;56=oz 1 NLEA serving=oz 1 NLEA serving;;;10
 sausage_and_rice_with_mushroom_sauce;MEAT;;Sausage and rice with mushroom sauce;;;142;4.9;6;16.8;0.4;0.8;488;14;244=1 cup=1 cup;;;1.8
 sausage_pork_and_turkey_pre_cooked;MEAT;;Pork and turkey sausage;;;342;12.1;30.6;3.6;0;0;876;72;57=serving=serving;;;9.9
 turkey_light_and_dark_meat_roasted;MEAT;Индейка;Turkey;приготовленная;cooked;151;28;3.8;0;0;0;464;94;28.4=1 oz, boneless, cooked, skin=1 oz, boneless, cooked, skin|30=1 small or thin slice=1 small or thin slice|60=1 medium slice=1 medium slice;Turkey, light or dark meat, fried, coated, skin eaten,Turkey, NFS;;1.1
-beef_chuck_under_blade_center_steak_2;MEAT;;Beef, chuck, under blade center steak, boneless, Denver Cut;;;228;26.5;13.4;0.3;0;0;73;89;85=oz=oz|356=steak=steak;;;5.6
+beef_chuck_under_blade_center_steak_2;MEAT;;Beef, chuck, under blade center steak, boneless, Denver Cut;;;228;26.5;13.4;0.3;0;0;73;89;85=3 oz=3 oz|356=steak=steak;;;5.6
 chicken_or_turkey_with_mushroom_sauce;MEAT;;Chicken with mushroom sauce;;;136;19.3;5.7;1.8;0.1;0.6;521;79;22=1 slice of chicken with sauc=1 slice of chicken with sauc|43=1 slice of turkey with sauce=1 slice of turkey with sauce|44=1 chicken wing with sauce=1 chicken wing with sauce;;;1.4
 meat_loaf_made_with_chicken_or_turkey;MEAT;;Chicken meatloaf;;;172;18.8;7.3;8.1;0.6;2.1;446;84;7=1 cocktail meatball=1 cocktail meatball|14=1 small meatball=1 small meatball|19=1 cubic inch=1 cubic inch;;;1.9
 stewed_pig_s_feet_puerto_rican_style;MEAT;;Stewed pig's feet, Puerto Rican style;;;136;10;8.7;4.1;0.5;0.8;483;44;184=1 cup (yield after bone remo=1 cup (yield after bone remo|206=1 serving (2 pig's feet, 3" =1 serving (2 pig's feet, 3" ;;;2.3
@@ -4776,11 +4778,11 @@ porcupine_balls_with_tomato_based_sauce;DISH;;Porcupine meatballs in tomato sauc
 stuffed_grape_leaves_with_beef_and_rice;DISH;Долма;Stuffed grape leaves with beef and rice;с говядиной и рисом;with beef and rice;228;8.2;17;11.3;3.1;2.5;420;22;21=1 roll=1 roll|162=1 cup=1 cup;;;3.7
 stuffed_grape_leaves_with_lamb_and_rice;DISH;Долма;Stuffed grape leaves with lamb and rice;с бараниной и рисом;with lamb and rice;271;8.2;21.5;11.9;3.3;2.4;71;25;21=1 roll=1 roll|162=1 cup=1 cup;;;5.6
 beef_and_noodles_with_tomato_based_sauce;DISH;;Beef and noodles in tomato sauce;;;115;8.7;3.9;10.7;0.4;2;274;23;249=1 cup=1 cup|1245=1 package, prepared=1 package, prepared;;;1.5
-beef_shoulder_top_blade_steak_boneless;MEAT;;Flat iron steak;;;196;28.1;9.2;0;0;0;87;95;85=oz=oz|186=steak=steak;;;3.8
+beef_shoulder_top_blade_steak_boneless;MEAT;;Flat iron steak;;;196;28.1;9.2;0;0;0;87;95;85=3 oz=3 oz|186=steak=steak;;;3.8
 stuffed_cabbage_rolls_with_beef_and_rice;DISH;Голубцы;Cabbage rolls with beef;с говядиной и рисом;with beef and rice;114;8.3;5.1;8.8;1.3;3.5;338;39;103=1 cabbage roll=1 cabbage roll|162=1 cup=1 cup;;;1.9
 stuffed_green_pepper_puerto_rican_style;DISH;;Stuffed green pepper;;;152;8.9;5.8;15.6;1.7;3.5;732;22;250=1 pepper (3-1/2" x 3-1/2" x =1 pepper (3-1/2" x 3-1/2" x ;;;2.1
-turkey_from_whole_light_meat_meat_only_2;MEAT;;Turkey from whole, light meat, meat only, with added solution, cooked;;;127;27;2.1;0;0;0;238;69;85=oz=oz;;;0.6
-beef_variety_meats_and_by_products_suet;MEAT;;Beef, variety meats and by-products, suet;;;854;1.5;94;0;0;0;7;68;28.4=oz=oz|113=oz=oz;;;52.3
+turkey_from_whole_light_meat_meat_only_2;MEAT;;Turkey from whole, light meat, meat only, with added solution, cooked;;;127;27;2.1;0;0;0;238;69;85=3 oz=3 oz;;;0.6
+beef_variety_meats_and_by_products_suet;MEAT;;Beef, variety meats and by-products, suet;;;854;1.5;94;0;0;0;7;68;28.4=oz=oz|113=4 oz=4 oz;;;52.3
 cereals_cream_of_rice_cooked_with_water;GRAIN;;Cereals, Cream OF Rice, cooked with water;;;52;0.9;0.1;11.5;0.1;0;173;0;183=cup=cup|244=cup=cup;;;0
 chicken_breast_deli_rotisserie_seasoned;MEAT;;Deli chicken breast;;;98;17.4;1.9;2.9;0;0.8;1032;51;12=slice=slice;;;0.6
 chow_fun_noodles_with_meat_and_vegetable;DISH;;Chow fun noodles;;;102;7.1;2.7;11.5;0.9;1.1;162;17;152=1 cup=1 cup;;;0.8
@@ -4791,40 +4793,40 @@ sausage_chicken_or_turkey_italian_style;MEAT;;Italian chicken sausage;;;183;21.4
 beef_and_noodles_with_cream_or_white_sau;MEAT;;Beef and noodles in cream sauce;;;140;7.9;5.3;15;0.6;1.6;293;34;249=1 cup=1 cup;;;2.1
 beef_steak_with_onions_puerto_rican_styl;MEAT;;Beef steak with onions;;;321;20.9;24.1;3.9;0.7;1.6;999;62;179=1 cup=1 cup;;;6.3
 beef_shank_crosscuts_separable_lean_only;MEAT;;Beef shank;;;128;21.8;3.9;0;0;;63;39;28.4=oz=oz|453.6=lb=lb;;;1.3
-beef_variety_meats_and_by_products_brain;MEAT;Говяжьи мозги;Beef brains;;;143;10.9;10.3;1.1;0;0;126;3010;28.4=oz=oz|113=oz=oz;;;2.3
-beef_variety_meats_and_by_products_heart_2;MEAT;Говяжье сердце;Beef heart;;;165;28.5;4.7;0.1;0;0;59;212;85=oz=oz;;;1.4
-beef_variety_meats_and_by_products_tripe_2;MEAT;Рубец;Beef tripe;;;94;11.7;4;2;0;0;68;157;85=oz=oz|85=serving=serving;;;1.4
+beef_variety_meats_and_by_products_brain;MEAT;Говяжьи мозги;Beef brains;;;143;10.9;10.3;1.1;0;0;126;3010;28.4=oz=oz|113=4 oz=4 oz;;;2.3
+beef_variety_meats_and_by_products_heart_2;MEAT;Говяжье сердце;Beef heart;;;165;28.5;4.7;0.1;0;0;59;212;85=3 oz=3 oz;;;1.4
+beef_variety_meats_and_by_products_tripe_2;MEAT;Рубец;Beef tripe;;;94;11.7;4;2;0;0;68;157;85=3 oz=3 oz|85=serving=serving;;;1.4
 cookies_shortbread_commercially_prepared;GRAIN;Песочное печенье;Shortbread cookies;;;514;5.4;26.2;63.8;1.3;21.6;353;0;11.8=cookie=cookie|28.4=oz=oz;;;8.1
-lamb_variety_meats_and_by_products_heart_2;MEAT;;Lamb heart;;;185;25;7.9;1.9;0;;63;249;85=oz=oz|191=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;3.1
-lamb_variety_meats_and_by_products_liver_2;MEAT;;Lamb liver;;;220;30.6;8.8;2.5;0;;56;501;85=oz=oz|336=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;3.4
+lamb_variety_meats_and_by_products_heart_2;MEAT;;Lamb heart;;;185;25;7.9;1.9;0;;63;249;85=3 oz=3 oz|191=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;3.1
+lamb_variety_meats_and_by_products_liver_2;MEAT;;Lamb liver;;;220;30.6;8.8;2.5;0;;56;501;85=3 oz=3 oz|336=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;3.4
 oatmeal_regular_or_quick_made_with_water;GRAIN;Овсянка на воде;Oatmeal with water;;;64;2.2;1.1;11.4;1.7;0.2;70;0;170=1 oz, dry, yields=1 oz, dry, yields|240=1 cup, cooked=1 cup, cooked;;;0.2
 pancakes_buttermilk_prepared_from_recipe;GRAIN;;Buttermilk pancakes;;;227;6.8;9.3;28.7;;;522;58;28.4=oz=oz|38=pancake (4" dia)=pancake (4" dia)|77=pancake (6" dia)=pancake (6" dia);;;1.8
-pork_fresh_variety_meats_and_by_products_5;MEAT;;Pork kidneys;;;151;25.4;4.7;0;0;;80;480;85=oz=oz|140=cup=cup;;;1.5
-pork_fresh_variety_meats_and_by_products_8;MEAT;Свиная печень;Pork liver;;;165;26;4.4;3.8;0;;49;355;85=oz=oz;;;1.4
+pork_fresh_variety_meats_and_by_products_5;MEAT;;Pork kidneys;;;151;25.4;4.7;0;0;;80;480;85=3 oz=3 oz|140=cup=cup;;;1.5
+pork_fresh_variety_meats_and_by_products_8;MEAT;Свиная печень;Pork liver;;;165;26;4.4;3.8;0;;49;355;85=3 oz=3 oz;;;1.4
 pork_fresh_variety_meats_and_by_products_18;MEAT;;Pork heart;;;148;23.6;5;0.4;0;;35;221;129=heart=heart|145=cup=cup;;;1.3
-pork_fresh_variety_meats_and_by_products_26;MEAT;Свиной язык;Pork tongue;;;271;24.1;18.6;0;0;;109;146;85=oz=oz|231=piece, cooked, excluding ref=piece, cooked, excluding ref;;;6.5
-pork_fresh_variety_meats_and_by_products_27;MEAT;;Pork trotters;;;238;21.9;16.1;0;0;0;73;107;85=oz=oz;;;4.3
+pork_fresh_variety_meats_and_by_products_26;MEAT;Свиной язык;Pork tongue;;;271;24.1;18.6;0;0;;109;146;85=3 oz=3 oz|231=piece, cooked, excluding ref=piece, cooked, excluding ref;;;6.5
+pork_fresh_variety_meats_and_by_products_27;MEAT;;Pork trotters;;;238;21.9;16.1;0;0;0;73;107;85=3 oz=3 oz;;;4.3
 ripe_plantain_meat_pie_puerto_rican_styl;MEAT;;Ripe plantain meat pie, Puerto Rican style;;;315;12.8;20.2;22;2.1;11.4;584;125;190=1 piece (4" x 2" x 2")=1 piece (4" x 2" x 2");;;4.9
 stewed_seasoned_ground_beef_mexican_styl;MEAT;;Mexican-style stewed ground beef;;;169;14.3;11.4;1.3;0.2;0.4;464;51;222=1 cup=1 cup;;;4.3
 turkey_prepackaged_or_deli_luncheon_meat;MEAT;;Deli turkey;;;106;14.8;3.8;2.2;0;0.9;810;49;28=1 slice, NFS=1 slice, NFS|56=Guideline amount on regular =Guideline amount on regular ;;;0.9
-veal_variety_meats_and_by_products_liver_2;MEAT;;Veal liver;;;192;28.4;6.3;3.8;0;0;78;511;80=slice=slice|85=oz=oz;;;2
+veal_variety_meats_and_by_products_liver_2;MEAT;;Veal liver;;;192;28.4;6.3;3.8;0;0;78;511;80=slice=slice|85=3 oz=3 oz;;;2
 chicken_or_turkey_cake_patty_or_croquett;MEAT;;Chicken croquette;;;262;20.8;18.8;2.6;0.2;0.5;575;125;14.2=1 cubic inch=1 cubic inch|62=1 croquette=1 croquette|85=1 cake or patty=1 cake or patty;;;3.4
 chicken_prepackaged_or_deli_luncheon_mea;MEAT;;Deli chicken slices;;;98;17.4;1.9;2.9;0;0.8;1032;51;28=1 slice, NFS=1 slice, NFS|56=Guideline amount on regular =Guideline amount on regular ;;;0.6
-sausage_smoked_link_sausage_pork_and_bee_2;MEAT;;Smoked pork and beef sausage;;;320;12;28.7;2.4;0;0;911;58;85=oz=oz;;;9.8
-veal_variety_meats_and_by_products_thymu_2;MEAT;;Veal, variety meats and by-products, thymus, cooked, braised;;;125;22.7;3.1;0;0;0;59;350;85=oz=oz;;;0.9
-veal_variety_meats_and_by_products_tongu;MEAT;Телячий язык;Veal tongue;;;131;17.2;5.5;1.9;0;;82;62;28.4=oz=oz|113=oz=oz;;;2.4
-beef_chuck_for_stew_separable_lean_and_f_3;MEAT;;Stewing beef;;;191;32.4;6.8;0;0;0;67;99;85=oz=oz|453.6=lb=lb;;;2.8
+sausage_smoked_link_sausage_pork_and_bee_2;MEAT;;Smoked pork and beef sausage;;;320;12;28.7;2.4;0;0;911;58;85=3 oz=3 oz;;;9.8
+veal_variety_meats_and_by_products_thymu_2;MEAT;;Veal, variety meats and by-products, thymus, cooked, braised;;;125;22.7;3.1;0;0;0;59;350;85=3 oz=3 oz;;;0.9
+veal_variety_meats_and_by_products_tongu;MEAT;Телячий язык;Veal tongue;;;131;17.2;5.5;1.9;0;;82;62;28.4=oz=oz|113=4 oz=4 oz;;;2.4
+beef_chuck_for_stew_separable_lean_and_f_3;MEAT;;Stewing beef;;;191;32.4;6.8;0;0;0;67;99;85=3 oz=3 oz|453.6=lb=lb;;;2.8
 beef_rice_and_vegetables_excluding_carro;DISH;;Beef with rice and vegetables;;;149;7.6;4.3;20;0.9;0.6;333;16;162=1 cup=1 cup;;;1
-beef_variety_meats_and_by_products_kidne_2;MEAT;Говяжьи почки;Beef kidney;;;158;27.3;4.7;0;0;0;94;716;85=oz=oz;;;1.4
+beef_variety_meats_and_by_products_kidne_2;MEAT;Говяжьи почки;Beef kidney;;;158;27.3;4.7;0;0;0;94;716;85=3 oz=3 oz;;;1.4
 cookies_peanut_butter_prepared_from_reci;GRAIN;;Peanut butter cookies;;;475;9;23.8;58.9;;;518;31;20=cookie (3" dia)=cookie (3" dia)|28.4=oz=oz;;;4.4
-lamb_variety_meats_and_by_products_kidne_2;MEAT;;Lamb kidneys;;;137;23.6;3.6;1;0;;151;565;85=oz=oz|255=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;1.2
+lamb_variety_meats_and_by_products_kidne_2;MEAT;;Lamb kidneys;;;137;23.6;3.6;1;0;;151;565;85=3 oz=3 oz|255=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;1.2
 meatballs_ns_as_to_type_of_meat_with_sau;MEAT;Тефтели;Meatballs in sauce;;;186;18;12;0.1;0;0.1;801;97;43=1 meatball with sauce=1 meatball with sauce|235=1 cup=1 cup;;;4.6
 pastry_pastelitos_de_guava_guava_pastrie;GRAIN;;Pastry, Pastelitos de Guava (guava pastries);;;379;5.5;18.5;47.8;2.2;17;231;10;86=piece=piece;;;5.5
 turkey_breast_low_salt_prepackaged_or_de;MEAT;;Deli turkey breast;;;109;21.8;0.8;3.5;0.5;3.5;772;44;14=cubic inch=cubic inch|28=slice=slice|28=slice NFS=slice NFS;;;0.2
 wonton_wrappers_includes_egg_roll_wrappe;GRAIN;;Wonton wrappers;;;291;9.8;1.5;57.9;1.8;;572;9;8=wrapper, wonton (3-1/2" squa=wrapper, wonton (3-1/2" squa|28.4=oz=oz|32=wrapper, eggroll (7" square)=wrapper, eggroll (7" square);;;0.3
 crackers_saltines_low_salt_includes_oyst;GRAIN;;Crackers, saltines, low salt (includes oyster;;;421;9.5;8.8;74.3;2.9;2.2;198;0;1=cracker, oyster=cracker, oyster|3=cracker=cracker|6=cracker, rectangle=cracker, rectangle;;;2
 doughnuts_yeast_leavened_with_creme_fill;SWEET;;Cream-filled doughnut;;;361;6.4;24.5;30;0.8;14.6;309;24;28.4=oz=oz|85=doughnut oval (3-1/2" x 2-1/=doughnut oval (3-1/2" x 2-1/;;;5.4
-veal_leg_top_round_separable_lean_and_fa_4;MEAT;;Veal leg;;;160;27.7;4.7;0;0;0;68;103;85=oz=oz|358=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;1.8
+veal_leg_top_round_separable_lean_and_fa_4;MEAT;;Veal leg;;;160;27.7;4.7;0;0;0;68;103;85=3 oz=3 oz|358=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;1.8
 cereals_quaker_weight_control_instant_oa_2;GRAIN;;Cereals, Quaker, Weight Control Instant Oatmeal, banana bread;;;361;16.5;6.2;64.4;12.6;1.3;619;1;45=packet (1 NLEA serving)=packet (1 NLEA serving);;;1.2
 cookies_chocolate_cream_covered_biscuit_;SWEET;;Chocolate-covered biscuit sticks;;;447;10;22.5;51.1;5;25;213;0;40=serving=serving;;;12.6
 crackers_gluten_free_multigrain_and_vege;GRAIN;;Crackers, gluten-free, multigrain and vegetable;;;456;2.5;15.4;76.9;3;3.9;890;;10.7=crackers=crackers;;;5.7
@@ -4842,8 +4844,8 @@ stuffed_cabbage_with_meat_and_rice_syria;DISH;Голубцы;Stuffed cabbage rol
 cake_white_prepared_from_recipe_without_;SWEET;;White cake;;;357;5.4;12.4;57.2;0.8;35.5;327;2;74=piece (1/12 of 9" dia)=piece (1/12 of 9" dia)|887=cake, 2-layer (8" or 9" dia)=cake, 2-layer (8" or 9" dia);;;3.3
 cookies_fudge_cake_type_includes_trolley;SWEET;;Fudge cookie;;;349;5;3.7;78.3;2.8;;192;0;21=cookie=cookie|28.4=oz=oz;;;1.1
 crackers_gluten_free_multi_seeded_and_mu;GRAIN;;Crackers, gluten-free, multi-seeded and multigrain;;;453;11.2;15.8;66.3;10.2;0.9;438;0;6.1=crackers=crackers;;;2.1
-crackers_melba_toast_rye_includes_pumper;GRAIN;;Crackers, melba toast, rye (includes pumpernickel);;;389;11.6;3.4;77.3;8;;899;0;5=toast=toast|14.2=oz=oz;;;0.5
-crackers_saltines_unsalted_tops_includes;GRAIN;;Crackers, saltines, unsalted tops (includes oyster;;;434;9.2;11.8;71.5;3;;766;0;3=cracker=cracker|14.2=oz=oz;;;2.9
+crackers_melba_toast_rye_includes_pumper;GRAIN;;Crackers, melba toast, rye (includes pumpernickel);;;389;11.6;3.4;77.3;8;;899;0;5=toast=toast|14.2=0.5 oz=0.5 oz;;;0.5
+crackers_saltines_unsalted_tops_includes;GRAIN;;Crackers, saltines, unsalted tops (includes oyster;;;434;9.2;11.8;71.5;3;;766;0;3=cracker=cracker|14.2=0.5 oz=0.5 oz;;;2.9
 toaster_pastries_fruit_includes_apple_bl;GRAIN;;Fruit toaster pastry;;;388;4.2;9.9;70.3;1;26.1;334;0;28.4=oz=oz|54=pastry=pastry;;;3.6
 cake_yellow_prepared_from_recipe_without;SWEET;;Yellow cake;;;361;5.3;14.6;53;0.7;;343;54;68=piece (1/12 of 8" dia)=piece (1/12 of 8" dia)|817=cake, 2-layer (8" dia)=cake, 2-layer (8" dia);;;3.9
 oatmeal_regular_or_quick_made_with_non_d;GRAIN;;Oatmeal with non-dairy milk;;;95;3.4;2.7;14.4;1.8;2.2;117;0;170=1 oz, dry, yields=1 oz, dry, yields|240=1 cup, cooked=1 cup, cooked;;;0.3
@@ -4862,20 +4864,20 @@ bread_salvadoran_sweet_cheese_quesadilla;GRAIN;;Bread, salvadoran sweet cheese (
 chicken_or_turkey_and_noodles_with_cream;MEAT;;Chicken with noodles in cream sauce;;;140;7.4;5.5;15.2;0.6;1.6;343;38;224=1 cup=1 cup;;;1.9
 chow_mein_or_chop_suey_ns_as_to_type_of__2;DISH;;Chop suey;;;83;9.8;3.2;3.8;0.8;1.8;344;37;220=1 cup=1 cup;;;0.7
 sweet_rolls_cinnamon_commercially_prepar;GRAIN;;Cinnamon roll;;;372;6.2;16.4;50.9;2.4;31.7;304;66;28.4=oz=oz|60=roll (2-3/4" square)=roll (2-3/4" square)|83=large=large;;;3.1
-crackers_cheese_sandwich_type_with_peanu;GRAIN;;Cheese crackers with peanut butter;;;496;12.4;25.1;56.7;3.4;7;829;0;6.5=sandwich=sandwich|14.2=oz=oz|39=cracker=cracker;;;4.4
+crackers_cheese_sandwich_type_with_peanu;GRAIN;;Cheese crackers with peanut butter;;;496;12.4;25.1;56.7;3.4;7;829;0;6.5=sandwich=sandwich|14.2=0.5 oz=0.5 oz|39=cracker=cracker;;;4.4
 chow_mein_or_chop_suey_ns_as_to_type_of_;DISH;;Chow mein;;;131;9.9;5.4;11.2;1.5;1.5;408;33;220=1 cup=1 cup;;;1.5
 meat_substitute_cereal_and_vegetable_pro;MEAT;;Fried meat substitute;;cereal and vegetable protein based;359;12.8;7.2;61.2;8.9;0.5;282;0;19=1 piece (3" x 1" x 3/8")=1 piece (3" x 1" x 3/8")|146=1 cup, cubes=1 cup, cubes;;;1
 bread_white_made_from_home_recipe_or_pur;GRAIN;;Homemade white bread;;;272;10.1;3.4;50.3;1.7;3.1;565;4;4.7=1 cubic inch=1 cubic inch|20=1 slice, crust not eaten=1 slice, crust not eaten|33=1 small or thin/very thin sl=1 small or thin/very thin sl;;;1.2
 mary_s_gone_crackers_original_crackers_o;GRAIN;;Mary's Gone Crackers, Original Crackers, Organic Gluten Free;;;446;12.1;15.6;64.3;16.2;1;587;;7.4=crackers=crackers;;;
-veal_cubed_for_stew_leg_and_shoulder_sep_2;MEAT;;Stewing veal;;;188;34.9;4.3;0;0;;93;145;85=oz=oz|263=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;1.3
+veal_cubed_for_stew_leg_and_shoulder_sep_2;MEAT;;Stewing veal;;;188;34.9;4.3;0;0;;93;145;85=3 oz=3 oz|263=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;1.3
 garlic_bread_with_melted_cheese_from_fas;GRAIN;;Garlic bread with cheese;;;339;11.4;17.3;34.2;2;3.3;636;13;44=1 small slice=1 small slice|48=1 piece/slice Texas Toast=1 piece/slice Texas Toast|88=1 medium slice=1 medium slice;;;6.5
 meat_loaf_made_with_chicken_or_turkey_wi;MEAT;;Turkey meatloaf;;;145;15.5;6.2;7.3;0.8;2.4;449;67;9=1 cocktail meatball=1 cocktail meatball|18=1 small meatball=1 small meatball|19=1 cubic inch=1 cubic inch;;;1.7
-veal_composite_of_trimmed_retail_cuts_se_2;MEAT;Телятина;Veal;;;231;30.1;11.4;0;0;0;87;114;85=oz=oz|209=piece, cooked, excluding ref=piece, cooked, excluding ref;;;4.3
+veal_composite_of_trimmed_retail_cuts_se_2;MEAT;Телятина;Veal;;;231;30.1;11.4;0;0;0;87;114;85=3 oz=3 oz|209=piece, cooked, excluding ref=piece, cooked, excluding ref;;;4.3
 bread_whole_wheat_made_from_home_recipe_;GRAIN;;Homemade whole wheat bread;;;267;10.4;4.3;47;6.8;3.4;607;5;4.7=1 cubic inch=1 cubic inch|20=1 slice, crust not eaten=1 slice, crust not eaten|33=1 small or thin/very thin sl=1 small or thin/very thin sl;;;1.3
 chicken_or_turkey_shish_kabob_with_veget;MEAT;;Chicken shish kebab;;;104;13;3.7;5.1;0.8;2.4;346;51;154=1 cup=1 cup|202=1 shishkabob=1 shishkabob;;;0.8
 cookies_marshmallow_chocolate_coated_inc;SWEET;;Chocolate-coated marshmallow cookies;;;421;4;16.9;67.7;2;44.8;188;0;13=cookie, small (1-3/4" dia x =cookie, small (1-3/4" dia x |28=Fudge Marshmallow=Fudge Marshmallow|28.4=oz=oz;;;4.7
 asian_chicken_or_turkey_garden_salad_chi;DISH;;Asian chicken salad;;;130;11.4;5.5;9.5;1.9;3;176;27;90=1 cup=1 cup;;;0.9
-lamb_cubed_for_stew_or_kabob_leg_and_sho_2;MEAT;;Stewing lamb;;;223;33.7;8.8;0;0;0;70;108;85=oz=oz|272=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;3.1
+lamb_cubed_for_stew_or_kabob_leg_and_sho_2;MEAT;;Stewing lamb;;;223;33.7;8.8;0;0;0;70;108;85=3 oz=3 oz|272=unit, cooked (yield from 1 l=unit, cooked (yield from 1 l;;;3.1
 beef_and_vegetables_including_carrots_br;DISH;Говядина с овощами;Beef with vegetables;;;116;11.4;6.7;3;1.4;1.3;316;31;162=1 cup=1 cup;;;1.7
 beef_rolls_stuffed_with_vegetables_or_me;MEAT;;Beef rolls, stuffed with vegetables or meat mixture, tomato-based sauc;;;195;20.6;9.1;6.6;0.7;1.2;351;56;134=1 beef roll=1 beef roll;;;3.4
 chicken_or_turkey_garden_salad_chicken_a_2;DISH;;Chicken garden salad;;;66;10.8;1.4;2.6;0.8;1;140;31;90=1 cup=1 cup;;;0.3
@@ -4970,8 +4972,8 @@ mungo_beans_mature_seeds_cooked;VEGETABLE;;Urad beans;;;105;7.5;0.6;18.3;6.4;2;7
 mushrooms_canned_drained_solids;VEGETABLE;;Canned mushrooms;;;25;1.9;0.3;5.1;2.4;2.3;425;0;7=small=small|12=medium=medium|16=large=large;;;0
 mushrooms_fresh_cooked_with_oil;VEGETABLE;;Mushrooms, fresh, cooked with oil;;;70;3.5;4;5;2.1;2.4;148;0;6=1 piece/slice=1 piece/slice|13=1 whole=1 whole;;;0.6
 potato_puffs_frozen_oven_heated;VEGETABLE;;Potato puffs;;;192;2.1;9.1;27.3;2;0.3;463;0;7=puff=puff|60=Crispy Crowns=Crispy Crowns|79=puffs=puffs;;;1.7
-potatoes_french_fried_steak_cut;VEGETABLE;;Potatoes, french fried, steak cut;;;134;2.4;3.4;24.3;2.4;0.2;30;0;85=oz=oz;;;0.9
-potatoes_french_fried_wedge_cut;VEGETABLE;;Potato wedges;;;162;2.6;7.5;22.2;2.4;0.3;380;0;85=oz=oz;;;1.8
+potatoes_french_fried_steak_cut;VEGETABLE;;Potatoes, french fried, steak cut;;;134;2.4;3.4;24.3;2.4;0.2;30;0;85=3 oz=3 oz;;;0.9
+potatoes_french_fried_wedge_cut;VEGETABLE;;Potato wedges;;;162;2.6;7.5;22.2;2.4;0.3;380;0;85=3 oz=3 oz;;;1.8
 silk_banana_strawberry_soy_yogurt;VEGETABLE;;Silk Banana-Strawberry soy yogurt;;;88;2.4;1.2;17.1;0.6;10.6;15;0;170=container=container;;;0
 sweet_potato_baked_ns_as_to_fat;VEGETABLE;Печёный батат с маслом;Baked sweet potato with fat;;;115;1.6;4.5;17.1;3;6;161;3;25=1 oz, raw, yields=1 oz, raw, yields|80=1 small=1 small;;;1.1
 tofu_salted_and_fermented_fuyu;VEGETABLE;;Fermented tofu;;;116;8.9;8;4.4;;;2873;0;11=block=block;;;1.2

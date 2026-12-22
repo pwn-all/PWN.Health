@@ -6,12 +6,12 @@ import org.junit.Test
 class BackupProvenanceTest {
     private val days = listOf("2026-07-27", "2026-07-28")
 
-    /** Schema 11 is what this app writes now; 12 is a newer app's file and refused before a row is read. */
+    /** Schema 12 is what this app writes now; 13 is a newer app's file and refused before a row is read. */
     @Test
     fun everyBackupSchemaEverWrittenRemainsReadable() {
         assertEquals(
-            listOf(false) + List(11) { true } + false,
-            (0..12).map(::isSupportedBackupSchema),
+            listOf(false) + List(12) { true } + false,
+            (0..13).map(::isSupportedBackupSchema),
         )
     }
 

@@ -18,19 +18,14 @@ internal fun labImportDrafts(pages: List<LabImportPage>): List<LabImportDraft> {
     return pages.groupBy { it.scan.day ?: knownDays.singleOrNull() }.map { (day, group) ->
         val human = group.map { it.scan }.filterNot { it.veterinary }
         val readings = human.flatMap { it.readings }.groupBy { it.marker }
-        val agreed = readings.values.mapNotNull { copies ->
-            copies.first().takeIf { copies.figuresAgree() }?.let { first ->
-                val ranges = copies.map { it.range }.filterNot { it.empty }.distinct()
-                // The value may agree while laboratories use different ranges. Keep neither range.
-                first.copy(range = ranges.singleOrNull() ?: ReportedRange())
-            }
-        }
+        val agreed = readings.values.mapNotNull { it.reconciled() }
         LabImportDraft(
             scan = LabSheetScan(
                 readings = agreed,
                 day = day,
                 veterinary = human.isEmpty(),
                 unread = human.sumOf { it.unread } + readings.size - agreed.size,
+                fasting = human.any { it.fasting },
             ),
             sources = group.map { it.source }.distinct(),
         )

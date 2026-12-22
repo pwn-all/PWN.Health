@@ -51,6 +51,11 @@ class ScreenDecimalMarkTest {
     fun anEnglishScreenKeepsThePoint() {
         assertEquals("16.9 of 84.5 fl oz", waterOfTargetText(resources, 500, 2_500, imperial = true))
         assertTrue(routineSetsText(resources, sets, imperial = false).contains("22.5"))
+        // The unit stands once at the end, or by each set where one of them has nothing on the bar.
+        val loaded = listOf(RoutineSet(reps = 10, loadKg = 20.0), RoutineSet(reps = 12, loadKg = 20.0))
+        assertEquals("10 × 20 · 12 × 20 kg", routineSetsText(resources, loaded, imperial = false))
+        val mixed = listOf(loaded.first(), RoutineSet(reps = 12))
+        assertEquals("10 × 20 kg · 12 reps", routineSetsText(resources, mixed, imperial = false))
         assertTrue("11.35" in resources.formatAdviceBody(triglycerides))
     }
 }

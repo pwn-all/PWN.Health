@@ -156,10 +156,10 @@ fun bowelAdvice(journal: List<JournalEntry>, today: LocalDate): Advice? {
     if (quarter.stools in 1 until WEEKLY_STOOLS_LOW * BODY_QUARTER_WEEKS && stoolRecordReaches(journal, today)) {
         return constipationAdvice(quarter.stools, BODY_QUARTER_DAYS, AdviceLevel.CLINICIAN, "bowel-rare-quarter")
     }
-    if (fortnight.stools in 1 until WEEKLY_STOOLS_LOW) {
+    if (fortnight.stools in 1 until WEEKLY_STOOLS_LOW && stoolsKept(journal, today, BODY_LONG_WINDOW_DAYS)) {
         return constipationAdvice(fortnight.stools, BODY_LONG_WINDOW_DAYS, AdviceLevel.ATTENTION, "bowel-rare-long")
     }
-    if (week.stools in 1 until WEEKLY_STOOLS_LOW) {
+    if (week.stools in 1 until WEEKLY_STOOLS_LOW && stoolsKept(journal, today, BODY_WINDOW_DAYS)) {
         return constipationAdvice(week.stools, BODY_WINDOW_DAYS, AdviceLevel.ATTENTION, "bowel-rare")
     }
     // Counted rather than left over after the loose and the normal ones: a subtitle from another
@@ -260,10 +260,9 @@ fun sexualAdvice(journal: List<JournalEntry>, profile: UserProfile, today: Local
     // An empty month is not a quiet month: a profile that never opened the feature has reported
     // nothing to compare against the cohort, and below the logging age the section is not offered
     // at all, so neither is the association.
-    if (profile.sex == "MALE" &&
-        window.ejaculations in 1..EJACULATIONS_LOW_MONTH &&
-        sexLogOffered(profile.birthDate, today)
-    ) {
+    val rare = window.ejaculations in 1..EJACULATIONS_LOW_MONTH &&
+        journal.keptBefore(today, SEXUAL_WINDOW_DAYS, JournalEntry::isSexualAct)
+    if (rare && profile.sex == "MALE" && sexLogOffered(profile.birthDate, today)) {
         return Advice(
             topic = AdviceTopic.SEXUAL,
             level = AdviceLevel.HABIT,
@@ -332,6 +331,31 @@ private fun looseEveryWeek(journal: List<JournalEntry>, today: LocalDate): Boole
         val weekEnd = today.minusDays(weeksBack * BODY_WINDOW_DAYS.toLong())
         bathroomWindow(journal, weekEnd, BODY_WINDOW_DAYS).looseStools >= LOOSE_WEEK
     }
+
+private fun isStool(entry: JournalEntry): Boolean = entry.kind == KIND_STOOL
+
+/**
+ * Whether the log was being kept when the [days] ending [today] began: a row of the kind in as many days before
+ * them, a fortnight at least. Two stools in a week are few of somebody who logged the week before, and the whole
+ * record of somebody who started on Tuesday.
+ */
+private fun List<JournalEntry>.keptBefore(today: LocalDate, days: Int, counted: (JournalEntry) -> Boolean): Boolean {
+    val until = today.minusDays(days.toLong())
+    val from = until.minusDays(maxOf(days, BODY_LONG_WINDOW_DAYS) - 1L)
+    return any { counted(it) && it.day.toLocalDateOrNull()?.let { day -> day in from..until } == true }
+}
+
+/**
+ * [keptBefore], and with no fortnight left empty between those rows and today: one stool logged four weeks ago and
+ * one today are a log taken up again, not two stools in a fortnight.
+ */
+private fun stoolsKept(journal: List<JournalEntry>, today: LocalDate, days: Int): Boolean {
+    if (!journal.keptBefore(today, days, ::isStool)) return false
+    val from = today.minusDays(days + BODY_LONG_WINDOW_DAYS - 1L)
+    val logged = journal.filter(::isStool).mapNotNull { it.day.toLocalDateOrNull() }.filter { it in from..today }
+    return (logged + today).distinct().sorted().zipWithNext()
+        .all { (a, b) -> ChronoUnit.DAYS.between(a, b) <= BODY_LONG_WINDOW_DAYS }
+}
 
 /**
  * Whether stools have been logged through the whole quarter the clinician line is counted over. A

@@ -177,8 +177,10 @@ class HealthBandsEdgeCasesTest {
         // 115 up to twelve, then 120.
         assertEquals(LabStatus.NORMAL, statusAt(117.0, 11))
         assertEquals(LabStatus.BELOW, statusAt(117.0, 12))
-        // The clinician floor is the same at every age.
-        assertEquals(LabStatus.FAR_BELOW, statusAt(79.0, 1))
+        // Severe anaemia starts under 70 before five years, and under 80 from then on.
+        assertEquals(LabStatus.BELOW, statusAt(70.0, 4))
+        assertEquals(LabStatus.FAR_BELOW, statusAt(69.0, 4))
+        assertEquals(LabStatus.FAR_BELOW, statusAt(79.0, 5))
     }
 
     /**

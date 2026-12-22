@@ -739,7 +739,7 @@ fun ProfileScreen(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SummaryCard(
                                         stringResource(R.string.profile_bmi),
-                                        "%.1f".format(bmiValue),
+                                        "%.1f".format(shownBmi(bmiValue)),
                                         stringResource(bmiLabelRes(bmiValue, profile.birthDate, LocalDate.now())),
                                         Modifier.weight(1f),
                                     )
@@ -1098,6 +1098,10 @@ fun ProfileScreen(
                                 // every write is no reason to run them again.
                                 val today = rememberToday()
                                 val coarseDays = remember(days, today) { days.coarseToday(today.toString()) }
+                                // Null until read: a pregnancy still on its way is not the absence of one.
+                                val history by remember { StepsDb.get(context).dao().medicalHistory() }
+                                    .collectAsStateWithLifecycle<List<MedicalHistoryRow>?>(null)
+                                val body = remember(history, today) { history?.let { cycleBody(it, today) } }
                                 // Ten passes over every row ever written, re-run whenever anything is saved:
                                 // off the composition thread, so opening this section does not stutter.
                                 // Nothing at all until the rows have arrived, here and in the three
@@ -1108,8 +1112,9 @@ fun ProfileScreen(
                                     journal,
                                     profile,
                                     hiddenTopics,
+                                    body,
                                 ) {
-                                    value = journal?.let { rows ->
+                                    value = journal?.takeIf { body != null }?.let { rows ->
                                         withContext(Dispatchers.Default) {
                                             allAdvice(
                                                 coarseDays,
@@ -1118,6 +1123,7 @@ fun ProfileScreen(
                                                 LocalDate.now(),
                                                 Year.now().value,
                                                 hiddenTopics,
+                                                checkNotNull(body),
                                             )
                                         }
                                     }
@@ -1158,10 +1164,15 @@ fun ProfileScreen(
                                 }
                                 // The same walk over every row the advice above takes, and for the same reason
                                 // off the composition thread: the journal re-emits on every glass of water.
-                                val baseline by produceState<Baseline?>(null, coarseDays, journal) {
-                                    value = journal?.let { rows ->
+                                val baseline by produceState<Baseline?>(null, coarseDays, journal, body) {
+                                    value = journal?.takeIf { body != null }?.let { rows ->
                                         withContext(Dispatchers.Default) {
-                                            personalBaseline(coarseDays, rows, LocalDate.now())
+                                            personalBaseline(
+                                                coarseDays,
+                                                rows,
+                                                LocalDate.now(),
+                                                body = checkNotNull(body),
+                                            )
                                         }
                                     }
                                 }

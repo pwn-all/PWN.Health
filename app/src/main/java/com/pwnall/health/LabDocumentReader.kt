@@ -192,9 +192,10 @@ internal object LabDocumentReader {
                 work.ensureActive()
                 val turned = raster.turned(degrees)
                 val regions = ocr.regions(turned, longSide = 1600.0)
+                val level = regions.levelBounds()
                 for (script in OcrScript.entries) {
                     work.ensureActive()
-                    val candidate = scanLabSheet(ocr.read(turned, regions, script), today, monthFirst)
+                    val candidate = scanLabSheet(ocr.read(turned, regions, script, level), today, monthFirst)
                     if (candidate.veterinary) return@withEngine candidate
                     // Keep a single interpretation, never union contradictory OCR passes.
                     if (candidate.betterThan(best)) best = candidate
@@ -217,20 +218,24 @@ internal object LabDocumentReader {
     ): AllergyPanelScan {
         val work = currentCoroutineContext()
         return LabelReader.withEngine(context) { ocr ->
+            var cover: LocalDate? = null
             for (degrees in listOf(0, 90, 270, 180)) {
                 work.ensureActive()
                 val turned = raster.turned(degrees)
                 val regions = ocr.regions(turned, longSide = 1600.0)
-                val best = bestAllergyPanel(
-                    OcrScript.entries.map { script ->
-                        work.ensureActive()
-                        val boxes = ocr.read(turned, regions, script)
-                        AllergyPanelScan(readAllergyPanel(boxes), scanLabSheet(boxes, today, monthFirst).day)
-                    },
-                )
-                if (best.rows.isNotEmpty()) return@withEngine best
+                val level = regions.levelBounds()
+                val passes = OcrScript.entries.map { script ->
+                    work.ensureActive()
+                    val boxes = ocr.read(turned, regions, script, level)
+                    AllergyPanelScan(readAllergyPanel(boxes), scanLabSheet(boxes, today, monthFirst).day)
+                }
+                bestAllergyPanel(passes).takeIf { it.rows.isNotEmpty() }?.let { return@withEngine it }
+                cover = cover ?: passes.firstNotNullOfOrNull(AllergyPanelScan::day)
+                // Read the right way up and without a table, as [settlesPage] has it.
+                if (degrees == 0 && cover != null) break
             }
-            AllergyPanelScan()
+            // A cover page has no rows and can still be the one that says when the sample was drawn.
+            AllergyPanelScan(day = cover)
         }
     }
 

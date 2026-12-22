@@ -316,16 +316,20 @@ class ReportsAndAdviceEdgeCasesExtraTest {
 
     /**
      * A quarter's verdict needs a quarter's record. One row from over a year ago says nothing about
-     * the three months since, and two stools logged this week are the record of somebody who started
-     * logging on Tuesday — the exact reading the guard in front of the clinician line exists to stop.
+     * the three months since, nor about the week, and two stools logged this week are the record of
+     * somebody who started logging on Tuesday — the exact reading the guards exist to stop.
      */
     @Test
     fun oneAncientRowIsNotAQuartersRecord() {
         val thisWeek = listOf(0L, 2L).map { entry(KIND_STOOL, today.minusDays(it), StoolKind.NORMAL.name) }
-        assertEquals("bowel-rare-long", bowelAdvice(thisWeek, today)?.id)
+        assertNull(bowelAdvice(thisWeek, today))
+        assertNull(bowelAdvice(thisWeek + entry(KIND_STOOL, today.minusDays(400), StoolKind.NORMAL.name), today))
 
-        val withAncient = thisWeek + entry(KIND_STOOL, today.minusDays(400), StoolKind.NORMAL.name)
-        val advice = bowelAdvice(withAncient, today)!!
+        // A fortnight and more with nothing in it is a log put down and taken up again.
+        assertNull(bowelAdvice(thisWeek + entry(KIND_STOOL, today.minusDays(20), StoolKind.NORMAL.name), today))
+
+        val kept = thisWeek + entry(KIND_STOOL, today.minusDays(15), StoolKind.NORMAL.name)
+        val advice = bowelAdvice(kept, today)!!
 
         assertEquals("bowel-rare-long", advice.id)
         assertEquals(AdviceLevel.ATTENTION, advice.level)
@@ -340,7 +344,8 @@ class ReportsAndAdviceEdgeCasesExtraTest {
      */
     @Test
     fun theProstateAssociationSpeaksOnlyForTheLowEndItDefined() {
-        val four = (0 until 4).map { entry(KIND_MASTURBATION, today.minusDays(it.toLong())) }
+        val four = (0 until 4).map { entry(KIND_MASTURBATION, today.minusDays(it.toLong())) } +
+            entry(KIND_MASTURBATION, today.minusDays(40))
 
         val advice = sexualAdvice(four, adult, today)!!
         assertEquals("sexual-prostate", advice.id)

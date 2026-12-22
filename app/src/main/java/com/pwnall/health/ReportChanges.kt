@@ -48,12 +48,17 @@ internal fun changesSection(
     request: ReportRequest,
     printed: Set<ReportPart>,
     zone: ZoneId,
+    /** The blood tests up to the period's last day, as the blood-test section reads them. */
+    labs: Map<LabMarker, List<LabReading>> = labHistory(
+        sources.entries.filter { it.day <= request.to.toString() },
+        sources.profile,
+    ),
 ): ReportSection? {
     // Cut from the days the record holds, not from the start of the period: a 24-month sheet over a
     // diary begun a year ago would compare an empty stretch with the last one and could say nothing.
     val stretches = firstRecordedDay(sources, request, printed)?.let { changeStretches(it, request.to) }
     val figures = stretches?.let { changeFigures(sources, request, printed, it, zone) }.orEmpty()
-    val blood = bloodComparisons(sources, request, printed, zone)
+    val blood = bloodComparisons(sources, request, printed, zone, labs)
     if (figures.isEmpty() && blood.rows.isEmpty()) return null
     val pairs = pairsShown(figures)
     val rows = buildList {
@@ -631,11 +636,11 @@ private fun figure(
  * over the thirds, whose floors are their own, and the blood-test screen's share in the weeks before
  * a draw, rounded down to whole days as that screen rounds it. The blood-test context prints the
  * same window on the same sheet by the screen's rule, and sixteen full days of twenty-eight would be
- * described there and "not recorded" here, were the share left at 16.8.
+ * described there and "not enough recorded" here, were the share left at 16.8. Both ask it of the
+ * days on which every entry carries the nutrient, the nutrition section's rule for a day's sum.
  *
- * What the share is asked of still differs, and is meant to: every logged day there, the days on
- * which every entry carries the nutrient here — the nutrition section's rule for a day's sum. A
- * diary with blanks in it can be described there and left uncompared here.
+ * [history] is the journal whole, for the one figure that has to know what came before the period:
+ * whether the work timer was in use yet, and a shift begun the night before.
  */
 private class ChangeDiary(
     val entries: List<JournalEntry>,
@@ -644,6 +649,7 @@ private class ChangeDiary(
     val imperial: Boolean,
     val zone: ZoneId,
     val foodShare: Double = 0.0,
+    val history: List<JournalEntry> = entries,
 ) {
     val byHand: Set<String> by lazy { daysByHand(entries) }
 
@@ -702,6 +708,7 @@ private fun changeFigures(
     val period = request.from..request.to
     val diary = ChangeDiary(
         entries = sources.entries.filter { period.holds(it.day) },
+        history = sources.entries,
         days = sources.days.filter { period.holds(it.day) },
         profile = sources.profile,
         imperial = request.imperial(sources.profile),
@@ -1048,8 +1055,8 @@ private fun morningFigure(entries: List<JournalEntry>, stretches: ChangeStretche
 private fun workFigure(diary: ChangeDiary, stretches: ChangeStretches): Figure? {
     val sessions = diary.entries.filter { it.kind == KIND_WORK }
     if (sessions.isEmpty()) return null
-    val first = workWeekHoursBack(diary.entries, stretches.first, diary.zone)
-    val last = workWeekHoursBack(diary.entries, stretches.last, diary.zone)
+    val first = workWeekHoursBack(diary.history, stretches.first, diary.zone)
+    val last = workWeekHoursBack(diary.history, stretches.last, diary.zone)
     fun weeks(count: Int) = ReportText.Quantity(R.plurals.report_counted_weeks, count)
     return figure(
         label = res(R.string.report_changes_work),
@@ -1332,7 +1339,10 @@ private fun sugarFigure(diary: ChangeDiary, stretches: ChangeStretches): Figure?
  * app's own rule. What is logged is the food's sodium; salt added at the table is not in it.
  */
 private fun sodiumFigure(diary: ChangeDiary, stretches: ChangeStretches): Figure? {
+    // A mineral water's is the day's too, though a glass is no meal.
+    val drunk = diary.entries.filter { it.kind == KIND_WATER }.groupBy(JournalEntry::day)
     val byDay = carriedByDay(diary.meals, JournalEntry::sodiumMg)
+        .mapValues { (day, mg) -> mg + drunk[day.toString()].orEmpty().sumOf { it.sodiumMg ?: 0.0 } }
     if (byDay.isEmpty()) return null
     return dailyFigure(
         label = res(R.string.editor_sodium),
@@ -1535,20 +1545,20 @@ private class BloodComparisons(
 private class BloodDraws(val marker: LabMarker, val earlier: LocalDate, val later: LocalDate, val printed: ReportText) {
     val windowDays: Int get() = LAB_DIET_WINDOWS[marker]?.windowDays ?: BLOOD_WINDOW_DAYS
 
-    /** The window before each draw, the day of the draw included, in the shape the figures read. */
+    /** The whole days before each draw, as the blood-test context has them, in the shape the figures read. */
     val windows: ChangeStretches
         get() = ChangeStretches(
-            earlier.minusDays(windowDays - 1L)..earlier,
-            later.minusDays(windowDays - 1L)..later,
+            earlier.minusDays(windowDays.toLong())..earlier.minusDays(1),
+            later.minusDays(windowDays.toLong())..later.minusDays(1),
             yearApart = false,
         )
 
     /**
-     * Whether the window before the later draw opens after the earlier draw. Two GGT results twenty
+     * Whether the window before the later draw opens no sooner than the earlier draw. Two GGT results twenty
      * days apart share thirty-six of their fifty-six days, and a change read across them would be read
      * largely off the same days twice.
      */
-    val windowsApart: Boolean get() = windows.last.start > earlier
+    val windowsApart: Boolean get() = windows.last.start >= earlier
 }
 
 /**
@@ -1567,12 +1577,12 @@ private fun bloodComparisons(
     request: ReportRequest,
     printed: Set<ReportPart>,
     zone: ZoneId,
+    history: Map<LabMarker, List<LabReading>>,
 ): BloodComparisons {
     if (ReportPart.LABS !in printed) return BloodComparisons()
     val profile = sources.profile
     val imperial = request.imperial(profile)
     val reach = sources.entries.filter { it.day <= request.to.toString() }
-    val history = labHistory(reach, profile)
     val candidates = LabComparison.entries.filter { it.exposure.part in printed }.flatMap { comparison ->
         comparison.markers.mapNotNull { draws(history[it].orEmpty(), profile.sex, imperial, request.from) }
             .map { comparison to it }
@@ -1608,23 +1618,25 @@ private fun bloodComparisons(
 }
 
 /**
- * The marker's two newest printed results, where they differ as the blood-test section prints them,
+ * The marker's newest printed results of two days, where they differ as the blood-test section prints them,
  * the newer of them was drawn on or after [from] — the start of the period — and the windows before
  * them share no day ([BloodDraws.windowsApart]).
  */
 private fun draws(history: List<LabReading>, sex: String, imperial: Boolean, from: LocalDate): BloodDraws? {
     // The newest result and the ones under it, exactly as the blood-test section takes them.
     val shown = history.filter(LabReading::fromPanel).asReversed().take(LAB_PRINTED_RESULTS)
-    val laterDay = shown.getOrNull(0)?.day?.toDayOrNull()
-    val earlierDay = shown.getOrNull(1)?.day?.toDayOrNull()
+    val newest = shown.firstOrNull() ?: return null
+    // A second draw of the same day is no earlier result; the one before that day is.
+    val before = shown.firstOrNull { it.day != newest.day } ?: return null
+    val laterDay = newest.day.toDayOrNull()
+    val earlierDay = before.day.toDayOrNull()
     if (laterDay == null || earlierDay == null || laterDay < from) return null
-    val marker = shown[0].marker
+    val marker = newest.marker
     val places = marker.printPlaces(shown, sex, imperial)
-    val later = marker.printed(shown[0], sex, imperial, places)
-    val earlier = marker.printed(shown[1], sex, imperial, places)
+    val later = marker.printed(newest, sex, imperial, places)
+    val earlier = marker.printed(before, sex, imperial, places)
     val unit = res(marker.unitLabelRes(imperial))
     val fromTo = res(R.string.report_changes_from_to, withUnit(earlier, unit), withUnit(later, unit))
-    // Apart also rules out two results on one day, whose windows are the same days.
     return BloodDraws(marker, earlierDay, laterDay, fromTo).takeIf { earlier != later && it.windowsApart }
 }
 

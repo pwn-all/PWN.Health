@@ -23,6 +23,7 @@ import android.view.View
 import androidx.core.content.FileProvider
 import androidx.core.graphics.withClip
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
@@ -31,6 +32,7 @@ import java.text.BreakIterator
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
@@ -48,6 +50,16 @@ internal const val STAGED_IMPORT_SUFFIX = ".bak"
 
 /** The right-to-left mark: zero width, and the strongest right-to-left character there is. */
 private const val RLM = "\u200F"
+
+/**
+ * A signed figure inside a right-to-left line, kept in one piece: a sign takes the direction of the
+ * line rather than of the figure behind it, and −1.8 would be drawn as 1.8−. Not a hyphen between two
+ * figures, as a date has.
+ */
+internal fun isolateSigns(line: String): String =
+    SIGNED_FIGURE.replace(line) { "\u2066${it.value}\u2069" }
+
+private val SIGNED_FIGURE = Regex("(?<![\\p{L}0-9])[+−-][0-9][0-9.,]*%?")
 
 /** A4 in PostScript points, the unit [PdfDocument] lays a page out in. */
 
@@ -193,11 +205,13 @@ internal fun ReportText.resolve(
  * may be a cloud folder.
  */
 suspend fun writeDoctorReport(context: Context, report: DoctorReport, out: OutputStream) {
-    val document = withContext(Dispatchers.Default) { renderDoctorReport(context, report) }
+    // Held out here rather than returned: a dispatcher switch cancelled on its way back drops its result.
+    var document: PdfDocument? = null
     try {
-        withContext(Dispatchers.IO) { document.writeTo(out) }
+        withContext(Dispatchers.Default) { document = renderDoctorReport(context, report) }
+        withContext(Dispatchers.IO) { document?.writeTo(out) }
     } finally {
-        document.close()
+        document?.close()
     }
 }
 
@@ -220,36 +234,56 @@ internal suspend fun saveDoctorReport(context: Context, report: DoctorReport, ur
         }
     }
 
+/** The report as a PDF, handed to whatever the person picks out of the chooser: see [shareReportFile]. */
+internal suspend fun shareDoctorReport(context: Context, report: DoctorReport): Result<Unit> =
+    shareReportFile(context, doctorReportFileName(report.from, report.to), REPORT_MIME) {
+        writeDoctorReport(context, report, it)
+    }
+
 /**
- * The report handed to whatever the person picks out of the chooser, through the FileProvider the
- * photographs already travel by.
+ * A file [write] fills, the PDF or the archive with its scans, handed to whatever the person picks out
+ * of the chooser, through the FileProvider the photographs already travel by.
  *
- * The file lives in the cache under its own folder, and whatever stood there is deleted as the next
- * PDF or the next archive ([shareDoctorArchive]) is made, because a sheet that has already left the
- * phone has no business staying on it. The last one goes once it is an hour old, the next time the
+ * It lives in the cache under a folder of its own name, new each time: the app a report was shared
+ * with keeps its grant for as long as it stays open, and under a name used twice it would be reading
+ * the next report too, whoever that one was for. Whatever stood there is deleted first, because a
+ * sheet that has already left the phone has no business staying on it, and a share that came to
+ * nothing takes its own file with it, and only its own: a page turned mid-write can have begun another
+ * by then. The last one goes once it is an hour old, the next time the
  * app comes forward ([sweepStaleShares]), and at the latest at the next fresh start, when
  * [sweepExportLeftovers] empties the folder. Nothing is uploaded — the app holds no INTERNET permission —
  * and where the file goes next is between the person and the app they chose.
  */
-internal suspend fun shareDoctorReport(context: Context, report: DoctorReport): Result<Unit> = runCatching {
-    val file = withContext(Dispatchers.IO) {
-        val folder = File(context.cacheDir, REPORT_CACHE_DIR).apply { mkdirs() }
-        folder.listFiles()?.forEach { it.delete() }
-        File(folder, doctorReportFileName(report.from, report.to)).also { target ->
-            target.outputStream().use { writeDoctorReport(context, report, it) }
+internal suspend fun <T> shareReportFile(
+    context: Context,
+    name: String,
+    mime: String,
+    write: suspend (OutputStream) -> T,
+): Result<T> {
+    val shares = File(context.cacheDir, REPORT_CACHE_DIR)
+    val folder = File(shares, UUID.randomUUID().toString())
+    return runCatching {
+        val (file, written) = withContext(Dispatchers.IO) {
+            val _ = shares.deleteRecursively()
+            val target = File(folder.apply { mkdirs() }, name)
+            target to target.outputStream().use { write(it) }
         }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+        val title = context.getString(R.string.report_share_title)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            // The clip carries the URI a second time: it is what the chooser reads to preview the file.
+            clipData = ClipData.newUri(context.contentResolver, title, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, title))
+        written
+    }.onFailure {
+        withContext(NonCancellable + Dispatchers.IO) { val _ = folder.deleteRecursively() }
+        if (it is CancellationException) throw it
     }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
-    val title = context.getString(R.string.report_share_title)
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = REPORT_MIME
-        putExtra(Intent.EXTRA_STREAM, uri)
-        // The clip carries the URI a second time: it is what the chooser reads to preview the file.
-        clipData = ClipData.newUri(context.contentResolver, title, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(send, title))
-}.onFailure { if (it is CancellationException) throw it }
+}
 
 /**
  * A backup staged for import, in plain text where the file was not sealed — with the database
@@ -287,7 +321,7 @@ internal fun sweepStagedImports(context: Context) {
  */
 
 internal fun sweepExportLeftovers(context: Context) {
-    val _ = runCatching { File(context.cacheDir, REPORT_CACHE_DIR).listFiles()?.forEach { it.delete() } }
+    val _ = runCatching { File(context.cacheDir, REPORT_CACHE_DIR).deleteRecursively() }
     val _ = runCatching { File(context.cacheDir, ROUTE_SHARE_DIR).deleteRecursively() }
     val _ = runCatching { File(context.cacheDir, ROUTINE_SHARE_DIR).deleteRecursively() }
     val _ = runCatching {
@@ -397,7 +431,7 @@ private fun renderDoctorReport(context: Context, report: DoctorReport): PdfDocum
                             // drawText takes each line's direction from its first strong character, so an
                             // Arabic line that opens on a Latin name would run left to right. A right-to-left
                             // mark in front settles it without touching the layout the tests read.
-                            page.canvas.drawText(if (rtl) RLM + op.text else op.text, op.x, op.y, paint)
+                            page.canvas.drawText(if (rtl) RLM + isolateSigns(op.text) else op.text, op.x, op.y, paint)
                         }
 
                         is RuleOp -> page.canvas.drawLine(MARGIN, op.y, RIGHT_EDGE, op.y, rule)
@@ -856,7 +890,8 @@ internal class SheetLayout(
     }
 
     private fun ensure(height: Float) {
-        if (y + height > CONTENT_BOTTOM) {
+        // Never off a fresh page: a block taller than one would leave it blank and fit the next no better.
+        if (y > MARGIN && y + height > CONTENT_BOTTOM) {
             pages += mutableListOf<SheetOp>()
             y = MARGIN
         }
@@ -994,7 +1029,7 @@ private class ChartInks(private val type: Map<SheetType, Paint>, private val rtl
             // Words take the mark a right-to-left line needs, as the sheet's own lines do. A bare
             // figure does not: in front of "-2" it would print the minus after the number.
             val words = rtl && label.text.any(Char::isLetter)
-            canvas.drawText(if (words) RLM + label.text else label.text, label.x, label.y, paint)
+            canvas.drawText(if (words) RLM + isolateSigns(label.text) else label.text, label.x, label.y, paint)
         }
     }
 

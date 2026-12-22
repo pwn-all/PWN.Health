@@ -196,6 +196,7 @@
     <string name="food_catalog_title">Katalog makanan</string>
     <string name="food_catalog_search">Cari makanan atau hidangan</string>
     <string name="food_catalog_empty">Tidak ada yang cocok. Anda tetap dapat memasukkan makanannya secara manual.</string>
+    <string name="food_enter_manually">Masukkan manual</string>
     <string name="food_catalog_suggestions">Kecocokan dari katalog luring</string>
     <string name="food_catalog_per_100">per 100 g</string>
     <string name="food_catalog_portion">Porsi standar</string>
@@ -249,7 +250,7 @@
     <string name="editor_count_support">jumlah</string>
     <string name="editor_working_weight">Beban kerja</string>
     <string name="editor_save_changes">Simpan perubahan</string>
-    <string name="editor_met_calculation">%1$.1f MET × energi istirahat per jam (berat, tinggi, usia) × durasi. Set dan beban alat tersimpan, tetapi tidak menggantikan pengukuran MET.</string>
+    <string name="editor_met_calculation">(%1$.1f − 1) MET × energi istirahat per jam (berat, tinggi, usia) × durasi. Set dan beban alat tersimpan, tetapi tidak menggantikan pengukuran MET.</string>
     <string name="measurement_log_title">Pengukuran tubuh</string>
     <string name="add_measurement">Catat data</string>
     <string name="add_measurement_body">Berat, tinggi, detak jantung, ukuran pita, atau tidur</string>
@@ -398,9 +399,9 @@
     <string name="report_months_6">6 bulan</string>
     <string name="report_months_12">1 tahun</string>
     <string name="report_contents">Apa yang dimuat</string>
-    <string name="report_preview_empty">Belum ada yang tercatat pada periode ini. PDF-nya hanya akan memuat profil.</string>
-    <string name="report_nothing_chosen">Belum ada yang dicentang. PDF-nya hanya akan memuat profil.</string>
-    <string name="report_ticked_empty">Tidak satu pun yang Anda centang tercatat pada periode ini. PDF-nya hanya akan memuat profil; periode yang lebih panjang atau bagian lain mungkin dapat mengisinya.</string>
+    <string name="report_preview_empty">Belum ada yang tercatat pada periode ini. PDF-nya hanya akan memuat profil dan alergi.</string>
+    <string name="report_nothing_chosen">Belum ada yang dicentang. PDF-nya hanya akan memuat profil dan alergi.</string>
+    <string name="report_ticked_empty">Tidak satu pun yang Anda centang tercatat pada periode ini. PDF-nya hanya akan memuat profil dan alergi; periode yang lebih panjang atau bagian lain mungkin dapat mengisinya.</string>
     <string name="report_save">Simpan PDF</string>
     <string name="report_share_pdf">Bagikan PDF</string>
     <string name="report_save_zip">Simpan ZIP</string>
@@ -509,7 +510,7 @@
     <string name="report_changes_blood">Hasil pemeriksaan darah di antara dua pengambilan</string>
     <string name="report_changes_blood_window">%1$s dalam %2$s sebelum setiap hasil</string>
     <string name="report_changes_blood_value">%1$s; \u2068%2$s\u2069 %3$s (\u2068%4$s\u2069 → \u2068%5$s\u2069)</string>
-    <string name="report_changes_blood_not_recorded">Sebelum hasil %1$s: tidak tercatat</string>
+    <string name="report_changes_blood_not_recorded">Sebelum hasil %1$s: catatan tidak cukup</string>
     <string name="report_changes_background">Latar belakang (penelitian yang dipublikasikan, bukan tentang orang ini): %1$s Sumber: %2$s.</string>
     <string name="report_changes_background_weight_steps">Berat badan dan aktivitas masing-masing dapat menggeser yang lain. Selama 20 tahun, orang dewasa muda yang tetap sangat aktif mengalami kenaikan berat badan lebih kecil daripada mereka yang tetap kurang aktif; pada anak-anak, sebuah analisis genetik menempatkan indeks massa tubuh yang lebih tinggi sebelum aktivitas yang lebih rendah.</string>
     <string name="report_changes_background_wound_up_partnered">Dalam sebuah studi 14 hari terhadap orang yang berpasangan, yang menilai diri sendiri enam kali sehari, saat-saat yang dinilai lebih tegang berjalan bersama minat seksual dan keterangsangan yang lebih rendah pada saat yang sama, dan hubungan seks berjalan bersama kortisol yang lebih rendah sesudahnya. Yang diukur adalah saat-saat, bukan bulan.</string>
@@ -746,6 +747,7 @@
     <string name="report_sexual_detailed_body">Jumlah dan tanggal satu per satu</string>
     <string name="report_sensitive_title">Sertakan kehidupan seksual?</string>
     <string name="report_sensitive_body">Bagian ini memuat berapa kali hubungan tercatat selama periode itu dan apakah alat pelindung dipakai. Tidak ada apa pun tentang orang lain di dalamnya. Bagian ini tidak pernah disertakan kecuali Anda memilihnya di sini, dan tidak ada pilihan dokter siap pakai yang dapat menambahkannya.</string>
+    <string name="report_sensitive_desire">Bagian siklus kemudian juga menyebutkan berapa hari Anda mencatat tiap tingkat hasrat.</string>
     <string name="report_sensitive_detail_note">Ringkasan sudah menjawab sebagian besar pertanyaan klinis. Tanggal satu per satu baru layak dikirim bila dokter Anda memintanya.</string>
     <string name="report_sensitive_summary">Sertakan ringkasan</string>
     <string name="report_sensitive_detailed">Sertakan tanggalnya juga</string>
@@ -856,6 +858,7 @@
     <string name="backup_held_back">Catatan yang dihapus di sini dan tidak dipulihkan: %1$d</string>
     <string name="backup_undated">Catatan dengan tanggal tak terbaca, tidak dipulihkan: %1$d</string>
     <string name="backup_overlapping_work">Sesi kerja yang tumpang tindih dengan sesi di sini, tidak dipulihkan: %1$d</string>
+    <string name="backup_clashing_periods">Haid yang tumpang tindih dengan haid di sini, tidak dipulihkan: %1$d</string>
     <string name="backup_auto_folder_gone">folder tidak lagi dapat diakses — pilih lagi</string>
     <string name="about_title">Tentang aplikasi</string>
     <string name="about_version">Versi %1$s (%2$d)</string>
@@ -1133,6 +1136,10 @@
     <string name="labs_empty">Belum ada yang dicatat</string>
     <string name="labs_save">Simpan hasil</string>
     <string name="labs_saved">Hasil tersimpan</string>
+    <string name="labs_held_title">Hari ini sudah punya hasil lain</string>
+    <string name="labs_held_line">%1$s: %2$s → %3$s %4$s</string>
+    <string name="labs_held_replace">Ganti</string>
+    <string name="labs_held_second">Simpan keduanya</string>
     <string name="labs_note_value">%1$s %2$s %3$s</string>
     <string name="labs_marker_glucose">Glukosa</string>
     <string name="labs_marker_hba1c">HbA1c</string>
@@ -1657,7 +1664,7 @@
     <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">Diperkirakan dari pembacaan impedansi timbangan. Angkanya bergerak mengikuti hidrasi dan waktu dalam sehari — bacalah trennya, bukan angkanya.</string>
     <string name="cycle_nudge_open">Periode yang dicatat masih terbuka</string>
-    <string name="cycle_nudge_late">Tidak ada catatan sejak %1$s</string>
+    <string name="cycle_nudge_late">Belum ada periode baru yang dicatat sejak %1$s</string>
     <string name="cycle_nudge_never">Belum ada periode yang dicatat</string>
     <string name="cycle_title">Siklus haid</string>
     <string name="cycle_add">Catat awal haid</string>
@@ -1739,8 +1746,8 @@
         <item quantity="other">Ya, %1$d hari</item>
     </plurals>
     <string name="cycle_quick_accident">Keliru — hapus saja</string>
-    <string name="cycle_insight_mood_follicular">Dari %1$s dengan suasana hati yang Anda catat, hasilnya lebih baik di paruh pertama siklus daripada paruh kedua.</string>
-    <string name="cycle_insight_mood_luteal">Dari %1$s dengan suasana hati yang Anda catat, hasilnya lebih baik di paruh kedua siklus daripada paruh pertama.</string>
+    <string name="cycle_insight_mood_follicular">Dari %1$s dengan suasana hati yang Anda catat, hasilnya lebih baik sebelum perkiraan ovulasi daripada sesudahnya.</string>
+    <string name="cycle_insight_mood_luteal">Dari %1$s dengan suasana hati yang Anda catat, hasilnya lebih baik sesudah perkiraan ovulasi daripada sebelumnya.</string>
     <string name="cycle_insight_sleep_shorter">Anda tidur sekitar %1$d menit lebih sedikit per malam pada hari-hari yang Anda catat ada perdarahan, dari %2$s.</string>
     <string name="cycle_insight_sleep_longer">Anda tidur sekitar %1$d menit lebih banyak per malam pada hari-hari yang Anda catat ada perdarahan, dari %2$s.</string>
     <string name="cycle_legend_predicted">Haid perkiraan</string>
@@ -1864,20 +1871,20 @@
     <string name="advice_source_labs">Rentang rujukan WHO, ADA dan ESC/EAS</string>
     <string name="advice_topic_insights">Pola dalam hari-hari Anda</string>
     <string name="insight_steps_title">Jalan kaki dan bagaimana perasaan Anda</string>
-    <string name="insight_steps_body">Pada %1$s ketika Anda berjalan lebih banyak dari biasanya, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s ketika Anda berjalan lebih sedikit, %4$s. Selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
+    <string name="insight_steps_body">Pada %1$s ketika Anda berjalan lebih banyak dari biasanya, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s ketika Anda berjalan lebih sedikit, %4$s. Setelah pengaruh hari dan perubahan perlahan disisihkan, selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
     <string name="insight_alcohol_title">Minum alkohol dan hari sesudahnya</string>
-    <string name="insight_alcohol_body">Pada %1$s sesudah hari dengan minum alkohol lebih banyak yang Anda catat, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s sesudah hari yang lebih ringan atau tanpa alkohol, %4$s. Selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
+    <string name="insight_alcohol_body">Pada %1$s sesudah hari dengan minum alkohol lebih banyak yang Anda catat, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s sesudah hari yang lebih ringan atau tanpa alkohol, %4$s. Setelah pengaruh hari dan perubahan perlahan disisihkan, selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
     <string name="insight_direction_followed">Dalam satu studi buku harian urutan yang sama muncul, dan hanya di atas jumlah yang sedang — pada tingkat minum berisiko rendah tidak ditemukan apa pun.</string>
     <string name="insight_direction_either_way">Merasa lebih baik juga membuat orang lebih banyak melakukan hal ini, jadi arahnya bisa berjalan ke dua arah.</string>
     <string name="insight_direction_early">Ini pola awal dalam hari-hari Anda, dan arahnya bisa berjalan ke dua arah.</string>
     <string name="insight_source_steps">Studi buku harian tentang aktivitas dan suasana hati</string>
     <string name="insight_source_alcohol">Studi buku harian tentang minum alkohol dan suasana hati keesokan harinya</string>
     <string name="insight_sleep_title">Tidur dan hari sesudahnya</string>
-    <string name="insight_sleep_body">Pada %1$s sesudah Anda tidur lebih lama dari biasanya, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s sesudah malam yang lebih singkat, %4$s. Selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
+    <string name="insight_sleep_body">Pada %1$s sesudah Anda tidur lebih lama dari biasanya, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s sesudah malam yang lebih singkat, %4$s. Setelah pengaruh hari dan perubahan perlahan disisihkan, selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
     <string name="insight_intimacy_title">Keintiman dan hari sesudahnya</string>
-    <string name="insight_intimacy_body">Pada %1$s sesudah Anda mencatat keintiman, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s sesudah hari tanpa itu, %4$s. Selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
+    <string name="insight_intimacy_body">Pada %1$s sesudah Anda mencatat keintiman, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s sesudah hari tanpa itu, %4$s. Setelah pengaruh hari dan perubahan perlahan disisihkan, selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
     <string name="insight_sugar_title">Makanan manis dan bagaimana perasaan Anda</string>
-    <string name="insight_sugar_body">Pada %1$s ketika Anda makan lebih banyak gula dari biasanya, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s ketika Anda makan lebih sedikit, %4$s. Selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
+    <string name="insight_sugar_body">Pada %1$s ketika Anda makan lebih banyak gula dari biasanya, Anda menilai suasana hati Anda %2$s dari 5. Pada %3$s ketika Anda makan lebih sedikit, %4$s. Setelah pengaruh hari dan perubahan perlahan disisihkan, selisih %5$s — di suatu titik antara %6$s dan %7$s. Berdasarkan %8$s dengan keduanya tercatat. %9$s</string>
     <string name="insight_direction_followed_sleep">Dalam studi-studi buku harian urutan yang sama muncul, dan lebih kuat daripada arah sebaliknya.</string>
     <string name="insight_direction_followed_intimacy">Dalam satu studi buku harian 21 hari terhadap 152 orang dewasa urutan yang sama muncul, sedangkan arah sebaliknya tidak. Layak diketahui: bila ada siklus, hasrat dan suasana hati sama-sama bergerak mengikutinya, dan sebagian obat memengaruhi keduanya.</string>
     <string name="insight_source_sleep">Studi buku harian tentang tidur dan suasana hati keesokan harinya</string>
@@ -1888,7 +1895,7 @@
     <string name="lab_library_intro">Bacaan rujukan, sama untuk semua orang, tentang apa yang dimuat panel-panel ini dan bagaimana biasanya dibaca. Ini bukan tentang hasil Anda sendiri dan tidak ada di sini yang merupakan saran — hanya tenaga kesehatan yang melihat gambaran utuhnya yang dapat mengatakan apa arti angka Anda.</string>
     <string name="lab_library_glycemia">Gula darah dibaca dari lebih dari satu angka karena masing-masing menjawab pertanyaan yang berbeda. Sampel puasa adalah potret sesaat; HbA1c mencerminkan kira-kira delapan sampai dua belas pekan sebelumnya dan lebih condong ke pekan-pekan terakhirnya. Praktik klinis biasanya tidak memutuskan apa pun berdasarkan satu hasil — sebuah diagnosis umumnya menuntut dua, entah dua pemeriksaan berbeda pada satu sampel atau pemeriksaan yang sama diulang. Di dekat batas-batasnya, pengulangan beberapa bulan kemudian adalah langkah berikutnya yang biasa, bukan sesuatu yang lebih dari itu.\n\nHbA1c berhenti menjadi gambaran gula darah yang dapat diandalkan ketika sel darah merah tidak berperilaku normal: anemia, status besi, varian hemoglobin, kehilangan darah atau transfusi baru-baru ini, kehamilan lanjut, penyakit ginjal lanjut. Dalam keadaan seperti itu pembacaan glukosa memuat lebih banyak gambaran daripada persentasenya.\n\nInsulin dan perhitungan HOMA-IR yang dibangun darinya ditampilkan di sini sebagai angka saja. Rentang yang dicetak untuk insulin adalah interval rujukan sebuah laboratorium, dan panduan pemanfaatan laboratorium menempatkan perhitungan itu untuk penelitian, bukan untuk membaca hasil seseorang.</string>
     <string name="lab_library_lipids">Kolesterol adalah satu pengukuran yang tersusun dari beberapa. Kolesterol total, kolesterol LDL, kolesterol HDL dan angka non-HDL yang diturunkan darinya menggambarkan fraksi yang berbeda-beda, dan pembicaraan tentang risiko telah bergeser ke non-HDL dan apolipoprotein B, bukan ke satu angka mana pun.\n\nSebelum hal lain dipertimbangkan, praktik klinis melihat apa lagi yang dapat menaikkan angka-angka itu: fungsi tiroid, gula darah, alkohol, hasil hati dan ginjal. TSH yang meninggi dan kolesterol LDL yang meninggi pada lembar yang sama diketahui berjalan beriringan, dan pengobatan yang pertama telah diukur menggeser yang kedua.\n\nLipoprotein(a) sebagian besar diturunkan secara genetik dan umumnya diperiksa sekali seumur hidup, bukan dipantau berulang. Dua satuan yang dipakai untuk melaporkannya tidak dapat dikonversi secara andal antarmetode pemeriksaan, jadi sebuah angka dibaca terhadap rentang yang dicetak di sampingnya.\n\nSoal pola makan, uji coba terkendali berbicara tentang penggantian, bukan pengurangan: mengganti lemak jenuh dengan lemak tak jenuh menggeser angka-angkanya, dan menggantinya dengan karbohidrat tidak. Serat larut secara khusus — bukan serat total — adalah fraksi yang diukur uji coba tersebut.\n\nKolesterol HDL turun selama penurunan berat badan sedang berjalan dan naik kembali begitu berat badan stabil, yang layak diketahui sebelum sebuah hasil di tengah program diet dibaca sebagai kemunduran.</string>
-    <string name="lab_library_kidney">Kreatinin sendirian mengatakan sedikit tanpa laju filtrasi perkiraan (eGFR) yang dihitung darinya, dan perkiraan itu memakai usia dan jenis kelamin dalam persamaannya. Versi yang dipakai di sini hanya berbasis kreatinin dan tidak memuat suku ras.\n\nHal yang paling penting tentang eGFR yang rendah adalah bahwa satu pembacaan tidak dapat membedakan gangguan sesaat dari perubahan yang menetap. Panduan ginjal menyatakan dengan tegas bahwa kronisitas tidak diandaikan dari satu hasil: jarak minimal tiga bulan memisahkan kedua pertanyaan itu, jadi pengulangan setelah jeda tersebut adalah langkah berikutnya yang biasa. Albumin urine adalah separuh gambaran yang lain, dimasukkan dengan sampel urine sebagai rasio albumin/kreatinin.\n\nAsam urat di atas rentang rujukan tanpa gejala sering kali dibiarkan saja. Panduan reumatologi secara kondisional menganjurkan untuk tidak mengobatinya bila tidak ada serangan, termasuk ketika ada penyakit ginjal atau kardiovaskular di sampingnya.</string>
+    <string name="lab_library_kidney">Kreatinin sendirian mengatakan sedikit tanpa laju filtrasi perkiraan (eGFR) yang dihitung darinya, dan perkiraan itu memakai usia dan jenis kelamin dalam persamaannya. Versi yang dipakai di sini hanya berbasis kreatinin dan tidak memuat suku ras.\n\nHal yang paling penting tentang eGFR yang rendah adalah bahwa satu pembacaan tidak dapat membedakan gangguan sesaat dari perubahan yang menetap. Panduan ginjal menyatakan dengan tegas bahwa kronisitas tidak diandaikan dari satu hasil: jarak minimal tiga bulan memisahkan kedua pertanyaan itu, jadi pengulangan setelah jeda tersebut adalah langkah berikutnya yang biasa. Angka yang baru pertama kali rendah juga diulang lebih cepat, dalam dua minggu, untuk menyingkirkan penurunan mendadak (NICE NG203). Albumin urine adalah separuh gambaran yang lain, dimasukkan dengan sampel urine sebagai rasio albumin/kreatinin.\n\nAsam urat di atas rentang rujukan tanpa gejala sering kali dibiarkan saja. Panduan reumatologi secara kondisional menganjurkan untuk tidak mengobatinya bila tidak ada serangan, termasuk ketika ada penyakit ginjal atau kardiovaskular di sampingnya.</string>
     <string name="lab_library_liver">ALT dan AST adalah enzim, bukan pengukuran seberapa baik hati bekerja, dan satu hasil yang meninggi biasanya diulang sebelum ada yang menyusulnya. Bila ditelusuri lebih lanjut, langkah pertama yang biasa adalah sebuah pemeriksaan yang memperjelas — GGT, untuk mengatakan apakah alkali fosfatase yang meninggi memang berasal dari hati — dan penelusuran riwayat.\n\nRentang rujukan yang dicetak sebagian besar laboratorium lebih lebar daripada angka yang digambarkan panduan gastroenterologi sebagai normal yang benar-benar sehat, dan karena itulah hasil yang di dalam rentang dan hasil yang ditandai bisa sama-sama muncul pada lembar dari laboratorium yang berbeda. Rentang yang dicetak di samping hasil Anda sendiri adalah rentang yang dipakai laboratorium tersebut.\n\nPola ketika AST berada di atas ALT, disertai konsumsi alkohol mingguan yang cukup besar, adalah pola yang disebut panduan secara khusus. Rasio dua banding satu yang sudah dikenal itu muncul dalam uraiannya, bukan sebagai rekomendasi bernomor, jadi ia adalah aturan praktis, bukan sebuah garis batas.\n\nSatu indeks yang dihitung dari angka-angka pada lembar seperti ini adalah FIB-4, yang menggabungkan usia, AST, ALT dan jumlah trombosit: age × AST ÷ (platelets × √ALT). Titik potong yang dipublikasikan adalah 1,3 dan 2,67, dengan 2,0 dipakai menggantikan yang lebih rendah di atas usia 65, dan indeks ini digambarkan memiliki akurasi yang rendah di bawah usia 35. Ia dipaparkan di sini agar dapat dibaca, dan aplikasi ini tidak menghitungnya dari nilai siapa pun.\n\nBilirubin total yang meninggi tidak dapat ditafsirkan tanpa pemisahan menjadi direk dan indirek, yang merupakan permintaan pemeriksaan tersendiri.</string>
     <string name="lab_library_blood">Hemoglobin di bawah ambang WHO — 130 g/L untuk laki-laki dan 120 g/L untuk perempuan yang tidak hamil, angka yang berlaku untuk usia 15 sampai 65 — adalah titik dari mana hitung darah lengkap biasanya mulai dibaca. WHO menyatakan bahwa tidak boleh ada penyesuaian menurut ras atau etnis. Di atas 65 bukti untuk sebuah ambang tipis, jadi garis untuk dewasa itu adalah pedoman kasar, bukan sebuah batas.\n\nKe arah mana penelusuran berjalan bergantung pada ukuran sel, yang ada pada hitung darah itu sendiri: sel yang kecil mengarah ke zat besi, yang besar ke B12, folat, tiroid, hati atau alkohol, dan yang berukuran biasa ke tempat lain lagi.\n\nFeritin adalah tempat sebagian besar kesulitannya berada. Ia naik bersama peradangan sekaligus bersama cadangan besi, jadi angka yang diambil saat ada infeksi bisa tampak menenangkan padahal tidak — WHO menyarankan membacanya terhadap angka yang lebih tinggi bila ada peradangan, dan meminta dua penanda peradangan sementara aplikasi ini hanya memiliki satu. Panduan gastroenterologi juga membaca feritin terhadap angka yang jauh lebih tinggi pada seseorang dengan anemia dibanding pada yang tidak.\n\nCadangan besi dan hemoglobin pulih menurut jam yang berbeda: hemoglobin bergerak dalam sekitar empat pekan, feritin dalam tiga sampai enam bulan. Keduanya tidak berguna bila diperiksa ulang bersamaan.\n\nKehilangan darah haid adalah faktor tunggal terbesar yang dapat diubah bagi cadangan besi pada siapa pun yang mengalami haid, dan itulah satu hal yang dapat dilihat aplikasi ini dari catatan siklus Anda sendiri.</string>
     <string name="lab_library_inflammation">Protein C-reaktif menjawab dua pertanyaan yang cukup berbeda, bergantung pada seberapa tinggi angkanya. Ujung bawahnya, yang diukur dengan metode pemeriksaan sensitivitas tinggi, dipakai dalam pembicaraan tentang risiko kardiovaskular. Di atas kira-kira 10 mg/L panduan sama sekali berhenti memperlakukannya sebagai angka risiko dan justru mencari infeksi atau peradangan — dan pengulangan adalah langkah yang biasa, sebab satu pembacaan tinggi saat sedang sakit tidak mengatakan apa pun tentang nilai dasar seseorang.\n\nProtein C-reaktif juga bergerak sangat besar dengan sendirinya. Variasi dalam diri satu orang telah diukur di atas empat puluh persen, yang berarti dua pembacaan harus berbeda kira-kira dua kali lipat sebelum selisihnya lebih dari sekadar derau. Infeksi saluran napas pada pekan pengambilan darah menjelaskan lebih banyak daripada pola makan mana pun, dan karena itu tidak ada di aplikasi ini yang mencoba mengaitkan protein C-reaktif dengan apa yang Anda makan.</string>
@@ -1974,7 +1981,7 @@
     <string name="advice_labs_alcohol_title">Alkohol yang pertama dalam daftar di sini</string>
     <string name="advice_labs_alcohol_body">%1$s berada di atas rentangnya, dan tujuh hari terakhir memuat sekitar %2$s takaran standar terhadap %3$s tempat angka populasi mulai membelok. Penanda ini termasuk yang pertama digerakkan alkohol; beberapa pekan tanpa minum sebelum uji ulang adalah cara termurah untuk tahu apakah itu yang terjadi.</string>
     <string name="advice_labs_context_title">Hari-hari di sekitar pengambilan darah</string>
-    <string name="advice_labs_context_body">%1$s berada di luar rentangnya, dan %2$s. Hal itu saja sudah menaikkan penanda ini, jadi pengulangan dalam kondisi biasa layak dilakukan sebelum menyimpulkan apa pun dari angkanya.</string>
+    <string name="advice_labs_context_body">%1$s berada di luar rentangnya, dan %2$s. Hal itu saja sudah bisa menggeser penanda ini, jadi pengulangan dalam kondisi biasa layak dilakukan sebelum menyimpulkan apa pun dari angkanya.</string>
     <string name="advice_labs_context_exertion">ada sesi latihan berat dalam dua hari sebelumnya</string>
     <string name="advice_labs_context_protein">hari-hari sebelumnya rata-rata melebihi 2 g protein per kg berat badan</string>
     <string name="advice_labs_context_water">tiga hari sebelumnya tercatat jauh di bawah target air harian</string>

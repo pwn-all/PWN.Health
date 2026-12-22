@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,6 +53,45 @@ class LabBandsTest {
         val quiet = (0 until 7).map { DaySteps(today.minusDays(it.toLong()).toString(), 3_000) }
         val fedHoma = reading(LabMarker.HOMA_IR, 5.0, fasting = false)
         assertNull(activityLabAdvice(listOf(fedHoma), quiet, profile(), currentYear, today))
+    }
+
+    /**
+     * The glucose lines are published in mg/dL, and a sheet printed in it is graded on the side its own
+     * figure is on: 126 is diabetic, 70 is not low, 69 is, 54 is a low and 53 a serious one.
+     */
+    @Test
+    fun aGlucoseTypedInMgDlIsGradedOnTheLineItIsOn() {
+        fun graded(mgDl: Int, fasting: Boolean = true) =
+            LabMarker.GLUCOSE.status(
+                LabMarker.GLUCOSE.stored(mgDl.toDouble(), imperialUnits = true),
+                "MALE",
+                40,
+                fasting,
+            )
+
+        assertEquals(LabStatus.FAR_ABOVE, graded(126))
+        assertEquals(LabStatus.ABOVE, graded(125))
+        listOf(true, false).forEach { fasting ->
+            assertEquals("$fasting", LabStatus.NORMAL, graded(70, fasting))
+            assertEquals("$fasting", LabStatus.BELOW, graded(69, fasting))
+            assertEquals("$fasting", LabStatus.BELOW, graded(54, fasting))
+            assertEquals("$fasting", LabStatus.FAR_BELOW, graded(53, fasting))
+        }
+        assertEquals(LabStatus.FAR_ABOVE, LabMarker.GLUCOSE.status(7.0, "MALE", 40, fasting = true))
+        assertEquals(LabStatus.NORMAL, LabMarker.GLUCOSE.status(3.9, "MALE", 40, fasting = true))
+        assertEquals(LabStatus.BELOW, LabMarker.GLUCOSE.status(3.0, "MALE", 40, fasting = true))
+    }
+
+    /** Nobody is told to walk off a low glucose, nor to eat for a high HDL. */
+    @Test
+    fun movementIsNamedOnlyForAFigureItWouldBring() {
+        val quiet = (0 until 7).map { DaySteps(today.minusDays(it.toLong()).toString(), 3_000) }
+        fun advice(marker: LabMarker, value: Double) =
+            activityLabAdvice(listOf(reading(marker, value)), quiet, profile(), currentYear, today)
+
+        assertNull(advice(LabMarker.GLUCOSE, 3.2))
+        assertNotNull(advice(LabMarker.GLUCOSE, 6.5))
+        assertNotNull(advice(LabMarker.HDL, 0.8))
     }
 
     /**
@@ -244,7 +284,7 @@ class LabBandsTest {
         val glucosePlaces = LabMarker.GLUCOSE.printPlaces(listOf(glucose), "MALE", imperialUnits = false)
         assertEquals("6.08", LabMarker.GLUCOSE.printed(glucose, "MALE", imperialUnits = false, places = glucosePlaces))
         assertEquals(
-            "3.9" to "6.09",
+            "3.89" to "6.09",
             LabMarker.GLUCOSE.printedEdges(LabMarker.GLUCOSE.band, imperialUnits = false, places = glucosePlaces),
         )
         val tsh = reading(LabMarker.TSH, 0.035)
@@ -304,7 +344,7 @@ class LabBandsTest {
         assertEquals(2, places)
         assertEquals("1.95", LabMarker.TRIGLYCERIDES.printed(1.95, imperialUnits = false, places = places))
         val fedBand = LabMarker.TRIGLYCERIDES.bandFor("MALE", 50, fasting = false)!!
-        assertEquals(null to "1.99", LabMarker.TRIGLYCERIDES.printedEdges(fedBand, false, places))
+        assertEquals(null to "1.97", LabMarker.TRIGLYCERIDES.printedEdges(fedBand, false, places))
     }
 
     /**
@@ -359,6 +399,10 @@ class LabBandsTest {
         // From 15 the adult bands take over, and they part by sex.
         assertEquals(LabStatus.BELOW, LabMarker.HEMOGLOBIN.status(125.0, "MALE", 15, fasting = true))
         assertEquals(LabStatus.NORMAL, LabMarker.HEMOGLOBIN.status(125.0, "FEMALE", 15, fasting = true))
+        // Severe is under 70 before five, and under 80 from then on.
+        assertEquals(LabStatus.BELOW, LabMarker.HEMOGLOBIN.status(75.0, "MALE", 3, fasting = true))
+        assertEquals(LabStatus.FAR_BELOW, LabMarker.HEMOGLOBIN.status(69.0, "MALE", 3, fasting = true))
+        assertEquals(LabStatus.FAR_BELOW, LabMarker.HEMOGLOBIN.status(75.0, "MALE", 8, fasting = true))
     }
 
     /**
@@ -388,6 +432,7 @@ class LabBandsTest {
             Triple(LabMarker.VITAMIN_D, "MALE", listOf(50.0 to N, 49.0 to B, 30.0 to B, 29.0 to FB)),
             Triple(LabMarker.B12, "MALE", listOf(259.0 to N, 258.0 to B, 133.0 to B, 132.0 to FB)),
             Triple(LabMarker.EGFR, "MALE", listOf(60.0 to N, 59.0 to B, 30.0 to B, 29.0 to FB)),
+            Triple(LabMarker.CRP, "MALE", listOf(3.0 to N, 3.1 to A, 10.0 to A, 10.1 to FA)),
         )
         cases.forEach { (marker, sex, figures) ->
             figures.forEach { (figure, expected) ->
@@ -402,5 +447,32 @@ class LabBandsTest {
         val FA = LabStatus.FAR_ABOVE
         val B = LabStatus.BELOW
         val FB = LabStatus.FAR_BELOW
+    }
+
+    /** A line published in both units is reached in both: 150, 175 and 116 mg/dL are on it, a unit less is not. */
+    @Test
+    fun aLinePublishedInTwoUnitsIsReachedInEither() {
+        fun status(marker: LabMarker, mgdl: Double, fasting: Boolean) =
+            marker.status(marker.stored(mgdl, true), "MALE", 50, fasting)
+        for ((marker, line, fasting) in listOf(
+            Triple(LabMarker.TRIGLYCERIDES, 150.0, true),
+            Triple(LabMarker.TRIGLYCERIDES, 175.0, false),
+            Triple(LabMarker.LDL, 116.0, true),
+        )) {
+            assertEquals("$marker", LabStatus.ABOVE, status(marker, line, fasting))
+            assertEquals("$marker", LabStatus.NORMAL, status(marker, line - 1, fasting))
+            val band = marker.bandFor("MALE", 50, fasting)!!
+            assertEquals(null to "${line.toInt() - 1}", marker.printedEdges(band, true, 0))
+        }
+    }
+
+    /** A result over the laboratory's own limit is printed over it: 1.24 ng/dL is not "1.2" beside "0.8 – 1.2". */
+    @Test
+    fun aFigureOverTheSheetsRangeIsPrintedOverIt() {
+        fun pmol(ngdl: Double) = LabMarker.FT4.stored(ngdl, true)
+        val over = reading(LabMarker.FT4, pmol(1.24)).copy(reported = ReportedRange(pmol(0.82), pmol(1.23)))
+        assertEquals(2, LabMarker.FT4.printPlaces(listOf(over), "MALE", imperialUnits = true))
+        val on = over.copy(value = pmol(1.23))
+        assertEquals(1, LabMarker.FT4.printPlaces(listOf(on), "MALE", imperialUnits = true))
     }
 }

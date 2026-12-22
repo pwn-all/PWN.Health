@@ -65,10 +65,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -245,6 +248,8 @@ class MainActivity : ComponentActivity() {
         // reading the file. Nor from a second window, which another app can start into its own task
         // while the app's own stands with a report just handed out of it.
         if (savedInstanceState == null && instances == 1) {
+            // Nor is there a session left whose cues the phone's alarm clock may still hold.
+            SessionAlarm.cancel(this)
             lifecycleScope.launch(Dispatchers.IO) { sweepExportLeftovers(applicationContext) }
         }
         if (stagedImportsSwept.compareAndSet(false, true)) {
@@ -471,10 +476,12 @@ internal suspend fun followProfile(context: Context, profile: UserProfile?) {
 private fun StepsApp(route: String?, onRouteHandled: () -> Unit) {
     val context = LocalContext.current
     val dao = remember { StepsDb.get(context).dao() }
-    var baseProfile by remember { mutableStateOf<UserProfile?>(null) }
-    var measuredWeightKg by remember { mutableStateOf<Double?>(null) }
-    var measuredHeightCm by remember { mutableStateOf<Int?>(null) }
-    var profileLoaded by remember { mutableStateOf(false) }
+    // Held through a turn of the phone: a first frame of "Loading" would lose what the pages under it keep, a set
+    // being counted, a machine on the line ([collectHeld]).
+    var baseProfile by retain { mutableStateOf<UserProfile?>(null) }
+    var measuredWeightKg by retain { mutableStateOf<Double?>(null) }
+    var measuredHeightCm by retain { mutableStateOf<Int?>(null) }
+    var profileLoaded by retain { mutableStateOf(false) }
 
     // Only while the window is in sight, as every page collects: the step service keeps the process,
     // and with it a window left days ago, and every row a sync writes in the night would otherwise run
@@ -554,7 +561,10 @@ private fun MainNavigation(
     var editingEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var addDay by rememberSaveable { mutableStateOf<String?>(null) }
     var widgetDrink by rememberSaveable { mutableStateOf<String?>(null) }
+    // The calendar's day for that dialog, set by the tap that opens it: a widget's is always today's.
+    var drinkDay by rememberSaveable { mutableStateOf<String?>(null) }
     var addKind by rememberSaveable { mutableStateOf("") }
+    var addForms by rememberSaveable { mutableIntStateOf(0) }
     var addJournal by rememberSaveable { mutableStateOf<String?>(null) }
     // A workout the chat heard of, for the workouts page to open on: Freestyle's page for logging it.
     var routineJournal by rememberSaveable { mutableStateOf<String?>(null) }
@@ -580,7 +590,8 @@ private fun MainNavigation(
     // or a photograph changed while it is open is the one shown.
     var openWalkId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Whether the add tab is standing on a workout that leaving would throw away, as its form last
-    // said — see [workoutInputAtStake]. A session is written down by its Save and by nothing sooner.
+    // said — see [workoutInputAtStake] — or a template's session is running. A session is written down
+    // by its Save or its end and by nothing sooner.
     var workoutAtStake by remember { mutableStateOf(false) }
     // A way off that workout, held while the person is asked whether to discard it: a tab's tap or
     // a route from outside, taken only on a yes. Not saved: a question lost to a rotation loses
@@ -659,7 +670,12 @@ private fun MainNavigation(
         journalReturnEntry?.let { holder.removeState(editorKey(it)) }
         journalReturnEntry = null
         journalReturnShot = null
-        if (history.lastOrNull() == AppScreen.ADD && next != AppScreen.ADD) forgetAddForm()
+        // Under a page opened off it as well: the trail goes whole, and a day chosen on it with it.
+        if (AppScreen.ADD in history &&
+            (next != AppScreen.ADD || history.lastOrNull() != AppScreen.ADD)
+        ) {
+            forgetAddForm()
+        }
         // Home is what a new trail falls back to, so a picture of it is only true when it is home
         // that is standing now; from anywhere else the page under the new root goes unphotographed.
         val fromHome = history.size == 1 && editingEntryId == null && next !in OPAQUE_TABS
@@ -679,10 +695,21 @@ private fun MainNavigation(
         }
     }
 
+    // A widget's form is today's: one left half filled for a day of the calendar, or by the chat, is not it, and
+    // its fields kept under a new date would be saved to the wrong day.
+    fun openFreshAdd(kind: String) {
+        if (addDay != null || addJournal != null) addForms++
+        forgetAddForm()
+        openRoot(AppScreen.ADD)
+        // After it: opening the tab from a page the last form led to forgets what was chosen there.
+        addKind = kind
+    }
+
     fun back() {
         val returningJournal = journalReturnEntry != null &&
             (history.lastOrNull() == AppScreen.ADD || history.lastOrNull() == AppScreen.ROUTINES)
         if (history.lastOrNull() == AppScreen.ADD) forgetAddForm()
+        if (history.lastOrNull() == AppScreen.LABS_ADD) chatLabDocument = null
         // The screen walked away from is gone for good, and what it remembered goes with it.
         //
         // The veil only after a panel: its fall uncovered this same picture, so the picture staying
@@ -804,11 +831,13 @@ private fun MainNavigation(
 
             ChatJournalDestination.WATER -> {
                 drinkJournal = payload
+                drinkDay = null
                 widgetDrink = "WATER"
             }
 
             ChatJournalDestination.CAFFEINE -> {
                 drinkJournal = null
+                drinkDay = event.prefillDay(today)?.toString()
                 widgetDrink = "CAFFEINE"
             }
 
@@ -834,8 +863,7 @@ private fun MainNavigation(
         when (asked) {
             WidgetRoute.FOOD -> {
                 closeEditor(leaving = true)
-                addKind = KIND_EAT
-                openRoot(AppScreen.ADD)
+                openFreshAdd(KIND_EAT)
             }
 
             WidgetRoute.MOOD -> {
@@ -845,11 +873,13 @@ private fun MainNavigation(
 
             WidgetRoute.EXERCISE -> {
                 closeEditor(leaving = true)
-                addKind = KIND_ACTIVITY
-                openRoot(AppScreen.ADD)
+                openFreshAdd(KIND_ACTIVITY)
             }
 
-            WidgetRoute.WATER, WidgetRoute.CAFFEINE -> widgetDrink = asked
+            WidgetRoute.WATER, WidgetRoute.CAFFEINE -> {
+                drinkDay = null
+                widgetDrink = asked
+            }
 
             WidgetRoute.BATHROOM -> {
                 closeEditor(leaving = true)
@@ -911,7 +941,7 @@ private fun MainNavigation(
             widgetDrink = null
         }
         // The route is handled either way: held, it is the question below that follows it or drops it.
-        if (routeLeavesWorkout(screen, workoutAtStake, route)) {
+        if (routeLeavesWorkout(screen, workoutAtStake, route, renewed = addDay != null || addJournal != null)) {
             leaving = { followRoute(route) }
         } else {
             followRoute(route)
@@ -922,7 +952,7 @@ private fun MainNavigation(
     // The route is kept, so the dialog opens the moment the lock is passed.
     if (AppLock.unlocked.value) {
         widgetDrink?.let { kind ->
-            WidgetDrinkDialog(profile, kind, initialJournal = drinkJournal) {
+            WidgetDrinkDialog(profile, kind, initialJournal = drinkJournal, day = drinkDay) {
                 widgetDrink = null
                 drinkJournal = null
             }
@@ -1083,49 +1113,52 @@ private fun MainNavigation(
                             onChat = { open(AppScreen.SYMPTOM_ADD) },
                         )
 
-                        shown == AppScreen.ADD -> EntryEditorScreen(
-                            modifier = modifier,
-                            profile = profile,
-                            entryId = null,
-                            initialKind = addKind,
-                            initialDay = addDay,
-                            initialJournal = addJournal,
-                            onSaved = {
-                                // A save can end in the frame after another tab was tapped, while this page's
-                                // scope is still alive: the way back is taken only while the add tab is up.
-                                if (history.lastOrNull() == AppScreen.ADD) back()
-                            },
-                            onTrack = { open(AppScreen.TRACK) },
-                            onWork = { open(AppScreen.WORK) },
-                            onMood = { open(AppScreen.MOOD) },
-                            onBreathing = { open(AppScreen.BREATHING) },
-                            onLabs = { open(AppScreen.LABS_ADD) },
-                            onJournal = ::openJournal,
-                            onLabDocument = { uri ->
-                                chatLabDocument = uri
-                                open(AppScreen.LABS_ADD)
-                            },
-                            onAlcohol = if (habits) ({ open(AppScreen.ALCOHOL) }) else null,
-                            onSmoking = if (habits) ({ open(AppScreen.SMOKING) }) else null,
-                            onBathroom = { open(AppScreen.BATHROOM) },
-                            onScreenTime = { open(AppScreen.SCREEN_TIME) },
-                            onPain = { open(AppScreen.PAIN_ADD) },
-                            // The chat of an earlier day, from the calendar's "+": today's is the home
-                            // screen's circle, and the add hub lists it only for the day it cannot reach.
-                            onSymptom = addDay?.takeIf {
-                                it != today.toString()
-                            }?.let { { open(AppScreen.SYMPTOM_ADD) } },
-                            onIntimate = if (intimate) ({ open(AppScreen.INTIMATE) }) else null,
-                            onRoutines = {
-                                routineJournal = null
-                                open(AppScreen.ROUTINES)
-                            },
-                            onDrink = {
-                                drinkJournal = null
-                                widgetDrink = it
-                            },
-                            onWorkoutAtStake = { workoutAtStake = it },
-                        )
+                        shown == AppScreen.ADD -> key(addForms) {
+                            EntryEditorScreen(
+                                modifier = modifier,
+                                profile = profile,
+                                entryId = null,
+                                initialKind = addKind,
+                                initialDay = addDay,
+                                initialJournal = addJournal,
+                                onSaved = {
+                                    // A save can end in the frame after another tab was tapped, while this page's
+                                    // scope is still alive: the way back is taken only while the add tab is up.
+                                    if (history.lastOrNull() == AppScreen.ADD) back()
+                                },
+                                onTrack = { open(AppScreen.TRACK) },
+                                onWork = { open(AppScreen.WORK) },
+                                onMood = { open(AppScreen.MOOD) },
+                                onBreathing = { open(AppScreen.BREATHING) },
+                                onLabs = { open(AppScreen.LABS_ADD) },
+                                onJournal = ::openJournal,
+                                onLabDocument = { uri ->
+                                    chatLabDocument = uri
+                                    open(AppScreen.LABS_ADD)
+                                },
+                                onAlcohol = if (habits) ({ open(AppScreen.ALCOHOL) }) else null,
+                                onSmoking = if (habits) ({ open(AppScreen.SMOKING) }) else null,
+                                onBathroom = { open(AppScreen.BATHROOM) },
+                                onScreenTime = { open(AppScreen.SCREEN_TIME) },
+                                onPain = { open(AppScreen.PAIN_ADD) },
+                                // The chat of an earlier day, from the calendar's "+": today's is the home
+                                // screen's circle, and the add hub lists it only for the day it cannot reach.
+                                onSymptom = addDay?.takeIf {
+                                    it != today.toString()
+                                }?.let { { open(AppScreen.SYMPTOM_ADD) } },
+                                onIntimate = if (intimate) ({ open(AppScreen.INTIMATE) }) else null,
+                                onRoutines = {
+                                    routineJournal = null
+                                    open(AppScreen.ROUTINES)
+                                },
+                                onDrink = {
+                                    drinkJournal = null
+                                    drinkDay = addDay
+                                    widgetDrink = it
+                                },
+                                onWorkoutAtStake = { workoutAtStake = it },
+                            )
+                        }
 
                         shown == AppScreen.MEDICINE -> MedicineScreen(
                             modifier = modifier,
@@ -1220,6 +1253,7 @@ private fun MainNavigation(
                             modifier,
                             onBreathing = { open(AppScreen.BREATHING) },
                             onBack = goBack,
+                            day = addDay.takeIf { AppScreen.ADD in history },
                         )
 
                         shown == AppScreen.BREATHING -> BreathingScreen(modifier, onBack = goBack)
@@ -1259,11 +1293,23 @@ private fun MainNavigation(
                         // walks a gated trail back to the home screen, but it runs after the first
                         // composition, and one frame of a screen this profile is not shown is one
                         // frame too many.
-                        shown == AppScreen.ALCOHOL && habits -> AlcoholScreen(modifier, onBack = goBack)
+                        shown == AppScreen.ALCOHOL && habits -> AlcoholScreen(
+                            modifier,
+                            onBack = goBack,
+                            day = addDay.takeIf { AppScreen.ADD in history },
+                        )
 
-                        shown == AppScreen.SMOKING && habits -> SmokingScreen(modifier, onBack = goBack)
+                        shown == AppScreen.SMOKING && habits -> SmokingScreen(
+                            modifier,
+                            onBack = goBack,
+                            day = addDay.takeIf { AppScreen.ADD in history },
+                        )
 
-                        shown == AppScreen.BATHROOM -> BathroomScreen(modifier, onBack = goBack)
+                        shown == AppScreen.BATHROOM -> BathroomScreen(
+                            modifier,
+                            onBack = goBack,
+                            day = addDay.takeIf { AppScreen.ADD in history },
+                        )
 
                         shown == AppScreen.SCREEN_TIME -> ScreenTimeScreen(
                             modifier,
@@ -1271,7 +1317,11 @@ private fun MainNavigation(
                             onBreathing = { open(AppScreen.BREATHING) },
                         )
 
-                        shown == AppScreen.INTIMATE && intimate -> IntimateScreen(modifier, onBack = goBack)
+                        shown == AppScreen.INTIMATE && intimate -> IntimateScreen(
+                            modifier,
+                            onBack = goBack,
+                            day = addDay.takeIf { AppScreen.ADD in history },
+                        )
 
                         // The cycle screen is the app's one coloured page. Inside a panel there is
                         // no status bar for its violet to run under, so it begins at the panel's own
@@ -1283,6 +1333,7 @@ private fun MainNavigation(
                             profile,
                             routineJournal,
                             onWalk = { open(AppScreen.TRACK) },
+                            onWorkoutAtStake = { workoutAtStake = it },
                             onBack = goBack,
                         )
 
@@ -1417,11 +1468,23 @@ internal fun leavesWorkout(standing: AppScreen, workoutAtStake: Boolean, next: A
 /**
  * The same for a [route] from a widget or a notification. Water and caffeine open their dialog over
  * the app as it stands, and the exercise shortcut opens the very form the workout is on; every
- * other route starts a new trail or — the meal's — turns the add tab into another form.
+ * other route starts a new trail or — the meal's — turns the add tab into another form. A template's
+ * session stands on a page of its own, which the exercise shortcut leaves too, and a form for a day of the
+ * calendar or out of the chat is [renewed] by it.
  */
-internal fun routeLeavesWorkout(standing: AppScreen, workoutAtStake: Boolean, route: String?): Boolean =
-    workoutAtStake && standing == AppScreen.ADD && route != null &&
-        route !in setOf(WidgetRoute.WATER, WidgetRoute.CAFFEINE, WidgetRoute.EXERCISE)
+internal fun routeLeavesWorkout(
+    standing: AppScreen,
+    workoutAtStake: Boolean,
+    route: String?,
+    renewed: Boolean = false,
+): Boolean {
+    val overIt = setOf(null, WidgetRoute.WATER, WidgetRoute.CAFFEINE)
+    return workoutAtStake && when (standing) {
+        AppScreen.ADD -> route !in overIt && (renewed || route != WidgetRoute.EXERCISE)
+        AppScreen.ROUTINES -> route !in overIt
+        else -> false
+    }
+}
 
 /**
  * The editor that stands once the one on screen is shut, if any does: the chat whose card opened

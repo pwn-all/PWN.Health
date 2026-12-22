@@ -107,7 +107,7 @@ class CaffeineCupMealTest {
     @Test
     fun aMealAndACappuccinoAreNotALoggedDayBeforeADraw() {
         val drawn = LocalDate.of(2026, 6, 1)
-        val halfDays = (0 until 42).map { drawn.minusDays(it.toLong()) }
+        val halfDays = (1L..42L).map { drawn.minusDays(it) }
         val reading = LabReading(
             marker = LabMarker.LDL,
             value = 4.2,

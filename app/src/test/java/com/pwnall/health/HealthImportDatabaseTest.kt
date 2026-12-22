@@ -327,6 +327,25 @@ class HealthImportDatabaseTest {
         assertTrue("Health Connect:com.hevy:s1" in tombstones())
     }
 
+    /** The export read again with a period's start moved back: its end is here already, and no start is left alone. */
+    @Test
+    fun aPeriodMovedInTheNextExportLeavesNoStartAlone() = runBlocking {
+        suspend fun export(start: String) = importFile(
+            """
+            {"operationalData":{"cycles":[
+              {"id":"a","pregnant":false,"period_start_date":"$start 00:00:00.0","period_end_date":"2026-05-05 00:00:00.0"}
+            ]}}
+            """.trimIndent().toByteArray(),
+            "flo.json",
+        )
+        suspend fun periods() = db.dao().cycleMarksNow().map { it.kind to it.day }.toSet()
+        export("2026-05-01")
+        val first = periods()
+        assertEquals(setOf(KIND_CYCLE to "2026-05-01", KIND_CYCLE_END to "2026-05-05"), first)
+        export("2026-04-29")
+        assertEquals(first, periods())
+    }
+
     /**
      * A feed's deletions are matched together against one read of the journal: every row each
      * deleted record was imported into, a period's end hung off its marker among them, and none that

@@ -41,6 +41,8 @@ class HealthFileImportTest {
         assertEquals(82.4, row.measurementWeightKg!!, 0.001)
         assertEquals("Withings", row.measurementSource)
         assertEquals(0.0, row.calories, 0.001)
+        // And the clock its day was read on, so a flight later it still stands at its hour.
+        assertEquals(3_600, row.zoneOffsetSeconds)
     }
 
     /** The extra figures a smart scale works out ride in the payload the vitals screen reads back. */
@@ -130,6 +132,10 @@ class HealthFileImportTest {
         assertTrue(payload.contains("\"diastolicMmhg\":80"))
         // Only a blood pressure has a pulse column to leave empty, and it leaves it empty.
         assertNull(row.measurementHeartRateBpm)
+        // Neither this nor a saturation has a column the day list prints, so the title says the figure.
+        assertEquals("BLOOD_PRESSURE 128/80", row.title)
+        val oxygen = entries(VitalRecord(at("2026-03-01T07:30:00Z"), Vital.OXYGEN_SATURATION, 95.6)).single()
+        assertEquals("OXYGEN_SATURATION 95%", oxygen.title)
     }
 
     /** Half a blood pressure is not a blood pressure, and is not stored as the half that survived. */
@@ -631,6 +637,22 @@ class HealthFileImportTest {
         assertEquals(endAlone, endAlone.withPeriodsThatFit(listOf(boundary(KIND_CYCLE, "2026-11-27")), today))
     }
 
+    /**
+     * A start whose end this journal has already completes a period with that end or goes: 29 April to
+     * 5 May beside 1 to 5 May would otherwise leave its start on record alone.
+     */
+    @Test
+    fun aStartWhoseEndIsOnRecordCompletesAPeriodOrGoes() {
+        val today = LocalDate.parse("2026-06-01")
+        val end = boundary(KIND_CYCLE_END, "2026-05-05")
+        val file = listOf(boundary(KIND_CYCLE, "2026-04-29"), end)
+        val start = file.take(1)
+
+        val here = listOf(boundary(KIND_CYCLE, "2026-05-01"), end)
+        assertEquals(emptyList<JournalEntry>(), start.withPeriodsThatFit(here, today, file))
+        assertEquals(start, start.withPeriodsThatFit(listOf(end), today, file))
+    }
+
     /** A cut-short file's day totals add what is new and lower none already here. */
     @Test
     fun aCutShortFileLowersNoDayTotal() {
@@ -660,6 +682,12 @@ class HealthFileImportTest {
             boundary(KIND_CYCLE_END, "2026-04-02"),
         )
         assertEquals(file, file.withPeriodsThatFit(running, today))
+        // The file has a start for that end, held back as a day recorded already: it ends no other period here.
+        val other = listOf(boundary(KIND_CYCLE, "2026-04-20"), boundary(KIND_CYCLE_END, "2026-04-24"))
+        assertEquals(
+            emptyList<JournalEntry>(),
+            other.drop(1).withPeriodsThatFit(listOf(boundary(KIND_CYCLE, "2026-04-22")), today, other),
+        )
         val deletedEnd = file.drop(1).withoutDeletedPeriodDays(setOf("period-end:2026-04-02"))
         assertEquals(emptyList<JournalEntry>(), deletedEnd)
     }

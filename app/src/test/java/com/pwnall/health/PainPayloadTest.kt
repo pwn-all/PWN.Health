@@ -306,6 +306,9 @@ class PainPayloadTest {
         assertEquals(listOf(line.first(), line.last()), simplifyStroke(line))
         val corner = listOf(Offset(0.2f, 0.5f), Offset(0.3f, 0.5f), Offset(0.3f, 0.6f))
         assertEquals(corner, simplifyStroke(corner))
+        // Down the leg and back again: the turn is on the line of its ends, and far from between them.
+        val back = listOf(Offset(0.33f, 0.5f), Offset(0.33f, 0.75f), Offset(0.33f, 0.52f))
+        assertEquals(back, simplifyStroke(back))
     }
 
     @Test

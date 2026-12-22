@@ -54,13 +54,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -123,9 +123,11 @@ private val COUNTRY_SAVER: Saver<CountryProfile, String> = Saver(
     restore = { CountryProfileRegistry.of(it) },
 )
 
-private val PARTS_SAVER: Saver<Set<ReportPart>, Any> = listSaver(
-    save = { parts -> parts.map(ReportPart::name) },
-    restore = { names -> ReportPart.entries.filter { it.name in names }.toSet() },
+// One string and not a list: a list saver saves nothing for an empty one, and every tick taken off
+// would come back from a rotation as the ticks the page opens with.
+internal val PARTS_SAVER: Saver<Set<ReportPart>, String> = Saver(
+    save = { parts -> parts.joinToString(",", transform = ReportPart::name) },
+    restore = { names -> ReportPart.entries.filter { it.name in names.split(',') }.toSet() },
 )
 
 /**
@@ -361,6 +363,10 @@ private fun ColumnScope.DoctorReportBody(
     // the two files it is to be.
     var waiting by rememberSaveable { mutableStateOf<Uri?>(null) }
     var waitingArchive by rememberSaveable { mutableStateOf(false) }
+    // The sheet that was confirmed, which is the one to write: under a picker left open the record
+    // moves on, and past midnight so does the period the file was named for. Not saved: a page put up
+    // again under the picker has the sheet built anew.
+    var confirmed by remember { mutableStateOf<DoctorReport?>(null) }
     // A page come back to from under another screen is restored with the wait it was left with,
     // and the document that wait names was removed as the page went (the effect below). Written
     // into now, the sheet would fail on a file that is gone and put up the export's error card
@@ -380,9 +386,10 @@ private fun ColumnScope.DoctorReportBody(
     }
     LaunchedEffect(waiting, current) {
         val uri = waiting ?: return@LaunchedEffect
-        val built = current ?: return@LaunchedEffect
+        val built = confirmed ?: current ?: return@LaunchedEffect
         val archive = waitingArchive
         waiting = null
+        confirmed = null
         export {
             // The screen can close under the write; the document is finished or removed regardless,
             // never left half written.
@@ -566,6 +573,7 @@ private fun ColumnScope.DoctorReportBody(
                 val built = current
                 val door = picking
                 picking = null
+                confirmed = built
                 when {
                     built == null -> Unit
 
@@ -922,6 +930,7 @@ private fun DataPickerSheet(
     }
     when (asking) {
         ReportPart.SEXUAL_HEALTH.name -> SensitiveConsentDialog(
+            withDesire = ReportPart.CYCLE in offered,
             onDismiss = { asking = null },
             onAgree = { agreed ->
                 draft = draft + ReportPart.SEXUAL_HEALTH
@@ -975,9 +984,10 @@ private fun PickerGroupHeading(title: String) {
  * offers the two depths separately: how many acts and how they were protected, or the same with
  * their dates. Nothing about anybody else is in either, because nothing about anybody else is
  * recorded. Cancelling leaves the row unticked, which is the state it starts in and returns to.
+ * [withDesire] names what a yes adds to the cycle section.
  */
 @Composable
-private fun SensitiveConsentDialog(onDismiss: () -> Unit, onAgree: (SexualDetail) -> Unit) {
+private fun SensitiveConsentDialog(withDesire: Boolean, onDismiss: () -> Unit, onAgree: (SexualDetail) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Lock, null, tint = PwnMuted) },
@@ -985,6 +995,7 @@ private fun SensitiveConsentDialog(onDismiss: () -> Unit, onAgree: (SexualDetail
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.report_sensitive_body))
+                if (withDesire) Text(stringResource(R.string.report_sensitive_desire))
                 Text(stringResource(R.string.report_sensitive_detail_note), color = PwnMuted)
             }
         },
@@ -1135,6 +1146,14 @@ private fun ReportPreviewSheet(
     onConfirm: () -> Unit,
 ) {
     val built = report ?: return
+    val context = LocalContext.current
+    // Which of the attached files still open; null while they are being tried, and where none is asked for.
+    // Forgotten with the files it was about: new keys alone restart the look and leave its last answer standing.
+    val availability by key(built.attachments, withFiles) {
+        produceState<ArchiveAttachmentAvailability?>(null) {
+            if (withFiles) value = withContext(Dispatchers.IO) { built.archiveAttachmentAvailability(context) }
+        }
+    }
     val locale = LocalLocale.current.platformLocale
     val format = remember(locale, built) { reportDayFormat(locale, built.request.country.datePatternIn(locale)) }
     PwnPickerSheet(
@@ -1142,7 +1161,11 @@ private fun ReportPreviewSheet(
         subtitle = stringResource(reportMonthsRes(months)),
         onDismiss = onDismiss,
         action = {
-            Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onConfirm,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !withFiles || availability != null,
+            ) {
                 Text(stringResource(R.string.report_preview_confirm))
             }
         },
@@ -1170,10 +1193,6 @@ private fun ReportPreviewSheet(
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = PwnBorder)
             if (withFiles) {
-                val context = LocalContext.current
-                val availability by produceState<ArchiveAttachmentAvailability?>(null, built.attachments) {
-                    value = withContext(Dispatchers.IO) { built.archiveAttachmentAvailability(context) }
-                }
                 val readableCount = availability?.readableCount ?: built.attachments.distinctBy { it.uri }.size
                 Text(
                     stringResource(R.string.report_archive_preview, readableCount),

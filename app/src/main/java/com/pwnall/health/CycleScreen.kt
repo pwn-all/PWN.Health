@@ -102,6 +102,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.combine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -150,6 +151,12 @@ private val PERIOD_SAVER: androidx.compose.runtime.saveable.Saver<CyclePeriod?, 
         },
     )
 
+/** The rows the page reads and what the medical history says of them. */
+private class CycleRecord(val entries: List<JournalEntry>, val body: CycleBody)
+
+/** A year of cycles, and the one running, for the two patterns to be read over. */
+private const val CYCLE_PATTERN_MONTHS = 13L
+
 @Composable
 @Suppress("LongMethod")
 fun CycleScreen(modifier: Modifier, onBack: () -> Unit) {
@@ -163,12 +170,18 @@ fun CycleScreen(modifier: Modifier, onBack: () -> Unit) {
     // with nothing in it, and that is the page asking when the last period began. Only the kinds
     // this screen reads, up to and including today — see [CYCLE_SCREEN_KINDS].
     val loaded by remember(today) {
-        db.dao().journalOfKindsBefore(CYCLE_SCREEN_KINDS, today.plusDays(1).toString())
-    }.collectAsStateWithLifecycle<List<JournalEntry>?>(null)
-    val entries = loaded.orEmpty()
+        val from = today.minusMonths(CYCLE_PATTERN_MONTHS).toString()
+        combine(
+            db.dao().journalOfKindsBefore(CYCLE_SCREEN_KINDS, today.plusDays(1).toString()),
+            db.dao().journalOfKindsBetween(CYCLE_PATTERN_KINDS, from, today.toString()),
+            db.dao().medicalHistory(),
+        ) { cycle, patterns, history -> CycleRecord(cycle + patterns, cycleBody(history, today)) }
+    }.collectAsStateWithLifecycle<CycleRecord?>(null)
+    val entries = loaded?.entries.orEmpty()
+    val body = loaded?.body ?: CycleBody()
     val profile by remember { db.dao().profile() }.collectAsStateWithLifecycle(null)
 
-    val summary = remember(entries, today) { cycleSummary(entries, today) }
+    val summary = remember(entries, today, body) { cycleSummary(entries, today, body) }
     val facts = remember(entries, summary, today) { CycleFacts(entries, summary, today) }
     val phase = remember(facts) { facts.phase() }
     val action = remember(entries, today) { cycleAction(entries, today) }
@@ -317,6 +330,7 @@ fun CycleScreen(modifier: Modifier, onBack: () -> Unit) {
                         phase = phase,
                         summary = summary,
                         today = today,
+                        ageYears = ageYears,
                         chosen = symptomDay ?: today,
                         onOpenCalendar = { behind.open { page = CyclePage.CALENDAR } },
                         modifier = Modifier.padding(horizontal = PHASE_CARD_INSET),
@@ -890,6 +904,7 @@ private fun CyclePhaseCard(
     phase: CyclePhase,
     summary: CycleSummary,
     today: LocalDate,
+    ageYears: Int?,
     chosen: LocalDate,
     onOpenCalendar: () -> Unit,
     modifier: Modifier = Modifier,
@@ -962,7 +977,7 @@ private fun CyclePhaseCard(
         CycleWeekRow(facts, today, chosen, onOpenDay)
         // The dot belongs to the sentence, not to the card: on a record with nothing to say it
         // would otherwise sit under the week on its own, a bullet in front of nothing.
-        cyclePhaseHint(facts, phase, summary, today)?.let { hint ->
+        cyclePhaseHint(facts, phase, summary, today, ageYears)?.let { hint ->
             Row(Modifier.padding(horizontal = CARD_INSET), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(9.dp).background(CycleAccent, CircleShape))
                 Spacer(Modifier.width(10.dp))
@@ -1655,9 +1670,10 @@ private fun cyclePhaseHint(
     phase: CyclePhase,
     summary: CycleSummary,
     today: LocalDate,
+    ageYears: Int?,
 ): String? {
     val dayMonth = rememberDayMonth()
-    val insights = remember(facts) { cycleInsights(facts.entries, summary, today) }
+    val insights = remember(facts, ageYears) { cycleInsights(facts.entries, summary, today, ageYears) }
     // The ovulation estimate first wherever the record supports one, and from day one rather than
     // only on the days the window happens to be open: a woman on day two is asking when the fertile
     // days are coming, and the answer is no use once they have arrived. Until that day has gone

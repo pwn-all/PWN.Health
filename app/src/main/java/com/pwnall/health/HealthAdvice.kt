@@ -256,6 +256,10 @@ private const val ADOLESCENT_CYCLE_AGE = 20
 private const val ADOLESCENT_CYCLE_SHORT_DAYS = 21
 private const val ADOLESCENT_CYCLE_LONG_DAYS = 45
 
+/** Whose figures the length of a cycle and of a period are read against at an age. */
+private fun cycleSource(ageYears: Int): Int =
+    if (ageYears in 1 until ADOLESCENT_CYCLE_AGE) R.string.advice_source_acog else R.string.advice_source_figo
+
 /** The band a usual cycle length ([usualCycleDays]) is read against at an age. */
 internal fun cycleLengthBand(ageYears: Int): IntRange =
     if (ageYears in 1 until ADOLESCENT_CYCLE_AGE) {
@@ -267,6 +271,10 @@ internal fun cycleLengthBand(ageYears: Int): IntRange =
 /** FIGO regularity: shortest-to-longest spread within the reference period. */
 private const val CYCLE_SPREAD_NORMAL = 7
 private const val CYCLE_SPREAD_YOUNG_OR_OLDER = 9
+
+/** How far apart the shortest and longest cycle of a regular record may be at an age. */
+internal fun allowedCycleSpread(ageYears: Int): Int =
+    if (ageYears in 26..41) CYCLE_SPREAD_NORMAL else CYCLE_SPREAD_YOUNG_OR_OLDER
 
 /** Absent bleeding this long is worth raising whatever the rest of the record looks like. */
 private const val CYCLE_ABSENT_DAYS = 90L
@@ -481,17 +489,24 @@ fun moodAdvice(entries: List<JournalEntry>, today: LocalDate): Advice? {
  * rule in herself, not as a finding.
  */
 @Suppress("ReturnCount", "LongMethod")
-fun cycleAdvice(entries: List<JournalEntry>, ageYears: Int, today: LocalDate): Advice? {
+fun cycleAdvice(
+    entries: List<JournalEntry>,
+    ageYears: Int,
+    today: LocalDate,
+    body: CycleBody = CycleBody(),
+): Advice? {
     val starts = entries
         .filter { it.kind == KIND_CYCLE }
         .mapNotNull { it.day.toLocalDateOrNull() }
         .distinct()
         .sorted()
     val last = starts.lastOrNull() ?: return null
-
     val sinceLast = ChronoUnit.DAYS.between(last, today)
-    if (sinceLast >= CYCLE_ABSENT_UNTIL_DAYS) return null
-    if (sinceLast >= CYCLE_ABSENT_DAYS) {
+    if (body.pregnant || sinceLast >= CYCLE_ABSENT_UNTIL_DAYS) return null
+    // Breastfeeding or a hormonal method is why there is no bleed, or none in time.
+    if (body.held) return prolongedPeriodAdvice(entries, ageYears, today)
+
+    if (ChronoUnit.DAYS.between(body.missingSince(last), today) >= CYCLE_ABSENT_DAYS) {
         return Advice(
             topic = AdviceTopic.CYCLE,
             level = AdviceLevel.CLINICIAN,
@@ -512,11 +527,12 @@ fun cycleAdvice(entries: List<JournalEntry>, ageYears: Int, today: LocalDate): A
     // cycles: how long the bleeding lasts is measured from one period, it is the finding here with
     // a cause worth chasing, and holding it behind three months of use would keep it from exactly
     // the woman it is for.
-    prolongedPeriodAdvice(entries)?.let { return it }
+    prolongedPeriodAdvice(entries, ageYears, today)?.let { return it }
 
     // The same gaps the cycle screen averages and predicts from, so the prompt and the screen never
     // disagree about one date — see [PLAUSIBLE_CYCLE_DAYS].
-    val intervals = starts.zipWithNext { a, b -> ChronoUnit.DAYS.between(a, b).toInt() }
+    val intervals = starts.filter(body::counts)
+        .zipWithNext { a, b -> ChronoUnit.DAYS.between(a, b).toInt() }
         .takeLastWhile { it < CYCLE_BREAK_DAYS }
         .filter { it in PLAUSIBLE_CYCLE_DAYS }
         .takeLast(12)
@@ -526,7 +542,7 @@ fun cycleAdvice(entries: List<JournalEntry>, ageYears: Int, today: LocalDate): A
     // 38 days", and truncating 38.5 to 38 would hide a whole stretch of long cycles.
     val usual = intervals.takeIf { it.size >= CYCLE_MIN_INTERVALS }?.let(::usualCycleDays) ?: return null
     val spread = intervals.max() - intervals.min()
-    val allowedSpread = if (ageYears in 26..41) CYCLE_SPREAD_NORMAL else CYCLE_SPREAD_YOUNG_OR_OLDER
+    val allowedSpread = allowedCycleSpread(ageYears)
     val band = cycleLengthBand(ageYears)
 
     return when {
@@ -540,7 +556,7 @@ fun cycleAdvice(entries: List<JournalEntry>, ageYears: Int, today: LocalDate): A
                 Counted(usual.roundToInt(), R.plurals.count_days),
                 Band(band.first, band.last),
             ),
-            sourceRes = R.string.advice_source_figo,
+            sourceRes = cycleSource(ageYears),
             windowDays = intervals.sum(),
             id = "cycle-long",
         )
@@ -552,10 +568,11 @@ fun cycleAdvice(entries: List<JournalEntry>, ageYears: Int, today: LocalDate): A
             bodyRes = R.string.advice_cycle_short_body,
             args = listOf(
                 Counted(intervals.size, R.plurals.count_cycles),
-                Counted(usual.roundToInt(), R.plurals.count_days),
+                // Down: 23.5 printed as 24 would be a day inside the band it is said to be under.
+                Counted(usual.toInt(), R.plurals.count_days),
                 Band(band.first, band.last),
             ),
-            sourceRes = R.string.advice_source_figo,
+            sourceRes = cycleSource(ageYears),
             windowDays = intervals.sum(),
             id = "cycle-short",
         )
@@ -580,19 +597,23 @@ fun cycleAdvice(entries: List<JournalEntry>, ageYears: Int, today: LocalDate): A
 }
 
 /**
- * Bleeding that runs longer than FIGO's eight days, when the record shows it happening rather than
- * having happened once.
+ * Bleeding that runs longer than FIGO's eight days, or the seven of an adolescent
+ * ([prolongedPeriodThreshold]), when the record shows it happening rather than having happened once.
  *
  * Measured over the closed periods only: an open start is a period still running or a forgotten tap,
  * and neither is a length. Two of the last four, so that one long period — a first cycle after a
- * coil, a month of illness — is not turned into a finding, while a pattern is. No condition is
- * named here either, for the reason [cycleAdvice] gives.
+ * coil, a month of illness — is not turned into a finding, while a pattern is; and of the last year
+ * only, so that one ordinary period now does not bring back a finding about two of years ago. No
+ * condition is named here either, for the reason [cycleAdvice] gives.
  */
-internal fun prolongedPeriodAdvice(entries: List<JournalEntry>): Advice? {
-    val recent = cyclePeriods(entries).takeLast(PERIOD_RECENT_COUNT)
-        .map { ChronoUnit.DAYS.between(it.start, it.end).toInt() + 1 }
-        .filter { it in PLAUSIBLE_PERIOD_DAYS }
-    val long = recent.filter { it > PERIOD_LONG_DAYS }
+internal fun prolongedPeriodAdvice(entries: List<JournalEntry>, ageYears: Int, today: LocalDate): Advice? {
+    val usual = prolongedPeriodThreshold(ageYears)
+    val periods = cyclePeriods(entries)
+        .filter { ChronoUnit.DAYS.between(it.end, today) < CYCLE_ABSENT_UNTIL_DAYS }
+        .takeLast(PERIOD_RECENT_COUNT)
+        .filter { it.lengthDays in PLAUSIBLE_PERIOD_DAYS }
+    val recent = periods.map { it.lengthDays }
+    val long = recent.filter { it > usual }
     if (recent.size < PERIOD_MIN_FOR_PROLONGED || long.size < PERIOD_MIN_FOR_PROLONGED) return null
     return Advice(
         topic = AdviceTopic.CYCLE,
@@ -603,13 +624,15 @@ internal fun prolongedPeriodAdvice(entries: List<JournalEntry>): Advice? {
             Counted(long.size, R.plurals.count_periods),
             Counted(recent.size, R.plurals.count_periods),
             Counted(long.max(), R.plurals.count_days),
-            Counted(PERIOD_LONG_DAYS, R.plurals.count_days),
+            Counted(usual, R.plurals.count_days),
         ),
-        sourceRes = R.string.advice_source_figo,
-        windowDays = recent.sum(),
+        sourceRes = cycleSource(ageYears),
+        windowDays = ChronoUnit.DAYS.between(periods.first().start, periods.last().end).toInt() + 1,
         id = "period-long",
     )
 }
+
+private val CyclePeriod.lengthDays: Int get() = ChronoUnit.DAYS.between(start, end).toInt() + 1
 
 /** The stretch prolonged bleeding is read over, and how much of it has to be prolonged. */
 private const val PERIOD_RECENT_COUNT = 4
@@ -698,6 +721,7 @@ fun allAdvice(
     today: LocalDate,
     currentYear: Int,
     hidden: Set<String> = emptySet(),
+    body: CycleBody = CycleBody(),
 ): List<Advice> {
     // Whole years on the day, not a subtraction of years: the sleep band and the step reference are
     // birthday boundaries, and [birthYear] hands the adult band over on the 1st of January, up to
@@ -713,7 +737,7 @@ fun allAdvice(
             activityAdvice(days, age, today),
             moodAdvice(journal, today),
             energyAdvice(days, journal, profile, today, currentYear),
-            cycleAdvice(journal, age, today).takeIf { topicOffered(AdviceTopic.CYCLE, profile, today) },
+            cycleAdvice(journal, age, today, body).takeIf { topicOffered(AdviceTopic.CYCLE, profile, today) },
             hydrationAdvice(journal, today, profile.imperial),
             bowelAdvice(journal, today),
             // The last two read entries an age-gated profile has no way to write. They are gated

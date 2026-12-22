@@ -5,6 +5,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 /**
@@ -258,6 +259,9 @@ enum class WokeBy(val titleRes: Int) {
  * ([phoneWakeAt]) rather than off a sleep record. It is stored with the row because it cannot be
  * worked out afterwards, and a reader that sets wakings against each other, or tells a clinician
  * where they came from, needs to keep the two apart: a phone picked up is not a recorded night's end.
+ *
+ * [offsetSeconds] is the row's own clock ([JournalEntry.zoneOffsetSeconds]), read from the row and no
+ * part of the payload: a waking at seven in Moscow is seven o'clock after a flight too ([clock]).
  */
 data class MorningCheck(
     val answer: MorningErection,
@@ -267,7 +271,11 @@ data class MorningCheck(
     val later: Boolean = false,
     val answeredAt: Long? = null,
     val fromPhone: Boolean = false,
+    val offsetSeconds: Int? = null,
 )
+
+/** The clock [MorningCheck.wokeAt] is read on: the one it was answered on, or [zone] where the row says none. */
+internal fun MorningCheck.clock(zone: ZoneId): ZoneId = offsetSeconds?.let(ZoneOffset::ofTotalSeconds) ?: zone
 
 /** Only a man is asked. The age gate is the screen's own and stands in front of this. */
 fun morningCheckOffered(sex: String?): Boolean = sex == SexAudience.MALE.name
@@ -358,7 +366,9 @@ internal fun morningCheckReplacement(dayRows: List<JournalEntry>, entry: Journal
 /** The check-ins among [rows] this build can read, each beside its row. */
 private fun readableMornings(rows: List<JournalEntry>): List<Pair<JournalEntry, MorningCheck>> = rows
     .filter { it.kind == KIND_MORNING_CHECK }
-    .mapNotNull { row -> morningCheckOf(row.measurementPayloadJson)?.let { row to it } }
+    .mapNotNull { row ->
+        morningCheckOf(row.measurementPayloadJson)?.let { row to it.copy(offsetSeconds = row.zoneOffsetSeconds) }
+    }
 
 /**
  * The order a day's check-ins stand in, the one answered last at the end: by
@@ -430,7 +440,7 @@ internal fun morningWake(
  * not filed until a time has been set in the picker, so the time is one he sets.
  */
 internal fun usualWakeMinute(checks: Collection<MorningCheck>, zone: ZoneId): Int {
-    val minutes = checks.map { morningMinute(it.wokeAt, zone) }.sorted()
+    val minutes = checks.map { morningMinute(it.wokeAt, it.clock(zone)) }.sorted()
     return minutes.getOrNull(minutes.size / 2) ?: DEFAULT_WAKE_MINUTE
 }
 
@@ -440,8 +450,8 @@ internal fun morningMinute(at: Long, zone: ZoneId): Int {
     return time.hour * 60 + time.minute
 }
 
-/** "07:12": a waking as the check-in prints it, on the clock where the phone is now. */
-internal fun wakeClock(at: Long, zone: ZoneId = ZoneId.systemDefault()): String = clockText(morningMinute(at, zone))
+/** "07:12": a waking as the check-in prints it, on the clock in [zone]. */
+internal fun wakeClock(at: Long, zone: ZoneId): String = clockText(morningMinute(at, zone))
 
 /**
  * Whether an answer about [day] counts as given after it, and so from memory. A morning answered later

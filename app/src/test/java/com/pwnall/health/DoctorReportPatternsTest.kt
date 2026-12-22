@@ -451,6 +451,19 @@ class DoctorReportPatternsTest {
         assertNull(report((1..31).map { kept(d(3, it)) }).present(ReportPart.WORK))
     }
 
+    /** A night shift begun the evening before the period has hours in it, and is a day with work. */
+    @Test
+    fun aShiftBegunBeforeThePeriodIsPrinted() {
+        val night = workEntry(listOf(WorkSegment(at(d(2, 28), 22), at(d(3, 1), 6))), "Work", zone)!!
+
+        val section = report(listOf(night) + (1..31).map { kept(d(3, it)) }).present(ReportPart.WORK)
+        // It was begun in February, so no session is counted in March, and "0 sessions" is not said of a day worked.
+        val tracked = section!!.rows.single { it.label == res(R.string.report_work_days_tracked) }
+        assertEquals(ReportText.Quantity(R.plurals.count_days, 1), tracked.value)
+        assertNull(tracked.note)
+        assertNull(section.completeness)
+    }
+
     // --- mornings ---------------------------------------------------------------------------------
 
     private fun morning(day: LocalDate, answer: MorningErection, hour: Int = 7) =

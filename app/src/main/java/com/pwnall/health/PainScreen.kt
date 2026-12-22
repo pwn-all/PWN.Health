@@ -607,6 +607,15 @@ internal fun PainEntryPage(
     // A finger resting on a ruler mid-drag changes nothing, and is not three seconds without action.
     var rulerHeld by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    // Written, or deleted, and only waiting to close: a turn of the phone in that moment must not bring the form
+    // back to be saved a second time.
+    var finished by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(finished) {
+        if (finished) {
+            delay(PAIN_SAVED_HOLD_MS)
+            onDone()
+        }
+    }
     var status by rememberStatusLine()
     var failure by remember { mutableStateOf<String?>(null) }
 
@@ -806,8 +815,7 @@ internal fun PainEntryPage(
             }
             if (written.isSuccess) {
                 status = savedText
-                delay(PAIN_SAVED_HOLD_MS)
-                onDone()
+                finished = true
             } else {
                 failure = notSavedText
                 saving = false
@@ -837,8 +845,7 @@ internal fun PainEntryPage(
                                     // as the work page says its own: one tap on this erases the entry,
                                     // and it should not go without a word.
                                     status = deletedText
-                                    delay(PAIN_SAVED_HOLD_MS)
-                                    onDone()
+                                    finished = true
                                 }
                             }
                         },
@@ -1080,7 +1087,12 @@ internal fun PainEntryPage(
                 val correcting = entry != null && !initial.none
                 if (progress.canSave || note.isNotEmpty() || correcting) NoteField(note, { note = it })
                 entry?.let { PainSorenessCard(it) }
-                PainPrimaryButton(stringResource(R.string.common_save), ::save, enabled = progress.canSave && !saving)
+                PainPrimaryButton(
+                    stringResource(R.string.common_save),
+                    ::save,
+                    enabled =
+                    progress.canSave && !saving && !finished,
+                )
                 // Save off says why, in one line: six questions in, it would read as a button that did nothing.
                 wait?.let { PainSaveWaitLine(it) }
                 DataNoteLink(R.string.pain_local_only)

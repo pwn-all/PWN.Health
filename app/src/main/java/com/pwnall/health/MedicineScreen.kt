@@ -662,6 +662,7 @@ fun MedicineScreen(
                 onSave = {
                     write("history${record.editingKey}") {
                         dao.saveMedicalHistoryRow(record.toRow(System.currentTimeMillis()))
+                        refreshWidgets(context, KIND_CYCLE)
                         page = MedPage.HISTORY
                     }
                 },
@@ -808,6 +809,7 @@ fun MedicineScreen(
                 deletingHistoryKey = null
                 write("historyDelete$key") {
                     db.deleteMedicalHistory(key)
+                    refreshWidgets(context, KIND_CYCLE)
                     page = MedPage.HISTORY
                 }
             },

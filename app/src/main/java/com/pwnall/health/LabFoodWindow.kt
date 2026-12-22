@@ -29,7 +29,8 @@ internal data class LabDietFactor(
     val perEnergyShare: Double? = null,
     /**
      * Whether a logged day with none of it is a day of none. True of a drink, which is a row of its
-     * own: a day with its meals logged and no drink row had no drink. Never of a nutrient, where a
+     * own: a day with its meals logged and no drink row had no drink — said only where the diary holds
+     * a drink at all, or it would be said of somebody who never logs them. Never of a nutrient, where a
      * blank column is "nobody entered it".
      */
     val absentIsNone: Boolean = false,
@@ -95,19 +96,22 @@ private val LIPID_WINDOW = LabDietWindow(
  *   up well into abstinence, which is the opposite of the "normalises in a few weeks" folk figure.
  * - **Triglycerides, 28 days.** They move within days of a change in intake.
  * - **Urate, 14 days.**
+ *
+ * Sugar has no published figure beside it: WHO's 50 g is of free sugars, and the diary counts every
+ * sugar, the fruit's and the milk's among them.
  */
 internal val LAB_DIET_WINDOWS: Map<LabMarker, LabDietWindow> = mapOf(
     LabMarker.HBA1C to LabDietWindow(
         windowDays = 90,
         halfLifeDays = 35.0,
         factors = listOf(
-            LabDietFactor(R.string.labs_diet_carbs, referenceG = 0.0) { it.carbsG },
-            LabDietFactor(R.string.labs_diet_sugar, referenceG = 50.0) { it.sugarG },
+            LabDietFactor(R.string.labs_diet_carbs, referenceG = 0.0) { it.carbsG.takeIf { _ -> it.statesMacros } },
+            LabDietFactor(R.string.labs_diet_sugar, referenceG = 0.0) { it.sugarG },
         ),
     ),
     LabMarker.TRIGLYCERIDES to LabDietWindow(
         windowDays = 28,
-        factors = listOf(LabDietFactor(R.string.labs_diet_sugar, referenceG = 50.0) { it.sugarG }),
+        factors = listOf(LabDietFactor(R.string.labs_diet_sugar, referenceG = 0.0) { it.sugarG }),
     ),
     LabMarker.LDL to LIPID_WINDOW,
     LabMarker.CHOLESTEROL to LIPID_WINDOW,
@@ -126,6 +130,30 @@ internal val LAB_DIET_WINDOWS: Map<LabMarker, LabDietWindow> = mapOf(
         ),
     ),
 )
+
+/**
+ * Whether a meal says what its energy was made of. The columns hold no blank: a meal written down with its
+ * kilocalories alone, or brought by an app that sent nothing else, has nought of all three, and energy out
+ * of none of them is not a thing that was eaten. Nor is an app's 500 kcal out of 20 g of protein: what it
+ * sent accounts for less than half, and the fat and carbohydrate it left out are stored as nought too. Where
+ * one of the three is nought, the others have to account for nearly all of it, as a steak's do: 20 g of
+ * protein and 20 g of fat in 500 kcal are a meal whose carbohydrate was not sent. And 20 g of protein in no
+ * energy at all are a meal whose energy was not.
+ */
+internal val JournalEntry.statesMacros: Boolean
+    get() {
+        val stated = macroCalories(proteinG, fatG, carbsG)
+        val imported = healthConnectRecordKey?.startsWith(HEALTH_IMPORT_MARKER_PREFIX) == true
+        val share = if (minOf(proteinG, fatG, carbsG) > 0.0) 0.5 else 0.8
+        return when {
+            !imported -> calories <= 0.0 || stated > 0.0
+            calories <= 0.0 -> stated < NO_ENERGY_KCAL
+            else -> stated >= calories * share
+        }
+    }
+
+/** What a label may print as nought, EU 1169/2011's 4 kcal and the FDA's 5: a black coffee's protein. */
+private const val NO_ENERGY_KCAL = 5.0
 
 /** Grams of ethanol on a drink row, where that is what the row is. */
 private fun JournalEntry.ethanolG(): Double? = servingG.takeIf { kind == KIND_ALCOHOL && it > 0.0 }
@@ -161,6 +189,8 @@ private const val LAB_DIET_USUAL_DAYS = 365L
 data class LabDietReading(
     val labelRes: Int,
     val meanPerDay: Double,
+    /** The days the mean stands on: those whose every meal carries the nutrient. */
+    val days: Int,
     /** The same nutrient over the year before the draw, or null where the year is too thin to say. */
     val usualPerDay: Double?,
     /** The published daily figure, or null for a nutrient nobody publishes one for. */
@@ -184,39 +214,44 @@ data class LabDietWindowResult(
 )
 
 /**
- * The diary in the window that formed [reading], or null for a marker with no measurable driver.
+ * The diary in the window that formed [reading], or null for a marker with no measurable driver —
+ * or whose only driver is a drink, in a diary that has never held one.
  *
  * Anchored on the day of the draw and on nothing else — not on today, and with no recency cut-off.
  * A marker that went out of band three years ago is exactly the case this is for.
+ *
+ * The window is the whole days before the draw: a sample is taken in the morning as a rule, and what
+ * was eaten after it formed nothing in it.
  */
 fun foodBeforeDraw(entries: List<JournalEntry>, reading: LabReading): LabDietWindowResult? {
     val window = LAB_DIET_WINDOWS[reading.marker] ?: return null
     val drawDay = reading.day.toLocalDateOrNull() ?: return null
-    val from = drawDay.minusDays(window.windowDays - 1L)
+    val factors = window.factors.filterNot { it.absentIsNone && entries.none { row -> it.of(row) != null } }
+    if (factors.isEmpty()) return null
+    val lastDay = drawDay.minusDays(1)
 
-    val meals = entries.mealsByDay(from, drawDay)
+    val meals = entries.mealsByDay(drawDay.minusDays(window.windowDays.toLong()), lastDay)
     val daysLogged = meals.size
-    val enough = daysLogged >= LAB_DIET_MIN_DAYS &&
-        daysLogged >= (window.windowDays * LAB_DIET_MIN_COVERAGE).toInt()
-    if (!enough) {
+    val daysNeeded = maxOf(LAB_DIET_MIN_DAYS, (window.windowDays * LAB_DIET_MIN_COVERAGE).toInt())
+    if (daysLogged < daysNeeded) {
         return LabDietWindowResult(reading.marker, drawDay, window.windowDays, daysLogged, false, emptyList())
     }
 
-    val usualFrom = drawDay.minusDays(LAB_DIET_USUAL_DAYS - 1)
-    val usualMeals = entries.mealsByDay(usualFrom, drawDay)
-    val readings = window.factors.mapNotNull { factor ->
+    val usualMeals = entries.mealsByDay(drawDay.minusDays(LAB_DIET_USUAL_DAYS), lastDay)
+    val readings = factors.mapNotNull { factor ->
         val perDay = meals.nutrientByDay(factor)
-        if (perDay.size < LAB_DIET_MIN_DAYS) return@mapNotNull null
+        if (perDay.size < daysNeeded) return@mapNotNull null
         val mean = weightedMean(perDay, drawDay, window.halfLifeDays)
         val usual = usualMeals.nutrientByDay(factor)
             .takeIf { it.size >= LAB_DIET_MIN_DAYS }
             ?.values
             ?.average()
         val reference = factor.perEnergyShare?.let { share ->
-            val kcal = meals.nutrientByDay(LabDietFactor(0, 0.0) { it.calories }).values.averageOrNull()
-            kcal?.times(share)?.div(FAT_KCAL_PER_GRAM)
+            // The energy of the very days the nutrient was read on.
+            val kcal = perDay.keys.map { day -> meals.getValue(day).sumOf(JournalEntry::calories) }.average()
+            kcal * share / FAT_KCAL_PER_GRAM
         } ?: factor.referenceG.takeIf { it > 0.0 }
-        LabDietReading(factor.labelRes, mean, usual, reference)
+        LabDietReading(factor.labelRes, mean, perDay.size, usual, reference)
     }
     return LabDietWindowResult(reading.marker, drawDay, window.windowDays, daysLogged, true, readings)
 }
@@ -239,15 +274,17 @@ private fun List<JournalEntry>.mealsByDay(
     .filterValues { ofDay -> ofDay.count(JournalEntry::countsAsMeal) >= LAB_DIET_MIN_MEALS_PER_DAY }
 
 /**
- * Days that actually carry the column, summed. A missing column is unknown, never zero — except a
- * factor that is a row of its own ([LabDietFactor.absentIsNone]): a logged day without a drink is a
- * day of none, and left out it would make the mean the grams of a drinking day, printed as "a day".
+ * The days whose every meal carries the column, summed: a missing column is unknown, never zero, and
+ * a day with one of its meals unknown would print part of a day as a day — the rule of the doctor's
+ * report. Except a factor that is a row of its own ([LabDietFactor.absentIsNone]): a logged day
+ * without a drink is a day of none, and left out it would make the mean the grams of a drinking day,
+ * printed as "a day".
  */
 private fun Map<LocalDate, List<JournalEntry>>.nutrientByDay(
     factor: LabDietFactor,
 ): Map<LocalDate, Double> = mapNotNull { (day, ofDay) ->
-    val carried = ofDay.mapNotNull(factor.of)
-    if (carried.isEmpty() && !factor.absentIsNone) null else day to carried.sum()
+    val known = factor.absentIsNone || ofDay.all { it.kind != KIND_EAT || factor.of(it) != null }
+    if (known) day to ofDay.sumOf { factor.of(it) ?: 0.0 } else null
 }.toMap()
 
 /**

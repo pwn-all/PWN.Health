@@ -215,6 +215,28 @@ class CyclePeriodDbTest {
         assertTrue(tombstones().contains("period-end:2026-03-05"))
     }
 
+    /** Reopened here, a period another app brought is hers: its record deleted at the source takes no start from it. */
+    @Test
+    fun aReopenedImportedPeriodKeepsItsStart() = runBlocking {
+        val marker = "Health Connect:com.example.cycle:r1"
+        suspend fun bring() = db.dao().insertJournalEntries(
+            listOf(
+                row(KIND_CYCLE, "2026-05-01", recordKey = marker),
+                row(KIND_CYCLE_END, "2026-05-05", recordKey = "$marker#end"),
+            ),
+        )
+        bring()
+        assertEquals(2, db.dao().importedRowsOf(setOf("r1")).size)
+        db.reopenCyclePeriod("2026-05-05")
+        assertTrue(db.logCycleEnd(row(KIND_CYCLE_END, "2026-05-06")))
+        assertEquals(emptyList<Long>(), db.dao().importedRowsOf(setOf("r1")))
+
+        db.dao().allJournal().forEach { db.dao().deleteJournalEntry(it.id) }
+        bring()
+        assertTrue(db.startOrResumeCycle(row(KIND_CYCLE, "2026-05-06"), LocalDate.parse("2026-05-06")))
+        assertEquals(emptyList<Long>(), db.dao().importedRowsOf(setOf("r1")))
+    }
+
     /**
      * An act tapped twice within the bounce window today is one act; another act in that moment is
      * filed. On an earlier day every act carries the same midday instant, so none of them bounces.
@@ -235,5 +257,22 @@ class CyclePeriodDbTest {
         assertTrue("the solo one", filed(null, at + 1_000L))
         listOf(1, 2).forEach { assertTrue("an earlier day, $it", filed(CycleLog.SEX_PROTECTED, at, "2026-03-02")) }
         assertEquals(5, db.dao().allJournal().size)
+    }
+
+    /** An act re-filed into the other store at its moment keeps the clock it was written on; a moved one does not. */
+    @Test
+    fun anActRefiledAtItsMomentKeepsItsClock() = runBlocking {
+        val tokyo = 9 * 3_600
+        val act = row(KIND_CYCLE_LOG, "2026-03-03", CycleLog.SEX_PROTECTED).copy(zoneOffsetSeconds = tokyo)
+        val solo = act.copy(kind = KIND_MASTURBATION, measurementPayloadJson = null)
+        db.dao().insertJournalEntries(listOf(act, act.copy(day = "2026-03-04", occurredAt = act.occurredAt + 1)))
+        val (kept, moved) = db.dao().journalOnNow("2026-03-03") + db.dao().journalOnNow("2026-03-04")
+
+        db.reviseAct(revisedAct(kept, solo, kept.occurredAt))
+        db.reviseAct(revisedAct(moved, solo.copy(day = "2026-03-04"), moved.occurredAt + 60_000))
+
+        val here = java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.ofEpochMilli(moved.occurredAt))
+        assertEquals(listOf(tokyo), db.dao().journalOnNow("2026-03-03").map { it.zoneOffsetSeconds })
+        assertEquals(listOf(here.totalSeconds), db.dao().journalOnNow("2026-03-04").map { it.zoneOffsetSeconds })
     }
 }

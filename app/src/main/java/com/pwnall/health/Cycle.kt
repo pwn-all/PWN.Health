@@ -21,18 +21,19 @@ const val CYCLE_PAYLOAD_KEY = "cycle"
 
 /**
  * The kinds of row the cycle screen reads, and so the only ones it asks the journal for: the starts
- * and ends, the day's logs, the solo act its calendar marks, and the moods and nights its two
- * patterns compare — a night is a measurement row. Collecting the whole journal would make every
- * write anywhere re-read years of meals and drinks for the screen to walk past.
+ * and ends, the day's logs and the solo act its calendar marks; the moods and nights its two patterns
+ * compare are [CYCLE_PATTERN_KINDS]. Collecting the whole journal would make every write anywhere
+ * re-read years of meals and drinks for the screen to walk past.
  */
 internal val CYCLE_SCREEN_KINDS = listOf(
     KIND_CYCLE,
     KIND_CYCLE_END,
     KIND_CYCLE_LOG,
     KIND_MASTURBATION,
-    KIND_MOOD,
-    KIND_MEASUREMENT,
 )
+
+/** And the ones it reads a year of: a measurement is a row for every pulse and weight there ever was. */
+internal val CYCLE_PATTERN_KINDS = listOf(KIND_MOOD, KIND_MEASUREMENT)
 
 /** Used until there is enough history to measure the person's own. */
 const val DEFAULT_CYCLE_DAYS = 28
@@ -294,15 +295,20 @@ fun cycleViews(entries: List<JournalEntry>, summary: CycleSummary, today: LocalD
                     .coerceIn(summary.averageLengthDays.toLong(), summary.averageLengthDays * 2L)
                     .toInt(),
                 nextStart = null,
-                fertile = fertileWindow(summary),
-                ovulation = estimatedOvulation(summary),
+                fertile = freshFertileWindow(summary, today),
+                ovulation = freshOvulation(summary, today),
             )
         } else {
             val length = ChronoUnit.DAYS.between(start, next).toInt()
             if (length !in PLAUSIBLE_CYCLE_DAYS) {
                 null
             } else {
-                CycleView(start, length, next, observedFertileWindow(start, next))
+                CycleView(
+                    start,
+                    length,
+                    next,
+                    observedFertileWindow(start, next).takeIf { summary.body.ownCycle(start, next) },
+                )
             }
         }
     }
@@ -388,14 +394,17 @@ data class CycleSummary(
      * until one period has been closed.
      */
     val periodLengthDays: Int? = null,
+    /** What the medical history says decided it, now and before. */
+    val body: CycleBody = CycleBody(),
 ) {
     /**
      * Whether the recorded cycles are close enough in length for anything to be read off them
      * beyond the next start — see [CYCLE_REGULAR_SPREAD]. Fewer than [CYCLE_MIN_FOR_FERTILE]
-     * cycles is not irregular, it is unmeasured, and answers false for the same reason.
+     * cycles is not irregular, it is unmeasured, and answers false for the same reason. So does a
+     * cycle a pregnancy or a hormonal method decides ([CycleBody.held]).
      */
     val regular: Boolean
-        get() = recordedCycles >= CYCLE_MIN_FOR_FERTILE &&
+        get() = !body.held && recordedCycles >= CYCLE_MIN_FOR_FERTILE &&
             shortestDays != null && longestDays != null &&
             longestDays - shortestDays <= CYCLE_REGULAR_SPREAD
 }
@@ -612,8 +621,9 @@ internal const val CYCLE_LATE_DAYS = 7
  * middle of her period is exactly the one who can answer it, and a month later she is guessing.
  * The home screen keeps the dismissal, so the ask is an ask and not a nag.
  */
-fun cycleNudge(entries: List<JournalEntry>, today: LocalDate): CycleNudge? {
-    val summary = cycleSummary(entries, today)
+fun cycleNudge(entries: List<JournalEntry>, today: LocalDate, body: CycleBody = CycleBody()): CycleNudge? {
+    if (body.pregnant) return null
+    val summary = cycleSummary(entries, today, body)
     val start = summary.lastStart ?: return CycleNudge(CycleNudgeKind.FIRST_CYCLE, null)
 
     val closed = cyclePeriods(entries).any { it.start == start }
@@ -625,7 +635,8 @@ fun cycleNudge(entries: List<JournalEntry>, today: LocalDate): CycleNudge? {
         // wants in those days are recording what it is like and saying when it stopped.
         !closed && sinceStart >= 0 -> CycleNudge(CycleNudgeKind.PERIOD_RUNNING, start)
 
-        closed && sinceStart >= summary.averageLengthDays + CYCLE_LATE_DAYS ->
+        closed && !body.held && ChronoUnit.DAYS.between(body.missingSince(start), today) >=
+            summary.averageLengthDays + CYCLE_LATE_DAYS ->
             CycleNudge(CycleNudgeKind.LOG_START, start)
 
         else -> null
@@ -640,8 +651,12 @@ fun cycleNudge(entries: List<JournalEntry>, today: LocalDate): CycleNudge? {
  * double entry rather than being allowed to drag the average, and a gap of [CYCLE_BREAK_DAYS] or
  * more ends the stretch that is measured: only the cycles after the last such break are counted.
  * The length itself is their middle one — see [usualCycleDays].
+ *
+ * Nothing is counted while nothing can be foretold ([CycleBody.silent]), and after a pregnancy or a
+ * hormonal method only the cycles since: the bleeds of a pill come every twenty-eight days whatever
+ * her own cycle is.
  */
-fun cycleSummary(entries: List<JournalEntry>, today: LocalDate): CycleSummary {
+fun cycleSummary(entries: List<JournalEntry>, today: LocalDate, body: CycleBody = CycleBody()): CycleSummary {
     val starts = entries
         .filter { it.kind == KIND_CYCLE }
         .mapNotNull { it.day.toLocalDateOrNull() }
@@ -649,9 +664,10 @@ fun cycleSummary(entries: List<JournalEntry>, today: LocalDate): CycleSummary {
         .sorted()
 
     val last = starts.lastOrNull()
-        ?: return CycleSummary(null, DEFAULT_CYCLE_DAYS, null, null, 0)
+        ?: return CycleSummary(null, DEFAULT_CYCLE_DAYS, null, null, 0, body = body)
 
-    val lengths = starts.zipWithNext { from, to -> ChronoUnit.DAYS.between(from, to).toInt() }
+    val lengths = starts.filter { !body.silent && body.counts(it) }
+        .zipWithNext { from, to -> ChronoUnit.DAYS.between(from, to).toInt() }
         .takeLastWhile { it < CYCLE_BREAK_DAYS }
         .filter { it in PLAUSIBLE_CYCLE_DAYS }
         .takeLast(CYCLE_REFERENCE_INTERVALS)
@@ -663,11 +679,13 @@ fun cycleSummary(entries: List<JournalEntry>, today: LocalDate): CycleSummary {
         lastStart = last,
         averageLengthDays = average,
         nextExpected = if (lengths.isEmpty()) null else last.plusDays(average.toLong()),
-        dayOfCycle = (ChronoUnit.DAYS.between(last, today) + 1).toInt().takeIf { it in 1..average * 2 },
+        dayOfCycle = (ChronoUnit.DAYS.between(last, today) + 1).toInt()
+            .takeIf { !body.silent && it in 1..average * 2 },
         recordedCycles = lengths.size,
         shortestDays = lengths.minOrNull(),
         longestDays = lengths.maxOrNull(),
         periodLengthDays = medianPeriodLength(entries),
+        body = body,
     )
 }
 
@@ -782,17 +800,19 @@ fun cycleInsights(
     entries: List<JournalEntry>,
     summary: CycleSummary,
     today: LocalDate,
+    ageYears: Int? = null,
 ): List<CycleInsight> = buildList {
     // Not before the cycles are a measurement. With one or two on record [CycleSummary.regular] is
     // false for "not measured", and the line under the week would read it as "your cycle length varies".
-    val measured = summary.recordedCycles >= CYCLE_MIN_FOR_FERTILE
+    val measured = !summary.body.held && summary.recordedCycles >= CYCLE_MIN_FOR_FERTILE
     if (measured && summary.shortestDays != null && summary.longestDays != null) {
         add(
             CycleInsight.Length(
                 cycles = summary.recordedCycles,
                 shortest = summary.shortestDays,
                 longest = summary.longestDays,
-                regular = summary.regular,
+                // By the band of her age, as the advice reads it: at twenty a spread of nine days is regular.
+                regular = summary.longestDays - summary.shortestDays <= allowedCycleSpread(ageYears ?: 0),
             ),
         )
     }
@@ -828,8 +848,8 @@ internal fun patternInsight(insights: List<CycleInsight>): CycleInsight? =
  *
  * The split is the estimated ovulation of a cycle her usual length — [LUTEAL_DAYS] before its end,
  * counted on from each start — which is where [followingBound] stops the numbered days, so the two
- * halves of the app divide the month identically and the halves mean what a clinician means by them
- * rather than "first fortnight, second fortnight". A cycle that ran a few days shorter or longer is
+ * halves of the app divide the month identically; the sentence names them by the ovulation estimated between
+ * them, which is the middle of a cycle of 28 days and of no other. A cycle that ran a few days shorter or longer is
  * split on the same day. Answered only from a regular record, where those few days are at most
  * [CYCLE_REGULAR_SPREAD] — an irregular one has no reliable midpoint to split on — and only where
  * both halves carry enough days to compare.
@@ -848,7 +868,6 @@ internal fun moodPattern(
         .mapNotNull { it.day.toLocalDateOrNull() }
         .distinct()
         .sorted()
-    if (starts.isEmpty()) return null
 
     val follicular = mutableListOf<Double>()
     val lutealScores = mutableListOf<Double>()
@@ -859,7 +878,9 @@ internal fun moodPattern(
             if (date.isAfter(today)) return@forEach
             val start = starts.lastOrNull { !it.isAfter(date) } ?: return@forEach
             val offset = ChronoUnit.DAYS.between(start, date).toInt()
-            if (offset >= summary.averageLengthDays) return@forEach
+            // A pill's cycle has no ovulation to split it on.
+            val split = offset < summary.averageLengthDays && summary.body.ownCycle(start, date.plusDays(1))
+            if (!split) return@forEach
             // Day-weighted, like [moodSummary]: five taps on one hard day are one day.
             val mean = rows.mapNotNull { it.moodScore }.average()
             if (offset < follicularDays) follicular += mean else lutealScores += mean

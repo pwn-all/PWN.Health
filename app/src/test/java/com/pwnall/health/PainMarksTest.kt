@@ -222,6 +222,16 @@ class PainMarksTest {
         assertEquals(listOf(listOf(PainView.FRONT)), heat.marks.map { strokes -> strokes.map { it.view } })
     }
 
+    /** One long stroke down the leg with the knee struck off it: the thigh and the shin are lit, the knee is not. */
+    @Test
+    fun aStrokeAcrossAnAreaStruckOffLightsTheRest() {
+        val leg = stroke(PainView.FRONT, wholeFigureBrush, 0.33f to 0.50f, 0.33f to 0.62f, 0.31f to 0.75f)
+        val kept = paintedRegions(listOf(leg), PainMapVersion.CURRENT) - rightKnee
+        val heat = painHeat(listOf(painRow("2026-03-01", PainReport(regions = kept.toList(), strokes = listOf(leg)))))
+        assertEquals(emptyList<List<PainStroke>>(), heat.marks)
+        assertEquals(kept.associateWith { 1 }, heat.listedDays)
+    }
+
     /**
      * An entry painted on the first map, read back from its payload, is read on the first map
      * everywhere: the stroke on the back of the knee it recorded as the knee opens with nothing added

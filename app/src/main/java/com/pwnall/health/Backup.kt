@@ -29,6 +29,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Base64
 import java.util.UUID
+import kotlin.math.abs
 
 /**
  * The schema a backup is stamped with, raised only for what an older app cannot read safely.
@@ -55,8 +56,11 @@ import java.util.UUID
  * reference into the app's own folder; without the folder in the file, a restore would bring the
  * row back pointing at nothing, and the report for the doctor would fail on it. An older app would
  * skip the member and lose every sheet the same quiet way, so it is refused.
+ *
+ * Schema 12 adds a favourite's caffeine and the source of its figures. An older app would bring the
+ * coffee back as a food without caffeine, and every cup logged from it would count as none.
  */
-private const val BACKUP_SCHEMA = 11
+private const val BACKUP_SCHEMA = 12
 
 /** Points are read in pages because the table grows at roughly a row a second while tracking. */
 private const val TRACK_POINT_PAGE = 2_000
@@ -86,6 +90,8 @@ data class BackupSummary(
      * ([withoutOverlappingWork]). Counted because one may hold an hour the session here does not.
      */
     val overlapping: Int = 0,
+    /** Periods the file held that clash with one here, and so stayed out ([withBackupPeriodsThatFit]). */
+    val clashingPeriods: Int = 0,
 )
 
 class UnsupportedBackupVersionException : IllegalArgumentException()
@@ -126,13 +132,20 @@ internal fun importFailureText(resources: Resources, failure: Throwable): String
 
 /**
  * The lines an import's summary ends with: one when the file held entries deleted here, one when it
- * held rows whose day could not be read, one when it held work sessions overlapping one here, and
- * nothing where it held none of them.
+ * held rows whose day could not be read, one when it held work sessions overlapping one here, one
+ * when it held periods clashing with one here, and nothing where it held none of them.
  */
 internal fun Resources.heldBackLine(summary: BackupSummary): String =
     (if (summary.heldBack > 0) "\n" + getString(R.string.backup_held_back, summary.heldBack) else "") +
         (if (summary.undated > 0) "\n" + getString(R.string.backup_undated, summary.undated) else "") +
-        (if (summary.overlapping > 0) "\n" + getString(R.string.backup_overlapping_work, summary.overlapping) else "")
+        (if (summary.overlapping > 0) "\n" + getString(R.string.backup_overlapping_work, summary.overlapping) else "") +
+        (
+            if (summary.clashingPeriods > 0) {
+                "\n" + getString(R.string.backup_clashing_periods, summary.clashingPeriods)
+            } else {
+                ""
+            }
+            )
 
 /**
  * What the export's password field says under itself: that the password is still too short, or
@@ -486,9 +499,10 @@ private suspend fun importStream(
                 }
 
                 "savedDishes" -> {
+                    val held = dao.allSavedDishes()
                     val dishes = newerImportedRows(
-                        dao.allSavedDishes(),
-                        it.nextObjects(JSONObject::toSavedDish),
+                        held,
+                        it.nextObjects(JSONObject::toSavedDish).namedBeside(held),
                         SavedDish::key,
                         SavedDish::createdAt,
                     )
@@ -523,16 +537,18 @@ private suspend fun importStream(
                 }
 
                 "favoriteFoods" -> {
-                    val favorites = newerImportedRows(
-                        dao.allFavoriteFoods(),
-                        it.nextObjects(JSONObject::toFavoriteFood),
-                        FavoriteFood::key,
-                        FavoriteFood::createdAt,
-                    )
-                    if (favorites.isNotEmpty()) dao.saveFavoriteFoods(favorites)
+                    val here = dao.allFavoriteFoods()
+                    it.nextObjects(JSONObject::toFavoriteFood).forEach { row ->
+                        // One food kept under its name on one phone and under its row on the other is one favourite.
+                        val standing = here.favoriteOf(row)
+                        if (standing == null || standing.createdAt <= row.createdAt) {
+                            if (standing != null && standing.key != row.key) dao.deleteFavoriteFood(standing.key)
+                            dao.saveFavoriteFood(row)
+                        }
+                    }
                 }
 
-                "progressPhotos" -> importProgressPhotos(it, dao, dirs.progress, staged)
+                "progressPhotos" -> importProgressPhotos(it, dao, dirs.progress, staged, tombstoned)
 
                 "labCaptures" -> importLabCaptures(it, dirs.labCaptures, staged)
 
@@ -557,8 +573,12 @@ private suspend fun importStream(
     if (legacy.isNotEmpty()) dao.putLegacyStepDays(legacy.map(::LegacyStepDay))
     // The templates first: a plan in the journal names its template by id, and the id is this
     // database's only once the template is in.
-    val routineIds = importRoutines(dao, routines, exercises, dirs.routines, staged, sameInstall())
-    val added = importJournal(dao, journal, medicationIds, routineIds, sameInstall(), tombstoned)
+    val routineIds = importRoutines(dao, routines, exercises, dirs.routines, staged, sameInstall(), tombstoned)
+    // A template deleted here took its plans with it, and the file's copies of them stay out as it does.
+    val deletedRoutines = routines.mapTo(HashSet()) { row -> row.getLong("id") } - routineIds.keys
+    val planned = journal.filterNot { it.kind == KIND_PLAN && it.planRoutineId() in deletedRoutines }
+    val added = importJournal(dao, planned, medicationIds, routineIds, sameInstall(), tombstoned)
+    dao.keepPlansAsTheirTemplates(routineIds.values.toSet())
     dao.dropTombstonesOfLiveRows()
     // A lab sheet's photograph comes in only with a row that still names it: one whose panel stayed
     // out — deleted here on purpose — would be a sheet on the disk that no page reaches.
@@ -576,9 +596,10 @@ private suspend fun importStream(
         changedDays(localDays, mergedDays),
         added.inserted,
         photosLost = restoreStagedPhotos(dao, staged),
-        heldBack = added.heldBack,
+        heldBack = added.heldBack + journal.size - planned.size,
         undated = undated,
         overlapping = added.overlapping,
+        clashingPeriods = added.clashingPeriods,
     )
 }
 
@@ -736,7 +757,9 @@ private val PORTABLE_TOMBSTONE_PREFIXES = listOf(
     PERIOD_END_TOMBSTONE_PREFIX,
     MEDICAL_HISTORY_TOMBSTONE_PREFIX,
     COURSE_TOMBSTONE_PREFIX,
+    ROUTINE_TOMBSTONE_PREFIX,
     CHAT_TOMBSTONE_PREFIX,
+    PHOTO_TOMBSTONE_PREFIX,
     VISIT_TOMBSTONE_PREFIX,
 )
 
@@ -997,9 +1020,12 @@ internal fun <T> backupMerge(
 // what it says about it. Two foreign records of one instant reach the journal as two rows the
 // content key cannot tell apart — the import keys them by their marker alone — and a marker is the
 // same on every phone, so a marked row is named by it here too. A String never equals a List, so
-// the two families cannot collide.
+// the two families cannot collide. A plan is its template on a day: its title and minutes follow the
+// template's ([plansFollowing]), and a template renamed since the file was made would otherwise be
+// planned twice on the date.
 internal fun journalKey(entry: JournalEntry): Any =
     entry.healthConnectRecordKey
+        ?: entry.takeIf { it.kind == KIND_PLAN }?.planRoutineId()?.let { listOf(KIND_PLAN, entry.day, it) }
         ?: listOf(entry.occurredAt, entry.kind, entry.title, entry.measurementPayloadJson)
 
 // A course's moment survives every edit of it — its name, its first day — and no two courses share
@@ -1139,9 +1165,10 @@ private fun legacyCoursesHere(
 
 /**
  * How many rows the file added to the journal, and how many more it held that stayed out: deleted
- * here ([withoutTombstoned]), or work overlapping a session here ([withoutOverlappingWork]).
+ * here ([withoutTombstoned]), work overlapping a session here ([withoutOverlappingWork]), or a period
+ * clashing with one here ([withBackupPeriodsThatFit]).
  */
-private class JournalAdded(val inserted: Int, val heldBack: Int, val overlapping: Int)
+private class JournalAdded(val inserted: Int, val heldBack: Int, val overlapping: Int, val clashingPeriods: Int)
 
 private suspend fun importJournal(
     dao: StepsDao,
@@ -1206,10 +1233,46 @@ private suspend fun importJournal(
     val kept = unanswered.filterNot { it in looseFiled }
     // A second mark of a dose marked here is not a row held back: the dose is here, marked.
     val doses = withoutMarkedDoses(kept, here)
-    val inserts = withoutOverlappingWork(doses, here)
+    // Nor is a watch's or a training log's account of a workout logged by this app, whichever is the file's.
+    val own = (here + doses).filter { it.healthConnectRecordKey == null }
+    val told = doses.copiesOf(own).toHashSet()
+    val (fitting, clashing) = doses.filterNot {
+        it in told
+    }.withBackupPeriodsThatFit(pointed, here, LocalDate.now(zone))
+    val known = pointed.filter { it.id in merge.matched } + looseFiled
+    val inserts = withoutOverlappingWork(fitting, here).withSessionsOfTheirOwn(here, known)
     if (inserts.isNotEmpty()) dao.insertJournalEntries(journalInserts(inserts, here, sameInstall))
+    val restoredAt = System.currentTimeMillis()
+    here.copiesOf(doses.filter { it.healthConnectRecordKey == null }).forEach { session ->
+        dao.deleteJournalEntry(session.id)
+        session.sessionTombstoneKeys().forEach { dao.saveTombstone(JournalTombstone(it, restoredAt)) }
+    }
     // Held back is what a tombstone refused; what was completed or already here is neither.
-    return JournalAdded(inserts.size, merge.inserts.size - alive.size, doses.size - inserts.size)
+    return JournalAdded(inserts.size, merge.inserts.size - alive.size, fitting.size - inserts.size, clashing)
+}
+
+/**
+ * These rows of a file, each session of them that has the name of another one [here] on its day given the next free
+ * number: under one name the two would be one workout on the calendar, and go with one Delete. Not a session some of
+ * which is here, [known] by its rows.
+ */
+internal fun List<JournalEntry>.withSessionsOfTheirOwn(
+    here: List<JournalEntry>,
+    known: List<JournalEntry>,
+): List<JournalEntry> {
+    fun JournalEntry.named() = session?.let { day to it }
+    val taken = here.mapNotNullTo(HashSet()) { it.named() } - known.mapNotNullTo(HashSet()) { it.named() }
+    val titles = (here + this).mapNotNullTo(ArrayList()) { it.session }
+    val given = HashMap<Pair<String, String>, String>()
+    return map { row ->
+        val named = row.named()?.takeIf { it in taken } ?: return@map row
+        row.copy(
+            subtitle = given.getOrPut(named) {
+                val name = named.second.substringBeforeLast(" #")
+                sessionTitle(name, nextSessionNumber(titles, name)).also { titles += it }
+            },
+        )
+    }
 }
 
 /**
@@ -1352,7 +1415,11 @@ internal fun sameEventsCutDown(
     // by that name, and is never anybody's cut-down copy.
     return filed.filter { it.healthConnectRecordKey == null }.mapNotNull { row ->
         // A panel's glucose left as a glucose reading, and came back as one: the panel is that reading.
-        val kind = if (row.kind == KIND_LABS && row.glucoseMmolL() != null) KIND_MEASUREMENT else row.kind
+        val kind = when {
+            row.kind == KIND_LABS && row.glucoseMmolL() != null -> KIND_MEASUREMENT
+            row.comesBackAsACup() -> KIND_CAFFEINE
+            else -> row.kind
+        }
         val candidates = open[kind] ?: return@mapNotNull null
         val mine = candidates.firstOrNull { it.completes(row, kind, now) } ?: return@mapNotNull null
         candidates.remove(mine)
@@ -1361,12 +1428,23 @@ internal fun sameEventsCutDown(
 }
 
 /** Whether this row here is [row]'s cut-down copy, looked for among the rows of [kind]. */
-private fun JournalEntry.completes(row: JournalEntry, kind: String, now: Instant): Boolean =
-    if (kind == row.kind) {
-        isCutDownCopyOf(row, now)
-    } else {
-        occurredAt == row.occurredAt && sameGlucose(row) && carriesOnlyWhatHealthConnectKeeps(row)
-    }
+private fun JournalEntry.completes(row: JournalEntry, kind: String, now: Instant): Boolean = when (kind) {
+    row.kind -> isCutDownCopyOf(row, now)
+
+    KIND_CAFFEINE ->
+        occurredAt == row.occurredAt && abs(servingG - (row.caffeineMg ?: 0.0)) < 0.5 &&
+            foodSource == null && (note.isEmpty() || note == row.note)
+
+    else -> occurredAt == row.occurredAt && sameGlucose(row) && carriesOnlyWhatHealthConnectKeeps(row)
+}
+
+/** An unsweetened tea logged as food holds nothing but caffeine, and Health Connect hands it back as a cup of it. */
+private fun JournalEntry.comesBackAsACup(): Boolean = kind == KIND_EAT && (caffeineMg ?: 0.0) > 0.0 &&
+    calories == 0.0 && proteinG == 0.0 && fatG == 0.0 && carbsG == 0.0
+
+/** Whether this row is the tea that [cup], a caffeine record of ours, was published from. */
+internal fun JournalEntry.isTheTeaOf(cup: JournalEntry): Boolean = cup.kind == KIND_CAFFEINE &&
+    comesBackAsACup() && occurredAt == cup.occurredAt && abs(cup.servingG - (caffeineMg ?: 0.0)) < 0.5
 
 // The cheap identity first, the evidence after: the evidence parses payloads, and most candidates
 // are another moment's.
@@ -1413,11 +1491,11 @@ private fun JournalEntry.carriesOnlyWhatHealthConnectKeeps(filed: JournalEntry):
 internal fun JournalEntry.sameGlucose(filed: JournalEntry): Boolean {
     val mine = glucoseMmolL() ?: return false
     val theirs = filed.glucoseMmolL() ?: return false
-    return kotlin.math.abs(mine - theirs) < GLUCOSE_TOLERANCE_MMOL_L
+    return abs(mine - theirs) < GLUCOSE_TOLERANCE_MMOL_L
 }
 
 /** A glucose round trip through the other unit moves it no further than this. */
-private const val GLUCOSE_TOLERANCE_MMOL_L = 0.05
+internal const val GLUCOSE_TOLERANCE_MMOL_L = 0.05
 
 /**
  * The payload without its glucose, which a round trip restates in the other unit under another key:
@@ -1451,7 +1529,7 @@ internal fun payloadWithin(part: String?, whole: String?, needsAFigure: Boolean 
 }
 
 private fun sameJsonValue(a: Any?, b: Any?): Boolean = when {
-    a is Number && b is Number -> kotlin.math.abs(a.toDouble() - b.toDouble()) < FIGURE_TOLERANCE
+    a is Number && b is Number -> abs(a.toDouble() - b.toDouble()) < FIGURE_TOLERANCE
 
     // Health Connect has an ear and no eardrum: a tympanic reading comes back as an ear's.
     a == "EAR" && b == "TYMPANUM" -> true
@@ -1469,14 +1547,14 @@ private fun JournalEntry.figuresAgree(other: JournalEntry): Boolean = listOf(
     measurementHeightCm?.toDouble() to other.measurementHeightCm?.toDouble(),
     measurementHeartRateBpm?.toDouble() to other.measurementHeartRateBpm?.toDouble(),
     bodyFatPercent to other.bodyFatPercent,
-).all { (mine, theirs) -> mine == null || theirs == null || kotlin.math.abs(mine - theirs) < FIGURE_TOLERANCE }
+).all { (mine, theirs) -> mine == null || theirs == null || abs(mine - theirs) < FIGURE_TOLERANCE }
 
 private fun JournalEntry.sameFigure(other: JournalEntry): Boolean = listOf(
     measurementWeightKg to other.measurementWeightKg,
     measurementHeightCm?.toDouble() to other.measurementHeightCm?.toDouble(),
     measurementHeartRateBpm?.toDouble() to other.measurementHeartRateBpm?.toDouble(),
     bodyFatPercent to other.bodyFatPercent,
-).any { (mine, theirs) -> mine != null && theirs != null && kotlin.math.abs(mine - theirs) < FIGURE_TOLERANCE } ||
+).any { (mine, theirs) -> mine != null && theirs != null && abs(mine - theirs) < FIGURE_TOLERANCE } ||
     payloadWithin(measurementPayloadJson, other.measurementPayloadJson, needsAFigure = true) ||
     sameGlucose(other)
 
@@ -1491,7 +1569,16 @@ private val DRINK_KINDS = setOf(KIND_WATER, KIND_CAFFEINE)
 
 /** The kinds a reinstall's exchange adopts back from this app's own records. */
 private val ADOPTED_KINDS =
-    setOf(KIND_EAT, KIND_WATER, KIND_ACTIVITY, KIND_MEASUREMENT, KIND_CYCLE, KIND_CYCLE_END, KIND_CYCLE_LOG)
+    setOf(
+        KIND_EAT,
+        KIND_WATER,
+        KIND_CAFFEINE,
+        KIND_ACTIVITY,
+        KIND_MEASUREMENT,
+        KIND_CYCLE,
+        KIND_CYCLE_END,
+        KIND_CYCLE_LOG,
+    )
 
 /**
  * This row with its blanks filled from [filed], the same event as a file has it: what Health Connect
@@ -1771,10 +1858,21 @@ internal fun restoredTrackPhoto(
     ?.takeUnless { trackId -> (trackId to photo.takenAt) in held }
     ?.let { trackId -> photo.copy(trackId = trackId, file = freeMedicinePhotoName(photo.file, taken)) }
 
+/** The file's plans of the templates kept here take the names and minutes those go by now ([plansFollowing]). */
+private suspend fun StepsDao.keepPlansAsTheirTemplates(routines: Set<Long>) {
+    val plans = journalAround(KIND_PLAN, Long.MIN_VALUE, Long.MAX_VALUE)
+    if (plans.isEmpty()) return
+    val today = java.time.LocalDate.now().toString()
+    allRoutinesNow().filter { it.id in routines }.forEach { routine ->
+        plansFollowing(plans, routine, routineExercises(routine.id), today).forEach { saveJournalEntry(it) }
+    }
+}
+
 /**
  * Templates are matched by name and moment. One this phone does not have yet comes with its picture,
  * parked beside its final name until the import has committed, as a course's is, and with its
- * exercises ([restoredRoutineExercises]); one already here keeps its own of both.
+ * exercises ([restoredRoutineExercises]); one already here keeps its own of both, and one deleted here
+ * stays deleted ([routineTombstoneKey]), with no id among those returned.
  *
  * Limitation: the pictures stay in the heap as text until the merge, all at once, which suits a
  * handful of templates; [importMedications] streams its pictures because a cabinet of courses can
@@ -1787,6 +1885,7 @@ private suspend fun importRoutines(
     dir: File?,
     staged: MutableList<StagedPhoto>,
     sameInstall: Boolean,
+    tombstoned: Set<String>,
 ): Map<Long, Long> {
     val routines = rows.map(JSONObject::toRoutine)
     val jpegs = rows.associate { it.getLong("id") to it.optString("jpeg") }
@@ -1800,17 +1899,18 @@ private suspend fun importRoutines(
         sameRow = { held, filed -> held.createdAt == filed.createdAt },
         key = ::routineKey,
     )
+    val inserts = merge.inserts.filterNot { routineTombstoneKey(it) in tombstoned }
     val ids = merge.matched.toMutableMap()
     val taken = here.mapTo(HashSet(), Routine::id)
     val hereById = here.associateBy(Routine::id)
     dir?.listFiles { file -> file.name.endsWith(PART_SUFFIX) }?.forEach(File::delete)
-    insertIds(merge.inserts, Routine::id, taken, sameInstall).forEach { (row, wanted) ->
+    insertIds(inserts, Routine::id, taken, sameInstall).forEach { (row, wanted) ->
         val id = dao.insertRoutine(row.copy(id = wanted, photo = ""))
         ids[row.id] = id
         stageRoutinePhoto(dir, id, row, jpegs, staged)
     }
     stagePendingRoutinePhotos(dir, routines, merge.matched, hereById, jpegs, staged)
-    val inserted = merge.inserts.associate { it.id to ids.getValue(it.id) }
+    val inserted = inserts.associate { it.id to ids.getValue(it.id) }
     restoredRoutineExercises(exercises, inserted).forEach { dao.insertRoutineExercise(it) }
     return ids
 }
@@ -2108,6 +2208,7 @@ private suspend fun importProgressPhotos(
     dao: StepsDao,
     dir: File?,
     staged: MutableList<StagedPhoto>,
+    tombstoned: Set<String>,
 ) {
     dir?.listFiles { file -> file.name.endsWith(PART_SUFFIX) }?.forEach(File::delete)
     val here = dao.allProgressPhotos().associateBy(ProgressPhoto::file)
@@ -2117,9 +2218,9 @@ private suspend fun importProgressPhotos(
         val row = reader.nextObject()
         val photo = row.toProgressPhoto()
         val jpeg = row.optString("jpeg").takeIf(String::isNotEmpty)
-        if (dir != null && jpeg != null &&
-            seen.add(photo.file)
-        ) {
+        // One deleted here on purpose stays deleted, as a chat does.
+        val wanted = photoTombstoneKey(photo.file) !in tombstoned && seen.add(photo.file)
+        if (dir != null && jpeg != null && wanted) {
             restoreProgressPhoto(dao, dir, photo, jpeg, here, staged)
         }
     }
@@ -2135,12 +2236,12 @@ private suspend fun restoreProgressPhoto(
     here: Map<String, ProgressPhoto>,
     staged: MutableList<StagedPhoto>,
 ) {
-    val standing = here[photo.file]
-    // A picture here with its file in place is had already.
-    if (standing != null && File(dir, photo.file).isFile) return
     dir.mkdirs()
     val bytes = Base64.getDecoder().decode(jpeg)
-    val landing = standing ?: freeProgressStamp(dir, photo, bytes, here, staged) ?: return
+    // A row here with no file has its picture back; with one, it is had already or another of the same moment.
+    val landing = here[photo.file]?.takeUnless { File(dir, photo.file).isFile }
+        ?: freeProgressStamp(dir, photo, bytes, here, staged)
+        ?: return
     if (File(dir, landing.file).isFile) {
         // The same picture already on the disk with no row naming it — a record set aside left
         // it, or this one before it began again: the row comes back naming it.
@@ -2783,6 +2884,8 @@ private fun FavoriteFood.toJson() = JSONObject()
     .put("saturatedFatG", saturatedFatG.finiteOrNull())
     .put("sodiumMg", sodiumMg.finiteOrNull())
     .put("cholesterolMg", cholesterolMg.finiteOrNull())
+    .put("caffeineMg", caffeineMg.finiteOrNull())
+    .put("foodSource", foodSource)
     .put("createdAt", createdAt)
 
 private fun JSONObject.toFavoriteFood() = FavoriteFood(
@@ -2799,6 +2902,8 @@ private fun JSONObject.toFavoriteFood() = FavoriteFood(
     saturatedFatG = nullableDouble("saturatedFatG"),
     sodiumMg = nullableDouble("sodiumMg"),
     cholesterolMg = nullableDouble("cholesterolMg"),
+    caffeineMg = nullableDouble("caffeineMg"),
+    foodSource = nullableString("foodSource"),
     createdAt = getLong("createdAt"),
 )
 

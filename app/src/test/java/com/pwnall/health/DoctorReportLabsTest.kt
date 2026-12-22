@@ -216,9 +216,28 @@ class DoctorReportLabsTest {
         assertEquals(R.string.report_caveat_band, section.caveatRes)
     }
 
+    /** The meter's 100 mg/dL and its 5.6 mmol/L copy out of Health Connect are one reading on either sheet. */
+    @Test
+    fun aGlucoseThatCameTwiceIsCountedOnce() {
+        val first = meter(today.minusDays(3), 100.0 / 18.0156)
+        val copy = meter(today.minusDays(3), 5.6).copy(measurementSource = "HEALTH_CONNECT")
+        val other = meter(today.minusDays(2), 7.2)
+
+        listOf(CountryProfileRegistry.international, UnitedStatesProfile).forEach { country ->
+            val built = doctorReport(
+                sources = ReportSources(man(), listOf(first, copy, other), emptyList()),
+                request = ReportRequest(from = today.minusMonths(6), to = today, country = country),
+                today = today,
+                zone = ZoneOffset.UTC,
+            )
+            val own = built.labs().rows.single { it.label == res(R.string.report_lab_other_glucose) }
+            assertEquals(ReportText.Quantity(R.plurals.count_readings, 2), own.value)
+        }
+    }
+
     /**
      * A figure is printed as typed, and the range beside it at the same precision: a glucose of 6.08
-     * is "6.08" under "3.9 – 6.09", not "6.1" under "3.9 – 6" and "inside the band"; a suppressed TSH of
+     * is "6.08" under "3.89 – 6.09", not "6.1" under "3.9 – 6" and "inside the band"; a suppressed TSH of
      * 0.035 is 0.035, not 0.0.
      */
     @Test
@@ -232,7 +251,11 @@ class DoctorReportLabsTest {
         assertEquals(figure("6.08", LabMarker.GLUCOSE), glucose[0].value)
         assertTrue(glucose[0].noteParts().contains(res(R.string.vitals_status_inside)))
         assertEquals(
-            res(R.string.report_value_unit, res(R.string.labs_norm_range, "3.9", "6.09"), res(R.string.labs_unit_mmol)),
+            res(
+                R.string.report_value_unit,
+                res(R.string.labs_norm_range, "3.89", "6.09"),
+                res(R.string.labs_unit_mmol),
+            ),
             glucose[1].value,
         )
         assertEquals(figure("0.035", LabMarker.TSH), tsh[0].value)
@@ -336,5 +359,19 @@ class DoctorReportLabsTest {
 
         assertTrue(glucose[0].noteParts().contains(res(R.string.labs_fasting)))
         assertTrue(glucose[0].noteParts().contains(res(R.string.vitals_status_above)))
+    }
+
+    /** A pH has no unit, and the dash that stands for one is not printed after it. */
+    @Test
+    fun aFigureWithoutAUnitIsPrintedAlone() {
+        val ph = LabMarker.URINE_PH
+        val rows = report(
+            listOf(panel(today.minusDays(3), mapOf(ph to 6.0), ranges = mapOf(ph to ReportedRange(5.0, 8.0)))),
+            6,
+        )
+            .labs().rowsOf(ph)
+        assertEquals(ReportText.Plain("6"), rows.first().value)
+        assertTrue(rows.none { row -> row.value == res(R.string.labs_unit_none) || "labs_unit_none" in "${row.value}" })
+        assertEquals(res(R.string.labs_norm_range, "5", "8"), rows[1].value)
     }
 }

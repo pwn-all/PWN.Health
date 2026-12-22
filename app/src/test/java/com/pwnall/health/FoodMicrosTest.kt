@@ -443,7 +443,7 @@ class FoodMicrosTest {
 
         val state = FoodState().withPhotoDish("Обед", "Собрано из продуктов", items)
 
-        assertEquals(expected.asGramText(), state.extra[ExtraNutrient.SATURATED_FAT])
+        assertEquals(expected, requireNotNull(state.portionExtra(ExtraNutrient.SATURATED_FAT)), 0.02)
     }
 
     /** A vitamin tablet another app filed as nutrition is not a meal of nought kilocalories. */

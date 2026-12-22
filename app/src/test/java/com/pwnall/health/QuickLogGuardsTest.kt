@@ -89,6 +89,20 @@ class QuickLogGuardsTest {
         assertEquals(2, rows(KIND_URINATION))
     }
 
+    /** A visit filed from the calendar carries the moment of its own day, not of the day it was typed on. */
+    @Test
+    fun aBathroomVisitOfAnEarlierDayIsStampedWithThatDay() {
+        val earlier = LocalDate.now().minusDays(3)
+        listOf(
+            urinationEntry(resources, earlier),
+            stoolEntry(resources, StoolKind.entries.first(), earlier),
+        ).forEach {
+            assertEquals(earlier.toString(), it.day)
+            val moment = java.time.Instant.ofEpochMilli(it.occurredAt).atZone(java.time.ZoneId.systemDefault())
+            assertEquals(earlier, moment.toLocalDate())
+        }
+    }
+
     /** Logged at half past ten at night, the pause holds until half past two, whatever the date says. */
     @Test
     fun aMoodWaitsOutItsPauseAcrossMidnight() = runBlocking {
@@ -97,10 +111,12 @@ class QuickLogGuardsTest {
 
         assertTrue(db.logMood(evening))
         val tooSoon = moodEntry(resources, Mood.LOW, null, nextDay).copy(occurredAt = at + 239 * minute)
-        assertFalse(db.logMood(tooSoon))
-        assertTrue(db.logMood(tooSoon.copy(occurredAt = at + MOOD_COOLDOWN_MS)))
+        assertFalse(db.logMood(tooSoon, nextDay))
+        assertTrue(db.logMood(tooSoon.copy(occurredAt = at + MOOD_COOLDOWN_MS), nextDay))
 
         assertEquals(2, rows(KIND_MOOD))
+        // Filed a day later for that evening, it has no moment of its own to keep apart from the other's.
+        assertTrue(db.logMood(evening.copy(occurredAt = at + minute), nextDay))
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.pwnall.health
 
+import android.content.Context
 import android.content.res.Resources
 import android.media.ToneGenerator
 import android.os.SystemClock
@@ -60,13 +61,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,6 +99,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -111,8 +115,8 @@ internal enum class PhaseKind { READY, EXERCISE, REST }
 
 /**
  * One stretch of a session and how long it runs. For an exercise, [index] is its place in the plan,
- * [set] which of its [sets] this is, from 1 (0 for an exercise not counted in sets), and [restAfter]
- * the rest that follows its step, and [setRest] the rest after this set before the exercise's next. A
+ * [set] which of its [sets] this is, from 1 (0 for an exercise not counted in sets), and [setRest] the
+ * rest after this set before the exercise's next. A
  * [manual] stretch waits for the person rather than a clock: a set of reps ends when "Complete set"
  * is held, the rest after it when the next set is started, and its [seconds] are only the estimate,
  * and for the rest the suggestion, the clock counts down.
@@ -124,7 +128,6 @@ internal data class RoutinePhase(
     val index: Int = -1,
     val set: Int = 0,
     val sets: Int = 0,
-    val restAfter: Int = 0,
     val manual: Boolean = false,
     val setRest: Int = 0,
     /** For a rest between two sets, the [index] of the exercise whose sets it stands between; else -1. */
@@ -134,8 +137,8 @@ internal data class RoutinePhase(
 /**
  * A template as a session to be done, stretch by stretch: a few seconds to get ready, then each
  * exercise set by set — its planned minutes shared out among its sets — and the rest after each step
- * but the last. A superset goes round its exercises a set at a time, with no rest between them, as a
- * superset is done; an exercise on its own runs its sets in a row.
+ * but the last. A superset goes round its exercises a set at a time, with no rest between them but one
+ * after each round, as a superset is done; an exercise on its own runs its sets in a row, each with its rest.
  */
 internal fun routinePhases(blocks: List<RoutineBlock>): List<RoutinePhase> {
     val kept = blocks.filter { it.exercises.isNotEmpty() }
@@ -145,30 +148,20 @@ internal fun routinePhases(blocks: List<RoutineBlock>): List<RoutinePhase> {
         kept.forEachIndexed { step, block ->
             val rest = if (step < kept.lastIndex) block.restSeconds else 0
             val first = index
-            val stretches = block.exercises.mapIndexed { at, exercise -> setStretches(exercise, first + at, rest) }
+            val stretches = block.exercises.mapIndexed { at, exercise -> setStretches(exercise, first + at) }
             index += block.exercises.size
-            if (block.superset) {
-                for (round in 0 until stretches.maxOf { it.size }) {
-                    stretches.forEach { sets -> sets.getOrNull(round)?.let(::add) }
-                }
+            val rounds = if (block.superset) {
+                List(stretches.maxOf { it.size }) { round -> stretches.mapNotNull { it.getOrNull(round) } }
             } else {
-                stretches.forEach { sets ->
-                    sets.forEach { stretch ->
-                        add(stretch)
-                        // The rest planned after a set: a timed one's runs out by itself, a set of reps'
-                        // lasts until the next set is started.
-                        if (stretch.setRest > 0) {
-                            add(
-                                RoutinePhase(
-                                    PhaseKind.REST,
-                                    stretch.setRest,
-                                    manual = stretch.manual,
-                                    owner = stretch.index,
-                                ),
-                            )
-                        }
-                    }
-                }
+                stretches.flatten().map(::listOf)
+            }
+            rounds.forEach { round ->
+                addAll(round)
+                // The rest planned after a set, or the longest any set of the round asks for: after a timed one it
+                // runs out by itself, after a set of reps it lasts until the next set is started.
+                val own = round.maxOf { it.setRest }
+                val last = round.last()
+                if (own > 0) add(RoutinePhase(PhaseKind.REST, own, manual = last.manual, owner = last.index))
             }
             if (rest > 0) add(RoutinePhase(PhaseKind.REST, rest))
         }
@@ -180,10 +173,8 @@ internal fun routinePhases(blocks: List<RoutineBlock>): List<RoutinePhase> {
  * leaves — or as one stretch for an exercise not counted in sets, or counted in more than a session
  * could hold.
  */
-private fun setStretches(exercise: RoutineExercise, index: Int, restAfter: Int): List<RoutinePhase> {
+private fun setStretches(exercise: RoutineExercise, index: Int): List<RoutinePhase> {
     // Planned set by set: a timed set for its time, a set of reps until it is said to be done.
-    // Limitation: a superset of these goes round with no rest between rounds, so its total on the
-    // template's page counts rests it never serves.
     val own = if (exercise.setsJson.isEmpty()) emptyList() else routineSets(exercise)
     if (own.isNotEmpty()) {
         return own.mapIndexed { set, figures ->
@@ -194,7 +185,6 @@ private fun setStretches(exercise: RoutineExercise, index: Int, restAfter: Int):
                 index = index,
                 set = if (own.size > 1) set + 1 else 0,
                 sets = if (own.size > 1) own.size else 0,
-                restAfter = restAfter,
                 manual = figures.seconds == 0,
                 setRest = if (set < own.lastIndex) figures.restSeconds else 0,
             )
@@ -210,7 +200,6 @@ private fun setStretches(exercise: RoutineExercise, index: Int, restAfter: Int):
             index = index,
             set = if (sets > 1) set + 1 else 0,
             sets = if (sets > 1) sets else 0,
-            restAfter = restAfter,
         )
     }
 }
@@ -254,7 +243,20 @@ internal data class RoutineOutcome(
     val plannedSeconds: Int,
     val plannedReps: Int = 0,
     val restAfter: Int = 0,
-)
+) {
+    /** The minutes it takes in the journal: its sets and every rest after them. */
+    val minutes: Double get() = (done.sumOf { it.seconds + it.restAfter } + restAfter) / 60.0
+}
+
+/** The rests after steps, by the last exercise done before each: one skipped has no row to keep it in. */
+private fun stepRests(phases: List<RoutinePhase>, spent: IntArray, done: (Int) -> Boolean): Map<Int, Int> =
+    phases.indices.filter { phases[it].kind == PhaseKind.REST && phases[it].owner < 0 }
+        .mapNotNull { rest ->
+            (rest - 1 downTo 0).firstOrNull { phases[it].kind == PhaseKind.EXERCISE && done(it) }
+                ?.let { phases[it].index to spent[rest] }
+        }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { (_, seconds) -> seconds.sum() }
 
 /**
  * The session as it went, from the seconds [spent] on each stretch and which sets of reps were [held]
@@ -271,33 +273,31 @@ internal fun routineOutcomes(
     doneFloors: IntArray = IntArray(phases.size),
 ): List<RoutineOutcome> {
     val positions = linkedMapOf<Int, MutableList<Int>>()
-    // The rest after a step, kept by the exercise it followed.
-    val stepRests = mutableMapOf<Int, Int>()
-    var last = -1
+    fun done(at: Int) = if (phases[at].manual) held[at] else spent[at] > 0
     phases.forEachIndexed { at, stretch ->
-        if (stretch.kind == PhaseKind.EXERCISE) {
-            positions.getOrPut(stretch.index, ::mutableListOf) += at
-            last = stretch.index
-        } else if (stretch.kind == PhaseKind.REST && stretch.owner < 0 && last >= 0) {
-            stepRests[last] = (stepRests[last] ?: 0) + spent[at]
+        if (stretch.kind == PhaseKind.EXERCISE) positions.getOrPut(stretch.index, ::mutableListOf) += at
+    }
+    val stepRests = stepRests(phases, spent, ::done)
+    // The rest straight after a set is that set's, as a session's own plan keeps it; after a round whose last exercise
+    // was skipped, that of the last one done.
+    val setRests = HashMap<Int, Int>()
+    phases.forEachIndexed { at, stretch ->
+        if (stretch.kind == PhaseKind.REST && stretch.owner >= 0) {
+            (at - 1 downTo 0).takeWhile { phases[it].kind == PhaseKind.EXERCISE }.firstOrNull(::done)
+                ?.let { setRests[it] = spent[at] }
         }
     }
     return positions.map { (index, sets) ->
         val exercise = checkNotNull(phases[sets.first()].exercise)
         val own = if (exercise.setsJson.isEmpty()) emptyList() else routineSets(exercise)
-        val done = sets.mapNotNull { at ->
-            val stretch = phases[at]
-            // The rest straight after a set is that set's, as a session's own plan keeps it.
-            val rest = phases.getOrNull(at + 1)?.takeIf { it.kind == PhaseKind.REST && it.owner == stretch.index }
-                ?.let { spent[at + 1] } ?: 0
+        val done = sets.filter(::done).map { at ->
             SetDone(
-                own.getOrNull((stretch.set - 1).coerceAtLeast(0)),
+                own.getOrNull((phases[at].set - 1).coerceAtLeast(0)),
                 spent[at],
-                rest,
+                setRests[at] ?: 0,
                 doneReps[at].takeIf { it >= 0 },
                 doneFloors.getOrElse(at) { 0 },
             )
-                .takeIf { if (stretch.manual) held[at] else spent[at] > 0 }
         }
         RoutineOutcome(
             exercise,
@@ -314,10 +314,13 @@ internal fun routineOutcomes(
  * How long, in milliseconds, a stretch begun at [startedAt] has run at [at]: what it had run when it
  * was paused ([pausedRan], -1 while its clock runs), else the clock's own figure. A pause keeps what
  * ran, not what was left of the stretch's seconds: for a set of reps and the rest after it those are
- * only an estimate, and a pause taken past it would otherwise cut the stretch back to the estimate.
+ * only an estimate, and a pause taken past it would otherwise cut the stretch back to the estimate. An [at] before
+ * the pause itself, begun at [pausedSince], is a set that was over by then.
  */
-internal fun stretchRan(pausedRan: Long, startedAt: Long, at: Long): Long =
-    if (pausedRan >= 0) pausedRan else (at - startedAt).coerceAtLeast(0)
+internal fun stretchRan(pausedRan: Long, startedAt: Long, at: Long, pausedSince: Long = 0L): Long {
+    val ran = if (pausedRan >= 0) pausedRan - (pausedSince - at).coerceAtLeast(0) else at - startedAt
+    return ran.coerceAtLeast(0)
+}
 
 /**
  * Where the clock has carried a session that stood at [phase], begun at [startedAt], by [now]: past
@@ -334,6 +337,17 @@ internal fun clockCaughtUp(phases: List<RoutinePhase>, phase: Int, startedAt: Lo
         at++
     }
     return at to start
+}
+
+/**
+ * When the stretch [next], after a set asked about, began: the set was over at [askedAt] and the answer came at [now].
+ * A rest has run since the set ended, but for no longer than its own time — what follows it does not run behind the
+ * question — and an exercise begins with the answer.
+ */
+internal fun begunAfterQuestion(next: RoutinePhase?, askedAt: Long, now: Long): Long = when {
+    next?.kind != PhaseKind.REST -> now
+    next.manual -> askedAt
+    else -> maxOf(askedAt, now - next.seconds * 1_000L)
 }
 
 /**
@@ -374,16 +388,16 @@ internal fun sessionHasWork(
 internal fun completeAsks(followed: Boolean, blind: Boolean, interrupted: Boolean): Boolean =
     followed && (!blind || interrupted)
 
-/** [exercise] done exactly as planned: what Log writes for a session already done. */
-internal fun plannedOutcome(exercise: RoutineExercise): RoutineOutcome {
-    val own = if (exercise.setsJson.isEmpty()) emptyList() else routineSets(exercise)
-    val done = if (own.isEmpty()) {
-        listOf(SetDone(null, (exercise.durationMinutes * 60).roundToInt(), 0))
-    } else {
-        own.mapIndexed { at, set -> SetDone(set, set.duration(), if (at == own.lastIndex) 0 else set.restSeconds) }
-    }
-    return RoutineOutcome(exercise, done, done.size, done.sumOf { it.seconds }, own.sumOf { it.reps })
+/** [blocks] done exactly as planned, set for set and rest for rest: what Log writes for a session already done. */
+internal fun plannedOutcomes(blocks: List<RoutineBlock>): List<RoutineOutcome> {
+    val phases = routinePhases(blocks)
+    val spent = IntArray(phases.size) { phases[it].seconds }
+    return routineOutcomes(phases, spent, BooleanArray(phases.size) { true }, IntArray(phases.size) { -1 })
 }
+
+/** The minutes a session of the template's [rows] is planned for, its rests included. */
+internal fun plannedMinutes(rows: List<RoutineExercise>): Double =
+    plannedOutcomes(routineBlocks(rows)).sumOf { it.minutes }
 
 /**
  * An exercise counted in sets alone — no reps, no load — as its sets and each one's seconds, the even
@@ -433,9 +447,8 @@ internal fun durationText(resources: Resources, seconds: Int): String {
  * The card of the next exercise does not open it: Skip does that, and a card just over Skip would be
  * hit by mistake.
  *
- * Limitation: counted from elapsedRealtime while the page is open — leaving the app and coming back
- * finds the session where the time says, but nothing sounds while the app is not on screen, since no
- * foreground service runs for it.
+ * Counted from elapsedRealtime: leaving the app and coming back finds the session where the time says. While the
+ * page is off the screen the phone's own alarm says when a rest or a timed set is up ([SessionAlarm]).
  */
 @Composable
 internal fun RoutinePlayer(
@@ -443,7 +456,8 @@ internal fun RoutinePlayer(
     routine: Routine,
     rows: List<RoutineExercise>,
     imperial: Boolean,
-    onLog: suspend (List<RoutineOutcome>) -> Int,
+    onLog: suspend (outcomes: List<RoutineOutcome>, endedAt: Long) -> Int,
+    onAtStake: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -470,60 +484,99 @@ internal fun RoutinePlayer(
     // end page to go through.
     var logged by rememberSaveable { mutableIntStateOf(-1) }
     var finished by rememberSaveable(stateSaver = DoneExercisesSaver) { mutableStateOf(emptyList<DoneExercise>()) }
-    // The records the session is measured against, read just before it is written. Not kept through
-    // a rotation: the done page then marks no record rather than one it can no longer check.
-    var recordsBefore by remember { mutableStateOf<Map<String, ExerciseRecords>?>(null) }
+    // The records the session is measured against, read just before it is written. Kept through a rotation and not
+    // through the process's death: the done page then marks no record rather than one it can no longer check.
+    var recordsBefore by retain { mutableStateOf<Map<String, ExerciseRecords>?>(null) }
     val recordsContext = LocalContext.current
     // Set from the start on a page that comes up with the summary and no count: the page before it
     // began the end, and a turn of the phone took it away while the session was being written. That
     // write lands without it ([logSession]), so the session is over here as well ([loggedCount]) — run
-    // on from where it stood, it would be written a second time.
-    // Limitation: the saved state is all that remembers an end begun, so a session that runs out while
-    // the app is hidden, in a process killed before it is seen again, is restored from before its end
-    // and written twice.
-    var ending by remember { mutableStateOf(logged < 0 && finished.isNotEmpty()) }
-    LaunchedEffect(Unit) { if (ending) logged = loggedCount(finished) }
+    // on from where it stood, it would be written a second time. So is one that ran out while the app
+    // was hidden, in a process killed before it was seen again: its saved state is from before the end,
+    // and only the note the write left ([lastLoggedSession]) knows of it. Its page simply closes.
+    val written = remember { logged < 0 && finished.isEmpty() && recordsContext.lastLoggedSession == sessionStart }
+    var ending by remember { mutableStateOf(written || (logged < 0 && finished.isNotEmpty())) }
+    LaunchedEffect(Unit) {
+        if (written) {
+            onClose()
+        } else if (ending) {
+            logged = loggedCount(finished)
+        }
+    }
+    // Written down at its end and by nothing sooner: a route from outside asks first, as back does.
+    val atStake = logged < 0 && !ending
+    DisposableEffect(atStake) {
+        onAtStake(atStake)
+        onDispose { onAtStake(false) }
+    }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     // Read where a cue is given, not where its coroutine began: the clock's loop and the write at the
     // end outlive the composition that started them, and the sound switch releases the generator that
     // composition held — a tone asked of a released one throws.
     val cues by rememberUpdatedState(rememberBreathCues(sound))
+
     // A tracker of its own for each set, so one set's samples never run into the next one's; null for
     // an exercise the phone cannot follow, and between sets.
-    val setCode = phases.getOrNull(phase)?.takeIf { it.kind == PhaseKind.EXERCISE }?.exercise?.activityCode.orEmpty()
-    // Paused with the session: what the phone does while it stands paused is not the set's, and the
-    // wake lock is let go with the sensors.
-    val tracker = key(phase) {
-        rememberSetTracker(setCode, running = setCode.isNotEmpty() && logged < 0 && !ending, paused = pausedRan >= 0)
-    }
-    // Which set the tracker is counting, for the clock's loop, which can run several stretches on at once.
-    val tracking by rememberUpdatedState(phase to tracker)
+    fun codeOf(at: Int) =
+        phases.getOrNull(at)?.takeIf { it.kind == PhaseKind.EXERCISE }?.exercise?.activityCode.orEmpty()
+    val setCode = codeOf(phase)
+    // Paused with the session, and while a set just done is asked about: what the phone does then is not the
+    // set's, and the wake lock is let go with the sensors.
+    val trackers = rememberSetTrackers(
+        setCode,
+        running = setCode.isNotEmpty() && logged < 0 && !ending,
+        paused = pausedRan >= 0 || asking != null,
+        place = phase,
+    ) { stretchRan(pausedRan, startedAt, SystemClock.elapsedRealtime()) }
+    val tracker = trackers.of(phase)
     // What the phone counted of a set of reps being left, while that is asked about; -1 for one it did not count.
     var counted by rememberSaveable { mutableIntStateOf(-1) }
+    // When that set was said to be over: the answer takes as long as it takes, and is neither set nor rest.
+    var askedAt by rememberSaveable { mutableLongStateOf(0L) }
 
-    // On for the session, and not on the page it ends on, which is read in hand.
-    val view = LocalView.current
-    val awake = logged < 0
-    DisposableEffect(view, awake) {
-        view.keepScreenOn = awake
-        onDispose { view.keepScreenOn = false }
+    // The seconds the stretch under way counts for by [at], its pauses left out; none past the last.
+    fun runSoFar(at: Long = SystemClock.elapsedRealtime()): Int =
+        phases.getOrNull(phase)?.countedSeconds(stretchRan(pausedRan, startedAt, at, pausedSince)) ?: 0
+
+    fun pauseOrGoOn() {
+        val at = SystemClock.elapsedRealtime()
+        if (pausedRan >= 0) {
+            // Continue: the stretch began as long ago as it had run when it was paused.
+            startedAt = at - pausedRan
+            // And a set said to be over before the pause was over as long ago as it was then.
+            askedAt = minOf(askedAt, pausedSince) + at - pausedSince
+            pausedFor += at - pausedSince
+            pausedRan = -1L
+        } else {
+            pausedRan = stretchRan(-1L, startedAt, at)
+            pausedSince = at
+        }
+        now = at
     }
 
-    // The seconds the stretch under way counts for so far, its pauses left out; none past the last.
-    fun runSoFar(): Int =
-        phases.getOrNull(phase)?.countedSeconds(stretchRan(pausedRan, startedAt, SystemClock.elapsedRealtime())) ?: 0
-
     // Back with work done asks before it throws the session away; the question is held through a turn
-    // of the phone. A session ended, or being written, has nothing left to lose.
+    // of the phone, and the clock with it, or the session could end and be written while it is asked. A session
+    // ended, or being written, has nothing left to lose.
     var leaving by rememberSaveable { mutableStateOf(false) }
+    var pausedToAsk by rememberSaveable { mutableStateOf(false) }
     fun back() {
-        val losing = logged < 0 && !ending && sessionHasWork(phases, spent, held, phase, runSoFar())
-        if (losing) leaving = true else onClose()
+        if (logged < 0 && !ending && sessionHasWork(phases, spent, held, phase, runSoFar())) {
+            leaving = true
+            pausedToAsk = pausedRan < 0
+            if (pausedToAsk) pauseOrGoOn()
+        } else {
+            onClose()
+        }
+    }
+    fun stay() {
+        leaving = false
+        if (pausedToAsk && pausedRan >= 0) pauseOrGoOn()
+        pausedToAsk = false
     }
     BackHandler(onBack = ::back)
     if (leaving && logged < 0 && !ending) {
         AlertDialog(
-            onDismissRequest = { leaving = false },
+            onDismissRequest = ::stay,
             title = { Text(stringResource(R.string.routines_leave_title)) },
             text = { Text(stringResource(R.string.routines_leave_body)) },
             confirmButton = {
@@ -532,13 +585,15 @@ internal fun RoutinePlayer(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(onClick = ::stay) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
 
+    // A stretch gone back to and run again counts once, for the longer of the two: the plank held a second time
+    // is the set's correction, and a look back at it no reason to cut it short.
     fun spend(at: Int, seconds: Int) {
-        spent = spent.copyOf().also { it[at] += seconds }
+        spent = spent.copyOf().also { it[at] = maxOf(it[at], seconds) }
     }
 
     // A timed set the phone counted keeps the count — a rope's jumps, a walk's steps — as the clock moves
@@ -546,15 +601,19 @@ internal fun RoutinePlayer(
     // the pocket, so it is not [SetTracker.final]'s handled set.
     fun keepCounted(at: Int, handled: Boolean) {
         if (phases.getOrNull(at)?.manual != false) return
-        val setTracker = tracking.second?.takeIf { tracking.first == at } ?: return
-        val tracked = setTracker.final(handled)
-        if (tracked.count > 0) doneReps = doneReps.copyOf().also { it[at] = tracked.count }
-        if (tracked.floors > 0) doneFloors = doneFloors.copyOf().also { it[at] = tracked.floors }
+        val tracker = trackers.of(at) ?: return
+        val tracked = tracker.final(handled)
+        // A part of the count is not the set's, and neither is a nought from a phone that could not count it.
+        if (tracker.blind) return
+        if (tracked.count > doneReps[at]) doneReps = doneReps.copyOf().also { it[at] = tracked.count }
+        if (tracked.floors > doneFloors[at]) doneFloors = doneFloors.copyOf().also { it[at] = tracked.floors }
     }
 
     // A set of reps being left, asked about first — with what the phone counted of it, where it counted.
     fun leave(how: SetLeave) {
-        counted = tracker?.takeUnless { it.blind }?.final()?.count ?: -1
+        // Asked for its count first: only then is a signal lost since the last recount seen.
+        counted = tracker?.let { t -> t.final().count.takeUnless { t.blind } } ?: -1
+        askedAt = SystemClock.elapsedRealtime()
         asking = how
     }
 
@@ -563,10 +622,10 @@ internal fun RoutinePlayer(
         held = held.copyOf().also { it[phase] = reps == null || reps > 0 }
     }
 
-    fun end() {
+    fun end(at: Long = SystemClock.elapsedRealtime()) {
         if (ending || logged >= 0) return
         if (phase < phases.size) {
-            spend(phase, runSoFar())
+            spend(phase, runSoFar(at))
             keepCounted(phase, handled = true)
         }
         val outcomes = routineOutcomes(phases, spent, held, doneReps, doneFloors)
@@ -576,15 +635,21 @@ internal fun RoutinePlayer(
             return
         }
         ending = true
+        trackers.stop()
         finished = sessionSummary(outcomes)
         val codes = finished.map { it.code }
+        // By the wall: one that ran out behind a dark screen is seen to have ended long after it did, and one ended
+        // while it stood paused was over when it was paused.
+        val overAt = if (pausedRan >= 0) minOf(at, pausedSince) else at
+        val endedAt = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - overAt)
         // Undispatched and non-cancellable, as a breathing session's save is: the end can come while
         // this page is being taken down — a turn of the phone, a step back — and the session is written
         // all the same, neither dropped before it began nor left at the read before the write.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             withContext(NonCancellable) {
                 recordsBefore = recordsByExercise(StepsDb.get(recordsContext).dao(), codes)
-                logged = onLog(outcomes)
+                logged = onLog(outcomes, endedAt)
+                recordsContext.lastLoggedSession = sessionStart
             }
             // Only for a page still there: one taken down has released its tone generator, and a tone
             // asked of a released one throws.
@@ -594,23 +659,60 @@ internal fun RoutinePlayer(
         }
     }
 
-    // Stretch [to], from its start, still paused if the session was; the one left counts what it ran.
-    fun jump(to: Int) {
+    // The rest that waits whose suggested time was already told, so a turn of the phone does not tell it again.
+    var toldRest by rememberSaveable { mutableIntStateOf(-1) }
+
+    // Stretch [to], from its start at [from], still paused if the session was; the one left counts what it ran by [at].
+    fun jump(to: Int, at: Long = SystemClock.elapsedRealtime(), from: Long = at) {
         asking = null
         counted = -1
         if (phase < phases.size) {
-            spend(phase, runSoFar())
+            spend(phase, runSoFar(at))
             keepCounted(phase, handled = true)
         }
-        val at = SystemClock.elapsedRealtime()
         phase = to
-        startedAt = at
-        now = at
-        if (pausedRan >= 0) pausedRan = 0L
-        if (to >= phases.size) end() else cues.cue(ToneGenerator.TONE_PROP_BEEP2, 300)
+        startedAt = from
+        now = SystemClock.elapsedRealtime()
+        if (toldRest != to) toldRest = -1
+        if (pausedRan >= 0) pausedRan = (pausedSince - from).coerceAtLeast(0)
+        if (to >= phases.size) end(at) else cues.cue(ToneGenerator.TONE_PROP_BEEP2, 300)
     }
 
     val running = pausedRan < 0 && logged < 0 && !ending
+    var shown by remember { mutableStateOf(true) }
+    val resources = LocalResources.current
+
+    // The rest that runs while a set is asked about; a session that ends with the answer has none.
+    fun behindQuestion(): Pair<Int, Long>? =
+        if (asking == SetLeave.FINISH) null else restBehindQuestion(phases, phase, askedAt)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        shown = false
+        if (running && sound) {
+            val ends = if (asking == null) clockedEnds(phases, phase, startedAt) else listOfNotNull(behindQuestion())
+            val coming = ends.filter { (_, at) -> at > SystemClock.elapsedRealtime() }
+            SessionAlarm.book(
+                recordsContext,
+                routine.name,
+                coming.map { (next, at) -> SessionCue(at, phaseName(resources, phases.getOrNull(next))) },
+            )
+        }
+    }
+    // Whether the alarm has a notification to say it with; without one the page says a rest is up as it comes back.
+    var rings by remember { mutableStateOf(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        shown = true
+        rings = SessionAlarm.canRing(recordsContext)
+        SessionAlarm.cancel(recordsContext)
+        val at = SystemClock.elapsedRealtime()
+        val ran = stretchRan(pausedRan, startedAt, at)
+        val behind = if (asking == null) null else behindQuestion()
+        when {
+            !rings -> Unit
+            behind != null -> if (behind.second <= at) toldRest = phase + 1
+            phases.getOrNull(phase)?.let { it.manual && ran >= it.seconds * 1_000L } == true -> toldRest = phase
+        }
+    }
+    val allowNotices = rememberNotificationSettings { rings = SessionAlarm.canRing(recordsContext) }
     LaunchedEffect(running) {
         // Woken on the stretch's own second boundaries, so the figures turn over with the tones.
         while (running) {
@@ -619,12 +721,17 @@ internal fun RoutinePlayer(
             for (passed in phase until reached) {
                 spend(passed, phases[passed].seconds)
                 keepCounted(passed, handled = false)
-                if (passed + 1 < phases.size) cues.cue(ToneGenerator.TONE_PROP_BEEP2, 300)
             }
+            // Once, however many stretches ran out while the phone slept; off the screen the alarm says it.
+            if (reached in phase + 1..phases.lastIndex && shown) cues.cue(ToneGenerator.TONE_PROP_BEEP2, 300)
             phase = reached
             startedAt = reachedAt
+            // Here as well as where the page is drawn: behind a dark screen it is not.
+            trackers.follow(phase, codeOf(phase), running = codeOf(phase).isNotEmpty(), paused = asking != null) {
+                now - startedAt
+            }
             if (phase >= phases.size) {
-                end()
+                end(reachedAt)
                 break
             }
             delay(1_000L - (now - startedAt) % 1_000L)
@@ -643,7 +750,19 @@ internal fun RoutinePlayer(
         val clocked = !current.manual || waitingRest
         if (clocked && secondsLeft in 1..COUNTDOWN_TONES) cues.cue(ToneGenerator.TONE_PROP_BEEP, 120)
         // A rest that waits for the next set says when its suggested minute is up, as a stretch's end does.
-        if (waitingRest && secondsLeft == 0) cues.cue(ToneGenerator.TONE_PROP_BEEP2, 300)
+        if (waitingRest && secondsLeft == 0 && toldRest != phase) {
+            toldRest = phase
+            cues.cue(ToneGenerator.TONE_PROP_BEEP2, 300)
+        }
+    }
+    // On while the session runs, not while it stands paused, nor for a stretch that waits once it has waited
+    // for as long as any counts ([countedSeconds]): a phone forgotten on the bench goes dark.
+    val view = LocalView.current
+    val waited = current.manual && now - startedAt > maxOf(current.seconds, MAX_COUNTED_REST_SECONDS) * 1_000L
+    val awake = running && !waited
+    DisposableEffect(view, awake) {
+        view.keepScreenOn = awake
+        onDispose { view.keepScreenOn = false }
     }
     val elapsed = now - sessionStart - pausedFor - if (pausedRan >= 0) now - pausedSince else 0L
     // Only what the clock decides moves the bar: a stretch that waits for the person counts once done.
@@ -674,7 +793,7 @@ internal fun RoutinePlayer(
                     ) {
                         RestCircle(secondsLeft, current.seconds)
                     } else {
-                        PhaseTiles(current, secondsLeft)
+                        PhaseTiles(current, secondsLeft, phases.getOrNull(phase + 1))
                         tracker?.let { TrackedTile(setCode, it) }
                     }
                     val leave = asking
@@ -695,7 +814,20 @@ internal fun RoutinePlayer(
                             // short of its reps marks the exercise's goal as not reached.
                             asking = null
                             recordCompletion(reps)
-                            if (leave == SetLeave.FINISH) end() else jump(phase + 1)
+                            if (leave == SetLeave.FINISH) {
+                                end(askedAt)
+                            } else {
+                                val next = phases.getOrNull(phase + 1)
+                                jump(
+                                    phase + 1,
+                                    askedAt,
+                                    begunAfterQuestion(
+                                        next,
+                                        askedAt,
+                                        if (pausedRan >= 0) pausedSince else SystemClock.elapsedRealtime(),
+                                    ),
+                                )
+                            }
                         }
 
                         // A counted set says what was counted before it is done, and one whose count was
@@ -729,6 +861,19 @@ internal fun RoutinePlayer(
                         ?.howTo()
                         ?.let { HowToCard(it) }
                     upcoming?.exercise?.let { NextCard(it, imperial) }
+                    // With the screen off a notification is the only word that a rest is up.
+                    if (sound && !rings) {
+                        Text(
+                            stringResource(R.string.med_chat_ask_remind_notify),
+                            Modifier.padding(horizontal = 10.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = PwnMuted,
+                        )
+                        OutlinedButton(
+                            onClick = allowNotices,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                        ) { Text(stringResource(R.string.med_chat_notify_allow)) }
+                    }
                 }
             }
             // Fixed over the drawing: the way back on one side, the session's clock and its sound on
@@ -754,24 +899,23 @@ internal fun RoutinePlayer(
             canGoBack = phase > 0,
             finishing = ending,
             onPrevious = { jump(phase - 1) },
-            onPause = {
-                val at = SystemClock.elapsedRealtime()
-                if (pausedRan >= 0) {
-                    // Continue: the stretch began as long ago as it had run when it was paused.
-                    startedAt = at - pausedRan
-                    pausedFor += at - pausedSince
-                    pausedRan = -1L
-                } else {
-                    pausedRan = stretchRan(-1L, startedAt, at)
-                    pausedSince = at
-                }
-                now = at
-            },
-            onSkip = { if (current.isRepsSet()) leave(SetLeave.SKIP) else jump(phase + 1) },
-            onFinish = { if (current.isRepsSet()) leave(SetLeave.FINISH) else end() },
+            onPause = ::pauseOrGoOn,
+            // A set gone back to that was already said to be done is not asked about again.
+            onSkip = { if (current.isRepsSet() && !held[phase]) leave(SetLeave.SKIP) else jump(phase + 1) },
+            onFinish = { if (current.isRepsSet() && !held[phase]) leave(SetLeave.FINISH) else end() },
         )
     }
 }
+
+/**
+ * When the last session a template's page wrote was begun, on SystemClock.elapsedRealtime, by which that
+ * page, restored after its process was killed, knows the session as written; -1 for none.
+ */
+private var Context.lastLoggedSession: Long
+    get() = getSharedPreferences(FREESTYLE_PREFS, Context.MODE_PRIVATE).getLong(LAST_LOGGED_KEY, -1L)
+    set(start) = getSharedPreferences(FREESTYLE_PREFS, Context.MODE_PRIVATE).edit { putLong(LAST_LOGGED_KEY, start) }
+
+private const val LAST_LOGGED_KEY = "lastLoggedSession"
 
 /**
  * The drawing of the exercise under way — or of the one coming, while getting ready or resting —
@@ -792,6 +936,14 @@ private fun PhaseHero(exercise: RoutineExercise?) {
     }
 }
 
+/** What a stretch is called: "Get ready", "Rest", its exercise — and past the last of them, the session done. */
+private fun phaseName(resources: Resources, phase: RoutinePhase?): String = when (phase?.kind) {
+    PhaseKind.READY -> resources.getString(R.string.routines_get_ready)
+    PhaseKind.REST -> resources.getString(R.string.workout_rest)
+    PhaseKind.EXERCISE -> phase.exercise?.let { routineExerciseName(resources, it) }.orEmpty()
+    null -> resources.getString(R.string.routines_finished)
+}
+
 /** Where the session is, the stretch's name in large type, and the exercise's figures under it. */
 @Composable
 private fun PhaseTitle(phases: List<RoutinePhase>, phase: Int, imperial: Boolean, modifier: Modifier = Modifier) {
@@ -807,11 +959,7 @@ private fun PhaseTitle(phases: List<RoutinePhase>, phase: Int, imperial: Boolean
             color = PwnMuted,
         )
         Text(
-            when (current.kind) {
-                PhaseKind.READY -> stringResource(R.string.routines_get_ready)
-                PhaseKind.REST -> stringResource(R.string.workout_rest)
-                PhaseKind.EXERCISE -> current.exercise?.let { routineExerciseName(resources, it) }.orEmpty()
-            },
+            phaseName(resources, current),
             // Said as each stretch begins, for whoever is not looking: the figures below change every
             // second and are not, or a screen reader would read a clock aloud.
             Modifier.semantics {
@@ -827,7 +975,7 @@ private fun PhaseTitle(phases: List<RoutinePhase>, phase: Int, imperial: Boolean
                 it.setsJson.isNotEmpty()
             }?.getOrNull((current.set - 1).coerceAtLeast(0))
             Text(
-                set?.let { figures -> routineSetText(resources, figures, imperial) }
+                set?.let { figures -> routineSetText(resources, figures, imperial, it.activityCode) }
                     ?: routineSetSpan(resources, it)
                     ?: routineExerciseSummary(resources, it, imperial),
                 style = MaterialTheme.typography.bodyLarge,
@@ -876,10 +1024,10 @@ private fun OverallProgress(fraction: Float, modifier: Modifier = Modifier) {
 
 /**
  * The tiles: the stretch's time left — for a rest that waits, the suggested minute — but for a set of
- * reps, which has no clock; the set, for an exercise counted in sets; the rest to come.
+ * reps, which has no clock; the set, for an exercise counted in sets; the rest to come, where [next] is one.
  */
 @Composable
-private fun PhaseTiles(current: RoutinePhase, secondsLeft: Int) {
+private fun PhaseTiles(current: RoutinePhase, secondsLeft: Int, next: RoutinePhase?) {
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!current.manual) {
             Tile(Icons.Outlined.Schedule, stringResource(R.string.routines_left), secondsLeft.elapsedClockText())
@@ -891,11 +1039,11 @@ private fun PhaseTiles(current: RoutinePhase, secondsLeft: Int) {
                 stringResource(R.string.routines_of, current.set, current.sets),
             )
         }
-        if (current.kind == PhaseKind.EXERCISE && current.restAfter > 0) {
+        if (current.kind == PhaseKind.EXERCISE && next?.kind == PhaseKind.REST) {
             Tile(
                 Icons.Outlined.LocalCafe,
                 stringResource(R.string.routines_rest_after),
-                durationText(LocalResources.current, current.restAfter),
+                durationText(LocalResources.current, next.seconds),
                 weight = REST_TILE_WEIGHT,
             )
         }
@@ -930,7 +1078,10 @@ private fun HoldToComplete(modifier: Modifier = Modifier, onDone: () -> Unit) {
                 detectTapGestures(
                     onPress = {
                         val hold = scope.launch {
-                            fill.animateTo(1f, tween(SET_HOLD_MILLIS, easing = LinearEasing))
+                            // By the clock and not by the fill, which is there at once on a phone with its
+                            // animations switched off.
+                            launch { fill.animateTo(1f, tween(SET_HOLD_MILLIS, easing = LinearEasing)) }
+                            delay(SET_HOLD_MILLIS.toLong())
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             fill.snapTo(0f)
                             done()
@@ -972,7 +1123,7 @@ private fun phaseFigures(current: RoutinePhase, imperial: Boolean): String {
     val resources = LocalResources.current
     val exercise = current.exercise ?: return ""
     return routineSets(exercise).getOrNull((current.set - 1).coerceAtLeast(0))
-        ?.let { routineSetText(resources, it, imperial) }
+        ?.let { routineSetText(resources, it, imperial, exercise.activityCode) }
         ?: routineExerciseSummary(resources, exercise, imperial)
 }
 
@@ -1238,7 +1389,7 @@ private fun PlayerControls(
         val tall = Modifier.heightIn(min = PwnDimensions.mediumButtonHeight).fillMaxHeight()
         FilledTonalButton(
             onClick = onPrevious,
-            enabled = canGoBack,
+            enabled = canGoBack && !finishing,
             modifier = tall.width(PwnDimensions.mediumButtonHeight),
             shape = shape,
             colors = tonal,
@@ -1246,17 +1397,24 @@ private fun PlayerControls(
         ) {
             Icon(Icons.Filled.SkipPrevious, stringResource(R.string.routines_previous))
         }
-        Button(onClick = onPause, modifier = tall.weight(PAUSE_WEIGHT), shape = shape, contentPadding = padding) {
+        Button(
+            onClick = onPause,
+            enabled = !finishing,
+            modifier = tall.weight(PAUSE_WEIGHT),
+            shape = shape,
+            contentPadding = padding,
+        ) {
             Icon(
                 if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                 null,
                 Modifier.size(PwnDimensions.mediumButtonIcon),
             )
             Spacer(Modifier.width(8.dp))
-            ControlLabel(stringResource(if (paused) R.string.common_continue else R.string.breathing_pause))
+            ControlLabel(stringResource(if (paused) R.string.common_continue else R.string.work_pause))
         }
         FilledTonalButton(
             onClick = onSkip,
+            enabled = !finishing,
             modifier = tall.weight(1f),
             shape = shape,
             colors = tonal,

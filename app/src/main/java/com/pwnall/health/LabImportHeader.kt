@@ -201,8 +201,12 @@ internal fun rememberAllergyPanelReading(
     // The file being read, for the process Android ends under a reading: see rememberLabImport.
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     val start: (String) -> Unit = { source ->
-        if (!status.busy) {
-            pending = source
+        pending = source
+        if (status.busy) {
+            // The reading before it ends with the page of it already under way, and this one follows.
+            status.job?.cancel()
+            status.next = source
+        } else {
             status.error = false
             status.busy = true
             status.progress = 1 to 1
@@ -218,7 +222,7 @@ internal fun rememberAllergyPanelReading(
                     ) { at, total -> withContext(Dispatchers.Main) { status.progress = at to total } }
                     status.panel = AllergyPanelScan(
                         pages.flatMap(AllergyPanelScan::rows).distinctBy(AllergenResult::code),
-                        pages.firstNotNullOfOrNull(AllergyPanelScan::day),
+                        (pages.filter { it.rows.isNotEmpty() } + pages).firstNotNullOfOrNull(AllergyPanelScan::day),
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -236,11 +240,12 @@ internal fun rememberAllergyPanelReading(
     }
     LaunchedEffect(status.busy, status.panel) {
         if (!status.busy && status.job != null) {
+            val scan = status.panel
+            val next = status.next
+            status.panel = null
+            status.next = null
             pending = null
-            status.panel?.let { scan ->
-                status.panel = null
-                read(scan)
-            }
+            if (next != null) start(next) else scan?.let(read)
         }
     }
     return start
@@ -375,9 +380,17 @@ internal class LabImportStatus {
     /** The same for an allergy panel's rows ([rememberAllergyPanelReading]). */
     var panel by mutableStateOf<AllergyPanelScan?>(null)
 
+    /** A panel's file chosen while the reading before it was still ending. */
+    var next: String? = null
+
     /** A locked PDF waiting for its password, and whether the last one typed was refused. */
     var password by mutableStateOf<CompletableDeferred<String>?>(null)
     var passwordWrong by mutableStateOf(false)
+
+    fun cancel() {
+        next = null
+        job?.cancel()
+    }
 }
 
 /**
@@ -451,7 +464,7 @@ internal fun LabImportStatusLines(status: LabImportStatus) {
             Text(status.fileName)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.report_page, at, total), Modifier.weight(1f))
-                TextButton(onClick = { status.job?.cancel() }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(onClick = status::cancel) { Text(stringResource(R.string.common_cancel)) }
             }
         }
         if (status.error) {
@@ -499,7 +512,7 @@ private fun LabPdfPassword(status: LabImportStatus, answer: CompletableDeferred<
         error = if (status.passwordWrong) stringResource(R.string.profile_import_wrong_password) else null,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = { status.job?.cancel() }, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = status::cancel, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.common_cancel))
         }
         Button(onClick = { answer.complete(typed) }, enabled = typed.isNotEmpty(), modifier = Modifier.weight(1f)) {

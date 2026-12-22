@@ -135,6 +135,10 @@ def portions(folder, keep):
         if not 1 <= grams <= 2000:
             continue
         label = (row.get("portion_description") or row.get("modifier") or "").strip()
+        # SR Legacy keeps the count beside the unit: 85 g is "3" of "oz", and "oz" alone names 28.
+        amount = float(row.get("amount") or 1)
+        if not row.get("portion_description") and label and amount != 1:
+            label = f"{amount:g} {label}"
         # The separators the catalogue format spends: a label carrying one would split a row.
         label = re.sub(r"[;|=]", " ", re.sub(r"\s+", " ", label)).strip()[:28]
         out.setdefault(fdc, []).append((grams, label))

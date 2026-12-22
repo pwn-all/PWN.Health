@@ -1,5 +1,6 @@
 package com.pwnall.health
 
+import android.app.NotificationManager
 import android.content.Context
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
@@ -453,10 +454,13 @@ private fun BreathingRunner(
             )
         }
     }
+    // Kept through a turn of the phone, which is no new phase.
+    var cued by rememberSaveable { mutableStateOf(tick.phase) }
     LaunchedEffect(tick.phase) {
         // Not on the final boundary: most durations end exactly on one, and the boundary beep
         // would clobber the finish chime on the shared generator.
-        if (elapsed > 0 && !done) cues.cue(ToneGenerator.TONE_PROP_BEEP, 150)
+        if (tick.phase != cued && elapsed > 0 && !done) cues.cue(ToneGenerator.TONE_PROP_BEEP, 150)
+        cued = tick.phase
     }
 
     // Both are held as State and read where the bud is drawn, as the home cards read theirs: read
@@ -986,11 +990,14 @@ internal class BreathCues(
     private val sound: Boolean,
     private val tones: ToneGenerator?,
     private val audio: AudioManager,
+    private val notifications: NotificationManager,
     private val view: View,
 ) {
     /** Gives one cue and says how it was given; [haptic] is the tap that stands in for the tone. */
     fun cue(tone: Int, toneMs: Int, haptic: Int = HapticFeedbackConstants.CONFIRM): BreathCue {
-        val audible = audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+        // Do Not Disturb may leave the stream its volume and drop the sound itself.
+        val audible = tones != null && audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+            notifications.currentInterruptionFilter <= NotificationManager.INTERRUPTION_FILTER_ALL &&
             audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) > 0
         val given = breathCue(sound, audible)
         when (given) {
@@ -1009,7 +1016,13 @@ internal fun rememberBreathCues(sound: Boolean): BreathCues {
     val context = LocalContext.current
     val view = LocalView.current
     return remember(sound, tones, context, view) {
-        BreathCues(sound, tones, context.getSystemService(AudioManager::class.java), view)
+        BreathCues(
+            sound,
+            tones,
+            context.getSystemService(AudioManager::class.java),
+            context.getSystemService(NotificationManager::class.java),
+            view,
+        )
     }
 }
 

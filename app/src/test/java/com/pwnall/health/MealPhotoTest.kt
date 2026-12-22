@@ -144,20 +144,22 @@ class MealPhotoTest {
      */
     @Test
     fun keywordsRespectWordBoundaries() {
-        assertEquals(listOf("shrimp"), idsFor("Steamed clams"))
+        assertEquals(listOf("clams_steamed_or_boiled"), idsFor("Steamed clams"))
         assertEquals(listOf("eggplant"), idsFor("Eggplant"))
-        assertEquals(listOf("egg_boiled"), idsFor("Tea egg"))
-        assertEquals(listOf("croissant"), idsFor("Cinnamon roll"))
+        assertEquals(listOf("tea_egg"), idsFor("Tea egg"))
+        assertEquals(listOf("croissant"), idsFor("Saffron bun"))
         assertEquals(listOf("pelmeni", "sour_cream"), idsFor("Pierogi"))
     }
 
     /** The generic rows are the coverage: 2 023 dish classes against 156 products in stock. */
     @Test
     fun genericTemplatesCarryTheLongTail() {
-        assertEquals(listOf("chicken_breast_grilled"), idsFor("Orange chicken"))
+        // A dish with a row of its own is that row, whatever its last word finds.
+        assertEquals(listOf("restaurant_chinese_orange_chicken"), idsFor("Orange chicken"))
+        assertEquals(listOf("pie_apple"), idsFor("Apple pie"))
         assertEquals(listOf("chicken_soup"), idsFor("Miso soup"))
         assertEquals(listOf("omelet"), idsFor("Omelette"))
-        assertEquals(listOf("donut"), idsFor("Apple pie"))
+        assertEquals(listOf("donut"), idsFor("Chiffon pie"))
         assertEquals(listOf("california_roll"), idsFor("Sushi"))
 
         val covered = FOOD_LABELS.drop(1).count { dishFor(it, 1f) != null }
@@ -166,7 +168,7 @@ class MealPhotoTest {
 
     /**
      * The dishes people actually photograph — a steak, tacos, chips, fried eggs — have no plain
-     * class in the dish model, only compounds: "Salisbury steak", "Chips and dip", "Loco moco".
+     * class in the dish model, only compounds: "Chicken fried steak", "Chips and dip".
      * These rows catch the compounds and still keep the preparation the label names, but they carry
      * it as oil rather than as a second chicken breast: one product row per food, and the frying fat
      * spelled out in grams the user can see and correct. Guessing the oil is honest; hiding a guess
@@ -174,22 +176,22 @@ class MealPhotoTest {
      */
     @Test
     fun everydayDishesKeepTheirPreparation() {
-        assertEquals(listOf("beef_steak"), idsFor("Salisbury steak"))
+        assertEquals(listOf("salisbury_steak_with_gravy"), idsFor("Salisbury steak"))
         assertEquals(listOf("beef_steak"), idsFor("Chicken fried steak"))
         assertEquals(listOf("beef_steak"), idsFor("Churrasco"))
         assertEquals(listOf("chicken_breast_grilled", "sunflower_oil"), idsFor("Fried chicken"))
         assertEquals(listOf("chicken_breast_grilled", "sunflower_oil"), idsFor("Crispy fried chicken"))
         // Boiled is the one preparation that adds nothing: no oil row, and the same product.
-        assertEquals(listOf("chicken_breast_grilled"), idsFor("White cut chicken"))
+        assertEquals(listOf("white_cut_chicken"), idsFor("White cut chicken"))
         assertEquals(listOf("chicken_breast_grilled"), idsFor("Yakitori"))
         assertEquals(listOf("egg_scrambled"), idsFor("Stir-fried tomato and scrambled eggs"))
-        assertEquals(listOf("egg_boiled", "sunflower_oil"), idsFor("Huevos rancheros"))
-        assertEquals(listOf("egg_boiled", "sunflower_oil"), idsFor("Loco moco"))
-        assertEquals(listOf("beef_taco"), idsFor("Taco"))
+        assertEquals(listOf("egg_boiled", "sunflower_oil"), idsFor("Huevos motuleños"))
+        assertEquals(listOf("huevos_rancheros"), idsFor("Huevos rancheros"))
+        assertEquals(listOf("taco_nfs"), idsFor("Taco"))
         assertEquals(listOf("potato_chips"), idsFor("Chips and dip"))
         assertEquals(listOf("beef_burrito"), idsFor("Burrito"))
         // The rows that must not be shadowed by the keywords for compounds.
-        assertEquals(listOf("white_bread", "ham", "cheddar", "tomato"), idsFor("Steak sandwich"))
+        assertEquals(listOf("steak_sandwich_or_sub_on_wheat"), idsFor("Steak sandwich"))
         assertEquals(listOf("fish_nfs", "fast_food_fries"), idsFor("Fish and chips"))
         assertEquals(listOf("fast_food_fries"), idsFor("Carne asada fries"))
         assertEquals(listOf("chicken_breast_grilled"), idsFor("Hainanese curry rice").orEmpty().take(1))
@@ -215,8 +217,10 @@ class MealPhotoTest {
         val meal = FoodState().withPhotoDish("Рамен", "Оценка по фото", items)
 
         assertEquals("545", meal.serving)
-        assertEquals(MealBasis.PER_PORTION, meal.basis)
-        // A tenth, not a hundredth: the form carries typed strings, and one decimal is what it types.
+        // Per 100 g, so that a changed weight changes the meal.
+        assertEquals(MealBasis.PER_100G, meal.basis)
+        assertEquals(meal.portionCalories / 2, meal.copy(serving = "272.5").portionCalories, 1e-6)
+        // A tenth, not a hundredth: the form carries typed strings, and two decimals is what it types.
         assertEquals(items.photoCalories(), meal.portionCalories, 0.1)
         assertEquals(items.sumOf { it.food.nutrition.proteinG * it.grams / 100.0 }, meal.portionProtein, 0.1)
         // Noodles and onion carry a fibre figure, pork and egg do not, so the meal claims none.
@@ -229,7 +233,8 @@ class MealPhotoTest {
         val complete = listOf(DishItem(product("pasta_cooked"), 100.0), DishItem(product("onion"), 100.0))
         val partial = complete + DishItem(product("pork_tenderloin"), 100.0)
 
-        assertEquals("3.5", FoodState().withPhotoDish("x", "y", complete).extra[ExtraNutrient.FIBER])
+        val summed = FoodState().withPhotoDish("x", "y", complete).portionExtra(ExtraNutrient.FIBER)
+        assertEquals(3.5, requireNotNull(summed), 0.05)
         assertNull(FoodState().withPhotoDish("x", "y", partial).extra[ExtraNutrient.FIBER])
     }
 }

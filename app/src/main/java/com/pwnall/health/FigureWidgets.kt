@@ -95,7 +95,7 @@ internal data class WeightFigure(val kg: Double, val changeKg: Double?)
 
 internal fun weightReading(rows: List<JournalEntry>): WeightFigure? {
     val weighed = rows.mapNotNull { row ->
-        row.measurementWeightKg?.let { it to row.occurredAt }
+        row.measurementWeightKg?.takeIf { it in PLAUSIBLE_KG }?.let { it to row.occurredAt }
     }.sortedBy { it.second }
     val latest = weighed.lastOrNull()?.first ?: return null
     return WeightFigure(latest, (latest - weighed.first().first).takeIf { weighed.size > 1 })

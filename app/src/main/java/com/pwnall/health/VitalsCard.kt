@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -68,11 +69,11 @@ import kotlin.math.roundToInt
  * kind of reading looked at there do not appear to be graded by two different apps.
  */
 @Composable
-internal fun VitalCards(entries: List<JournalEntry>, profile: UserProfile, modifier: Modifier = Modifier) {
-    // Sorting the journal and reading a payload out of every row is not composition work, and the
-    // range behind these cards is a month or a year of them. Keyed on the rows themselves it
-    // happens when the range changes rather than every time a day is tapped.
-    val history = remember(entries, profile) { vitalHistory(entries, profile) }
+internal fun VitalCards(
+    history: Map<Vital, List<VitalReading>>,
+    profile: UserProfile,
+    modifier: Modifier = Modifier,
+) {
     // The heading belongs to the cards rather than to the page above them: a section title standing
     // over nothing is the same furniture as an empty row, and this way both leave together.
     if (history.isEmpty()) return
@@ -120,7 +121,7 @@ internal fun VitalCard(
     profile: UserProfile,
     modifier: Modifier = Modifier,
 ) {
-    val stats = vitalStats(readings) ?: return
+    val stats = remember(readings) { vitalStats(readings) } ?: return
     val vital = stats.vital
     val band = vital.bandFor(profile.sex, ageOn(stats.latest.day, profile.birthDate))
     val source = vital.sourceRes
@@ -203,7 +204,8 @@ internal fun VitalCard(
                     // readings, and which of them is the latest is the whole of what this line says.
                     Text(
                         dayMonthClock(
-                            Instant.ofEpochMilli(stats.latest.occurredAt).atZone(ZoneId.systemDefault()),
+                            Instant.ofEpochMilli(stats.latest.occurredAt)
+                                .atZone(stats.latest.offset ?: ZoneId.systemDefault()),
                             dayFormat,
                         ),
                         color = PwnMuted,
@@ -277,7 +279,7 @@ internal fun VitalCard(
                     listOf(
                         R.string.vitals_lowest to
                             readingText(vital, stats.lowest.value, stats.lowest.secondary, imperial, locale),
-                        R.string.vitals_mean to readingText(vital, stats.mean, stats.meanSecondary, imperial, locale),
+                        R.string.vitals_mean to averageText(vital, stats.mean, stats.meanSecondary, imperial, locale),
                         R.string.vitals_highest to
                             readingText(vital, stats.highest.value, stats.highest.secondary, imperial, locale),
                     ),
@@ -292,7 +294,7 @@ internal fun VitalCard(
                     pluralStringResource(
                         R.plurals.vitals_baseline,
                         usual.count,
-                        readingText(vital, usual.median, null, imperial, locale),
+                        averageText(vital, usual.median, null, imperial, locale),
                         unit,
                         usual.count,
                     ),
@@ -564,6 +566,19 @@ private fun vitalRangeText(vital: Vital, band: LabBand, imperial: Boolean): Stri
         // stops being true, the card says there is no band rather than printing an empty range.
         else -> stringResource(R.string.vitals_no_band)
     }
+}
+
+/** What the row holds of [vitals], each named and on the scale it is read on: "Waist 84 cm · Body fat 22 %". */
+@Composable
+internal fun JournalEntry.vitalFigures(vitals: List<Vital>, imperial: Boolean): String {
+    val resources = LocalResources.current
+    val locale = LocalLocale.current.platformLocale
+    return vitals.mapNotNull { vital ->
+        vital.valueIn(this)?.takeIf { it in vital.valid }?.let { value ->
+            val unit = resources.getString(vital.displayUnitRes(imperial))
+            "${resources.getString(vital.titleRes)} ${readingText(vital, value, null, imperial, locale)} $unit"
+        }
+    }.joinToString(" · ")
 }
 
 /**

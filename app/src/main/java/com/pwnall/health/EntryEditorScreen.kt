@@ -107,6 +107,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -169,6 +170,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -337,7 +339,9 @@ fun EntryEditorScreen(
             chatPlan(
                 sets = seed.prefillCount("SETS"),
                 reps = seed.prefillCount("REPS"),
-                load = seed.prefillQuantity("LOAD", "mass")?.let { it / 1000 * loadUnitFactor }?.asInput().orEmpty(),
+                load = seed.prefillQuantity("LOAD", "mass")?.let {
+                    it / 1000 * loadUnitFactor
+                }?.asTypedInput().orEmpty(),
             )
         }.orEmpty()
     }
@@ -369,6 +373,7 @@ fun EntryEditorScreen(
     var saturatedFat by rememberSaveable(entryId) { mutableStateOf("") }
     var sodium by rememberSaveable(entryId) { mutableStateOf("") }
     var cholesterol by rememberSaveable(entryId) { mutableStateOf("") }
+    var foodCaffeine by rememberSaveable(entryId) { mutableStateOf("") }
     var activityCode by rememberSaveable(entryId) { mutableStateOf(ACTIVITY_CATALOG.first().code) }
     var duration by rememberSaveable(entryId) { mutableStateOf("") }
     var sets by rememberSaveable(entryId) { mutableStateOf("") }
@@ -403,6 +408,14 @@ fun EntryEditorScreen(
     // form computes, so that neither silently stands in for the other.
     var machineKcal by rememberSaveable(entryId) { mutableStateOf<Int?>(null) }
     var machinePayload by rememberSaveable(entryId) { mutableStateOf("") }
+    var machineEndedAt by rememberSaveable(entryId) { mutableLongStateOf(0L) }
+    // When the session run on this form was ended: its summary can stand open for as long as a call lasts.
+    var sessionEndedAt by rememberSaveable(entryId) { mutableLongStateOf(0L) }
+    // Up here and not with the counter: the summary takes the counter off the page, and back from it the next
+    // set is still one more.
+    var phoneCounted by rememberSaveable(entryId, activityCode) { mutableStateOf(PhoneCounted()) }
+    // A set being counted is in no box yet: only Stop puts it there, and Save waits for it.
+    var phoneCounting by remember { mutableStateOf(false) }
     // A meal walks through four pages; correcting a saved one opens straight at the form, because
     // the hub's whole job is choosing a food and that choice has already been made.
     var foodStep by rememberSaveable(entryId) {
@@ -414,6 +427,9 @@ fun EntryEditorScreen(
     // The catalogue row a food came from, when it came from one: what a favourite is filed under,
     // and what the portion chips need to offer their weights.
     var foodCatalogId by rememberSaveable(entryId) { mutableStateOf<String?>(null) }
+    // [foodCatalogId] where only the meal's name pointed at that row: enough for portion chips, not for a favourite,
+    // since a packet named "Kefir" is not the catalogue's kefir.
+    var foodNamesake by rememberSaveable(entryId) { mutableStateOf<String?>(null) }
     // What the meal will point at in the catalogue: the rows the form was filled from, as encodeDish
     // writes them, at the grams they were chosen at — scaled to the saved portion on the way out.
     // Null for a food typed in, read off a label, or renamed after it was picked.
@@ -475,7 +491,7 @@ fun EntryEditorScreen(
             duration = seed.prefillQuantity("DURATION", "duration")?.asInput().orEmpty()
             sets = seed.prefillCount("SETS")?.toString().orEmpty()
             reps = seed.prefillCount("REPS")?.toString().orEmpty()
-            load = seed.prefillQuantity("LOAD", "mass")?.let { it / 1000 * loadUnitFactor }?.asInput().orEmpty()
+            load = seed.prefillQuantity("LOAD", "mass")?.let { it / 1000 * loadUnitFactor }?.asTypedInput().orEmpty()
         }
         if (seed.type == ChatJournalType.SLEEP_LOG) {
             val night = chatNightSelection(
@@ -518,6 +534,7 @@ fun EntryEditorScreen(
         title = entry.title
         subtitle = entry.subtitle
         foodPicked = entry.foodSource
+        foodCatalogId = entry.foodSource?.decodeDish()?.singleOrNull()?.food?.id
         serving = entry.servingG.asTypedInput()
         // Stored figures are always for the portion. Reopening on the basis they were typed on puts
         // the cursor back where the person left it, so an edit is a correction rather than a retype.
@@ -542,11 +559,12 @@ fun EntryEditorScreen(
         saturatedFat = entry.saturatedFatG?.let(::typedExtra).orEmpty()
         sodium = entry.sodiumMg?.let(::typedExtra).orEmpty()
         cholesterol = entry.cholesterolMg?.let(::typedExtra).orEmpty()
+        foodCaffeine = entry.caffeineMg?.let(::typedExtra).orEmpty()
         activityCode = entry.activityCode ?: ACTIVITY_CATALOG.first().code
-        duration = entry.durationMinutes?.asInput().orEmpty()
+        duration = entry.durationMinutes?.asTypedInput().orEmpty()
         sets = entry.sets?.toString().orEmpty()
         reps = entry.reps?.toString().orEmpty()
-        load = entry.loadKg?.let { (it * loadUnitFactor).asInput() }.orEmpty()
+        load = entry.loadKg?.let { (it * loadUnitFactor).asTypedInput() }.orEmpty()
         workoutSetsJson = entry.measurementPayloadJson
             .takeIf { entry.kind == KIND_ACTIVITY && it?.isMachinePayload() != true }
             .orEmpty()
@@ -579,7 +597,7 @@ fun EntryEditorScreen(
         machinePayload = entry.measurementPayloadJson?.takeIf { it.isMachinePayload() }.orEmpty()
         // Only where the frame says the energy is the console's ([machineFrame]): a frame that reported
         // none holds the MET estimate, which the box would have offered as the console's own count.
-        machineKcal = entry.calories.roundToInt().takeIf { entry.hasMachineEnergy() && it > 0 }
+        machineKcal = entry.consoleKcal()
         simpleValue = simpleValueOf(entry)
         loadedId = entryId
     }
@@ -610,6 +628,7 @@ fun EntryEditorScreen(
             if (saturatedFat.isNotEmpty()) put(ExtraNutrient.SATURATED_FAT, saturatedFat)
             if (sodium.isNotEmpty()) put(ExtraNutrient.SODIUM, sodium)
             if (cholesterol.isNotEmpty()) put(ExtraNutrient.CHOLESTEROL, cholesterol)
+            if (foodCaffeine.isNotEmpty()) put(ExtraNutrient.CAFFEINE, foodCaffeine)
         },
         dailyBudgetKcal = dailyBudgetKcal,
     )
@@ -630,12 +649,14 @@ fun EntryEditorScreen(
         saturatedFat = next.extra[ExtraNutrient.SATURATED_FAT].orEmpty()
         sodium = next.extra[ExtraNutrient.SODIUM].orEmpty()
         cholesterol = next.extra[ExtraNutrient.CHOLESTEROL].orEmpty()
+        foodCaffeine = next.extra[ExtraNutrient.CAFFEINE].orEmpty()
     }
-    val workoutCalories = netActivityCalories(
-        loadedMet(spec.code, spec.met, profile.weightKg, load.number() / loadUnitFactor),
-        profile.restingKcalPerHour(),
-        duration.number(),
-    )
+    val workoutCalories = original?.takeIf { it.activityCode == activityCode }?.statedEnergy(duration.number())
+        ?: netActivityCalories(
+            loadedMet(spec.code, spec.met, profile.weightKg, load.number() / loadUnitFactor),
+            profile.restingKcalPerHour(),
+            duration.number(),
+        )
 
     // Whether the form was opened for a day that is not today, asked once: a session begun late on
     // a form opened for today by its date must not turn into typed fields at midnight.
@@ -647,7 +668,8 @@ fun EntryEditorScreen(
     // own name and energy, and the minutes ([ImportedSessionFields]).
     val imported = original?.takeIf { kind == KIND_ACTIVITY && spec.code != activityCode }
     val typedWorkout = workoutTyped(
-        reported = reportedWorkout,
+        // A ride taken from a machine is over as well: back from its summary the form keeps it, with a Save.
+        reported = reportedWorkout || (entryId == null && machinePayload.isNotBlank()),
         counted = spec.countedForm(workoutSetsJson),
         anotherDay = entryId == null && anotherDay,
         saved = original,
@@ -697,7 +719,8 @@ fun EntryEditorScreen(
         kind == KIND_ACTIVITY -> (!reportedWorkout || journalActivityConfirmed) &&
             workoutMinutesValid(duration.number()) &&
             (spec.input == ActivityInput.DURATION || (sets.intNumber() > 0 && reps.intNumber() > 0)) &&
-            (spec.input != ActivityInput.WEIGHTED_SETS || spec.bodyWeight || load.number() > 0)
+            // Nor is a weight asked for a move the phone counts: a calf raise is one with or without it.
+            (spec.input != ActivityInput.WEIGHTED_SETS || spec.bodyWeight || spec.counted || load.number() > 0)
 
         measurementForm -> measurementValid(
             mode = measurementMode,
@@ -725,40 +748,25 @@ fun EntryEditorScreen(
     val eating = kind == KIND_EAT
     val foodLocale = LocalLocale.current.platformLocale
 
-    // A repeat of a past meal arrives as portion figures, so it lands on the portion basis whatever
-    // the form was on. Switching afterwards re-expresses it, exactly as if it had been typed that
-    // way. Named rather than inlined because the hub, the search page and the form all offer it.
-    fun repeatMeal(meal: JournalEntry) {
-        onFood(
-            food.copy(
-                title = meal.title,
-                subtitle = meal.subtitle,
-                serving = meal.servingG.asInput(),
-                protein = meal.proteinG.asInput(),
-                fat = meal.fatG.asInput(),
-                carbs = meal.carbsG.asInput(),
-                reportedEnergy = meal.calories.asInput(),
-                basis = MealBasis.PER_PORTION,
-                extra = buildMap {
-                    meal.fiberG?.let { put(ExtraNutrient.FIBER, it.asInput()) }
-                    meal.sugarG?.let { put(ExtraNutrient.SUGAR, it.asInput()) }
-                    meal.saturatedFatG?.let { put(ExtraNutrient.SATURATED_FAT, it.asInput()) }
-                    meal.sodiumMg?.let { put(ExtraNutrient.SODIUM, it.asInput()) }
-                    meal.cholesterolMg?.let { put(ExtraNutrient.CHOLESTEROL, it.asInput()) }
-                },
-            ),
-        )
+    // Read for a meal only: a weight or a workout would otherwise go through years of the diary to open.
+    val favorites by remember(eating) { if (eating) dao.favoriteFoods() else flowOf(emptyList()) }
+        .collectAsStateWithLifecycle(emptyList())
+    val recentMeals by remember(eating) { if (eating) dao.recentMeals() else flowOf(emptyList()) }
+        .collectAsStateWithLifecycle(emptyList())
+    // Of a meal the chat wrote, the foods stand behind the figures and say what it is; the row's own do not.
+    val favoriteId = if (chatFoods.isEmpty()) {
+        foodCatalogId.takeUnless { (foodPicked == null && it == foodNamesake) || namesDishOf(food.title, it) }
+    } else {
+        chatFoods.singleOrNull()?.catalogId
     }
-
-    val favorites by remember { dao.favoriteFoods() }.collectAsStateWithLifecycle(emptyList())
-    val recentMeals by remember { dao.recentMeals() }.collectAsStateWithLifecycle(emptyList())
-    val favoriteMarked = favorites.any { it.key == favoriteKey(foodCatalogId, title) }
+    val favoriteKept = favorites.takeIf { it.isNotEmpty() }?.favoriteOf(food.toFavorite(favoriteId, foodPicked, 0L))
     val labelSource = stringResource(R.string.photo_label_source)
     // One camera for the whole flow, opened from whichever tile was tapped. Both recognisers write
     // into the same form, so both land here rather than inside a page that is about to go away.
     val takeFoodPhoto = rememberFoodPhotography(
         onDish = { dishTitle, dishSubtitle, items ->
-            foodCatalogId = null
+            // One product the camera named is that catalogue row, as it is when the meal is opened again.
+            foodCatalogId = items.singleOrNull()?.food?.id
             foodPicked = items.encodeDish()
             onFood(food.withPhotoDish(dishTitle, dishSubtitle, items))
             foodStep = FoodStep.EDIT
@@ -787,18 +795,23 @@ fun EntryEditorScreen(
     // Whether the page is showing a dish out of "your dishes" rather than one being put together.
     // It is already kept, so it is offered to be logged instead of asked for a name a second time.
     var dishSaved by rememberSaveable(entryId) { mutableStateOf(false) }
+    // The name it is kept under, which is what the journal calls it; a dish with none takes its first product's.
+    var dishName by rememberSaveable(entryId) { mutableStateOf("") }
     // A lambda and not TOP_FOODS_BY_ID::get: a bound reference takes its receiver where it is
     // written, so an editor with no dish in it — a weight, a mood — would load the catalogue to open.
     val dishFoods = remember(dishPicks) { dishPicks.mapNotNull { TOP_FOODS_BY_ID[it] } }
     val dishItems = dishFoods.map { DishItem(it, dishGrams[it.id] ?: it.defaultPortion.grams, dishFats[it.id]) }
     val dishSource = stringResource(R.string.dish_build_source)
-    val savedDishes by remember { dao.savedDishes() }.collectAsStateWithLifecycle(emptyList())
-    LaunchedEffect(foodStep, dishItems) {
+    val savedDishes by remember(eating) { if (eating) dao.savedDishes() else flowOf(emptyList()) }
+        .collectAsStateWithLifecycle(emptyList())
+    LaunchedEffect(foodStep, dishItems, dishName) {
         if (foodStep == FoodStep.DISH && dishItems.isNotEmpty()) {
             // The pointer follows the figures: backing out of the builder leaves the dish's sums on
             // the form, and a single row picked before it must not be saved under them.
             foodPicked = dishItems.encodeDish()
-            onFood(food.withPhotoDish(dishItems.first().food.name.localized(foodLocale), dishSource, dishItems))
+            foodCatalogId = null
+            val name = dishName.ifBlank { dishItems.first().food.name.localized(foodLocale) }
+            onFood(food.withPhotoDish(name, dishSource, dishItems))
         }
     }
 
@@ -811,6 +824,7 @@ fun EntryEditorScreen(
         dishGrams = emptyMap()
         dishFats = emptyMap()
         dishSaved = false
+        dishName = ""
     }
     // Back off the builder returns to the products behind it, which is where an assembly came from
     // and where its ticks must still be waiting. A saved dish came from nowhere on that page, so it
@@ -862,7 +876,18 @@ fun EntryEditorScreen(
         val previous = original
         // One reading of the clock for the day and the time both: read twice, a Save on the stroke
         // of midnight would take the old day's date and the new day's 00:00, and the row would go a day back.
-        val clock = LocalDateTime.now()
+        val endedAt = when {
+            machinePayload.isNotBlank() -> machineEndedAt
+            workoutSetsJson.isNotBlank() -> sessionEndedAt
+            else -> 0L
+        }.takeIf { it > 0L }
+        val moment = recordingMoment(
+            kind,
+            // A session begun on today's form and ended past midnight is filed by its end.
+            chosenDay = initialDay?.let(LocalDate::parse)?.takeIf { anotherDay || endedAt == null },
+            endedAt = endedAt,
+            now = LocalDateTime.now(),
+        )
         val entry = rebuiltSimple ?: EditorForm(
             kind = kind,
             note = note,
@@ -879,6 +904,7 @@ fun EntryEditorScreen(
             load = load,
             loadUnitFactor = loadUnitFactor,
             workoutCalories = workoutCalories,
+            restingKcalPerHour = profile.restingKcalPerHour(),
             workoutSetsJson = workoutSetsJson,
             machineKcal = machineKcal,
             machinePayload = machinePayload,
@@ -901,9 +927,13 @@ fun EntryEditorScreen(
             },
         ).journalEntry(
             previous = previous,
-            recordingDay = initialDay?.let(LocalDate::parse) ?: clock.toLocalDate(),
-            now = clock.toLocalTime(),
+            recordingDay = moment.toLocalDate(),
+            now = moment.toLocalTime(),
         )
+        // A glass of plain water picked among the foods is a glass of water, or the day's litres would miss it.
+        // One with something typed into it — caffeine, sugar — stays the meal that can hold it.
+        val waterMl = plainWaterMl(foodPicked, food.servingG)
+            .takeIf { eating && previous == null && chatFoods.isEmpty() && entry.isNothingButWater() }
         // A new session is a row per exercise it held — see [sessionRowsOf]; a correction is its one row.
         val sessionEntries = if (kind == KIND_ACTIVITY && previous == null) {
             entry.sessionRowsOf(
@@ -914,6 +944,11 @@ fun EntryEditorScreen(
                 bodyKg = profile.weightKg,
                 restingKcalPerHour = profile.restingKcalPerHour(),
                 titleOf = { resources.getString(it.titleRes) },
+            )
+        } else if (waterMl != null) {
+            listOf(
+                waterEntry(resources, waterMl, entry.day)
+                    .copy(occurredAt = entry.occurredAt, note = entry.note, sodiumMg = entry.sodiumMg),
             )
         } else {
             listOf(entry)
@@ -930,7 +965,7 @@ fun EntryEditorScreen(
                     if (sessionEntries.size == 1) {
                         db.saveJournalEvent(sessionEntries.single())
                     } else {
-                        db.saveSupersetEvent(sessionEntries)
+                        db.saveJournalEvents(sessionEntries)
                     }
                 },
                 release = leaveSaved,
@@ -991,9 +1026,17 @@ fun EntryEditorScreen(
         // The machine counted the time and, where it could, the energy; both go in the same fields a
         // hand-logged session fills, so the summary that follows is the ordinary one and every
         // figure on it stays correctable.
-        duration = result.minutes.asInput()
+        duration = result.minutes.asTypedInput()
+        // A lift asks for sets a machine has none of, and no yoga is done on one: over those, the ride is filed as
+        // what the machine is.
+        if (spec.input != ActivityInput.DURATION || !result.mayBe(spec.code)) activityCode = result.activityCode
+        partnerCode = null
+        sets = ""
+        reps = ""
+        load = ""
         machineKcal = result.kcal
         machinePayload = result.payloadJson
+        machineEndedAt = result.endedAt ?: 0L
         // The machine's account replaces any plan typed before it. Left in place, the plan would win the
         // payload column while the console won the energy, and the saved row could be read back as
         // neither.
@@ -1007,14 +1050,15 @@ fun EntryEditorScreen(
         }
         behind.open { showActivitySummary = true }
     }
-    // Not saved: a turn of the phone drops the question and the numbers with it, and the session they
-    // would have replaced is still there to take them over again.
-    var machineOverSession by remember { mutableStateOf<MachineResult?>(null) }
-    machineOverSession?.let { result ->
+    // Not saved: a turn of the phone drops the question, and the machine, still on the line until the answer is
+    // yes, is there to be asked again.
+    var machineOverSession by remember { mutableStateOf<Pair<MachineResult, () -> Unit>?>(null) }
+    machineOverSession?.let { (result, hangUp) ->
         WorkoutDiscardDialog(
             onDismiss = { machineOverSession = null },
             onConfirm = {
                 machineOverSession = null
+                hangUp()
                 takeMachineResult(result)
             },
         )
@@ -1117,23 +1161,27 @@ fun EntryEditorScreen(
     if (eating && foodStep != FoodStep.EDIT) {
         val pickFavorite: (FavoriteFood) -> Unit = { favorite ->
             foodCatalogId = favorite.key.takeIf(TOP_FOODS_BY_ID::containsKey)
+            foodNamesake = null
             foodPicked = favorite.foodSource()
             onFood(food.withFavorite(favorite))
             foodStep = FoodStep.EDIT
         }
-        // The id the portion chips need is found again by the meal's name, which is usually enough
-        // to find the row, and the chip the person just tapped already proved it: its picture
-        // comes from exactly this lookup. Nulling the id here would make the form disagree with the chip
+        // The id the portion chips need is the one row the meal points at, or, for a meal with no pointer,
+        // the row its name finds: the chip the person just tapped already proved it, since its picture
+        // comes from exactly this lookup. A dish has neither: named after its first product, it would be
+        // offered that product's portions. Nulling the id here would make the form disagree with the chip
         // that opened it, and offer "matches from the offline catalogue" for a food that had just
         // been chosen — three guesses at something already answered, sitting where the portion
-        // chips belong. The numbers still come from the row, not the catalogue:
-        // repeatMeal writes them after this, so a portion someone edited survives being repeated.
+        // chips belong. The numbers still come from the row, not the catalogue, so a portion
+        // someone edited survives being repeated.
         val pickRecent: (JournalEntry) -> Unit = { meal ->
-            foodCatalogId = catalogPhraseMatch(meal.title)?.id
             // Not the chip's lookup, which only has to find a picture: the pointer is the meal's own,
             // or the row an older meal's name and figures still are, and the save scales it.
-            foodPicked = meal.foodSourceOrInferred()
-            repeatMeal(meal)
+            val source = meal.foodSourceOrInferred()
+            foodPicked = source
+            foodNamesake = if (source == null) catalogPhraseMatch(meal.title)?.id else null
+            foodCatalogId = foodNamesake ?: source?.decodeDish()?.singleOrNull()?.food?.id
+            onFood(food.withMeal(meal))
             foodStep = FoodStep.EDIT
         }
         // The step in front and the step behind it are the same `when`, told which to draw. Two
@@ -1175,7 +1223,13 @@ fun EntryEditorScreen(
                     },
                     favorites = favorites,
                     recent = recentMeals,
-                    onBack = { foodStep = FoodStep.HUB },
+                    onBack = leavePage,
+                    onManual = { name ->
+                        foodCatalogId = null
+                        foodPicked = null
+                        onFood(food.cleared().copy(title = name.take(FOOD_NAME_MAX)))
+                        foodStep = FoodStep.EDIT
+                    },
                     onPick = { picked ->
                         foodCatalogId = picked.id
                         foodPicked = listOf(DishItem(picked, picked.defaultPortion.grams)).encodeDish()
@@ -1201,6 +1255,7 @@ fun EntryEditorScreen(
                         dishGrams = items.associate { it.food.id to it.grams }
                         dishFats = items.mapNotNull { item -> item.fatPercent?.let { item.food.id to it } }.toMap()
                         dishSaved = true
+                        dishName = dish.name
                         foodStep = FoodStep.DISH
                     },
                     onDeleteDish = { dish ->
@@ -1211,9 +1266,13 @@ fun EntryEditorScreen(
                 FoodStep.DISH -> DishBuilderPage(
                     modifier = pageBase,
                     foods = dishFoods,
+                    name = dishName,
                     grams = dishGrams,
                     fats = dishFats,
                     calories = dishItems.photoCalories(),
+                    // The form catches up with the page a frame after a weight is changed: an Add tapped
+                    // inside it would save the dish as it was, and one with no weight left is no meal.
+                    saveable = foodPicked == dishItems.encodeDish() && mealSaveable(food),
                     note = note,
                     onNote = { note = it },
                     onGrams = { picked, grams -> dishGrams = dishGrams + (picked.id to grams) },
@@ -1224,14 +1283,17 @@ fun EntryEditorScreen(
                     },
                     onBack = leaveDishPage,
                     alreadySaved = dishSaved,
-                    onSaveDish = { name ->
+                    onSaveDish = { typed ->
+                        val name = savedDishName(typed, dishItems, savedDishes)
                         val row = SavedDish(
                             key = savedDishKey(name),
                             name = name,
                             items = dishItems.encodeDish(),
                             createdAt = System.currentTimeMillis(),
                         )
+                        dishName = name
                         scope.launch { withContext(NonCancellable) { dao.saveSavedDish(row) } }
+                        name
                     },
                     onAdd = {
                         // The dish is one row in the journal, summed from its parts, and it is saved by
@@ -1304,7 +1366,7 @@ fun EntryEditorScreen(
         PwnSheetPage(onClose = leavePage, modifier = modifier, backdrop = behind.backdrop) {
             ProgressPhotosScreen(
                 modifier = Modifier,
-                day = original?.day ?: rememberToday().toString(),
+                day = original?.day ?: initialDay ?: rememberToday().toString(),
                 onBack = { showPhotoGallery = false },
             )
         }
@@ -1317,16 +1379,21 @@ fun EntryEditorScreen(
                 modifier = Modifier,
                 spec = spec,
                 partner = partnerSpec,
-                calories = machineKcal?.toDouble() ?: decodeSetsFromJson(workoutSetsJson, loadUnitFactor)
-                    .takeIf { it.isNotEmpty() }?.groupBy { it.exercise(spec, partnerSpec) }
-                    ?.entries?.sumOf { (exercise, completed) ->
-                        val whole = completed.aggregate()
-                        netActivityCalories(
-                            loadedMet(exercise.code, exercise.met, profile.weightKg, whole.load / loadUnitFactor),
-                            profile.restingKcalPerHour(),
-                            whole.durationMinutes,
-                        )
-                    } ?: workoutCalories,
+                calories = machineKcal
+                    ?.let { netConsoleCalories(it, profile.restingKcalPerHour(), duration.number()) }
+                    ?: decodeSetsFromJson(workoutSetsJson, loadUnitFactor)
+                        // A file's session is timed as a whole, its sets not.
+                        .takeIf {
+                            it.isNotEmpty() && original?.cameFromAFile != true
+                        }?.groupBy { it.exercise(spec, partnerSpec) }
+                        ?.entries?.sumOf { (exercise, completed) ->
+                            val whole = completed.aggregate()
+                            netActivityCalories(
+                                loadedMet(exercise.code, exercise.met, profile.weightKg, whole.load / loadUnitFactor),
+                                profile.restingKcalPerHour(),
+                                whole.durationMinutes,
+                            )
+                        } ?: workoutCalories,
                 duration = duration,
                 sets = sets,
                 reps = reps,
@@ -1349,7 +1416,7 @@ fun EntryEditorScreen(
                 // Typing the machine's minutes away is allowed; saving nought minutes as a workout is
                 // not, and Done is the same commit the form's own Save button is.
                 doneEnabled = machinePayload.isBlank() || valid,
-                excludeId = entryId,
+                wholeTimed = original?.cameFromAFile == true,
             )
         }
         return
@@ -1380,15 +1447,16 @@ fun EntryEditorScreen(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 )
-                FavoriteToggle(favoriteMarked) {
-                    val key = favoriteKey(foodCatalogId, title)
+                FavoriteToggle(favoriteKept != null, enabled = food.title.isNotBlank()) {
                     scope.launch {
                         // Not cut off by leaving the form: the star was tapped, so the row changes.
                         withContext(NonCancellable) {
-                            if (favoriteMarked) {
-                                dao.deleteFavoriteFood(key)
+                            if (favoriteKept != null) {
+                                dao.deleteFavoriteFood(favoriteKept.key)
                             } else {
-                                dao.saveFavoriteFood(food.toFavorite(foodCatalogId, System.currentTimeMillis()))
+                                val now = System.currentTimeMillis()
+                                val source = if (chatFoods.isEmpty()) foodPicked else chatFoods.combinedFoodSource()
+                                dao.saveFavoriteFood(food.toFavorite(favoriteId, source, now))
                             }
                         }
                     }
@@ -1624,8 +1692,10 @@ fun EntryEditorScreen(
                     // What the catalogue rows behind the meal usually contain, here as on the search
                     // row it may have been picked from: a plate the camera recognised and a dish put
                     // together never passed one, and without this would be logged with no reminder at all.
-                    val pickedAllergens = remember(foodPicked) {
-                        foodPicked?.decodeDish().orEmpty().flatMap { FoodAllergens.of(it.food) }.toSet()
+                    val pickedAllergens = remember(foodPicked, food.title, food.subtitle) {
+                        // By the words as well: a product typed by hand or read off a label has no row behind it.
+                        foodPicked?.decodeDish().orEmpty().flatMap { it.food.allergens }.toSet() +
+                            FoodAllergens.typed(food.title, food.subtitle)
                     }
                     if (pickedAllergens.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
@@ -1649,6 +1719,14 @@ fun EntryEditorScreen(
                                 }
                             },
                         )
+                        val itemAllergens = remember(item.catalogId, item.state.title, item.state.subtitle) {
+                            TOP_FOODS_BY_ID[item.catalogId]?.let(FoodAllergens::of).orEmpty() +
+                                FoodAllergens.typed(item.state.title, item.state.subtitle)
+                        }
+                        if (itemAllergens.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            FoodAllergenLine(itemAllergens)
+                        }
                     }
                 }
             } else if (imported != null) {
@@ -1660,9 +1738,11 @@ fun EntryEditorScreen(
                     onSpec = {
                         activityCode = it.code
                         // The console's frame, where the session came with one, was about the
-                        // session it came with, not about the exercise now named for it.
-                        machineKcal = null
-                        machinePayload = ""
+                        // session it came with, not about an exercise that machine is not for.
+                        if (!frameMayBe(machinePayload, it.code)) {
+                            machineKcal = null
+                            machinePayload = ""
+                        }
                     },
                 )
             } else if (kind == KIND_ACTIVITY) {
@@ -1687,15 +1767,20 @@ fun EntryEditorScreen(
                     loadUnitFactor = loadUnitFactor,
                     workoutSetsJson = workoutSetsJson,
                     plannedFromChat = chatPlannedSets,
+                    phoneCounted = phoneCounted,
+                    onPhoneCounted = { phoneCounted = it },
+                    onPhoneCounting = { phoneCounting = it },
                     draftChanged = workoutDraftChanged,
                     partner = partnerSpec,
                     onSpec = {
                         activityCode = it.code
                         journalActivityConfirmed = true
-                        // The machine's numbers were about the exercise that was chosen when they
-                        // were taken; choosing another one leaves them describing nothing.
-                        machineKcal = null
-                        machinePayload = ""
+                        // The machine's numbers are about what may be done on it: a run put right to a
+                        // walk keeps them, and yoga leaves them describing nothing.
+                        if (!frameMayBe(machinePayload, it.code)) {
+                            machineKcal = null
+                            machinePayload = ""
+                        }
                     },
                     onPartner = { partnerCode = it?.code },
                     onDuration = { duration = it.decimalInput() },
@@ -1713,13 +1798,17 @@ fun EntryEditorScreen(
                         // the payload keeps the whole interleaved plan so the summary can read the
                         // round back in the order it happened.
                         val agg = finished.filter { it.exercise(spec, partnerSpec).code == spec.code }.aggregate()
-                        duration = agg.durationMinutes.asInput()
+                        val whole = agg.durationMinutes + (original?.untimedMinutes() ?: 0.0)
+                        duration = (whole.takeIf { it > 0.0 } ?: agg.durationMinutes).asTypedInput()
                         sets = agg.sets.takeIf { it > 0 }?.toString().orEmpty()
                         reps = agg.reps.takeIf { it > 0 }?.toString().orEmpty()
                         // Already in the box's own units — see WorkoutAggregate.load. Converting
                         // here and dividing again in commitSave would store 100 lb as 100 kg.
-                        load = agg.load.asInput()
+                        load = agg.load.asTypedInput()
                         // The payload, unlike the box above, stores kilograms.
+                        // Ended once more after a figure was put right, it was over when it was over.
+                        val before = decodeSetsFromJson(workoutSetsJson).count { it.completed }
+                        if (finished.count { it.completed } > before) sessionEndedAt = System.currentTimeMillis()
                         workoutSetsJson = finishedSetsJson(finished, original?.measurementPayloadJson, loadUnitFactor)
                         // Ending the workout is the end of the workout: it goes straight
                         // from the rest to the summary, rather than dropping back onto a form whose
@@ -1732,10 +1821,12 @@ fun EntryEditorScreen(
                         machinePayload = ""
                         if (agg.sets > 0) behind.open { showActivitySummary = true }
                     },
-                    onMachineResult = { result ->
+                    imperial = profile.imperial,
+                    onMachineResult = { result, hangUp ->
                         if (machineReplacesSession(workoutDraftChanged, workoutSetsJson)) {
-                            machineOverSession = result
+                            machineOverSession = result to hangUp
                         } else {
+                            hangUp()
                             takeMachineResult(result)
                         }
                     },
@@ -1932,7 +2023,7 @@ fun EntryEditorScreen(
                         // Dark until the row being corrected has loaded: the fields come back from
                         // a recreation before it does, and a Save in between would write the correction
                         // as a new row dated today.
-                        enabled = valid && !saving && savedRowLoaded(entryId, original),
+                        enabled = valid && !saving && !phoneCounting && savedRowLoaded(entryId, original),
                     ) {
                         // A workout gets a finish screen between Save and the actual write; a meal
                         // gets one after it — see leaveSaved — because "add another" needs the first
@@ -2144,14 +2235,18 @@ internal fun chatPlan(sets: Int?, reps: Int?, load: String): List<PlannedSet> {
  *
  * And, on a row being corrected, the exercise its [saved] payload says it was paired with. A pair is
  * two rows that each name the other ([encodeToJson]); one of them corrected without it would stop
- * saying so on the day's list, while the other went on naming it.
+ * saying so on the day's list, while the other went on naming it. Nor does a template's exercise left short stop
+ * saying what it was planned at.
  */
-internal fun finishedSetsJson(finished: List<PlannedSet>, saved: String?, loadUnitFactor: Double): String =
+internal fun finishedSetsJson(finished: List<PlannedSet>, saved: String?, loadUnitFactor: Double): String = withPlanOf(
+    saved,
     finished.encodeToJson(
         supersetWith = supersetPartnerCode(saved),
         loadUnitFactor = loadUnitFactor,
         preserveTrailingRest = true,
-    )
+    ),
+    finished,
+)
 
 /**
  * The rows a new session is written as, this being the row its form built.
@@ -2277,6 +2372,7 @@ internal data class EditorForm(
     val loadUnitFactor: Double,
     /** The MET estimate for the minutes typed, which a console's own [machineKcal] outranks. */
     val workoutCalories: Double,
+    val restingKcalPerHour: Double,
     val workoutSetsJson: String,
     val machineKcal: Int?,
     val machinePayload: String,
@@ -2295,6 +2391,24 @@ internal data class EditorForm(
     /** What a scale measured beside the weight; the form has no field for it. */
     val bodyFatPercent: Double?,
 )
+
+/**
+ * The day and the hour a new row is filed under: [now], or when the workout was over ([endedAt]) — a machine's last
+ * packet, the end of the session run on the form — however late it is saved. A workout of another day chosen in the
+ * calendar stands at that day's noon, which says that its hour is not known ([coverSession]): at the hour it was typed
+ * it would be taken for whatever the watch recorded then.
+ */
+internal fun recordingMoment(
+    kind: String,
+    chosenDay: LocalDate?,
+    endedAt: Long?,
+    now: LocalDateTime,
+    zone: ZoneId = ZoneId.systemDefault(),
+): LocalDateTime {
+    val at = endedAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDateTime() } ?: now
+    val day = chosenDay ?: return at
+    return day.atTime(if (kind == KIND_ACTIVITY && day != at.toLocalDate()) LocalTime.NOON else at.toLocalTime())
+}
 
 /**
  * The row a tap on Save writes: [previous] as the form corrects it, or a new one for
@@ -2398,6 +2512,7 @@ private fun EditorForm.mealRow(carried: JournalEntry, previous: JournalEntry?) =
     saturatedFatG = food.portionExtra(ExtraNutrient.SATURATED_FAT),
     sodiumMg = food.portionExtra(ExtraNutrient.SODIUM),
     cholesterolMg = food.portionExtra(ExtraNutrient.CHOLESTEROL),
+    caffeineMg = food.portionExtra(ExtraNutrient.CAFFEINE),
     enteredPer100g = food.basis.per100,
     // The chat's reviewed ingredients are kept here, beside whatever the row's payload already held.
     measurementPayloadJson = chatFoods.foodDraftPayload(previous?.measurementPayloadJson),
@@ -2410,6 +2525,28 @@ private fun EditorForm.mealRow(carried: JournalEntry, previous: JournalEntry?) =
     },
 )
 
+/** What the workout cost on top of rest: by the console where one spoke, else the estimate, or a file's figure. */
+private fun EditorForm.energy(): Double =
+    machineKcal?.let { netConsoleCalories(it, restingKcalPerHour, duration.number()) } ?: workoutCalories
+
+/** Its minutes, as exact as they were where the box still shows them: two decimals of a minute are not its seconds. */
+private fun EditorForm.minutes(previous: JournalEntry?): Double =
+    previous?.durationMinutes?.takeIf { it.asTypedInput() == duration } ?: duration.number()
+
+/** A session stamped at its start keeps its hours under the name of an exercise that is stamped at its end. */
+private fun JournalEntry.keepingTheHoursOf(previous: JournalEntry?): JournalEntry =
+    if (previous?.startStamped != true || startStamped) {
+        this
+    } else {
+        copy(occurredAt = previous.occurredAt + ((durationMinutes ?: 0.0) * 60_000).toLong())
+    }
+
+/** The energy of a session another app brought, over the length [corrected] gives it. */
+private fun JournalEntry.energyOver(corrected: JournalEntry): Double =
+    if (activityCode?.startsWith("HEALTH_CONNECT") == true) calories * lengthened(corrected) else calories
+
+private fun JournalEntry.isAFilesOwn(code: String) = cameFromAFile && activityCode == code
+
 /** A workout's own columns over [carried]. */
 private fun EditorForm.workoutRow(carried: JournalEntry, previous: JournalEntry?): JournalEntry {
     val row = carried.copy(
@@ -2419,7 +2556,7 @@ private fun EditorForm.workoutRow(carried: JournalEntry, previous: JournalEntry?
         // The code as it stands, not the fallback spec's: "HEALTH_CONNECT" is what keeps a synced
         // session out of the export that would duplicate it.
         activityCode = activityCode,
-        durationMinutes = duration.number(),
+        durationMinutes = minutes(previous),
         // A machine's frame and a hand-logged plan share this column. Taking a machine's numbers
         // clears the plan, so in practice only one of the two is ever set; where both somehow are,
         // the plan wins, because a strength row's reps and kilograms are the only record of it
@@ -2427,26 +2564,30 @@ private fun EditorForm.workoutRow(carried: JournalEntry, previous: JournalEntry?
         measurementPayloadJson = workoutSetsJson
             .ifBlank { machineFrame(machinePayload, machineKcal) }
             .ifBlank { null },
-    )
+    ).keepingTheHoursOf(previous)
     return if (spec.code != activityCode) {
         // An imported session, drawn with a catalogue exercise it is not. "Morning Run" is its own
         // name, and the fallback's MET and input kind are not its own either: the energy they give
         // is an estimate of nothing, and judging its set columns by them would strip them.
         row.copy(
             title = previous?.title ?: specTitle,
-            calories = previous?.calories ?: workoutCalories,
+            // Another app's figure for the length it stated, or an estimate for it.
+            calories = previous?.energyOver(row) ?: workoutCalories,
             met = previous?.met,
             sets = previous?.sets,
             reps = previous?.reps,
             loadKg = previous?.loadKg,
         )
     } else {
+        // A session a file brought keeps the name it came with, and the energy the file stated, which no pass may
+        // take for an estimate ([statedEnergy]).
+        val brought = previous?.takeIf { it.isAFilesOwn(activityCode) }
         row.copy(
-            title = specTitle,
+            title = brought?.title ?: specTitle,
             // A console measured the work; the MET table estimates a population's average for the
             // exercise. Where the machine spoke, its figure is the one about this ride.
-            calories = machineKcal?.toDouble() ?: workoutCalories,
-            met = spec.met,
+            calories = energy(),
+            met = if (brought == null) spec.met else brought.met,
             // A session's own sets count whatever the exercise is timed by — a plank held for three
             // sets is three sets too — and so do the ones typed for a workout that is over.
             sets = sets.intNumber().takeIf {
@@ -3464,7 +3605,8 @@ private fun pulseAt(x: Float, width: Int, rtl: Boolean): Int {
 
 @Composable
 private fun MeasurementHistoryRow(entry: JournalEntry, mode: String, imperial: Boolean) {
-    val time = dayMonthClock(Instant.ofEpochMilli(entry.occurredAt).atZone(ZoneId.systemDefault()), rememberDayMonth())
+    val clock = entry.clockZone(ZoneId.systemDefault())
+    val time = dayMonthClock(Instant.ofEpochMilli(entry.occurredAt).atZone(clock), rememberDayMonth())
     // One stop for the reading and its time. No chevron: the row opens nothing, and an arrow on
     // it would promise a tap that does nothing and read a punctuation mark out as a stop of its own.
     Row(
@@ -3511,15 +3653,8 @@ private fun JournalEntry.measurementSummary(mode: String, imperial: Boolean): St
     }
 
     // Whichever of the three the row actually carries, named: a waist alone is the common one, and
-    // "80" with no word in front of it could be any of them. Resolved through a list rather than
-    // inside the join, because a non-inline transform cannot hold a composable call.
-    mode == "GIRTH" && girthCm().isNotEmpty() -> girthCm()
-        .map { (vital, cm) ->
-            val unit = stringResource(vital.displayUnitRes(imperial))
-            val reading = readingText(vital, cm.toDouble(), null, imperial, LocalLocale.current.platformLocale)
-            "${stringResource(vital.titleRes)} $reading $unit"
-        }
-        .joinToString(" · ")
+    // "80" with no word in front of it could be any of them.
+    mode == "GIRTH" && girthCm().isNotEmpty() -> vitalFigures(GIRTH_VITAL_ORDER, imperial)
 
     else -> title
 }
@@ -3736,18 +3871,24 @@ internal fun girthOfTick(tick: Int, vital: Vital, metric: Boolean): Int {
 }
 
 @Composable
-internal fun measurementSourceLabel(source: String): String = stringResource(
-    when (source) {
-        "HEALTH_CONNECT" -> R.string.measurement_source_health_connect
-        "BLUETOOTH_SCALE" -> R.string.measurement_source_scale
-        "BLUETOOTH_HEART_RATE" -> R.string.direct_bluetooth_heart_rate
-        "WATCH" -> R.string.measurement_source_watch
-        "FITNESS_MACHINE" -> R.string.measurement_source_machine
-        "PHONE_USAGE_ESTIMATE" -> R.string.measurement_source_phone_estimate
-        "PHONE_SENSOR" -> R.string.measurement_source_phone_sensor
-        else -> R.string.measurement_source_manual
-    },
-)
+internal fun measurementSourceLabel(source: String): String = if (source in
+    IMPORTED_SOURCES
+) {
+    source
+} else {
+    stringResource(
+        when (source) {
+            "HEALTH_CONNECT" -> R.string.measurement_source_health_connect
+            "BLUETOOTH_SCALE" -> R.string.measurement_source_scale
+            "BLUETOOTH_HEART_RATE" -> R.string.direct_bluetooth_heart_rate
+            "WATCH" -> R.string.measurement_source_watch
+            "FITNESS_MACHINE" -> R.string.measurement_source_machine
+            "PHONE_USAGE_ESTIMATE" -> R.string.measurement_source_phone_estimate
+            "PHONE_SENSOR" -> R.string.measurement_source_phone_sensor
+            else -> R.string.measurement_source_manual
+        },
+    )
+}
 
 /**
  * A counted exercise's own form, the typed fields and the rep counter, rather than a session. A row
@@ -3757,6 +3898,23 @@ internal fun measurementSourceLabel(source: String): String = stringResource(
  */
 private fun ActivitySpec.countedForm(workoutSetsJson: String): Boolean =
     counted && decodeSetsFromJson(workoutSetsJson).isEmpty()
+
+/** The [sets] the phone has counted for a form and the [reps] in all of them. */
+internal data class PhoneCounted(val sets: Int = 0, val reps: Int = 0) : java.io.Serializable {
+    /**
+     * What the form's box of reps a set says of them.
+     * shortcut: sets of 10 and 8 are written as two of 9, give the row its sets when the form can show them.
+     */
+    val each: Int get() = if (sets == 0) 0 else (reps.toDouble() / sets).roundToInt()
+
+    /** With one more set of [counted], while the boxes still say what was counted before; else that set alone. */
+    fun then(counted: Int, setsBox: String, repsBox: String): PhoneCounted =
+        if (sets > 0 && setsBox.intNumber() == sets && repsBox.intNumber() == each) {
+            PhoneCounted(sets + 1, reps + counted)
+        } else {
+            PhoneCounted(1, counted)
+        }
+}
 
 /**
  * The exercises the button at the top of the workout form offers.
@@ -3785,12 +3943,12 @@ internal fun mainExerciseChoices(
 }
 
 /**
- * The reps of each set a row holds: "2 × 5" when they match, "6 + 4" when they do not; null for a
- * row without sets. Its reps column is their sum, so "sets × reps" from the columns would read 6 and 4 as
- * "2 × 10".
+ * The reps of each set a row holds, warm-ups left out as its load leaves them out: "2 × 5" when they match, "6 + 4"
+ * when they do not; null for a row without sets. Its reps column is their sum, so "sets × reps" from the columns
+ * would read 6 and 4 as "2 × 10".
  */
 internal fun sessionRepsText(payload: String?): String? {
-    val reps = decodeSetsFromJson(payload).map { it.reps.intNumber() }.filter { it > 0 }
+    val reps = decodeSetsFromJson(payload).working().map { it.reps.intNumber() }.filter { it > 0 }
     return when {
         reps.isEmpty() -> null
         reps.distinct().size == 1 -> "${reps.size} × ${reps.first()}"
@@ -3810,7 +3968,7 @@ private fun LastSession(activityCode: String, loadUnitRes: Int, excludeId: Long?
     val dao = remember { StepsDb.get(context).dao() }
     var last by remember(activityCode, excludeId) { mutableStateOf<JournalEntry?>(null) }
     LaunchedEffect(activityCode, excludeId) {
-        last = dao.activitiesOf(listOf(activityCode)).lastOrNull { it.id != excludeId }
+        last = dao.lastActivityOf(activityCode, excludeId)
     }
 
     val entry = last ?: return
@@ -3823,7 +3981,7 @@ private fun LastSession(activityCode: String, loadUnitRes: Int, excludeId: Long?
         // Stored in kilograms; printed beside the wheel that typed it, on the wheel's own scale.
         entry.loadKg?.takeIf { it > 0 }?.let {
             val shown = if (loadUnitRes == R.string.unit_lb) imperialWeight(it) else it
-            "${shown.shown()} ${stringResource(loadUnitRes)}"
+            "${shownFigure(shown.asTypedInput())} ${stringResource(loadUnitRes)}"
         },
     )
     if (parts.isEmpty()) return
@@ -3856,6 +4014,7 @@ private fun RepCounterCard(
     spec: ActivitySpec,
     /** The saved sessions, beside Start as on every other workout; no callback, no door. */
     onTemplates: (() -> Unit)?,
+    onCounting: (Boolean) -> Unit,
     onStop: (reps: Int, seconds: Int) -> Unit,
 ) {
     val context = LocalContext.current
@@ -3878,28 +4037,44 @@ private fun RepCounterCard(
     var reps by rememberSaveable(spec.code) { mutableIntStateOf(0) }
     var seconds by rememberSaveable(spec.code) { mutableIntStateOf(0) }
     var startedAt by rememberSaveable(spec.code) { mutableLongStateOf(0L) }
-    // The samples are far too many for a Bundle and stay behind, so what they had counted crosses
-    // as a number and the recount starts again on top of it: nought for a set just started, the
-    // restored total after a recreation.
-    var carried by remember(spec.code) { mutableIntStateOf(reps) }
     var count by remember(spec.code) { mutableStateOf(RepCount(0, 0.0, 0.0)) }
-    val samples = remember(spec.code) { mutableListOf<Accel>() }
+    // Far too many for a Bundle, so kept through a turn of the phone and no further.
+    val samples = retain(spec.code) { mutableListOf<Accel>() }
+    // A signal that went quiet behind the lock, or a list grown full, has part of the set in it, and a part is
+    // not offered as the whole ([SetTracker]'s rule).
+    var interrupted by rememberSaveable(spec.code) { mutableStateOf(false) }
+    // A set that comes back running without its samples was cut off with the app's process.
+    LaunchedEffect(spec.code) { if (running && samples.isEmpty()) interrupted = true }
+    var lastSampleAt by remember(spec.code) { mutableLongStateOf(0L) }
+    fun watchSignal() {
+        val now = SystemClock.elapsedRealtime()
+        if (lastSampleAt != 0L && signalLost(lastSampleAt, now)) interrupted = true
+        lastSampleAt = now
+    }
+
+    DisposableEffect(running) {
+        onCounting(running)
+        onDispose { onCounting(false) }
+    }
 
     // A set runs with nobody touching the screen for longer than most timeouts, and a phone that
     // dozes off stops delivering the samples — then, behind its lock, the app with them. The pulse
     // card below keeps it awake for the same reason.
     val view = LocalView.current
-    DisposableEffect(running) {
-        view.keepScreenOn = running
+    // Nothing to keep the phone awake or the sensor on for once the count is lost.
+    val counting = running && !interrupted
+    DisposableEffect(counting) {
+        view.keepScreenOn = counting
         onDispose { view.keepScreenOn = false }
     }
 
     // SensorManager delivers on the main looper unless it is handed a Handler, which is also the
     // thread the recount below snapshots on: one list, one thread, no lock.
-    DisposableEffect(running, spec.code) {
-        val listener = if (running && sensor != null) {
+    DisposableEffect(counting, spec.code) {
+        val listener = if (counting && sensor != null) {
             object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
+                    watchSignal()
                     if (samples.size < MAX_REP_SAMPLES) {
                         samples += Accel(
                             event.timestamp,
@@ -3907,11 +4082,16 @@ private fun RepCounterCard(
                             event.values[1],
                             event.values[2],
                         )
+                    } else {
+                        interrupted = true
                     }
                 }
 
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-            }.also { sensors.registerListener(it, sensor, REP_SENSOR_RATE_US) }
+            }.also {
+                lastSampleAt = SystemClock.elapsedRealtime()
+                sensors.registerListener(it, sensor, REP_SENSOR_RATE_US)
+            }
         } else {
             null
         }
@@ -3927,9 +4107,10 @@ private fun RepCounterCard(
         while (true) {
             kotlinx.coroutines.delay(500)
             seconds = ((SystemClock.elapsedRealtime() - startedAt) / 1_000L).toInt()
+            if (interrupted) continue
             val snapshot = samples.toList()
             count = withContext(Dispatchers.Default) { RepCounter.count(snapshot, profile, handled = true) }
-            reps = carried + count.reps
+            reps = count.reps
         }
     }
 
@@ -3966,6 +4147,13 @@ private fun RepCounterCard(
                         color = PwnMuted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    if (interrupted) {
+                        Text(
+                            stringResource(R.string.track_count_interrupted),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     // Only for a set that actually left the ground: push-ups have no flight time,
                     // and "0 cm" under every exercise is noise.
                     if (count.bestJumpM > 0.0) {
@@ -3997,7 +4185,11 @@ private fun RepCounterCard(
 
                     running -> TextButton(onClick = {
                         running = false
-                        onStop(reps, seconds)
+                        watchSignal()
+                        seconds = ((SystemClock.elapsedRealtime() - startedAt) / 1_000L).toInt()
+                        // Counted once more, to the end: the last look was up to half a second ago.
+                        if (!interrupted) reps = RepCounter.count(samples, profile, handled = true).reps
+                        onStop(if (interrupted) 0 else reps, seconds)
                     }) {
                         Text(stringResource(R.string.editor_rest_stop))
                     }
@@ -4007,9 +4199,9 @@ private fun RepCounterCard(
                     else -> FilledTonalButton(onClick = {
                         samples.clear()
                         count = RepCount(0, 0.0, 0.0)
-                        carried = 0
                         reps = 0
                         seconds = 0
+                        interrupted = false
                         startedAt = SystemClock.elapsedRealtime()
                         running = true
                     }) {
@@ -4496,6 +4688,10 @@ internal data class FoodState(
             (portionCalories / dailyBudgetKcal).toFloat().coerceIn(0f, 1f)
         }
 
+    /** The same food at another weight: read per 100 g first, or the figures would stay the old portion's. */
+    fun atServing(grams: Double): FoodState =
+        (if (servingG > 0.0) withBasis(MealBasis.PER_100G) else this).copy(serving = grams.asWeightText())
+
     /** The portion figure for an optional nutrient, read through the same basis as the macros. */
     fun portionExtra(nutrient: ExtraNutrient): Double? =
         extra[nutrient]?.takeIf { it.isNotEmpty() }?.let { portionOf(it) }
@@ -4543,6 +4739,7 @@ internal enum class ExtraNutrient(val labelRes: Int, val unitRes: Int, val art: 
     SATURATED_FAT(R.string.editor_saturated_fat, R.string.unit_grams, R.drawable.ic_art_saturated_fat),
     SODIUM(R.string.editor_sodium, R.string.unit_milligrams, R.drawable.ic_art_sodium),
     CHOLESTEROL(R.string.editor_cholesterol, R.string.unit_milligrams, R.drawable.ic_art_cholesterol),
+    CAFFEINE(R.string.caffeine_title, R.string.unit_milligrams, R.drawable.ic_art_coffee),
 }
 
 @Composable
@@ -4558,11 +4755,11 @@ private fun FoodFields(
     val selectedFood = remember(catalogId) {
         catalogId?.let(TOP_FOODS_BY_ID::get)
     }
-    val pickFood: (TopFood, CatalogPortion, Double?) -> Unit = { food, portion, fat ->
-        onCatalogPick(DishItem(food, portion.grams, fat))
-        onState(state.withCatalogFood(food, portion, locale, fat))
+    val pickFood: (TopFood) -> Unit = { food ->
+        onCatalogPick(DishItem(food, food.defaultPortion.grams))
+        onState(state.withCatalogFood(food, food.defaultPortion, locale))
     }
-    val pickJournalFood: (TopFood, Double?) -> Unit = { food, fat ->
+    val pickAtServing: (TopFood, Double?) -> Unit = { food, fat ->
         onCatalogPick(DishItem(food, state.servingG, fat))
         onState(state.withJournalCatalogFood(food, locale, fat))
     }
@@ -4573,7 +4770,7 @@ private fun FoodFields(
             CatalogPickerDialog(
                 state.title,
                 onPick = { picked ->
-                    pickJournalFood(picked, null)
+                    pickAtServing(picked, null)
                     pickingJournalFood = false
                 },
                 onDismiss = { pickingJournalFood = false },
@@ -4601,24 +4798,23 @@ private fun FoodFields(
             Spacer(Modifier.height(10.dp))
             CatalogInlineSuggestions(suggestions) { food ->
                 if (preserveServing) {
-                    pickJournalFood(food, null)
+                    pickAtServing(food, null)
                 } else {
-                    pickFood(food, food.defaultPortion, null)
+                    pickFood(food)
                 }
             }
         }
     }
     selectedFood?.let { food ->
         Spacer(Modifier.height(10.dp))
-        val portion = food.portions.firstOrNull { it.grams.sameWeightAs(state.servingG) } ?: food.defaultPortion
         CatalogPortions(
             food = food,
             selectedGrams = state.servingG,
             selectedFat = state.per100Of(state.fat).takeIf { food.fatSteps.isNotEmpty() },
-            onFat = { fat ->
-                if (preserveServing) pickJournalFood(food, fat) else pickFood(food, portion, fat)
-            },
-        ) { picked -> pickFood(food, picked, null) }
+            // Each rail keeps the other's answer: the fat content the weight already on the form, and
+            // the portion the figures already on it, whichever fat content or correction they carry.
+            onFat = { fat -> pickAtServing(food, fat) },
+        ) { picked -> onState(state.atServing(picked.grams)) }
     }
     Spacer(Modifier.height(14.dp))
     // What "+" means when the field is still empty. The catalogue's own serving where the food is
@@ -4779,6 +4975,15 @@ internal fun PhotoDishSheet(photo: Uri, onDismiss: () -> Unit, onApply: (String,
                             color = PwnWarn,
                         )
                     }
+                    // The label's own words beside the products': a dish read as a plainer one of its kind
+                    // still says what its name does.
+                    val typical = remember(dish.label, rows) {
+                        FoodAllergens.named(dish.label) + rows.flatMap { it.food.allergens }
+                    }
+                    if (typical.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        FoodAllergenLine(typical)
+                    }
                     Spacer(Modifier.height(12.dp))
                     PhotoDishPortions(portion) { next ->
                         // Rescaled from what is on screen, not from the template, so a product
@@ -4809,9 +5014,9 @@ internal fun PhotoDishSheet(photo: Uri, onDismiss: () -> Unit, onApply: (String,
             TextButton(
                 enabled = rows.items().any { it.grams > 0.0 },
                 onClick = {
-                    val title = dish?.name?.localized(locale)
-                        ?: rows.first().food.name.localized(locale)
-                    onApply(title, source, rows.items().filter { it.grams > 0.0 })
+                    val kept = rows.items().filter { it.grams > 0.0 }
+                    val title = dish?.name?.localized(locale) ?: kept.first().food.name.localized(locale)
+                    onApply(title, source, kept)
                 },
             ) { Text(stringResource(R.string.photo_dish_apply)) }
         },
@@ -5162,7 +5367,7 @@ internal fun CatalogFoodRow(food: TopFood, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(food.name.localized(locale), fontWeight = FontWeight.SemiBold)
             Text(food.detail.localized(locale), style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-            FoodAllergenLine(remember(food.id) { FoodAllergens.of(food) })
+            FoodAllergenLine(food.allergens)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
@@ -5191,7 +5396,7 @@ internal fun CatalogFoodRow(food: TopFood, onClick: () -> Unit) {
  * that no reading of it can be taken as a clearance.
  */
 @Composable
-private fun FoodAllergenLine(typical: Set<Allergen>) {
+internal fun FoodAllergenLine(typical: Set<Allergen>) {
     if (typical.isEmpty()) return
     val reacted = typical.intersect(LocalAllergyAnswer.current.allergens())
     // Only what this person reported, where they reported anything: a warning that read "what you
@@ -5298,6 +5503,7 @@ private fun FoodState.withCatalogFood(
             nutrition.saturatedFatG?.let { put(ExtraNutrient.SATURATED_FAT, it.asGramText()) }
             nutrition.sodiumMg?.let { put(ExtraNutrient.SODIUM, it.asGramText()) }
             nutrition.cholesterolMg?.let { put(ExtraNutrient.CHOLESTEROL, it.asGramText()) }
+            CATALOG_CAFFEINE_MG[food.id]?.let { put(ExtraNutrient.CAFFEINE, it.asTypedInput()) }
         },
     )
 }
@@ -6151,6 +6357,11 @@ private fun ActivityFields(
     workoutSetsJson: String,
     /** What a chat's plan named, for a session not yet run to open on — see [chatPlan]. */
     plannedFromChat: List<PlannedSet>,
+    /** What the phone has counted on this form so far. */
+    phoneCounted: PhoneCounted,
+    onPhoneCounted: (PhoneCounted) -> Unit,
+    /** A set is being counted: what it comes to is not in the boxes yet. */
+    onPhoneCounting: (Boolean) -> Unit,
     /** A session is under way or its plan was changed — what [mainExerciseChoices] is asked with. */
     draftChanged: Boolean,
     partner: ActivitySpec?,
@@ -6163,7 +6374,8 @@ private fun ActivityFields(
     onWorkoutFinished: (List<PlannedSet>) -> Unit,
     onDraftChanged: (Boolean) -> Unit,
     allowAdditionalExercises: Boolean,
-    onMachineResult: (MachineResult) -> Unit,
+    imperial: Boolean,
+    onMachineResult: (MachineResult, hangUp: () -> Unit) -> Unit,
     onTemplates: (() -> Unit)?,
     /** The saved row this form edits, left out of its own records; null for a new entry. */
     entryId: Long? = null,
@@ -6224,7 +6436,7 @@ private fun ActivityFields(
         }
     }
     ExerciseNameButton(stringResource(spec.titleRes)) { picking = true }
-    MachineSection(open = machineOpen, onOpen = { machineOpen = it }, onResult = onMachineResult)
+    MachineSection(open = machineOpen, onOpen = { machineOpen = it }, imperial, onMachineResult)
     InlineReveal(howTo) {
         Column {
             Spacer(Modifier.height(10.dp))
@@ -6298,30 +6510,29 @@ private fun ActivityFields(
             decimal = true,
         )
     } else if (spec.countedForm(workoutSetsJson)) {
-        // A camera exercise brings its own clock and, for a timed one, its own duration — the
-        // field above it would only disagree with what the camera just counted.
-        if (spec.input != ActivityInput.DURATION) {
-            NumberField(
-                duration,
-                onDuration,
-                stringResource(R.string.editor_time),
-                stringResource(R.string.unit_minutes),
-                decimal = true,
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-        RepCounterCard(spec, onTemplates) { counted, seconds ->
+        // For a timed exercise too, which the counter adds its own time to: one done yesterday, or without
+        // the phone, has no other place for its minutes.
+        NumberField(
+            duration,
+            onDuration,
+            stringResource(R.string.editor_time),
+            stringResource(R.string.unit_minutes),
+            decimal = true,
+        )
+        Spacer(Modifier.height(12.dp))
+        RepCounterCard(spec, onTemplates, onPhoneCounting) { counted, seconds ->
             if (spec.input == ActivityInput.DURATION) {
-                // Reps here are the whole session, so a second set adds on, as the time does.
-                onReps((reps.intNumber() + counted).toString())
+                // Reps here are the whole session, so a second set adds on, as the time does. No more of them than
+                // the box holds: one digit too many would be cut off its end.
+                onReps((reps.intNumber() + counted).coerceAtMost(MAX_TYPED_COUNT).toString())
                 onDuration((duration.number() + seconds / 60.0).timerMinutes())
-            } else {
-                onReps(counted.toString())
-                if (sets.isBlank()) {
-                    // What was just counted is one set. Leaving the field empty would block saving
-                    // over a number the person never had reason to doubt.
-                    onSets("1")
-                }
+            } else if (counted > 0) {
+                // What was just counted is one set. Leaving the field empty would block saving
+                // over a number the person never had reason to doubt.
+                val all = phoneCounted.then(counted, sets, reps)
+                onPhoneCounted(all)
+                onReps(all.each.toString())
+                if (sets.isBlank() || all.sets > 1) onSets(all.sets.toString())
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -6486,8 +6697,9 @@ private fun ImportedSessionFields(
         decimal = true,
     )
     if (session.calories > 0) {
+        val kcal = session.energyOver(session.copy(durationMinutes = duration.toDoubleOrNull()))
         Spacer(Modifier.height(14.dp))
-        CalculationCard(stringResource(R.string.entry_energy, session.calories), explanation = null)
+        CalculationCard(stringResource(R.string.entry_energy, kcal), explanation = null)
     }
     if (picking) {
         ActivityPicker(
@@ -6631,7 +6843,7 @@ internal fun String.intNumber(): Int = toIntOrNull() ?: 0
 private fun Double.asInput(): String = if (this == 0.0) "" else pretty()
 
 /**
- * A saved meal's figure as the box it reopens in shows it: to the two decimals [decimalInput] lets
+ * A saved figure, a meal's or a load, as the box it reopens in shows it: to the two decimals [decimalInput] lets
  * anyone type, so a meal saved again untouched writes back what it was saved with. One decimal would
  * turn 12.34 g into 12.3 on a Save of nothing.
  */

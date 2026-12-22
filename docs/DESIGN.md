@@ -1340,7 +1340,7 @@ label, on three thousand rows, is literally "Quantity not specified", followed b
 rows in three qualify. The rows, their arithmetic and the picker are the photograph path's; the
 only thing missing is the model that guesses which rows to start with.
 
-**The catalogue is 4 999 rows, 2 438 of them with a Russian name** (`top_foods.csv`, 1.09 MB). The
+**The catalogue is 5 000 rows, 2 439 of them with a Russian name** (`top_foods.csv`, 1.09 MB). The
 head of it is hand-written: Russian names, aliases and portions chosen by hand; the rest come from
 USDA FoodData Central — SR Legacy, whose Fast Foods group carries McDonald's, KFC, Burger King,
 Wendy's, Domino's, Pizza Hut, Taco Bell and Subway by name, plus the FNDDS survey foods, which is
@@ -1353,6 +1353,11 @@ catalogue and crowd out the food people log. The seed takes none of USDA's spice
 cooking oils; the oils in the catalogue were added by hand. The long tail carries English names
 only — the 2 561 rows without a Russian name are past what anyone translates by hand — and a blank
 side falls back to the one that exists.
+
+The app speaks more languages than the catalogue. `food_search_words.csv` holds what the most logged
+rows are called in the other fourteen, for the search alone: "manzana" finds the apple, and the row
+is still shown under the names it has. On an English or Russian screen those words come after the
+catalogue's own, so that "raisin" is not the French grape.
 
 The sheet shows confidence and editable rows. Czech and Slovak dishes are a known weak spot of the
 model, and class-to-catalogue links can still give the wrong row.

@@ -412,7 +412,7 @@ internal fun readAppleHealthXml(reader: Reader, zone: ZoneId): AppleHealthXml {
 
                     APPLE_SLEEP -> sleep.add(element)
 
-                    APPLE_MENSTRUAL -> element.menstrualDay(at, zone)?.let(periods::add)
+                    APPLE_MENSTRUAL -> element.menstrualDay()?.let(periods::add)
 
                     APPLE_WATER -> drinks.add(KIND_WATER, element, at, value.millilitres(unit))
 
@@ -704,9 +704,9 @@ private class AppleSaturationDays(private val zone: ZoneId) {
     }
 }
 
-/** A flow record that says there was no flow is not a day of the period. */
-private fun AppleElement.menstrualDay(at: Long, zone: ZoneId): LocalDate? =
-    Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+/** The day a flow record states, read off it as written; one that says there was no flow is not a day of the period. */
+private fun AppleElement.menstrualDay(): LocalDate? =
+    this["startDate"]?.writtenDay()
         .takeIf { this["value"]?.contains("None", ignoreCase = true) == false }
 
 private fun AppleElement.appleWeight(at: Long): WeightRecord? =

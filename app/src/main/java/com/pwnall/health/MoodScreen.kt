@@ -103,7 +103,7 @@ private const val MOOD_SCREEN_DAYS = 6L
  * screen because the three only make sense together: you log, you see the trend, you act on it.
  */
 @Composable
-fun MoodScreen(modifier: Modifier, onBreathing: () -> Unit, onBack: () -> Unit) {
+fun MoodScreen(modifier: Modifier, onBreathing: () -> Unit, onBack: () -> Unit, day: String? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val db = remember { StepsDb.get(context) }
@@ -111,8 +111,10 @@ fun MoodScreen(modifier: Modifier, onBreathing: () -> Unit, onBack: () -> Unit) 
     val scope = rememberCoroutineScope()
     val moodSavedText = stringResource(R.string.mood_saved)
     val today = rememberToday()
+    // An earlier day opened from the calendar; today's page keeps its cooldown, that one has none to wait for.
+    val earlier = day.toLocalDateOrNull()?.takeIf { it != today }
     val entries by remember(today) {
-        dao.journalBetween(today.minusDays(MOOD_SCREEN_DAYS).toString(), today.toString())
+        dao.journalOfKindBetween(KIND_MOOD, today.minusDays(MOOD_SCREEN_DAYS).toString(), today.toString())
     }.collectAsStateWithLifecycle(emptyList())
 
     // A separate, longer window: seven days is a mood trend, and the weather is read over the four
@@ -155,7 +157,7 @@ fun MoodScreen(modifier: Modifier, onBreathing: () -> Unit, onBack: () -> Unit) 
     var refusedOver by remember { mutableStateOf<Long?>(null) }
     val lastMoodAt = (entries.filter { it.kind == KIND_MOOD }.map { it.occurredAt } + listOfNotNull(refusedOver))
         .maxOrNull()
-    val cooldownLeft = moodCooldownLeftMs(lastMoodAt, now)
+    val cooldownLeft = if (earlier == null) moodCooldownLeftMs(lastMoodAt, now) else 0L
 
     // The countdown has to tick, otherwise the picker stays greyed out until the screen is
     // reopened and looks broken rather than deliberate. It ticks until the window after the newest
@@ -186,7 +188,7 @@ fun MoodScreen(modifier: Modifier, onBreathing: () -> Unit, onBack: () -> Unit) 
                     ) {
                         Text(stringResource(R.string.mood_question), style = MaterialTheme.typography.titleLarge)
                         Text(
-                            today.format(
+                            (earlier ?: today).format(
                                 java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM),
                             ),
                             color = PwnMuted,
@@ -215,12 +217,16 @@ fun MoodScreen(modifier: Modifier, onBreathing: () -> Unit, onBack: () -> Unit) 
                                         // it, rather than end the process from a click handler.
                                         // Cancellation is the one failure that has to travel.
                                         runCatching {
-                                            val entry = moodEntry(resources, mood, second, LocalDate.now())
+                                            val filedUnder = day.orToday()
+                                            val entry = moodEntry(resources, mood, second, filedUnder)
+                                                .copy(occurredAt = dayClockInstant(filedUnder.toString()))
                                             if (withContext(NonCancellable) { db.logMood(entry) }) {
                                                 status = moodSavedText
                                                 saved = true
-                                            } else {
+                                            } else if (earlier == null) {
                                                 refusedOver = dao.lastMoodNear(entry.occurredAt)
+                                            } else {
+                                                failure = notSavedText
                                             }
                                         }.onFailure {
                                             if (it is CancellationException) throw it

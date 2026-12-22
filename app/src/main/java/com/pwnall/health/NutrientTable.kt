@@ -91,16 +91,10 @@ internal data class NutrientRow(
     val periodDays: Int,
 ) {
     /**
-     * The food figure the row prints: the mean over the counted days once there are enough of them,
-     * the floor over every logged day before that — see [FoodMicroSummary]. Null where no meal
-     * reports it. The mean is not a floor for the window, since the counted days are the ones whose
-     * meals were known, so nothing is read against a figure from it.
-     */
-    val foodFloor: Double? get() = food?.let { it.meanPerDay ?: it.lowerBoundPerDay }
-
-    /**
-     * The food's floor over every logged day, which is what the verdicts and the upper levels read:
-     * what the meals report, divided by all the logged days, the days nothing was known on included.
+     * The food's floor over every logged day, which is what the row prints and the verdicts and the upper
+     * levels read: what the meals report, divided by all the logged days, the days nothing was known on
+     * included. Null where no meal reports it. The mean over the counted days ([FoodMicroSummary]) is no
+     * floor for the window: those are the days whose meals were known.
      */
     val foodLowerBound: Double? get() = food?.lowerBoundPerDay
 
@@ -129,7 +123,7 @@ internal data class NutrientTable(
     val periodDays: Int,
 ) {
     /** Nothing any row could print: no meal carries a figure and no course asked for a dose. */
-    val empty: Boolean get() = rows.all { it.foodFloor == null && it.supplements == null }
+    val empty: Boolean get() = rows.all { it.foodLowerBound == null && it.supplements == null }
 }
 
 /**
@@ -161,7 +155,19 @@ internal fun nutrientTable(
         emptyMap()
     }
     val periodDays = (ChronoUnit.DAYS.between(from, to) + 1).toInt()
-    val intakes = Intakes(food, supplementWindow(intake), folateWindow(intake), periodDays)
+    // By the days asked: a multivitamin's twenty nutrients share theirs.
+    val onAskedDays = HashMap<Set<LocalDate>, Map<FoodMicro, FoodMicroSummary>>()
+    val intakes = Intakes(food, supplementWindow(intake), folateWindow(intake), periodDays) { nutrient ->
+        val asked = intake[nutrient]?.keys.orEmpty()
+        if (food.isEmpty() || asked.isEmpty() || asked.size == periodDays) {
+            food
+        } else {
+            onAskedDays.getOrPut(asked) {
+                val days = asked.mapTo(HashSet(), LocalDate::toString)
+                foodMicroSummaries(entries.filter { it.day in days }, from, to)
+            }
+        }
+    }
     val foodKnown = food.values.any { it.lowerBoundPerDay != null }
     val shown = NUTRIENT_TABLE_ORDER.filter { foodKnown || it in intakes.rows } +
         NUTRIENT_TABLE_EXTRAS.filter { it in intakes.rows }
@@ -181,18 +187,21 @@ internal fun nutrientTable(
 /**
  * Everything a row is read from: the food summaries, the courses' windows as they were marked,
  * [rows] — the same windows with folic acid folded into folate, which is what the table prints —
- * and the number of days in the window.
+ * the number of days in the window, and the food of the days a course holding a nutrient asked for a dose.
  */
 private class Intakes(
     val food: Map<FoodMicro, FoodMicroSummary>,
     val marked: Map<Nutrient, IntakeWindow>,
     folate: IntakeWindow?,
     val periodDays: Int,
+    private val foodOnDaysOf: (Nutrient) -> Map<FoodMicro, FoodMicroSummary>,
 ) {
     val rows: Map<Nutrient, IntakeWindow> =
         marked - Nutrient.FOLIC_ACID - Nutrient.FOLATE + listOfNotNull(folate?.let { Nutrient.FOLATE to it })
 
-    fun foodOf(micro: FoodMicro): Double = food[micro]?.lowerBoundPerDay ?: 0.0
+    /** The food's floor over the days a course holding [nutrient] asked for a dose, or every day where none did. */
+    fun foodBeside(nutrient: Nutrient, micro: FoodMicro): Double =
+        foodOnDaysOf(nutrient)[micro]?.lowerBoundPerDay ?: 0.0
 
     fun markedOf(nutrient: Nutrient): Double = marked[nutrient]?.meanMarked ?: 0.0
 }
@@ -226,10 +235,10 @@ private fun nutrientRow(nutrient: Nutrient, intakes: Intakes, sex: String, age: 
 }
 
 /**
- * The upper levels that apply to the row, each against the floor of what it counts: the food's over
- * every logged day, and the doses' mean over the days a course asked for one — an upper level is a
- * daily intake, and a course past it was past it over the days it ran, however few of the window's
- * days those were.
+ * The upper levels that apply to the row, each against the floor of what it counts: the doses' mean over
+ * the days a course asked for one, and the food's over the logged ones of the same days — an upper level
+ * is a daily intake, and a course past it was past it over the days it ran, however few of the window's
+ * days those were; the salmon of the month before is not in the sum.
  *
  * Folate's are folic acid's: NASEM's limit is on the synthetic form alone, in micrograms of folic
  * acid rather than of folate equivalents, so it is the courses' folic acid and the food's added folic
@@ -240,7 +249,8 @@ private fun nutrientRow(nutrient: Nutrient, intakes: Intakes, sex: String, age: 
 private fun upperLevelChecks(nutrient: Nutrient, age: Int, intakes: Intakes): List<UpperLevelCheck> {
     val limited = if (nutrient == Nutrient.FOLATE) Nutrient.FOLIC_ACID else nutrient
     val supplements = intakes.rows[nutrient]?.meanMarked ?: 0.0
-    val food = FoodMicro.entries.firstOrNull { it.nutrient == nutrient }?.let(intakes::foodOf) ?: 0.0
+    val food = FoodMicro.entries.firstOrNull { it.nutrient == nutrient }
+        ?.let { intakes.foodBeside(nutrient, it) } ?: 0.0
     return limited.upperLevels(age).map { level ->
         val counted = when (level.scope) {
             UpperLevelScope.TOTAL -> food + supplements
@@ -248,12 +258,13 @@ private fun upperLevelChecks(nutrient: Nutrient, age: Int, intakes: Intakes): Li
             UpperLevelScope.SUPPLEMENTS -> supplements
 
             UpperLevelScope.SYNTHETIC -> if (nutrient == Nutrient.FOLATE) {
-                intakes.markedOf(Nutrient.FOLIC_ACID) + intakes.foodOf(FoodMicro.FOLIC_ACID)
+                intakes.markedOf(Nutrient.FOLIC_ACID) + intakes.foodBeside(Nutrient.FOLIC_ACID, FoodMicro.FOLIC_ACID)
             } else {
                 supplements
             }
 
-            UpperLevelScope.PREFORMED -> intakes.foodOf(FoodMicro.RETINOL) + intakes.markedOf(Nutrient.VITAMIN_A)
+            UpperLevelScope.PREFORMED ->
+                intakes.markedOf(Nutrient.VITAMIN_A) + intakes.foodBeside(Nutrient.VITAMIN_A, FoodMicro.RETINOL)
         }
         UpperLevelCheck(level, counted)
     }

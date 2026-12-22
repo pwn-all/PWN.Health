@@ -220,28 +220,38 @@ fun insightReport(
     // Left out before the correction below and not after it: a question that is not put to this
     // profile is not a comparison made, and the count the screen says aloud is the count measured.
     val asked = InsightHypothesis.entries.filter { it.askedOf(profile, today) }
+    fun seedOf(hypothesis: InsightHypothesis) = insightSeed(hypothesis.key, "mood", today)
     val measured = asked.map { hypothesis ->
         val exposure = exposures.getValue(hypothesis)
-        val seed = insightSeed(hypothesis.key, "mood", today)
-        val forward = insightLink(exposure, mood, hypothesis.lag, INSIGHT_WINDOW_DAYS, seed, shown = rated)
-        val reverse = insightLink(exposure, mood, InsightLag.OUTCOME_YESTERDAY, INSIGHT_WINDOW_DAYS, seed + 1)
-        Triple(hypothesis, forward, reverse)
+        hypothesis to
+            insightLink(exposure, mood, hypothesis.lag, INSIGHT_WINDOW_DAYS, seedOf(hypothesis), shown = rated)
     }
 
     // Each forward link's bootstrap p-value, corrected across the whole candidate list — a link too
     // thin to have one counts as a comparison made, at 1, and so does the one made on another page
     // ([COMPARISONS_ELSEWHERE]): at 1 it can only make the line stricter for the rest, never pass
     // itself. A silent display filter, disclosed on the screen.
-    val chances = measured.map { (_, forward, _) -> forward.contrast?.chance ?: 1.0 }
+    val chances = measured.map { (_, forward) -> forward.contrast?.chance ?: 1.0 }
     val keep = benjaminiHochberg(chances + List(COMPARISONS_ELSEWHERE) { 1.0 }, INSIGHT_FDR)
 
     val findings = measured.filterIndexed { index, _ -> keep[index] }
-        .mapNotNull { (hypothesis, forward, reverse) -> hypothesis.advice(forward, reverse, profile) }
+        .mapNotNull { (hypothesis, forward) ->
+            hypothesis.advice(forward, profile) {
+                val yesterday = InsightLag.OUTCOME_YESTERDAY
+                insightLink(
+                    exposures.getValue(hypothesis),
+                    mood,
+                    yesterday,
+                    INSIGHT_WINDOW_DAYS,
+                    seedOf(hypothesis) + 1,
+                )
+            }
+        }
 
     return InsightReport(
         windowDays = INSIGHT_WINDOW_DAYS,
         tested = asked.size + COMPARISONS_ELSEWHERE,
-        bestPairedDays = measured.maxOfOrNull { (_, forward, _) -> forward.pairedDays } ?: 0,
+        bestPairedDays = measured.maxOfOrNull { (_, forward) -> forward.pairedDays } ?: 0,
         findings = findings,
     )
 }
@@ -273,7 +283,7 @@ internal fun reverseRuledOut(reverse: InsightLink): Boolean = reverse.contrast?.
 /** Grams of ethanol at or above the level the evidence is actually about, as a yes or a no. */
 private fun ethanolExposure(journal: List<JournalEntry>, active: Set<LocalDate>): DailySeries {
     val byDay = ethanolSeries(journal).byDay
-    return DailySeries(active.associateWith { if ((byDay[it] ?: 0.0) >= RISKY_ETHANOL_G) 1.0 else 0.0 })
+    return DailySeries((active + byDay.keys).associateWith { if ((byDay[it] ?: 0.0) >= RISKY_ETHANOL_G) 1.0 else 0.0 })
 }
 
 /**
@@ -292,8 +302,8 @@ private const val RISKY_ETHANOL_G = 24.0
  */
 private fun InsightHypothesis.advice(
     forward: InsightLink,
-    reverse: InsightLink,
     profile: UserProfile,
+    reverse: () -> InsightLink,
 ): Advice? {
     val contrast = forward.contrast ?: return null
     if (!contrast.excludesZero) return null
@@ -301,7 +311,7 @@ private fun InsightHypothesis.advice(
 
     // A direction goes into words only when the forward reading stands and the reverse one was
     // weighed and does not. Otherwise the sentence stays symmetric, which is all the data can carry.
-    val oneWay = directionRes != null && reverseRuledOut(reverse)
+    val oneWay = directionRes != null && reverseRuledOut(reverse())
     return Advice(
         topic = AdviceTopic.INSIGHTS,
         level = AdviceLevel.HABIT,

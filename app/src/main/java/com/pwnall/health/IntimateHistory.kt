@@ -130,20 +130,35 @@ internal fun untimedInstant(day: LocalDate, zone: ZoneId, now: Long): Long {
  * day's midday ([dayInstant]), and one moved to a today before its midday with the day's first moment
  * ([untimedInstant]) — times nobody gave. An act whose time was set to exactly noon or midnight reads
  * the same; the two cannot be told apart, and showing no time for it says nothing false. A row whose
- * payload says its time was not said ([statesNoTime]) carries none wherever it stands.
+ * payload says its time was not said ([statesNoTime]) carries none wherever it stands. A reading or a
+ * session from Health Connect is at the moment its app states, noon included; the cycle's days are not.
  */
 internal fun untimedAct(row: JournalEntry, zone: ZoneId): Boolean {
     if (statesNoTime(row)) return true
+    // A dose says so in its payload and a night is dialled by its two ends: noon there is noon.
+    if (row.kind == KIND_MED || row.sleepEndAt != null) return false
+    val stated = row.healthConnectRecordKey?.startsWith(HEALTH_IMPORT_MARKER_PREFIX) == true && row.kind !in CYCLE_KINDS
+    if (stated) return false
     val day = row.day.toLocalDateOrNull() ?: return false
-    return row.occurredAt == day.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli() ||
-        row.occurredAt == day.atStartOfDay(zone).toInstant().toEpochMilli()
+    val at = Instant.ofEpochMilli(row.occurredAt).atZone(row.clockZone(zone))
+    return at.toLocalDate() == day && (at.toLocalTime() == LocalTime.NOON || at.toLocalTime() == LocalTime.MIDNIGHT)
 }
 
-/** Carries out an [ActRevision]: the old row's deletion, for its tombstone, and the write, as one. */
+/**
+ * Carries out an [ActRevision]: the old row's deletion, for its tombstone, and the write, as one. An act
+ * left at its moment keeps the clock it was written on, as any edited row does ([filedOffsetSeconds]):
+ * the door sees a new row and would stamp the phone's, which after a flight reads another hour or day.
+ */
 internal suspend fun StepsDb.reviseAct(revision: ActRevision) {
     withTransaction {
-        revision.replaces?.let { deleteJournalEvent(it) }
-        saveJournalEvent(revision.write)
+        val replaced = revision.replaces?.let { dao().journalEntry(it) }
+        replaced?.let { deleteJournalEvent(it.id) }
+        val id = saveJournalEvent(revision.write)
+        if (replaced != null && replaced.occurredAt == revision.write.occurredAt) {
+            dao().journalEntry(id)?.let {
+                dao().saveJournalEntry(it.copy(zoneOffsetSeconds = replaced.zoneOffsetSeconds))
+            }
+        }
     }
 }
 
@@ -199,7 +214,7 @@ internal fun IntimateHistoryPage(status: String?, onBack: () -> Unit, onOpen: (L
  * midday too.
  */
 internal fun actWhen(row: JournalEntry, dayFormat: DateTimeFormatter, zone: ZoneId): String {
-    val at = Instant.ofEpochMilli(row.occurredAt).atZone(zone)
+    val at = Instant.ofEpochMilli(row.occurredAt).atZone(row.clockZone(zone))
     val day = row.day.toLocalDateOrNull() ?: at.toLocalDate()
     // An act filed for an earlier day has no time anybody gave it: the day alone, not "12:00".
     val time = if (untimedAct(row, zone)) "" else " · ${clockText(at.hour * 60 + at.minute)}"
@@ -286,7 +301,7 @@ private fun IntimateActForm(
     val scope = rememberAutoTakeScope()
     val zone = rememberZone()
     val today = rememberToday()
-    val startedAt = remember(original) { Instant.ofEpochMilli(original.occurredAt).atZone(zone) }
+    val startedAt = remember(original) { Instant.ofEpochMilli(original.occurredAt).atZone(original.clockZone(zone)) }
     val untimed = remember(original) { untimedAct(original, zone) }
     val originalDay = remember(original) { original.day.toLocalDateOrNull() }
     var act by rememberSaveable { mutableStateOf(original.intimateAct() ?: IntimateAct.PROTECTED) }
@@ -314,12 +329,13 @@ private fun IntimateActForm(
     // and can still be deleted from this journal, which its tombstone keeps from coming back.
     val imported = original.healthConnectRecordKey?.startsWith(HEALTH_IMPORT_MARKER_PREFIX) == true
 
-    // A time later than now on today is brought back to now where it is shown, so what is filed is
+    // A time set later than now on today is brought back to now where it is shown, so what is filed is
     // what the field says rather than a time it changed to unseen. Worked out from the time chosen,
     // which it never overwrites: a day tapped by mistake and tapped back leaves the time as it was.
     val shownMinute = run {
         val now = ZonedDateTime.now(zone)
-        if (day == now.toLocalDate()) minOf(minute, now.hour * 60 + now.minute) else minute
+        val moved = timeSet || day != originalDay
+        if (moved && day == now.toLocalDate()) minOf(minute, now.hour * 60 + now.minute) else minute
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -454,7 +470,13 @@ private fun IntimateActForm(
                 val now = System.currentTimeMillis()
                 // An act with no time, given none here, keeps none on the day it now stands on.
                 val keepsNoTime = untimed && !timeSet
-                val stamp = if (keepsNoTime) untimedInstant(day, zone, now) else actInstant(day, shownMinute, zone, now)
+                // Nothing moved it, so it stands at its own moment, seconds and all, wherever the phone is now.
+                val unmoved = !timeSet && day == originalDay
+                val stamp = when {
+                    unmoved -> original.occurredAt
+                    keepsNoTime -> untimedInstant(day, zone, now)
+                    else -> actInstant(day, shownMinute, zone, now)
+                }
                 val write = revisedAct(
                     previous = original,
                     filed = actEntry(resources, act, day, SexNote.entries.filter { it in notes }),
@@ -464,14 +486,9 @@ private fun IntimateActForm(
                 revision = 0
                 scope.launch {
                     runCatchingCancellable { db.reviseAct(write) }
-                        .onSuccess {
-                            onDone(resources.getString(R.string.intimate_flash_changed))
-                            // Health Connect upserts the kept row by its client record id now rather
-                            // than at the next exchange; a replaced partnered act's tombstone still
-                            // waits for it. After the page is let go: the mirror can wait on a sync
-                            // under way.
-                            writeLocalHealthIfAvailable(app, db)
-                        }
+                        // Health Connect takes the change at the next exchange, which publishes the
+                        // cycle's records whole; the immediate mirror writes no act.
+                        .onSuccess { onDone(resources.getString(R.string.intimate_flash_changed)) }
                         .onFailure(failed)
                 }
             })

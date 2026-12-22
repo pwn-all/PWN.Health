@@ -1,7 +1,7 @@
 package com.pwnall.health
 
 /** Every schema this app has ever written, 11 included; a higher number is a newer app's file. */
-internal fun isSupportedBackupSchema(schema: Int): Boolean = schema in 1..11
+internal fun isSupportedBackupSchema(schema: Int): Boolean = schema in 1..12
 
 /**
  * Restores step provenance without guessing. Schema 1 never recorded it, so every imported day is

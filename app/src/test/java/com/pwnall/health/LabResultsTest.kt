@@ -125,6 +125,14 @@ class LabResultsTest {
         assertTrue(labValueLadder(scale).isNotEmpty())
     }
 
+    /** 4.8 − 1.5 and 4.4 − 1.1 differ in the sixteenth figure: one result twice, and a ladder that ends. */
+    @Test
+    fun aFloatingPointResidueIsNotASpread() {
+        val scale = labValueScale(listOf(4.8 - 1.5, 4.4 - 1.1), low = null, high = null)
+        assertTrue("$scale", scale.second - scale.first > 0.1)
+        assertTrue(labValueLadder(scale).size in 2..6)
+    }
+
     /**
      * The side of a full-screen chart is printed to the decimals its step needs: a ladder over a few
      * hundredths of TSH would print 0.0, 0.0, 0.1, 0.1 through the shared one-decimal format.
@@ -173,5 +181,44 @@ class LabResultsTest {
         assertTrue(labChartTurns(sdk = 37, smallestWidthDp = 599))
         assertFalse(labChartTurns(sdk = 36, smallestWidthDp = 600))
         assertFalse(labChartTurns(sdk = 37, smallestWidthDp = 840))
+    }
+
+    /** A year of a glucose sensor is drawn as its extremes: the one low night is on the chart, and both ends are. */
+    @Test
+    fun aLongRecordIsDrawnByItsExtremes() {
+        val readings = List(100_000) { index ->
+            val value = if (index == 54_321) 2.1 else 5.0 + index % 7 / 10.0
+            LabReading(LabMarker.GLUCOSE, value, index * 300_000L, "2026-01-01", false, 40, LabStatus.NORMAL)
+        }
+        val drawn = labChartDrawn(readings)
+        assertTrue("${drawn.size} drawn", drawn.size <= 1_002)
+        assertEquals(2.1, drawn.minOf { it.value }, 0.0)
+        assertEquals(readings.first(), drawn.first())
+        assertEquals(readings.last(), drawn.last())
+        assertEquals(drawn.sortedBy { it.occurredAt }, drawn)
+        assertEquals(readings.take(1_000), labChartDrawn(readings.take(1_000)))
+        // A fasting 6.5 between a fed 5.2 and a fed 8.0: no extreme, and the one that was outside its band.
+        val mixed = List(1_200) { index ->
+            val status = if (index == 601) LabStatus.ABOVE else LabStatus.NORMAL
+            val value = if (index == 601) 6.5 else listOf(5.2, 5.3, 8.0)[index % 3]
+            LabReading(LabMarker.GLUCOSE, value, index * 300_000L, "2026-01-01", index == 601, 40, status)
+        }
+        assertEquals(1, labChartDrawn(mixed).count { it.outside })
+        // Two panels of one moment stay in the order they came in: the last is the newest.
+        val tied = mixed.dropLast(3) + listOf(5.2, 6.5, 8.0).mapIndexed { index, value ->
+            val status = if (index == 1) LabStatus.ABOVE else LabStatus.NORMAL
+            val at = (1_197L + minOf(index, 1)) * 300_000L
+            LabReading(LabMarker.GLUCOSE, value, at, "2026-01-01", index == 1, 40, status)
+        }
+        assertEquals(tied.last(), labChartDrawn(tied).last())
+    }
+
+    /** 1.24 ng/dL beside a range to 1.23 is printed finely enough to be seen above it. */
+    @Test
+    fun aFigureIsPrintedOnItsSideOfTheSheetsRange() {
+        fun pmol(ngdl: Double) = ngdl * 12.87
+        val range = ReportedRange(pmol(0.8), pmol(1.23))
+        assertFalse(LabMarker.FT4.readsBeside(pmol(1.24), range, imperialUnits = true, places = 1))
+        assertTrue(LabMarker.FT4.readsBeside(pmol(1.24), range, imperialUnits = true, places = 2))
     }
 }

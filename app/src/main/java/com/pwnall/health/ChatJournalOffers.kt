@@ -258,12 +258,15 @@ private fun JournalCardFields(piece: BotPiece.Journal, draft: JournalDraft, acti
     val event = piece.event
     val drink = event.prefillDrink()
     when {
-        event.type == ChatJournalType.WATER_LOG || drink != null -> NumberField(
-            value = draft.millilitres ?: event.initialMillilitres().orEmpty(),
-            onValueChange = { actions.onDraft(piece, draft.copy(millilitres = it.digitsOnly())) },
-            label = stringResource(drink?.titleRes ?: R.string.water_title),
-            suffix = stringResource(R.string.unit_ml),
-        )
+        event.type == ChatJournalType.WATER_LOG || drink != null -> {
+            NumberField(
+                value = draft.millilitres ?: event.initialMillilitres().orEmpty(),
+                onValueChange = { actions.onDraft(piece, draft.copy(millilitres = it.digitsOnly())) },
+                label = stringResource(drink?.titleRes ?: R.string.water_title),
+                suffix = stringResource(R.string.unit_ml),
+            )
+            if (drink?.withMilk == true) FoodAllergenLine(setOf(Allergen.MILK))
+        }
 
         event.type == ChatJournalType.FOOD_LOG && event.prefillFoods().size <= 1 ->
             JournalCardFood(piece, draft, actions)
@@ -486,6 +489,7 @@ internal fun List<ChatFoodDraft>.mealEntry(day: String, note: String): JournalEn
         saturatedFatG = food.portionExtra(ExtraNutrient.SATURATED_FAT),
         sodiumMg = food.portionExtra(ExtraNutrient.SODIUM),
         cholesterolMg = food.portionExtra(ExtraNutrient.CHOLESTEROL),
+        caffeineMg = food.portionExtra(ExtraNutrient.CAFFEINE),
         enteredPer100g = food.basis.per100,
         note = note.trim(),
         measurementPayloadJson = foodDraftPayload(null),
@@ -616,7 +620,7 @@ private const val MIN_QUERY = 2
 private const val DEFAULT_GRAMS = 100.0
 
 /** The most water one card saves: a typed slip past a few litres is no drink. */
-private const val MAX_MILLILITRES = 5_000
+internal const val MAX_MILLILITRES = 5_000
 
 /** The most one cup saves: twice the caffeine dialog's largest. */
 private const val MAX_CUP_MILLILITRES = 1_000

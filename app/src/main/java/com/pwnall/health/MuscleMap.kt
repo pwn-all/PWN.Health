@@ -381,17 +381,12 @@ internal fun MuscleBodies(muscles: Set<Muscle>, sex: String, height: Dp, modifie
         } else {
             // One frame, the whole width. Two tall narrow columns cannot be zoomed into: whatever the
             // crop asks for, a frame half as wide as it is high has to take the full height of the
-            // plate to fill itself, and the muscle stays small.
-            BodyView(
-                muscles,
-                sex,
-                focus,
-                Modifier.weight(1f).height(height),
-                isFront = BODY_FRONT.any {
-                    it.group ==
-                        focus
-                },
-            )
+            // plate to fill itself, and the muscle stays small. Two all the same for arms and legs, whose
+            // triceps and hamstrings are on the back: the catalogue does not say which half is worked.
+            listOf(true, false).filter { front -> (if (front) BODY_FRONT else BODY_BACK).any { it.group == focus } }
+                .forEach { front ->
+                    BodyView(muscles, sex, focus, Modifier.weight(1f).height(height), isFront = front)
+                }
         }
     }
 }
@@ -679,6 +674,8 @@ private fun BodyView(
     val comma = stringResource(R.string.list_comma)
     val description = if (shown.isEmpty()) side else "$side · ${shown.joinToString(comma)}"
     Canvas(modifier.fillMaxHeight().semantics { contentDescription = description }) {
+        // A frame of no width, as an opening card has for a moment, has no crop either.
+        if (size.minDimension <= 0f) return@Canvas
         val imageWidth = plate.width.toFloat()
         val imageHeight = plate.height.toFloat()
         val lit = patches.filter { it.group in muscles }

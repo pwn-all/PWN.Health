@@ -46,7 +46,7 @@ class ReportContextChangesAgreeTest {
      * three with only a planned workout on them — days neither section may count.
      */
     private fun before(draw: LocalDate, kept: Int, drinking: Int, grams: Double): List<JournalEntry> {
-        val days = (WINDOW - 1L downTo 0L).map { draw.minusDays(it) }
+        val days = (WINDOW.toLong() downTo 1L).map { draw.minusDays(it) }
         return days.take(kept).map { row(it, KIND_EAT) } +
             days.take(drinking).map { row(it, KIND_ALCOHOL, hour = 20, grams = grams) } +
             days.drop(kept).take(8).map {

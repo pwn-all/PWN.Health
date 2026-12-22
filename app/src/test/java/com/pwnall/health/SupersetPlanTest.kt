@@ -186,7 +186,7 @@ class SupersetPlanTest {
         assertEquals(45.36, root.getJSONArray("sets").getJSONObject(0).getDouble("loadKg"), 0.01)
         // Back on the profile that wrote it, and on the other one.
         assertEquals("100", decodeSetsFromJson(json, poundsPerKilogram).single().load)
-        assertEquals("45.4", decodeSetsFromJson(json, 1.0).single().load)
+        assertEquals("45.36", decodeSetsFromJson(json, 1.0).single().load)
     }
 
     /**
@@ -200,10 +200,14 @@ class SupersetPlanTest {
         val metric = """{"sets":[{"reps":10,"loadKg":100,"seconds":30}]}"""
         assertEquals("100", decodeSetsFromJson(metric, 1.0).single().load)
         val inPounds = decodeSetsFromJson(metric, poundsPerKilogram)
-        assertEquals("220.5", inPounds.single().load)
-        // Ended again on the pounds profile, it is still the 100 kg it was — to the box's one decimal.
+        assertEquals("220.46", inPounds.single().load)
+        // Ended again on the pounds profile, it is still the 100 kg it was — to the box's two decimals.
         val again = JSONObject(inPounds.encodeToJson(loadUnitFactor = poundsPerKilogram))
-        assertEquals(100.0, again.getJSONArray("sets").getJSONObject(0).getDouble("loadKg"), 0.05)
+        assertEquals(100.0, again.getJSONArray("sets").getJSONObject(0).getDouble("loadKg"), 0.005)
+
+        // A stack that goes up in 1.25 kg: opened and ended again, the row keeps the weight it had.
+        val stack = decodeSetsFromJson("""{"sets":[{"reps":10,"loadKg":11.25,"seconds":30}]}""")
+        assertEquals("11.25", stack.single().load)
 
         val marked = """{"sets":[{"reps":10,"loadKg":45.359237,"seconds":30}],"loadInKg":true}"""
         assertEquals("100", decodeSetsFromJson(marked, poundsPerKilogram).single().load)

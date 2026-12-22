@@ -126,7 +126,7 @@ private suspend fun plannedSessionRecords(
             val day = entry.day.toLocalDateOrNull() ?: return@healthRecords null
             val routineId = entry.planRoutineId() ?: return@healthRecords null
             val exercises = exercisesOf[routineId].orEmpty().ifEmpty { return@healthRecords null }
-            val blocks = exercises.map(::plannedExerciseBlock)
+            val blocks = routineBlocks(exercises).map(::plannedExerciseBlock)
             PlannedExerciseSessionRecord(
                 metadata = Metadata.manualEntry(
                     clientRecordId = publishedClientId(PLAN_CLIENT_ID_PREFIX, generation, entry.id),
@@ -135,7 +135,7 @@ private suspend fun plannedSessionRecords(
                 // The plan is for a day, not an hour: nobody picked a time, so none is published.
                 startDate = day,
                 duration = Duration.ofSeconds(
-                    ((entry.durationMinutes ?: 0.0) * 60).toLong().coerceAtLeast(60),
+                    ((entry.durationMinutes ?: 0.0) * 60).toLong().coerceAtLeast(1),
                 ),
                 blocks = blocks,
                 exerciseType = healthConnectExerciseType(exercises.first().activityCode),
@@ -151,64 +151,46 @@ internal fun JournalEntry.planRoutineId(): Long? {
 }
 
 /**
- * One exercise of a template as a Health Connect [PlannedExerciseBlock].
- *
- * Counted exercises repeat their single rep step; timed exercises list each active stretch and
- * intervening rest once, because [RoutineExercise.durationMinutes] already sums every set and rest.
+ * One step of a template as a Health Connect [PlannedExerciseBlock]: an exercise of so many equal sets of reps is its
+ * one step so many times over, and anything else is written out stretch by stretch in the order the player goes
+ * through it, sets of 10, 8 and 6 or a superset's rounds, with the rests between.
  */
-internal fun plannedExerciseBlock(exercise: RoutineExercise): PlannedExerciseBlock {
-    val segmentType = healthConnectSegmentType(exercise.activityCode)
-    val reps = exercise.reps
-    if (reps != null) {
-        return PlannedExerciseBlock(
-            repetitions = (exercise.sets ?: 1).coerceAtLeast(1),
-            steps = listOf(
-                PlannedExerciseStep(
-                    exerciseType = segmentType,
-                    exercisePhase = PlannedExerciseStep.EXERCISE_PHASE_ACTIVE,
-                    performanceTargets = emptyList(),
-                    completionGoal = ExerciseCompletionGoal.RepetitionsGoal(reps),
-                ),
-            ),
-            description = null,
-        )
+internal fun plannedExerciseBlock(block: RoutineBlock): PlannedExerciseBlock {
+    val alike = block.exercises.singleOrNull()?.takeIf { it.setsJson.isEmpty() && (it.reps ?: 0) > 0 }
+    // The first phase is the player's own seconds to get ready.
+    val steps = if (alike == null) {
+        routinePhases(listOf(block)).drop(1).map(::plannedStep)
+    } else {
+        listOf(activeStep(alike, ExerciseCompletionGoal.RepetitionsGoal(alike.reps ?: 1)))
     }
-    val timedSteps = plannedTimedSteps(exercise, segmentType)
-    return PlannedExerciseBlock(
-        repetitions = 1,
-        steps = timedSteps,
-        description = null,
+    return PlannedExerciseBlock(repetitions = alike?.sets?.coerceAtLeast(1) ?: 1, steps = steps, description = null)
+}
+
+private fun plannedStep(phase: RoutinePhase): PlannedExerciseStep {
+    val exercise = phase.exercise ?: return restStep(phase.seconds)
+    val reps = if (exercise.setsJson.isEmpty()) {
+        exercise.reps ?: 0
+    } else {
+        routineSets(exercise).getOrNull((phase.set - 1).coerceAtLeast(0))?.takeIf { it.seconds == 0 }?.reps ?: 0
+    }
+    return activeStep(
+        exercise,
+        if (reps > 0) {
+            ExerciseCompletionGoal.RepetitionsGoal(reps)
+        } else {
+            ExerciseCompletionGoal.DurationGoal(Duration.ofSeconds(phase.seconds.coerceAtLeast(1).toLong()))
+        },
     )
 }
 
-private fun plannedTimedSteps(exercise: RoutineExercise, segmentType: Int): List<PlannedExerciseStep> {
-    val own = if (exercise.setsJson.isEmpty()) emptyList() else routineSets(exercise)
-    if (own.isNotEmpty()) {
-        return buildList {
-            own.forEachIndexed { index, set ->
-                add(activeDurationStep(segmentType, set.duration().coerceAtLeast(1)))
-                if (index < own.lastIndex && set.restSeconds > 0 && exercise.superset == null) {
-                    add(restDurationStep(set.restSeconds))
-                }
-            }
-        }
-    }
-    val total = (exercise.durationMinutes * 60).toLong().coerceAtLeast(1)
-    val sets = exercise.sets?.takeIf { it in 2..MAX_SPLIT_SETS && it <= total } ?: 1
-    return List(sets) { set ->
-        val seconds = total / sets + if (set == sets - 1) total % sets else 0L
-        activeDurationStep(segmentType, seconds.toInt().coerceAtLeast(1))
-    }
-}
-
-private fun activeDurationStep(segmentType: Int, seconds: Int) = PlannedExerciseStep(
-    exerciseType = segmentType,
+private fun activeStep(exercise: RoutineExercise, goal: ExerciseCompletionGoal) = PlannedExerciseStep(
+    exerciseType = healthConnectSegmentType(exercise.activityCode),
     exercisePhase = PlannedExerciseStep.EXERCISE_PHASE_ACTIVE,
     performanceTargets = emptyList(),
-    completionGoal = ExerciseCompletionGoal.DurationGoal(Duration.ofSeconds(seconds.toLong())),
+    completionGoal = goal,
 )
 
-private fun restDurationStep(seconds: Int) = PlannedExerciseStep(
+private fun restStep(seconds: Int) = PlannedExerciseStep(
     exerciseType = ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST,
     exercisePhase = PlannedExerciseStep.EXERCISE_PHASE_REST,
     performanceTargets = emptyList(),

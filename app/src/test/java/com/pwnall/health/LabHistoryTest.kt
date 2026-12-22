@@ -76,6 +76,15 @@ class LabHistoryTest {
             profile(),
         )
         assertNull(twoDraws[LabMarker.NON_HDL])
+        // Two glucoses are two draws as well, and the cholesterol of one has no HDL of its own.
+        val eachItsOwn = labHistory(
+            listOf(
+                panel(1, LabMarker.GLUCOSE to 5.2, LabMarker.CHOLESTEROL to 6.0),
+                panel(2, LabMarker.GLUCOSE to 7.5, LabMarker.HDL to 1.2),
+            ),
+            profile(),
+        )
+        assertNull(eachItsOwn[LabMarker.NON_HDL])
     }
 
     /**

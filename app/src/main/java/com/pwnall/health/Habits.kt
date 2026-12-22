@@ -365,7 +365,7 @@ internal fun alcoholEntry(
     abvTenths: Int = drink.abvTenths,
 ) = JournalEntry(
     day = day.toString(),
-    occurredAt = System.currentTimeMillis(),
+    occurredAt = dayClockInstant(day.toString()),
     kind = KIND_ALCOHOL,
     title = resources.getString(R.string.alcohol_title),
     // What was poured, since the grams alone do not say: kept as the drink's enum name and two
@@ -405,7 +405,7 @@ private const val POUR_ABV_KEY = "abvTenths"
 /** The subtitle holds the product's enum name, as a stool's holds its kind: the day list names it ([tobaccoOf]). */
 internal fun smokingEntry(resources: Resources, product: TobaccoProduct, day: LocalDate) = JournalEntry(
     day = day.toString(),
-    occurredAt = System.currentTimeMillis(),
+    occurredAt = dayClockInstant(day.toString()),
     kind = KIND_SMOKING,
     title = resources.getString(R.string.smoking_title),
     subtitle = product.name,
@@ -425,7 +425,7 @@ internal fun stoolEntry(
     notes: List<BathroomNote> = emptyList(),
 ) = JournalEntry(
     day = day.toString(),
-    occurredAt = System.currentTimeMillis(),
+    occurredAt = dayClockInstant(day.toString()),
     kind = KIND_STOOL,
     title = resources.getString(R.string.stool_title),
     subtitle = kind.name,
@@ -439,7 +439,7 @@ internal fun urinationEntry(
     notes: List<BathroomNote> = emptyList(),
 ) = JournalEntry(
     day = day.toString(),
-    occurredAt = System.currentTimeMillis(),
+    occurredAt = dayClockInstant(day.toString()),
     kind = KIND_URINATION,
     title = resources.getString(R.string.urination_title),
     calories = 0.0,

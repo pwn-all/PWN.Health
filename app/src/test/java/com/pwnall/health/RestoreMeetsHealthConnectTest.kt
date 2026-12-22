@@ -4,6 +4,8 @@ import androidx.room.Room
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -102,6 +104,48 @@ class RestoreMeetsHealthConnectTest {
         assertEquals(1, rows.count { it.kind == KIND_CYCLE })
         // Corrected here since: the correction stands, blank note and all.
         assertEquals("", rows.single { it.title == "Tea" }.note)
+    }
+
+    /** A tea logged as food comes back from Health Connect as a cup of caffeine, which the backup completes. */
+    @Test
+    fun aTeaThatCameBackAsACupIsOneRow() = runBlocking {
+        val tea = JournalEntry(
+            day = DAY,
+            occurredAt = AT,
+            kind = KIND_EAT,
+            title = "Black tea",
+            calories = 0.0,
+            servingG = 250.0,
+            caffeineMg = 50.0,
+            foodSource = "catalog:black_tea",
+        )
+        source.dao().insertJournalEntries(listOf(tea))
+        val cup = tea.copy(kind = KIND_CAFFEINE, servingG = 50.0, caffeineMg = null, foodSource = null)
+        target.dao().insertJournalEntries(listOf(cup))
+
+        target.restore(exported(), TARGET)
+
+        val row = target.dao().allJournal().single()
+        assertEquals(Triple(KIND_EAT, 250.0, "catalog:black_tea"), Triple(row.kind, row.servingG, row.foodSource))
+        // And the other way round, the backup first: the restored tea answers for the cup that comes home.
+        assertTrue(row.isTheTeaOf(cup))
+        assertFalse(row.isTheTeaOf(cup.copy(servingG = 80.0)))
+        assertFalse(row.copy(calories = 40.0).isTheTeaOf(cup))
+    }
+
+    /** Two phones' "Lunch" made of other foods are two dishes, however many times the file is read. */
+    @Test
+    fun aRestoredDishTakesNoOtherDishsName() = runBlocking {
+        fun dish(food: String, at: Long) = SavedDish(savedDishKey("Lunch"), "Lunch", "$food=100.0", at)
+        source.dao().saveSavedDish(dish("beef_taco", 2L))
+        target.dao().saveSavedDish(dish("borscht", 1L))
+
+        repeat(2) { target.restore(exported(), TARGET) }
+
+        assertEquals(
+            mapOf("Lunch" to "borscht=100.0", "Lunch 2" to "beef_taco=100.0"),
+            target.dao().allSavedDishes().associate { it.name to it.items },
+        )
     }
 
     /**
@@ -386,6 +430,51 @@ class RestoreMeetsHealthConnectTest {
         )
     }
 
+    /**
+     * A period moved here since the file was written does not come back beside its new days: the file's
+     * old start would take the new end. The day marked here already is no second mark, an end that
+     * closes a period left open here closes it, and a period of its own comes in whole.
+     */
+    @Test
+    fun aBackupsPeriodsFitBesideTheOnesHere() = runBlocking {
+        fun boundary(kind: String, day: String, hour: Int) = JournalEntry(
+            day = day,
+            occurredAt = java.time.LocalDate.parse(
+                day,
+            ).atTime(hour, 0).toInstant(java.time.ZoneOffset.UTC).toEpochMilli(),
+            kind = kind,
+            title = "Period",
+            calories = 0.0,
+        )
+        source.dao().insertJournalEntries(
+            listOf(
+                boundary(KIND_CYCLE, "2026-01-01", 8),
+                boundary(KIND_CYCLE_END, "2026-01-05", 8),
+                boundary(KIND_CYCLE, "2026-02-01", 8),
+                boundary(KIND_CYCLE_END, "2026-02-05", 8),
+                boundary(KIND_CYCLE, "2026-03-01", 8),
+                boundary(KIND_CYCLE_END, "2026-03-05", 8),
+            ),
+        )
+        target.dao().insertJournalEntries(
+            listOf(
+                boundary(KIND_CYCLE, "2026-02-03", 9),
+                boundary(KIND_CYCLE_END, "2026-02-07", 9),
+                boundary(KIND_CYCLE, "2026-03-01", 9),
+            ),
+        )
+
+        val summary = target.restore(exported(), TARGET)
+
+        assertEquals(
+            listOf("2026-01-01" to "2026-01-05", "2026-02-03" to "2026-02-07", "2026-03-01" to "2026-03-05"),
+            cyclePeriods(target.dao().allJournal()).map { it.start.toString() to it.end.toString() },
+        )
+        assertEquals(6, target.dao().allJournal().size)
+        assertEquals(1, summary.clashingPeriods)
+        assertEquals(0, summary.heldBack)
+    }
+
     /** Two dishes another app filed at one moment are two rows, though they weigh alike. */
     @Test
     fun twoDishesOfOneMomentFromOneAppAreBothRestored() = runBlocking {
@@ -499,5 +588,91 @@ class RestoreMeetsHealthConnectTest {
         const val AT = 1_795_000_000_000L
         const val MINUTE = 60_000L
         const val DAY_MS = 24 * 60 * MINUTE
+    }
+
+    /** The watch's hour and the exercises logged in it are one workout, whichever of the two the backup brings. */
+    @Test
+    fun aRestoredWorkoutIsNotCountedBesideTheWatchs() = runBlocking {
+        val pushDay = listOf(20, 40, 60).map { end ->
+            JournalEntry(
+                day = DAY,
+                occurredAt = AT + end * MINUTE,
+                kind = KIND_ACTIVITY,
+                title = "Exercise $end",
+                calories = 50.0,
+                activityCode = "BENCH_PRESS",
+                durationMinutes = 20.0,
+            )
+        }
+        val watch = JournalEntry(
+            day = DAY,
+            occurredAt = AT,
+            kind = KIND_ACTIVITY,
+            title = "Strength",
+            calories = 150.0,
+            activityCode = "HEALTH_CONNECT",
+            durationMinutes = 60.0,
+            healthConnectRecordKey = "Health Connect:com.watch:one",
+        )
+        source.dao().insertJournalEntries(pushDay)
+        target.dao().insertJournalEntries(listOf(watch))
+
+        target.restore(exported(), TARGET)
+
+        assertEquals(pushDay.map { it.title }, target.dao().allJournal().map { it.title }.sorted())
+        assertTrue(target.dao().isTombstoned("Health Connect:com.watch:one"))
+
+        // And back: the watch's is the backup's, the exercises are here.
+        source.dao().allJournal().forEach { source.dao().deleteJournalEntry(it.id) }
+        source.dao().insertJournalEntries(listOf(watch.copy(healthConnectRecordKey = "Health Connect:com.watch:two")))
+        target.restore(exported(), TARGET)
+        assertEquals(3, target.dao().allJournal().size)
+    }
+
+    /** A training log read before the workout was saved here gives way to it, but not to a bare hour of strength. */
+    @Test
+    fun aTrainingLogReadFirstGivesWayToTheSessionSavedHere() = runBlocking {
+        val told = List(3) {
+            JournalEntry(
+                day = DAY,
+                occurredAt = AT,
+                kind = KIND_ACTIVITY,
+                title = "Lift $it",
+                calories = 50.0,
+                activityCode = "BENCH_PRESS",
+                durationMinutes = 20.0,
+                healthConnectRecordKey = "File import:Strong:2026-11-17T080000:Lift $it",
+            )
+        }
+        target.dao().insertJournalEntries(told)
+        val saved = told.first().copy(
+            title = "Bench press",
+            occurredAt = AT + 60 * MINUTE,
+            durationMinutes = 60.0,
+            healthConnectRecordKey = null,
+        )
+
+        val _ = target.saveJournalEvent(saved)
+        assertEquals(4, target.dao().allJournal().size)
+        val _ = target.saveJournalEvent(saved.copy(sets = 5, reps = 25))
+        assertEquals(listOf("Bench press", "Bench press"), target.dao().allJournal().map { it.title })
+        assertEquals(5, target.dao().lastActivityOf("BENCH_PRESS", null)?.sets)
+        assertEquals(null, target.dao().lastActivityOf("BENCH_PRESS", target.dao().allJournal().maxOf { it.id })?.sets)
+
+        // A backup with the workout in it finds the log's account here, and the other way about.
+        source.dao().insertJournalEntries(listOf(saved.copy(sets = 5, reps = 25)))
+        val backup = exported()
+        target.dao().allJournal().forEach { target.dao().deleteJournalEntry(it.id) }
+        target.dao().insertJournalEntries(told)
+        target.restore(backup, TARGET)
+        assertEquals(listOf("Bench press"), target.dao().allJournal().map { it.title })
+        source.dao().allJournal().forEach { source.dao().deleteJournalEntry(it.id) }
+        source.dao().insertJournalEntries(
+            told.map {
+                it.copy(healthConnectRecordKey = it.healthConnectRecordKey + "x")
+            },
+        )
+        target.restore(exported(), TARGET)
+        assertEquals(listOf("Bench press"), target.dao().allJournal().map { it.title })
     }
 }

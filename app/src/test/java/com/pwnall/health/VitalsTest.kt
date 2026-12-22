@@ -335,6 +335,21 @@ class VitalsTest {
 
     // --- blood pressure is one reading -----------------------------------------------------------
 
+    /** Of two readings with one systolic the lowest is the one with the lower diastolic, whichever came first. */
+    @Test
+    fun aTieOfSystolicsIsBrokenByTheDiastolic() {
+        val pairs = listOf(130 to 84, 130 to 92, 130 to 78)
+        listOf(pairs, pairs.asReversed()).forEach { order ->
+            val entries = order.mapIndexed { i, (systolic, diastolic) ->
+                row(payload = payload("systolicMmhg" to systolic, "diastolicMmhg" to diastolic), at = 100L * (i + 1))
+            }
+            val stats = requireNotNull(vitalStats(vitalSeries(entries, Vital.BLOOD_PRESSURE, profile())))
+
+            assertEquals(78.0, requireNotNull(stats.lowest.secondary), 1e-9)
+            assertEquals(92.0, requireNotNull(stats.highest.secondary), 1e-9)
+        }
+    }
+
     @Test
     fun bloodPressureKeepsItsPairTogether() {
         val entry = row(payload = payload("systolicMmhg" to 128, "diastolicMmhg" to 84))
@@ -352,6 +367,16 @@ class VitalsTest {
         val entry = row(payload = payload("systolicMmhg" to 128))
 
         assertTrue(vitalSeries(listOf(entry), Vital.BLOOD_PRESSURE, profile()).isEmpty())
+    }
+
+    /** Ten of one figure have that figure for a mean, not a hair under it, which prints a tenth lower. */
+    @Test
+    fun theMeanOfOneFigureIsThatFigure() {
+        val stats = requireNotNull(
+            vitalStats(vitalSeries(List(10) { temperatureRow(37.9) }, Vital.BODY_TEMPERATURE, profile())),
+        )
+
+        assertEquals(37.9, stats.mean, 0.0)
     }
 
     /**

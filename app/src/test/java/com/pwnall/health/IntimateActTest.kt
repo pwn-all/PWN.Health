@@ -144,6 +144,14 @@ class IntimateActTest {
         assertTrue(untimedAct(row(1, KIND_MASTURBATION, null, at = midday), zone))
         assertFalse(untimedAct(row(2, KIND_MASTURBATION, null, at = midday + 60_000), zone))
         assertFalse(untimedAct(row(3, KIND_MASTURBATION, null, at = midday).copy(day = "2026-09-11"), zone))
+        // A cuff's reading at noon sharp is one its app timed; a period's day from Health Connect is not.
+        val key = "Health Connect:com.cuff:1"
+        val reading = row(4, KIND_MEASUREMENT, null, at = midday)
+        assertFalse(untimedAct(reading.copy(healthConnectRecordKey = key), zone))
+        assertTrue(untimedAct(reading.copy(kind = KIND_CYCLE_END, healthConnectRecordKey = key), zone))
+        // A dose told as "at noon" and a night that ended at noon are at the time they were given.
+        assertFalse(untimedAct(row(5, KIND_MED, null, at = midday), zone))
+        assertFalse(untimedAct(row(6, "SLEEP", null, at = midday).copy(sleepEndAt = midday), zone))
     }
 
     /**

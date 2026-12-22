@@ -66,6 +66,9 @@ private const val BAR_FILL = 0.7f
 private const val THINNEST_BAR = 0.8f
 private const val WIDEST_BAR = 18f
 
+/** The height a bar of nought is drawn at, in points: a mark on the line, not a gap in the chart. */
+private const val ZERO_BAR = 0.8f
+
 /** The legend's swatch, the room between it and its label, and the room between two entries. */
 internal const val SWATCH = 8f
 private const val SWATCH_GAP = 3f
@@ -492,10 +495,10 @@ internal class ChartDrafter(
             return (first + units.size.coerceAtLeast(1)) * HEADER_LINE
         }
 
-        /** A swatch and a name for each named series, where more than one is named; and their height. */
+        /** A swatch and a name for each named series, a lone one too: its name says what the title does not. */
         private fun legend(top: Float): Pair<List<ChartSwatch>, Float> {
             val named = series.mapIndexedNotNull { ink, (_, s) -> s.label?.let { Triple(ink, s.style, text(it)) } }
-            if (named.size < 2) return emptyList<ChartSwatch>() to 0f
+            if (named.isEmpty()) return emptyList<ChartSwatch>() to 0f
             // A label wider than a half-width chart — a long one, or any in a longer language — wraps.
             val wrapped = named.map { (_, _, label) ->
                 wrapText(label, box.width - LEGEND_LABEL_OFFSET, locale) {
@@ -624,7 +627,10 @@ internal class ChartDrafter(
             }
         }
 
-        /** [lane] is this series' place among the series of bars, and how many there are. */
+        /**
+         * [lane] is this series' place among the series of bars, and how many there are. A bar of nought
+         * keeps [ZERO_BAR] of height: with none it would be a week nothing was recorded in.
+         */
         private fun bars(
             points: List<ChartPoint>,
             dots: List<ChartDot>,
@@ -638,7 +644,13 @@ internal class ChartDrafter(
             val base = valueY(0.0.coerceIn(scale.min, scale.max), scale, plot.top, plot.bottom)
             val shift = (index - (lanes - 1) / 2f) * width
             return dots.map { dot ->
-                ChartBox(dot.x + shift - width / 2f, minOf(dot.y, base), dot.x + shift + width / 2f, maxOf(dot.y, base))
+                val foot = maxOf(dot.y, base)
+                ChartBox(
+                    dot.x + shift - width / 2f,
+                    minOf(dot.y, base, foot - ZERO_BAR),
+                    dot.x + shift + width / 2f,
+                    foot,
+                )
             }
         }
     }

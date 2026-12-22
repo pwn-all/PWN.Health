@@ -232,6 +232,18 @@ class HealthMathTest {
     @Test
     fun bmiUsesMetricHeight() {
         assertEquals(24.691, bmi(weightKg = 80.0, heightCm = 180), 0.001)
+        // On the line exactly, by either road of the arithmetic.
+        assertEquals(25.0, bmi(weightKg = 73.96, heightCm = 172), 0.0)
+    }
+
+    /** A shown index never stands on the far side of a line from its own verdict. */
+    @Test
+    fun theShownIndexIsRoundedButNotOverALine() {
+        assertEquals(24.9, shownBmi(24.97), 0.0)
+        assertEquals(18.4, shownBmi(18.49), 0.0)
+        assertEquals(25.0, shownBmi(25.0), 0.0)
+        assertEquals(24.7, shownBmi(24.691), 0.0)
+        assertEquals(32.1, shownBmi(32.08), 0.0)
     }
 
     @Test
@@ -382,6 +394,9 @@ class HealthMathTest {
         assertEquals(304.0, movedCalories(listOf(walk, pushups), stepsKcal = 190.0), 0.001)
         // A day of untracked walking: the steps win over the smaller logged claim.
         assertEquals(330.0, movedCalories(listOf(walk.copy(calories = 120.0)), stepsKcal = 330.0), 0.001)
+        // Intervals on a treadmill are steps as well, whatever they are called.
+        val belt = walk.copy(activityCode = "HIIT", measurementPayloadJson = """{"machineType":"TREADMILL"}""")
+        assertEquals(330.0, movedCalories(listOf(belt.copy(calories = 120.0)), stepsKcal = 330.0), 0.001)
         assertEquals(150.0, movedCalories(emptyList(), stepsKcal = 150.0), 0.001)
     }
 
@@ -539,5 +554,13 @@ class HealthMathTest {
         val result = recalculatedActivityTimeline(listOf(activity), baselineWeightKg = 80.0, profile = male)
 
         assertEquals(2 * 1_780.0 / 24, result.single().calories, 0.001)
+    }
+
+    /** 64 and 76.8 kg at 160 cm are on WHO's lines, and one double under them by the longer division. */
+    @Test
+    fun aBmiOnTheLineIsNotUnderIt() {
+        assertEquals(25.0, bmi(64.0, 160), 0.0)
+        assertEquals(30.0, bmi(76.8, 160), 0.0)
+        assertEquals(25.0, shownBmi(bmi(64.0, 160)), 0.0)
     }
 }

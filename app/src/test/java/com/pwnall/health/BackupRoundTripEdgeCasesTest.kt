@@ -159,7 +159,7 @@ class BackupRoundTripEdgeCasesTest {
     /**
      * The shape a schema number promises: the members of a file, and the keys each row writer puts.
      * The tests above catch a writer without its reader, but not the number left where it was: a
-     * member or a column added under 11 is read past in silence by an app that reads 11, which is
+     * member or a column added under 12 is read past in silence by an app that reads 12, which is
      * how the progress photographs and the chats would have been lost (see BACKUP_SCHEMA's KDoc).
      * Changing the shape is changing this text, and the line above it asks whether the number rose.
      */
@@ -171,13 +171,13 @@ class BackupRoundTripEdgeCasesTest {
         val inline = Regex("""\\"(\w+)\\":""").findAll(source).map { it.groupValues[1] }
         val written = mapOf("file" to (tables + inline).toSortedSet()) +
             writersAndReaders.keys.associateWith { writtenKeys(source, it).toSortedSet() }
-        val promised = SCHEMA_11_SHAPE.trimIndent().split(Regex("""\s+(?=\w+:)""")).associate { line ->
+        val promised = SCHEMA_12_SHAPE.trimIndent().split(Regex("""\s+(?=\w+:)""")).associate { line ->
             line.substringBefore(":") to line.substringAfter(":").split(Regex("""\s+""")).filter(String::isNotEmpty)
         }
 
-        assertEquals("BACKUP_SCHEMA moved: write down the new schema's shape here", "11", stamped)
+        assertEquals("BACKUP_SCHEMA moved: write down the new schema's shape here", "12", stamped)
         assertEquals(
-            "the shape changed under schema 11: raise BACKUP_SCHEMA and isSupportedBackupSchema first",
+            "the shape changed under schema 12: raise BACKUP_SCHEMA and isSupportedBackupSchema first",
             promised.toSortedMap(),
             written.mapValues { it.value.toList() }.toSortedMap(),
         )
@@ -398,8 +398,8 @@ class BackupRoundTripEdgeCasesTest {
     }
 
     private companion object {
-        /** What a schema 11 file holds; each name before a colon is a row writer, or the file itself. */
-        const val SCHEMA_11_SHAPE = """
+        /** What a schema 12 file holds; each name before a colon is a row writer, or the file itself. */
+        const val SCHEMA_12_SHAPE = """
             file: appOpenDays appointments barometerDays chats days directBleStepDays exportedAt
                 externalStepDays externalStepOriginDays favoriteFoods hourlySteps installId journal
                 journalTombstones labCaptures legacyStepDays medicalHistory medications profile progressPhotos
@@ -412,8 +412,8 @@ class BackupRoundTripEdgeCasesTest {
             DirectBleDaySteps: day sourceId sourceLabel steps updatedAt
             ExternalDaySteps: day steps
             ExternalOriginDaySteps: day packageName steps
-            FavoriteFood: calories carbsG cholesterolMg createdAt fatG fiberG key proteinG saturatedFatG
-                servingG sodiumMg subtitle sugarG title
+            FavoriteFood: caffeineMg calories carbsG cholesterolMg createdAt fatG fiberG foodSource key proteinG
+                saturatedFatG servingG sodiumMg subtitle sugarG title
             HourSteps: day hour steps
             JournalEntry: activityCode bodyFatPercent breathCycles caffeineMg calories carbsG cholesterolMg day
                 durationMinutes editedAt energyScore enteredPer100g fatG fiberG foodSource

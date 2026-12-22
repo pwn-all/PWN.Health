@@ -27,6 +27,9 @@ internal fun nameTokens(text: String): List<String> =
         .split(SPACES)
         .filter(String::isNotEmpty)
 
+/** Words to look for among [nameTokens], folded the same way: Hangul comes apart into its letters there. */
+internal fun nameWords(vararg words: String): Set<String> = words.map { nameTokens(it).joinToString(" ") }.toSet()
+
 private val COMBINING_MARKS = Regex("\\p{M}+")
 private val NOT_NAME = Regex("[^\\p{L}\\p{N}/]+")
 private val SPACES = Regex("$SPACE+")
@@ -62,11 +65,12 @@ internal fun nameNear(tokens: List<String>, from: Int): Pair<SheetName, Int>? {
     for (length in minOf(FUZZY_TOKENS, tokens.size - from) downTo 1) {
         val joined = tokens.subList(from, from + length).joinToString("")
         if (joined.length < FUZZY_LENGTH || joined.any(Char::isDigit)) continue
-        val near = FUZZY_NAMES.filter { (name, _) ->
-            abs(name.length - joined.length) <= 1 &&
-                withinOneEdit(name, joined)
+        val near = FUZZY_NAMES.filter {
+            abs(it.letters.length - joined.length) <= 1 &&
+                (it.qualifier == null || joined.last() == it.qualifier) &&
+                withinOneEdit(it.letters, joined)
         }
-        val names = near.map { it.second }.distinct()
+        val names = near.map { it.name }.distinct()
         if (names.size == 1) return names.single() to length
     }
     return null
@@ -104,6 +108,12 @@ private fun urine(marker: LabMarker, vararg names: String) = SheetName(marker, m
 private fun both(blood: LabMarker?, urine: LabMarker?, vararg names: String) = SheetName(blood, urine) to names.toList()
 
 private fun known(vararg names: String) = SheetName(null, null) to names.toList()
+
+/**
+ * The D2 share of a vitamin D that a sheet prints in two parts. The app keeps the total: where this row
+ * stands on the sheet, "25-OH D3" beside it is the other share, and on every other sheet the total.
+ */
+internal val VITAMIN_D2 = SheetName(null, null)
 
 /**
  * The names, as sheets print them, in the languages the app speaks and the abbreviations every
@@ -376,6 +386,11 @@ private val NAME_LISTS: List<Pair<SheetName, List<String>>> = listOf(
     ),
     both(null, LabMarker.URINE_ALBUMIN, "albumin", "альбумин", "альбумін", "albumine", "albumina"),
     SheetName(null, null, mcv = true) to listOf("mcv", "mean cell volume", "mean corpuscular volume"),
+    VITAMIN_D2 to listOf(
+        "vitamin d2", "25 oh d2", "25 oh vitamin d2", "vitamin d2 25 oh", "vitamin d 25 oh d2",
+        "25 hydroxyvitamin d2", "25 hydroxy vitamin d2", "ergocalciferol", "витамин d2", "витамин д2",
+        "вітамін d2", "вітамін д2", "vitamine d2", "vitamina d2", "witamina d2",
+    ),
     known(
         // The blood count around the two figures it gives the app.
         "wbc", "white blood cells", "white blood cell", "white blood cell count", "white cell count",
@@ -400,9 +415,28 @@ private val NAME_LISTS: List<Pair<SheetName, List<String>>> = listOf(
         "a / g ratio", "bilirubin direct", "direct bilirubin", "bilirubin indirect", "indirect bilirubin",
         "serum bilirubin direct", "d bil", "dbil", "билирубин прямой", "прямой билирубин", "непрямой билирубин",
         "білірубін прямий", "прямий білірубін", "білірубін непрямий", "непрямий білірубін", "загальний білок",
-        "bilirubin direkt", "creatine kinase", "ck", "cpk", "ldh", "amylase", "lipase", "egfr", "gfr",
+        "bilirubin direkt", "direktes bilirubin", "bilirubin indirekt", "indirektes bilirubin",
+        "bilirubin conjugated", "conjugated bilirubin", "bilirubin unconjugated", "unconjugated bilirubin",
+        "bilirubin delta", "neonatal bilirubin", "билирубин непрямой", "билирубин связанный", "связанный билирубин",
+        "билирубин несвязанный", "несвязанный билирубин", "билирубин свободный", "свободный билирубин",
+        "билирубин конъюгированный", "билирубин неконъюгированный", "білірубін зв'язаний", "білірубін незв'язаний",
+        "bilirubine directe", "bilirubine conjuguee", "bilirubine indirecte", "bilirubine libre",
+        "bilirubine non conjuguee", "bilirrubina directa", "bilirrubina indirecta", "bilirrubina direta",
+        "bilirrubina indireta", "bilirubina diretta", "bilirubina indiretta", "bilirubina bezposrednia",
+        "bilirubina posrednia", "bilirubin primy", "konjugovany bilirubin", "bilirubin konjugovany",
+        "bilirubin neprimy", "direkt bilirubin", "indirekt bilirubin", "bilirubin direk", "bilirubin indirek",
+        "直接胆红素", "间接胆红素", "结合胆红素", "直接ビリルビン", "間接ビリルビン", "직접빌리루빈", "간접빌리루빈",
+        "glucose 6 phosphate", "glucose 6 phosphate dehydrogenase", "g6pd", "g 6 pd", "г6фд",
+        "глюкозо 6 фосфатдегидрогеназа", "глюкозо 6 фосфатдегідрогеназа", "creatine kinase",
+        "ck", "cpk", "ldh", "amylase", "lipase", "egfr", "gfr",
         "estimated gfr", "estimated glomerular filtration rate", "mdrd", "mdrd gfr", "скф", "non hdl",
-        "non hdl cholesterol", "non hdl c", "vldl", "vldl cholesterol", "ldl / hdl", "chol / hdl",
+        "non hdl cholesterol", "non hdl c", "non hdl chol", "cholesterol non hdl", "chol non hdl",
+        "nicht hdl cholesterin", "non hdl cholesterin", "cholesterin non hdl", "cholesterol nie hdl",
+        "colesterol no hdl", "colesterol nao hdl", "colesterolo non hdl", "non hdl kolesterol", "kolesterol non hdl",
+        "холестерин не лпвп", "холестерин не лпвщ", "не лпвп холестерин", "не лпвп", "холестерин не hdl",
+        "холестерин лпонп", "лпонп", "лпонп холестерин", "холестерин лпднщ", "лпднщ", "vldl", "vldl c",
+        "vldl chol", "vldl cholesterol", "vldl cholesterol calc", "cholesterol vldl", "cholesterol vldl calc",
+        "ldl / hdl", "chol / hdl",
         "chol / hdlc ratio", "eag", "eavg glucose", "estimated average glucose", "glucose tolerance",
         "glucose urine", "urine glucose", "c peptide", "insulin like growth factor", "igf", "t3", "ft3", "free t3",
         "t4", "t4 total", "total t4", "thyroxine", "anti tpo", "rbc folate", "folate rbc", "red cell folate",
@@ -415,11 +449,24 @@ private val NAME_LISTS: List<Pair<SheetName, List<String>>> = listOf(
 private val SHEET_NAMES: Map<List<String>, SheetName> =
     NAME_LISTS.flatMap { (name, spellings) -> spellings.map { nameTokens(it) to name } }.toMap()
 
+/** The words by which a glucose's own name says the sample was a fasting one. */
+internal val FASTING_WORDS = nameWords(
+    "fasting", "fbs", "fpg", "nuchtern", "jeun", "basal", "ayunas", "digiuno", "jejum", "czczo", "lacno", "aclik",
+    "puasa", "натощак", "натщесерце", "空腹血糖", "공복혈당",
+)
+
 private val SHEET_NAME_TOKENS = SHEET_NAMES.keys.maxOf { it.size }
 
-/** Every name of eight letters and more with its spaces taken out, for [nameNear]. */
-private val FUZZY_NAMES: List<Pair<String, SheetName>> = SHEET_NAMES.mapNotNull { (key, name) ->
-    key.filter { it != "/" }.joinToString("").takeIf { it.length >= FUZZY_LENGTH }?.let { it to name }
+/**
+ * A name with its spaces taken out, for [nameNear]. [qualifier] is a last word of one letter, which is
+ * the whole of what the name says: "vitamin a" is one letter from "vitamin d" and no slip of it.
+ */
+private class FuzzyName(val letters: String, val qualifier: Char?, val name: SheetName)
+
+/** Every name of eight letters and more. */
+private val FUZZY_NAMES: List<FuzzyName> = SHEET_NAMES.mapNotNull { (key, name) ->
+    key.filter { it != "/" }.joinToString("").takeIf { it.length >= FUZZY_LENGTH }
+        ?.let { FuzzyName(it, key.last().singleOrNull(), name) }
 }
 
 /** The one-token names written without spaces, matched as a token's start. */

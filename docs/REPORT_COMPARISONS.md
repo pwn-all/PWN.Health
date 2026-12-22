@@ -280,8 +280,8 @@ How a figure gets in:
   - Vitamins and minerals: vitamin D, B12, folate, magnesium.
   - Urine: albumin-to-creatinine ratio, albumin, creatinine, protein, specific gravity, pH.
 
-  An allergy panel (the IgE class of each allergen tested) is a laboratory record of its own; the
-  newest is printed in `ALLERGIES`. Each sheet also keeps the draw day, fasting, the specimen, the
+  An allergy panel (the IgE class of each allergen tested) is a laboratory record of its own; all of
+  them are printed in `ALLERGIES`, an allergen tested again under its newest day alone. Each sheet also keeps the draw day, fasting, the specimen, the
   analyser, the laboratory's own range and the attached scan. Sheet: `LABS`, `LAB_CONTEXT`. The
   blood-result comparisons set GGT, ALT, AST, triglycerides, HDL, uric acid, LDL and non-HDL beside
   the diary; HbA1c is not among them (see "Never printed").
@@ -298,7 +298,7 @@ How a figure gets in:
 - **Doctor visits.** Specialty, doctor, place, date, attended or not. Sheet: `VISITS` (attended
   ones).
 - **Food allergies.** The 14 EU allergens, "none known" or "not tested". Food only. Sheet:
-  `ALLERGIES`, with the newest allergy panel.
+  `ALLERGIES`, with the allergy panels on file.
 - **Attached documents.** Files the person picks (lab sheets, scans, prescriptions), kept as links,
   and photos taken in the app, kept in its private storage; attached to a visit, a lab record or a
   medicine course. Not printed on the sheet; the "With files" archive carries a copy of those on the
@@ -466,16 +466,16 @@ schedule.
 
 ### The two blood results
 
-The blood-test section prints the newest panel results of each marker. Where its two newest results
-of a marker differ as printed, the exposure is read in the window before each draw. The window is
+The blood-test section prints the newest panel results of each marker. Where its newest results of two days
+of a marker differ as printed, the exposure is read in the window before each draw: the whole days
+before it, the day of the draw left out. The window is
 `LAB_DIET_WINDOWS` in `LabFoodWindow.kt` (LDL and non-HDL 42 days, triglycerides 28, GGT 56, urate
 14), or 56 days for a marker with none (ALT, AST, HDL). Each window must pass the exposure's own
 gate. Food figures must also cover 60% of the window, in whole days rounded down as the blood-test
 screen rounds it (16 of 28, 25 of 42), counted over the full days on which every entry carries the
-nutrient. The blood-test screen counts every full day logged, so the two can still differ on a
-window in which some entries carry no figure for the nutrient. A row is printed
+nutrient. The blood-test screen asks the same of each nutrient. A row is printed
 where both windows pass, the exposure changed past its threshold, and the two results differ. A
-window that fails is printed as a refusal: "Before the 12 Mar 2024 result: not recorded". There is
+window that fails is printed as a refusal: "Before the 12 Mar 2024 result: not enough recorded". There is
 no verdict, no percentage and no word on which way is good. Whether a change in a laboratory result
 means anything is exactly the interpretation that turns software into a medical device.
 

@@ -233,6 +233,10 @@ class ReportChangesTest {
             (FIRST_DAYS + LAST_DAYS).map { entry(it, "EAT", hour).copy(sodiumMg = 900.0.takeIf { hour == 8L }) }
         }
         assertNull(section(halfSaid, printed = setOf(ReportPart.NUTRITION))!!.row(label))
+        // A mineral water's sodium is the day's too.
+        val steady = mealsWith({ it.copy(sodiumMg = 1_000.0) }, { it.copy(sodiumMg = 1_000.0) }, 31)
+        val water = LAST_DAYS.map { entry(it, KIND_WATER, 10L).copy(sodiumMg = 500.0) }
+        assertEquals(true, section(steady + water, printed = setOf(ReportPart.NUTRITION)).marked(label))
     }
 
     /** Sugar and the saturated share of energy from fourteen full days, both marked from a fifth. */
@@ -678,6 +682,14 @@ class ReportChangesTest {
             overlapping.texts().any { (it as? ReportText.Res)?.id == R.string.report_changes_blood_not_recorded },
         )
         assertEquals(1, built(56).bloodRows().size)
+    }
+
+    /** A second draw kept beside the first of its day is compared with the visit before, not with the first. */
+    @Test
+    fun aSecondDrawOfADayIsComparedWithTheVisitBefore() {
+        val again = panel(DRAW_AFTER, mapOf(LabMarker.GGT to 41.0), id = 3)
+        val built = section(bloodDiary(LabComparison.ALCOHOL_LIVER_ENZYMES) + ChangesDiary(listOf(again)))!!
+        assertEquals(1, built.bloodRows().size)
     }
 
     /** Two results that print the same, or an exposure that stayed put, and nothing is said. */
@@ -1168,6 +1180,15 @@ class ReportChangesPatternsTest {
         // Sessions on three days of each week: no week is counted, and nothing is compared.
         val sparse = workDays(5.0, 8.0).filter { it.localDay()!!.dayOfWeek.value <= 3 }
         assertNull(section(sparse, printed = setOf(ReportPart.WORK))!!.row(label))
+        // A first month without work, kept by hand and after the timer was first used, is nought hours;
+        // before the timer was first used it is a month nobody timed.
+        val begun = FIRST_DAYS.map(::glass) + LAST_DAYS.map { session(it, 8.0) }
+        val timedBefore = begun + session(QUARTER.minusDays(10), 8.0)
+        assertNull(section(begun, printed = setOf(ReportPart.WORK))!!.row(label))
+        assertEquals(
+            res(R.string.report_changes_from_to, hours("0"), hours("56")),
+            section(timedBefore, printed = setOf(ReportPart.WORK))!!.row(label)!!.value,
+        )
 
         val drinks = FIRST_DAYS.take(10).map { drink(it, 20.0) } + LAST_DAYS.map { drink(it, 20.0) }
         val timed = FIRST_DAYS.drop(10).map { session(it, 8.0) }
@@ -1467,8 +1488,8 @@ private fun panel(day: LocalDate, values: Map<LabMarker, Double>, id: Long) = en
 private fun panels(marker: LabMarker, before: Double, after: Double, draws: Pair<LocalDate, LocalDate> = DRAWS) =
     listOf(panel(draws.first, mapOf(marker to before), id = 1), panel(draws.second, mapOf(marker to after), id = 2))
 
-/** The [days] days up to and including a draw. */
-private fun window(draw: LocalDate, days: Int) = (0L until days).map { draw.minusDays(it) }
+/** The [days] whole days before a draw. */
+private fun window(draw: LocalDate, days: Int) = (1L..days).map { draw.minusDays(it) }
 
 /** Two meals on each of [days], shaped by [shape]. */
 private fun twoMeals(days: List<LocalDate>, shape: (JournalEntry) -> JournalEntry) =
@@ -1499,7 +1520,7 @@ private fun beforeDraws(
         )
 
         ChangeDomain.WEIGHT -> ChangesDiary(
-            listOf(0L, 10L, 20L).flatMap {
+            listOf(1L, 11L, 21L).flatMap {
                 listOf(weighIn(draws.first.minusDays(it), 80.0), weighIn(draws.second.minusDays(it), 85.0))
             },
         )

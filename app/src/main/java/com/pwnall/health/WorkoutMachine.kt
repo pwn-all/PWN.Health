@@ -21,6 +21,7 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -51,6 +52,8 @@ internal data class MachineResult(
     val type: FitnessMachineType = FitnessMachineType.UNKNOWN,
     /** The ride's average speed, or the last one the console gave; null where it gave none. */
     val kph: Double? = null,
+    /** When the last of the numbers came, by the wall; null where none is known, and now will do. */
+    val endedAt: Long? = null,
 )
 
 /** The protocol's own name, for the provenance line on a saved workout. */
@@ -98,9 +101,17 @@ private class MachineSession {
  * comes back is read-only — this app never tells a machine what resistance to hold — and it lands
  * in the same fields a hand-typed session fills, so the summary before Done is the same summary,
  * and every number on it can still be corrected.
+ *
+ * [onResult] is handed the numbers and the hanging up both: the link, and the only copy of the ride with it, goes
+ * once the numbers have been taken, not while the page still asks whether to take them.
  */
 @Composable
-internal fun MachineSection(open: Boolean, onOpen: (Boolean) -> Unit, onResult: (MachineResult) -> Unit) {
+internal fun MachineSection(
+    open: Boolean,
+    onOpen: (Boolean) -> Unit,
+    imperial: Boolean,
+    onResult: (MachineResult, hangUp: () -> Unit) -> Unit,
+) {
     val context = LocalContext.current
     val session = retain { MachineSession() }
     val devices = session.devices
@@ -195,13 +206,10 @@ internal fun MachineSection(open: Boolean, onOpen: (Boolean) -> Unit, onResult: 
             val live = measurement
             MachineStatus(connection, waiting = live == null, deviceName, errorDetail)
             if (live != null) {
-                MachineMetrics(live)
+                MachineMetrics(live, imperial)
                 Spacer(Modifier.height(12.dp))
                 Button(
-                    onClick = {
-                        onResult(live.toResult(kind, deviceName, startedAt, session.lastPacketAt))
-                        hangUp()
-                    },
+                    onClick = { onResult(live.toResult(kind, deviceName, startedAt, session.lastPacketAt), ::hangUp) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.machine_take_result)) }
             }
@@ -261,7 +269,7 @@ internal fun hangUpEcho(shown: DirectConnectionState, reported: DirectConnection
     shown == DirectConnectionState.IDLE && reported == DirectConnectionState.DISCONNECTED
 
 @Composable
-private fun MachineMetrics(measurement: FitnessMachineMeasurement) {
+private fun MachineMetrics(measurement: FitnessMachineMeasurement, imperial: Boolean) {
     DirectMetric(
         stringResource(R.string.editor_time),
         measurement.elapsedSeconds?.let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" },
@@ -270,7 +278,7 @@ private fun MachineMetrics(measurement: FitnessMachineMeasurement) {
     // than as an English abbreviation on every locale.
     DirectMetric(
         stringResource(R.string.direct_bluetooth_distance),
-        measurement.totalDistanceMeters?.let { stringResource(R.string.track_distance, it / 1_000.0) },
+        measurement.totalDistanceMeters?.let { formatDistance(LocalResources.current, it.toDouble(), imperial) },
     )
     DirectMetric(
         stringResource(R.string.direct_bluetooth_energy),
@@ -310,7 +318,7 @@ private fun FitnessMachineMeasurement.toResult(
     // would move its length.
     val now = endedAt ?: SystemClock.elapsedRealtime()
     val seconds = elapsedSeconds?.takeIf { it > 0 }
-        ?: ((now - (startedAt ?: now)) / 1_000L).coerceAtLeast(MIN_MACHINE_SECONDS).toInt()
+        ?: ((now - (startedAt ?: now)) / 1_000L).coerceAtLeast(1L).toInt()
     return MachineResult(
         minutes = seconds / 60.0,
         kcal = totalEnergyKcal?.takeIf { it > 0 },
@@ -318,8 +326,6 @@ private fun FitnessMachineMeasurement.toResult(
         payloadJson = fitnessPayload(this, protocol),
         type = type,
         kph = totalDistanceMeters?.takeIf { it > 0 }?.let { it * 3.6 / seconds } ?: speedKph,
+        endedAt = endedAt?.let { System.currentTimeMillis() - (SystemClock.elapsedRealtime() - it) },
     )
 }
-
-/** A machine that reports no clock still ran for at least this long, or nobody would have used it. */
-private const val MIN_MACHINE_SECONDS = 60L

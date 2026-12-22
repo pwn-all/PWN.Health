@@ -12,6 +12,10 @@ ranges and the presumed date. All the selected sources and photos are attached t
 automatically. The user checks the form and only then taps "Save results" — until then there is no
 entry in the log. Saving is unavailable while recognition is running.
 
+A field that holds no figure its marker can take stops the save, and the form opens at it. Where the
+day already holds another figure for a marker, the page asks whether the new one corrects it or is a
+second draw.
+
 Fields filled in earlier are not overwritten. Pages and files of the same date are merged, and a
 page without a date joins the batch's only date; conflicting values of one marker are left empty,
 and a value that agrees across copies keeps a laboratory range only if every copy prints the same
@@ -49,7 +53,9 @@ as contents.
    date, it is turned 90°, 270° and 180° in turn until one gives results. One reading of a page is
    chosen (most results, then most markers named but unread, then a date); conflicting OCR passes
    are not merged. A page recognised as a veterinary report ends the search at once.
-4. `LabSheet` rebuilds the rows and the adjacency of cells from their coordinates. The
+4. `LabSheet` rebuilds the rows and the adjacency of cells from their coordinates, with the tilt of
+   the page taken out. The date of the draw is the one the sheet labels so; dates of birth, of
+   another visit and of a licence are left out. The
    `LabSheetNames` dictionary maps names and abbreviations to the app's markers; it also knows
    unsupported neighbouring markers, so as not to give their numbers to supported ones. Urine
    sections, marker ratios, cards, wrapped lines and result columns with dates are handled

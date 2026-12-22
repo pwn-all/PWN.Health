@@ -99,7 +99,7 @@ class ProductLabelTest {
         assertEquals("Crackers", state.title)
         assertEquals("From the package label", state.subtitle)
         assertEquals(MealBasis.PER_100G, state.basis)
-        assertEquals("100.0", state.reportedEnergy)
+        assertEquals("100", state.reportedEnergy)
     }
 
     /**

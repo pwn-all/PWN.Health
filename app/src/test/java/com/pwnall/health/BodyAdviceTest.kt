@@ -157,9 +157,9 @@ class BodyAdviceTest {
     // --- the bowel -------------------------------------------------------------------------------
 
     /**
-     * Rome IV's own count: under three in a week, and it is said out loud — as attention. Two stools
-     * in a fortnight is not the clinician line: two stools is also the whole record of somebody who
-     * started logging on Tuesday.
+     * Rome IV's own count: under three in a week, and it is said out loud — as attention, of somebody whose log
+     * was being kept before the fortnight began. Of two stools alone nothing is said: they are the whole record of
+     * somebody who started logging on Tuesday.
      */
     @Test
     fun twoStoolsInAFortnightAreWorthAttentionNotAClinician() {
@@ -167,8 +167,9 @@ class BodyAdviceTest {
             entry(KIND_STOOL, today, StoolKind.NORMAL.name),
             entry(KIND_STOOL, today.minusDays(4), StoolKind.NORMAL.name),
         )
+        assertNull(bowelAdvice(journal, today))
 
-        val advice = bowelAdvice(journal, today)
+        val advice = bowelAdvice(journal + entry(KIND_STOOL, today.minusDays(16), StoolKind.NORMAL.name), today)
 
         assertEquals(AdviceTopic.BOWEL, advice?.topic)
         assertEquals("bowel-rare-long", advice?.id)
@@ -218,10 +219,9 @@ class BodyAdviceTest {
 
         assertNull(bowelAdvice(month, today))
 
-        // Picked up again yesterday it is one stool in a fortnight — attention, as for anybody who
-        // started logging this week — and still no quarter's verdict over the hole in the middle.
+        // Picked up again yesterday it is one stool of a log one day old, whatever stands before the hole.
         val resumed = month + entry(KIND_STOOL, today.minusDays(1), StoolKind.NORMAL.name)
-        assertEquals("bowel-rare-long", bowelAdvice(resumed, today)?.id)
+        assertNull(bowelAdvice(resumed, today))
     }
 
     /**
@@ -311,7 +311,10 @@ class BodyAdviceTest {
     /** A male profile with almost no ejaculations gets the association, stated as an association. */
     @Test
     fun theProstateAssociationNeedsAMaleProfileAndAQuietMonth() {
-        val quiet = listOf(sexEntry(today, CycleLog.SEX_PROTECTED))
+        val first = listOf(sexEntry(today, CycleLog.SEX_PROTECTED))
+        // A log begun today has no month to be quiet in.
+        assertNull(sexualAdvice(first, profile, today))
+        val quiet = first + sexEntry(today.minusDays(40), CycleLog.SEX_PROTECTED)
 
         val advice = sexualAdvice(quiet, profile, today)
         assertEquals("sexual-prostate", advice?.id)

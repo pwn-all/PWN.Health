@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -103,8 +105,8 @@ import java.util.Locale
  * The camera and the gallery are the system's own — no CAMERA permission, no media permission —
  * exactly as the meal photographs do it.
  *
- * Limitation: no side-by-side compare view, no pinch-zoom viewer. A tap opens the full-size file in
- * whatever the phone views pictures with.
+ * Limitation: no side-by-side compare view. A tap opens the photograph over the whole screen, inside the app
+ * ([ProgressPhotoViewer]).
  */
 internal fun progressPhotoDir(context: Context): File = File(context.filesDir, PROGRESS_DIR)
 
@@ -135,6 +137,12 @@ internal fun storeProgressPhoto(context: Context, source: Uri, day: String, take
     val name = progressPhotoName(stamp)
     writeShrunkJpeg(context, source, File(dir, name))
     return ProgressPhoto(day = day, takenAt = stamp, file = name)
+}
+
+/** Files [photo], and takes back the deletion of one under its name: the same picture picked a second time. */
+internal suspend fun StepsDb.keepProgressPhoto(photo: ProgressPhoto) = withTransaction {
+    dao().saveProgressPhoto(photo)
+    dao().deleteTombstone(photoTombstoneKey(photo.file))
 }
 
 /**
@@ -301,7 +309,6 @@ internal fun ProgressPhotosScreen(modifier: Modifier, day: String, onBack: () ->
                 ProgressThumbnail(
                     photo = photo,
                     caption = photo.day.asPhotoDay(),
-                    onOpen = { context.openAttachment(progressPhotoUri(context, photo).toString()) },
                     onRemove = { remove(photo) },
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 )
@@ -326,7 +333,7 @@ private val GALLERY_TILE_MIN = 104.dp
 @Composable
 private fun rememberProgressPhotoRemover(): (ProgressPhoto) -> Unit {
     val context = LocalContext.current
-    val dao = remember(context) { StepsDb.get(context).dao() }
+    val db = remember(context) { StepsDb.get(context) }
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<ProgressPhoto?>(null) }
     pending?.let { photo ->
@@ -346,7 +353,12 @@ private fun rememberProgressPhotoRemover(): (ProgressPhoto) -> Unit {
                         withContext(Dispatchers.IO) {
                             if (!recordAsideOnDisk(context)) File(progressPhotoDir(context), photo.file).delete()
                         }
-                        dao.deleteProgressPhoto(photo.id)
+                        db.withTransaction {
+                            db.dao().deleteProgressPhoto(photo.id)
+                            db.dao().saveTombstone(
+                                JournalTombstone(photoTombstoneKey(photo.file), System.currentTimeMillis()),
+                            )
+                        }
                     }
                 }
             },
@@ -388,8 +400,8 @@ private fun Context.shareProgressPhotos(photos: List<ProgressPhoto>) {
 private fun ProgressPhotosField(day: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val dao = remember(context) { StepsDb.get(context).dao() }
-    val today by remember(day, dao) { dao.progressPhotos(day) }.collectAsStateWithLifecycle(emptyList())
+    val db = remember(context) { StepsDb.get(context) }
+    val today by remember(day, db) { db.dao().progressPhotos(day) }.collectAsStateWithLifecycle(emptyList())
     val capture = remember(context) {
         val shot = File(sharedCacheDir(context), CAPTURE_FILE)
         FileProvider.getUriForFile(context, "${context.packageName}.photos", shot)
@@ -417,12 +429,12 @@ private fun ProgressPhotosField(day: String) {
                 stored?.let { photo ->
                     // Uncaught here it would take the app down, and the copy just written would lie
                     // in the files directory with no row to list it: it goes instead.
-                    runCatching { dao.saveProgressPhoto(photo) }.onFailure {
+                    runCatching { db.keepProgressPhoto(photo) }.onFailure {
                         Log.w("ProgressPhotos", "cannot record the photograph", it)
-                        File(progressPhotoDir(context), photo.file).delete()
+                        withContext(Dispatchers.IO) { File(progressPhotoDir(context), photo.file).delete() }
                     }
                 }
-                File(sharedCacheDir(context), CAPTURE_FILE).delete()
+                withContext(Dispatchers.IO) { File(sharedCacheDir(context), CAPTURE_FILE).delete() }
             }
         }
     }
@@ -494,7 +506,6 @@ private fun ProgressPhotoStrip(
     photos: List<ProgressPhoto>,
     onRemove: (ProgressPhoto) -> Unit,
 ) {
-    val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -503,7 +514,6 @@ private fun ProgressPhotoStrip(
             ProgressThumbnail(
                 photo = photo,
                 caption = photo.day.asPhotoDay(),
-                onOpen = { context.openAttachment(progressPhotoUri(context, photo).toString()) },
                 onRemove = { onRemove(photo) },
                 // A strip is a row of fixed squares; the grid's tiles take the width their column
                 // gives them instead.
@@ -517,7 +527,6 @@ private fun ProgressPhotoStrip(
 private fun ProgressThumbnail(
     photo: ProgressPhoto,
     caption: String,
-    onOpen: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -528,6 +537,8 @@ private fun ProgressThumbnail(
             runCatching { thumbnail(File(progressPhotoDir(context), photo.file)) }.getOrNull()
         }
     }
+    var open by rememberSaveable(photo.id) { mutableStateOf(false) }
+    if (open) ProgressPhotoViewer(photo.file, caption, onClose = { open = false })
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         // The picture is decoration to a screen reader and the caption is a sibling outside this
         // Box, so the tap target itself would announce nothing at all — an activatable node with an
@@ -536,7 +547,7 @@ private fun ProgressThumbnail(
             modifier
                 .clip(RoundedCornerShape(PwnCorners.medium))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(role = Role.Button, onClick = onOpen)
+                .clickable(role = Role.Button, onClick = { open = true })
                 .semantics { contentDescription = caption },
         ) {
             image?.let {

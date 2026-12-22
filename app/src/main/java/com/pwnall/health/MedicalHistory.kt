@@ -219,7 +219,7 @@ fun List<MedicalHistoryRow>.ofHistoryKind(kind: HistoryKind): List<MedicalHistor
  * its note is not: the row keeps the day its answer was given ([MedicalHistoryRow.answeredAt]),
  * rather than moving to the day of the correction and becoming the current answer over a newer one.
  */
-private fun MedicalHistoryRow.standingFrom(): String =
+internal fun MedicalHistoryRow.standingFrom(): String =
     if (startDay.isBlank() && endDay.isBlank()) {
         answeredAt.localDate(ZoneId.systemDefault()).toString()
     } else {

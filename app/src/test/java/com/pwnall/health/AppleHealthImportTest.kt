@@ -494,6 +494,20 @@ class AppleHealthImportTest {
         )
     }
 
+    /** A day of flow is the day the phone that wrote it had, wherever the file is read. */
+    @Test
+    fun aDayOfFlowIsReadAsWritten() {
+        val flow = "<Record type=\"HKCategoryTypeIdentifierMenstrualFlow\" value=\"HKCategoryValueMenstrualFlowLight\""
+        val periods = records<PeriodRecord>(
+            """
+            $flow startDate="2026-05-01 00:00:00 +0900"/>
+            $flow startDate="2026-05-02 00:00:00 +0900"/>
+            <Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-05-20 08:00:00 +0900" value="120"/>
+            """,
+        )
+        assertEquals(listOf("2026-05-01", "2026-05-02"), periods.map { it.day.toString() })
+    }
+
     /**
      * An export taken on the second day of a period ends where the period has not: the two days of
      * flow are a start and no end, or next month's export would find a two-day period standing.

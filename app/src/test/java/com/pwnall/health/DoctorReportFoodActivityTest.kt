@@ -119,6 +119,17 @@ class DoctorReportFoodActivityTest {
         assertNull("fibre was never entered", food.row(res(R.string.editor_fiber)))
     }
 
+    /** Mineral water's 105 mg are of the day's sodium, and a glass that states none blanks no day. */
+    @Test
+    fun aMineralWatersSodiumIsTheDaysToo() {
+        val fed = days(7).flatMap { day ->
+            fullDay(day, sodium = 1_000.0, secondSodium = 500.0) +
+                row(KIND_WATER, day, 500.0).copy(sodiumMg = 105.0) + row(KIND_WATER, day, 250.0)
+        }
+        val food = report(fed).section(ReportPart.NUTRITION)
+        assertEquals(perDay(1_605, R.string.unit_milligrams), food.row(res(R.string.editor_sodium))!!.value)
+    }
+
     /** A nutrient carried in full on three days is counted and not averaged, like the day itself. */
     @Test
     fun aNutrientOnTooFewDaysIsCountedNotAveraged() {
@@ -147,6 +158,25 @@ class DoctorReportFoodActivityTest {
         assertEquals(ReportText.Plain("3"), short.value)
         assertEquals(res(R.string.report_left_out), short.note)
         assertEquals(ReportText.Plain("17"), food.row(res(R.string.report_meals))!!.value)
+    }
+
+    /**
+     * A meal written down with its kilocalories alone says nothing of protein, and its day is not a day
+     * of less: the macros are averaged over the days that state them, and counted.
+     */
+    @Test
+    fun macrosAreAveragedOverTheDaysThatStateThem() {
+        val stated = days(7).flatMap { fullDay(it) }
+        val bare = fullDay(today.minusDays(20)).map { it.copy(proteinG = 0.0) }
+        fun macros(entries: List<JournalEntry>) =
+            report(entries).section(ReportPart.NUTRITION).row(res(R.string.editor_macros))
+
+        val perDay = res(R.string.report_food_per_day)
+        val mixed = macros(stated + bare)!!
+        assertEquals(res(R.string.entry_food_details, "20", "0", "0"), mixed.value)
+        assertEquals(ReportText.Join(listOf(perDay, ReportText.Quantity(R.plurals.count_days, 7))), mixed.note)
+        assertEquals(perDay, macros(stated)!!.note)
+        assertNull(macros(stated.map { it.copy(proteinG = 0.0) }))
     }
 
     /** Three full days are three days: the counts are printed, and no average or macros under them. */

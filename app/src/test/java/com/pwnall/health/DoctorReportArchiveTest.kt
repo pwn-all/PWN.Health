@@ -96,6 +96,16 @@ class DoctorReportArchiveTest {
         assertEquals(listOf("content://mri"), report(setOf(ReportPart.VISITS)).attachments.map { it.uri })
     }
 
+    /** The panel's results are printed under the allergies, and its sheet is filed where they are read. */
+    @Test fun anAllergyPanelsSheetIsFiledUnderTheAllergies() {
+        val rows = listOf(AllergenResult("f13", "peanut", 0.36, below = false, igeClass = 1))
+        val panel = allergyPanelEntry("Allergy panel", "content://panel", day, "", rows)
+        fun files(parts: Set<ReportPart>) = reportAttachments(listOf(panel), emptyList(), emptyList(), parts, zone)
+
+        assertEquals(ReportPart.ALLERGIES, files(setOf(ReportPart.LABS)).single().part)
+        assertTrue(files(setOf(ReportPart.VISITS)).isEmpty())
+    }
+
     @Test fun sharedFileKeepsBothRecordReferences() {
         val references = reportAttachments(
             listOf(lab(day)),

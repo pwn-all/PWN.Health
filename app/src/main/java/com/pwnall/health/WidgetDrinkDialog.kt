@@ -54,12 +54,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 @Composable
 internal fun WidgetDrinkDialog(
     profile: UserProfile,
     kind: String,
     initialJournal: String? = null,
+    /** The day the calendar's "+" was pressed on; null files the drink under today. */
+    day: String? = null,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -69,16 +72,17 @@ internal fun WidgetDrinkDialog(
     val today = todayDate.toString()
     val seed =
         remember(initialJournal) { journalPrefill(initialJournal)?.takeIf { it.type == ChatJournalType.WATER_LOG } }
-    val proposedDay = seed?.prefillDay(todayDate)?.toString() ?: today
+    val proposedDay = seed?.prefillDay(todayDate)?.toString() ?: day ?: today
     val journal by remember(proposedDay) { db.dao().journalOn(proposedDay) }.collectAsStateWithLifecycle(emptyList())
     val waterMl = journal.filter { it.kind == KIND_WATER }.sumOf { it.servingG }.toInt()
     val caffeineMg = dayCaffeineMg(journal).toInt()
+    val caffeineDayMg = caffeineDailyMg(ageOn(today, profile.birthDate), profile.weightKg)
     val imperial = profile.imperial
     val scope = rememberCoroutineScope()
     val showWaterDialog = kind == WidgetRoute.WATER
     val showCaffeineDialog = kind == WidgetRoute.CAFFEINE
     var amount by rememberSaveable(initialJournal) {
-        mutableStateOf(seed?.prefillWaterMl()?.asWeightText().orEmpty())
+        mutableStateOf(seed?.prefillWaterMl()?.roundToInt()?.toString().orEmpty())
     }
     var saving by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
@@ -122,12 +126,12 @@ internal fun WidgetDrinkDialog(
                         color = PwnMuted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    OtherDayNote(proposedDay)
                     if (seed != null) {
-                        Text(proposedDay, style = MaterialTheme.typography.labelMedium)
                         Text(seed.prefillNote(), style = MaterialTheme.typography.bodyMedium)
                         NumberField(amount, {
-                            amount = it.decimalInput()
-                        }, stringResource(R.string.water_title), stringResource(R.string.unit_ml), decimal = true)
+                            amount = it.digitsOnly()
+                        }, stringResource(R.string.water_title), stringResource(R.string.unit_ml))
                     }
                     // Four buttons in one row would wear the labels down to their digits; two rows of
                     // cards fit the words, and the drop grows with the glass it stands for.
@@ -169,11 +173,8 @@ internal fun WidgetDrinkDialog(
             },
             confirmButton = {
                 if (seed != null) {
-                    val value = amount.toDoubleOrNull()?.takeIf {
-                        it.isFinite() && it in 1.0..Int.MAX_VALUE.toDouble() &&
-                            it % 1 == 0.0
-                    }
-                    TextButton(onClick = { value?.let { saveWater(it.toInt()) } }, enabled = value != null && !saving) {
+                    val value = amount.toIntOrNull()?.takeIf { it in 1..MAX_MILLILITRES }
+                    TextButton(onClick = { value?.let(::saveWater) }, enabled = value != null && !saving) {
                         Text(stringResource(R.string.common_save))
                     }
                 }
@@ -226,10 +227,11 @@ internal fun WidgetDrinkDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            stringResource(R.string.caffeine_value, caffeineMg, CAFFEINE_DAILY_LIMIT_MG),
-                            color = if (caffeineMg > CAFFEINE_DAILY_LIMIT_MG) PwnWarn else PwnMuted,
+                            stringResource(R.string.caffeine_value, caffeineMg, caffeineDayMg),
+                            color = if (caffeineMg > caffeineDayMg) PwnWarn else PwnMuted,
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        OtherDayNote(proposedDay)
                         CaffeineDrink.entries.chunked(2).forEach { row ->
                             // Intrinsic height, so a name that wraps onto a second line grows its
                             // neighbour with it and the pair stays level.
@@ -316,7 +318,7 @@ internal fun WidgetDrinkDialog(
                                 enabled = !saving && customCaffeineMg.toIntOrNull()?.let { it > 0 } == true,
                                 onClick = {
                                     customCaffeineMg.toIntOrNull()?.takeIf { it > 0 }?.let { mg ->
-                                        saveDrink { db.logCaffeine(caffeineEntry(resources, mg, today)) }
+                                        saveDrink { db.logCaffeine(caffeineEntry(resources, mg, proposedDay)) }
                                     }
                                 },
                                 shape = RoundedCornerShape(PwnCorners.large),
@@ -346,7 +348,7 @@ internal fun WidgetDrinkDialog(
                         ) {
                             IconButton(
                                 onClick = {
-                                    sizeIndex--
+                                    sizeIndex = (sizeIndex - 1).coerceAtLeast(0)
                                 },
                                 enabled = sizeIndex > 0,
                                 colors = IconButtonDefaults.iconButtonColors(
@@ -391,9 +393,10 @@ internal fun WidgetDrinkDialog(
                                     ),
                                     color = PwnMuted,
                                 )
+                                if (drink.withMilk) FoodAllergenLine(setOf(Allergen.MILK))
                             }
                             IconButton(
-                                onClick = { sizeIndex++ },
+                                onClick = { sizeIndex = (sizeIndex + 1).coerceAtMost(CUP_SIZES.lastIndex) },
                                 enabled = sizeIndex < CUP_SIZES.lastIndex,
                                 colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
                             ) {
@@ -412,7 +415,7 @@ internal fun WidgetDrinkDialog(
                         enabled = !saving,
                         onClick = {
                             val millilitres = CUP_SIZES[sizeIndex].second
-                            saveDrink { db.logCaffeine(caffeineEntry(resources, drink, millilitres, today)) }
+                            saveDrink { db.logCaffeine(caffeineEntry(resources, drink, millilitres, proposedDay)) }
                         },
                     ) {
                         Text(stringResource(R.string.common_add))

@@ -4,6 +4,7 @@ import android.content.res.Resources
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeParseException
 import java.util.Locale
 
@@ -64,6 +65,16 @@ internal fun dayInstant(day: String, today: LocalDate = LocalDate.now()): Long {
     val date = day.toLocalDateOrNull()
     if (date == null || date == today) return System.currentTimeMillis()
     return date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+}
+
+/**
+ * [day] at the time the clock shows now, as the meal form files an earlier day's plate. Not at
+ * midday, as [dayInstant] has it: every glass of an earlier day would carry one moment, and the
+ * second would be taken for the first one's tap bouncing ([isDuplicateTap]).
+ */
+internal fun dayClockInstant(day: String, now: ZonedDateTime = ZonedDateTime.now()): Long {
+    val date = day.toLocalDateOrNull()?.takeIf { it != now.toLocalDate() } ?: return now.toInstant().toEpochMilli()
+    return date.atTime(now.toLocalTime()).atZone(now.zone).toInstant().toEpochMilli()
 }
 
 /**
@@ -157,16 +168,16 @@ internal fun cycleEntry(resources: Resources, day: String) = JournalEntry(
 /** A cup logged by its label on the packet rather than by name. */
 internal fun caffeineEntry(resources: Resources, milligrams: Int, day: String) = JournalEntry(
     day = day,
-    occurredAt = System.currentTimeMillis(),
+    occurredAt = dayClockInstant(day),
     kind = KIND_CAFFEINE,
     title = resources.getString(R.string.caffeine_title),
     calories = 0.0,
     servingG = milligrams.toDouble(),
 )
 
-/** A cup logged by drink and size, now; see [cupEntry]. */
+/** A cup logged by drink and size, at the time it is now; see [cupEntry]. */
 internal fun caffeineEntry(resources: Resources, drink: CaffeineDrink, millilitres: Int, day: String) =
-    cupEntry(resources.getString(drink.titleRes), drink, millilitres, day, System.currentTimeMillis())
+    cupEntry(resources.getString(drink.titleRes), drink, millilitres, day, dayClockInstant(day))
 
 /**
  * The journal row for a cup of [drink] holding [millilitres].
@@ -182,7 +193,7 @@ internal fun caffeineEntry(resources: Resources, drink: CaffeineDrink, millilitr
  * adds food's milligrams to the cups'. It points at the catalogue's cappuccino as its
  * [JournalEntry.foodSource], in [encodeDish]'s `id=grams`, which is what marks it as a cup
  * ([isCaffeineCup]): its energy is summed with the day's food, but it is not counted as a meal
- * ([countsAsMeal]) and it stays out of the recent meals, whose repeat would drop its caffeine.
+ * ([countsAsMeal]).
  */
 internal fun cupEntry(
     title: String,
@@ -250,7 +261,7 @@ internal fun waterOfTargetText(resources: Resources, millilitres: Int, targetMl:
 
 internal fun waterEntry(resources: Resources, millilitres: Int, day: String) = JournalEntry(
     day = day,
-    occurredAt = System.currentTimeMillis(),
+    occurredAt = dayClockInstant(day),
     kind = KIND_WATER,
     title = resources.getString(R.string.water_title),
     calories = 0.0,

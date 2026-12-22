@@ -131,11 +131,11 @@ internal fun weeklyNightHours(
     // the nap beside it through.
     val sleeps = journal.mapNotNull { entry ->
         entry.sleepSpan()?.let { (_, end) ->
-            entry.copy(day = Instant.ofEpochMilli(end).atZone(zone).toLocalDate().toString())
+            entry.copy(day = Instant.ofEpochMilli(end).atZone(entry.clockZone(zone)).toLocalDate().toString())
         }
     }
     val kept = sleeps.groupBy { it.day }.values.flatMap { day ->
-        val (naps, own) = day.partition { it.isNap(zone) }
+        val (naps, own) = day.partition { it.isNap(it.clockZone(zone)) }
         val begins = own.mapNotNull { it.sleepStartAt }.minOrNull()
         if (begins == null) emptyList() else own + naps.filter { (it.sleepEndAt ?: 0L) >= begins - NIGHT_BREAK_MS }
     }

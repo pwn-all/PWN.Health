@@ -83,6 +83,46 @@ private fun String.storedAmount(): Double? = toDoubleOrNull()?.takeIf { it.isFin
 internal fun savedDishKey(name: String): String = name.trim().lowercase()
 
 /**
+ * The name a dish of [items] is kept under: [name], or, where another dish made of other foods already has it,
+ * the first of "Lunch 2", "Lunch 3" that is free. The same foods in other amounts are the same dish, corrected —
+ * unless its key is [taken] by a dish that is being brought in beside this one.
+ */
+internal fun savedDishName(
+    name: String,
+    items: List<DishItem>,
+    saved: List<SavedDish>,
+    taken: Set<String> = emptySet(),
+): String {
+    val foods = items.map { it.food.id }.toSet()
+    val held = saved.associate { dish -> dish.key to dish.items.decodeDish().map { it.food.id }.toSet() }
+    return (sequenceOf(name) + generateSequence(2, Int::inc).map { "$name $it" })
+        .first { savedDishKey(it) !in taken && held[savedDishKey(it)].let { it == null || it == foods } }
+}
+
+/**
+ * The dishes of a file under the names [savedDishName] keeps them by beside [held]. No two of them come under one
+ * key: the file's own "Lunch 2" is not where its "Lunch" is moved to, though the foods are the same.
+ */
+internal fun List<SavedDish>.namedBeside(held: List<SavedDish>): List<SavedDish> {
+    val own = map { savedDishKey(it.name) }.toSet()
+    // One brought in before under a name it had to take keeps that one, whatever the file has since called so.
+    val here = associateWith { dish ->
+        held.firstOrNull { it.items == dish.items && it.createdAt == dish.createdAt && it.movedFrom(dish) }
+    }
+    val kept = here.values.mapNotNull { it?.key }.toSet()
+    return fold(emptyList()) { named, dish ->
+        val standing = here[dish]
+        val taken = own - savedDishKey(dish.name) + named.map(SavedDish::key) + kept
+        val name = standing?.name ?: savedDishName(dish.name, dish.items.decodeDish(), held, taken)
+        named + if (name == dish.name) dish else dish.copy(key = savedDishKey(name), name = name)
+    }
+}
+
+/** Whether this dish stands under the name of [dish] or one [savedDishName] made of it. */
+private fun SavedDish.movedFrom(dish: SavedDish): Boolean = key == savedDishKey(dish.name) ||
+    (key.startsWith(savedDishKey(dish.name) + " ") && key.substringAfterLast(' ').all { it in '0'..'9' })
+
+/**
  * What the plate recogniser is doing, in the same spirit as the label reader's steps: the photo
  * model runs over a decoded photograph, and the catalogue is searched for whatever it names. Seconds
  * on a mid-range phone, and a spinner spends them saying nothing.
@@ -141,7 +181,7 @@ private val PRODUCT_MAP: Map<String, TopFood> by lazy {
     catalogResource(PRODUCTS_RESOURCE).lineSequence().drop(1).filter(String::isNotBlank).associate { line ->
         val cell = line.split(';')
         require(cell.size == PRODUCT_COLUMNS) { "$PRODUCTS_RESOURCE: expected $PRODUCT_COLUMNS columns in `$line`" }
-        val food = TOP_FOODS.firstOrNull { it.id == cell[1] }
+        val food = TOP_FOODS_BY_ID[cell[1]]
         requireNotNull(food) { "$PRODUCTS_RESOURCE: `${cell[1]}` is not a catalogue id" }
         cell[0] to food
     }
@@ -234,16 +274,45 @@ internal fun photoGuesses(
     return guesses
 }
 
-/** A template if one covers this dish, otherwise the single catalogue product the label names. */
+/**
+ * The catalogue's own row where the label is its name, otherwise a template that covers the dish, otherwise the
+ * single product the label is another name of, or one of its words names.
+ *
+ * The row comes before the template: "Apple pie" is in the catalogue, and the template its last word finds is a
+ * doughnut; a peanut butter sandwich read as ham and cheese would lose its peanuts with it. Only the template of
+ * exactly this name says more than the row: a ramen taken apart into its noodles, broth and pork, or a plate of sushi
+ * where the row's helping is one piece.
+ * Another name waits for the template: "fried chicken" also finds the grilled breast, without the oil it was fried in.
+ */
 internal fun dishFor(label: String, confidence: Float): DishGuess? {
     // 22 of the labels are bare Knowledge Graph ids — "/g/11b8_rxx4d" — with no name to show.
     if (label.startsWith('/')) return null
     val lower = label.lowercase(Locale.ROOT)
     val words = lower.split(' ', '-', ',', '(', ')').filter(String::isNotEmpty)
     val template = DISH_TEMPLATES.firstOrNull { it.matches(lower, words) }
-    if (template != null) return DishGuess(label, template.name, confidence, template.items)
-    return catalogMatch(label)?.let { food -> singleProduct(label, food, confidence) }
+    val row = catalogPhraseMatch(label)
+    val wins = template == null || (row?.isNamed(label) == true && template.name.en.lowercase(Locale.ROOT) != lower)
+    return when {
+        row != null && wins -> singleProduct(label, row, confidence)
+        template != null -> DishGuess(label, template.name, confidence, template.items)
+        else -> catalogWordMatch(label)?.let { food -> singleProduct(label, food, confidence) }
+    }
 }
+
+/**
+ * Whether [title] is a dish the food [catalogId] is in, a yakitori of chicken breast or a fried chicken its oil was
+ * taken out of: it is counted by that food, and is neither it nor its favourite.
+ */
+internal fun namesDishOf(title: String, catalogId: String?): Boolean {
+    val row = catalogId?.let(TOP_FOODS_BY_ID::get) ?: return false
+    return !row.name.isCalled(title) &&
+        DISH_TEMPLATES.any { dish -> dish.name.isCalled(title) && dish.items.any { it.food.id == row.id } }
+}
+
+private fun CatalogText.isCalled(title: String): Boolean =
+    en.equals(title.trim(), ignoreCase = true) || ru.equals(title.trim(), ignoreCase = true)
+
+private fun TopFood.isNamed(label: String): Boolean = normalizeFoodText(name.en) == normalizeFoodText(label)
 
 /**
  * The product model's classes go through [PRODUCT_MAP] rather than a search: each class is linked once,
@@ -265,11 +334,10 @@ private fun singleProduct(label: String, food: TopFood, confidence: Float): Dish
  * labels would land on Big Mac that way. A wrong product presented as a reading is worse than
  * the dialog admitting it does not know.
  */
-private fun catalogMatch(label: String): TopFood? = catalogPhraseMatch(label)
-    ?: label.split(' ', '-', ',')
-        .filter { it.length >= MATCHABLE_WORD }
-        .asReversed()
-        .firstNotNullOfOrNull(::catalogNameMatch)
+private fun catalogWordMatch(label: String): TopFood? = label.split(' ', '-', ',')
+    .filter { it.length >= MATCHABLE_WORD }
+    .asReversed()
+    .firstNotNullOfOrNull(::catalogNameMatch)
 
 /**
  * Portion size, the one thing about weight a photograph can be asked for honestly.
@@ -298,37 +366,38 @@ internal fun List<DishItem>.scaledBy(factor: Double): List<DishItem> = map { ite
  *
  * [title] and [subtitle] arrive already localised because the strings live in resources.
  */
-internal fun FoodState.withPhotoDish(title: String, subtitle: String, items: List<DishItem>): FoodState {
+internal fun FoodState.withPhotoDish(title: String, subtitle: String, dish: List<DishItem>): FoodState {
+    // A row set to nothing is off the plate, and what it does not report is no gap in the plate's figures.
+    val items = dish.filter { it.grams > 0.0 }
+
     fun total(pick: (CatalogNutrition) -> Double): Double =
         items.sumOf { pick(it.nutrition) * it.grams / 100.0 }
 
     // An optional nutrient is only summed when every product reports it: a fibre figure covering
     // three products out of four is not a smaller number, it is a wrong one.
-    fun optional(pick: (CatalogNutrition) -> Double?): String? = items
+    fun optional(pick: (CatalogNutrition) -> Double?): Double? = items
         .mapNotNull { item -> pick(item.nutrition)?.times(item.grams / 100.0) }
         .takeIf { it.size == items.size && it.isNotEmpty() }
         ?.sum()
-        ?.asGramText()
 
-    return copy(
-        title = title,
-        subtitle = subtitle,
-        serving = items.sumOf(DishItem::grams).asWeightText(),
-        basis = MealBasis.PER_PORTION,
-        protein = total { it.proteinG }.asGramText(),
-        fat = total { it.fatG }.asGramText(),
-        carbs = total { it.carbsG }.asGramText(),
-        reportedEnergy = total { it.kcal }.asGramText(),
-        extra = buildMap {
-            optional { it.fiberG }?.let { put(ExtraNutrient.FIBER, it) }
-            optional { it.sugarG }?.let { put(ExtraNutrient.SUGAR, it) }
+    return withPortion(
+        servingG = items.sumOf(DishItem::grams),
+        calories = total { it.kcal },
+        proteinG = total { it.proteinG },
+        fatG = total { it.fatG },
+        carbsG = total { it.carbsG },
+        extra = mapOf(
+            ExtraNutrient.FIBER to optional { it.fiberG },
+            ExtraNutrient.SUGAR to optional { it.sugarG },
             // Summed like the rest: left out, every dish built by hand or read off a photo would save no
             // saturated fat, and the six weeks before a lipid panel would lose every one of them.
-            optional { it.saturatedFatG }?.let { put(ExtraNutrient.SATURATED_FAT, it) }
-            optional { it.sodiumMg }?.let { put(ExtraNutrient.SODIUM, it) }
-            optional { it.cholesterolMg }?.let { put(ExtraNutrient.CHOLESTEROL, it) }
-        },
-    )
+            ExtraNutrient.SATURATED_FAT to optional { it.saturatedFatG },
+            ExtraNutrient.SODIUM to optional { it.sodiumMg },
+            ExtraNutrient.CHOLESTEROL to optional { it.cholesterolMg },
+            // What the drinks in it are known to hold: a sandwich beside a coffee has no figure of its own.
+            ExtraNutrient.CAFFEINE to items.mapNotNull { it.caffeineMg() }.takeIf { it.isNotEmpty() }?.sum(),
+        ),
+    ).copy(title = title, subtitle = subtitle)
 }
 
 /** Energy of the reviewed plate, for the sheet's running total. */
@@ -378,7 +447,7 @@ private fun parseTemplate(line: String): DishTemplate {
  */
 private fun parseTemplateItem(field: String): DishItem {
     val part = field.split('=')
-    val food = TOP_FOODS.firstOrNull { it.id == part[0] }
+    val food = TOP_FOODS_BY_ID[part[0]]
     requireNotNull(food) { "$TEMPLATES_RESOURCE: `${part[0]}` is not a catalogue id" }
     return DishItem(food, part[1].toDouble(), part.getOrNull(2)?.toDoubleOrNull())
 }

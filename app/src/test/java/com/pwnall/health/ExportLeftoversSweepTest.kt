@@ -30,7 +30,7 @@ class ExportLeftoversSweepTest {
     @Test
     fun sharedCopiesGoAndOnlyAnHourOldBackupGoesWithThem() {
         val report = cached("reports/PWN-Health-report.pdf")
-        val archive = cached("reports/PWN-Health-report.zip")
+        val archive = cached("reports/0c1d/PWN-Health-report.zip")
         val route = cached("$ROUTE_SHARE_DIR/walk/route.gpx")
         val routine = cached("$ROUTINE_SHARE_DIR/routine.json")
         val lost = cached("backup-lost.json")

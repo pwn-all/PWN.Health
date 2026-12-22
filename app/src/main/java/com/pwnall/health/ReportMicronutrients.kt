@@ -215,11 +215,11 @@ internal fun NutrientRow.statusText(): ReportText? {
 
 /**
  * The food figure: a plain mean only where every meal of every logged day carries the nutrient,
- * "at least" everywhere else — the mean over the counted days, or the floor over the logged ones.
+ * "at least" and the floor over the logged days everywhere else.
  */
 internal fun NutrientRow.foodText(): ReportText {
     val summary = food
-    val floor = foodFloor
+    val floor = foodLowerBound
     return when {
         summary == null -> res(R.string.nutrient_food_no_figures)
 

@@ -154,6 +154,10 @@ enum class LabMarker(
      * clinically serious level 2 — the one reading a meter's owner most needs painted, and the one a
      * band with only a ceiling would paint as normal.
      *
+     * Each of those lines is published in mg/dL beside the mmol/L — 126, 70 and 54 — and the two are
+     * a rounding apart: 126 mg/dL is 6.994 mmol/L. The edges are the lower of the two, or a sheet
+     * printing 126 would be graded under the line it is on.
+     *
      * Its two fields meet from 10 to 50 — a diabetic's mmol/L, a severe low's mg/dL — so the field
      * asks which one was typed: see [UNIT_CHOICE_MARKERS].
      */
@@ -163,9 +167,9 @@ enum class LabMarker(
         titleRes = R.string.labs_marker_glucose,
         unitRes = R.string.labs_unit_mmol,
         valid = 0.5..50.0,
-        band = LabBand(high = 6.1, veryHigh = 7.0, low = 3.9, veryLow = 3.0),
+        band = LabBand(high = 6.1, veryHigh = 6.9937, low = 3.8854, veryLow = 2.9973),
         // After food only the unambiguous figure means anything: WHO's random-plasma threshold.
-        fedBand = LabBand(veryHigh = 11.1, low = 3.9, veryLow = 3.0),
+        fedBand = LabBand(veryHigh = 11.1, low = 3.8854, veryLow = 2.9973),
         imperial = LabImperial(R.string.labs_unit_mgdl, 18.016, ucum = UcumUnit.MILLIGRAM_PER_DECILITRE),
     ),
 
@@ -224,14 +228,17 @@ enum class LabMarker(
         imperial = LabImperial(R.string.labs_unit_mgdl, 38.67, ucum = UcumUnit.MILLIGRAM_PER_DECILITRE),
     ),
 
-    /** ESC/EAS: 3.0 is the general-population band, 4.9 the level followed up on its own. */
+    /**
+     * ESC/EAS: 3.0 is the general-population band, 4.9 the level followed up on its own. The first is
+     * published as 116 mg/dL too, which is 2.9997 mmol/L: the edge lies under both, as glucose's do.
+     */
     LDL(
         key = "ldlMmolL",
         panel = LabPanel.LIPIDS,
         titleRes = R.string.labs_marker_ldl,
         unitRes = R.string.labs_unit_mmol,
         valid = 0.3..15.0,
-        band = LabBand(high = 3.0, veryHigh = 4.9),
+        band = LabBand(high = 2.9995, veryHigh = 4.9),
         imperial = LabImperial(R.string.labs_unit_mgdl, 38.67, ucum = UcumUnit.MILLIGRAM_PER_DECILITRE),
     ),
 
@@ -247,15 +254,18 @@ enum class LabMarker(
         imperial = LabImperial(R.string.labs_unit_mgdl, 38.67, ucum = UcumUnit.MILLIGRAM_PER_DECILITRE),
     ),
 
-    /** EAS/EFLM: 1.7 fasting, 2.0 on a sample drawn after food, which is now the usual way. */
+    /**
+     * EAS/EFLM: 1.7 fasting, 2.0 on a sample drawn after food, which is now the usual way — or 150 and
+     * 175 mg/dL, which are 1.6936 and 1.9758 mmol/L: the edges lie under both, as glucose's do.
+     */
     TRIGLYCERIDES(
         key = "triglyceridesMmolL",
         panel = LabPanel.LIPIDS,
         titleRes = R.string.labs_marker_triglycerides,
         unitRes = R.string.labs_unit_mmol,
         valid = 0.2..20.0,
-        band = LabBand(high = 1.7, veryHigh = 5.6),
-        fedBand = LabBand(high = 2.0, veryHigh = 5.6),
+        band = LabBand(high = 1.6935, veryHigh = 5.6),
+        fedBand = LabBand(high = 1.9755, veryHigh = 5.6),
         imperial = LabImperial(R.string.labs_unit_mgdl, 88.57, ucum = UcumUnit.MILLIGRAM_PER_DECILITRE),
     ),
 
@@ -496,14 +506,17 @@ enum class LabMarker(
         femaleBand = LabBand(high = 45.001, low = 20.0),
     ),
 
-    /** AHA/CDC risk bands. Above 10 the sample is usually saying something acute, not chronic. */
+    /**
+     * AHA/CDC risk bands. Above 10 the sample is usually saying something acute, not chronic. Both
+     * lines are written "above", so the edges sit a thousandth past them, as [FERRITIN]'s do.
+     */
     CRP(
         key = "crpMgL",
         panel = LabPanel.INFLAMMATION,
         titleRes = R.string.labs_marker_crp,
         unitRes = R.string.labs_unit_mgl,
         valid = 0.1..500.0,
-        band = LabBand(high = 3.0, veryHigh = 10.0),
+        band = LabBand(high = 3.001, veryHigh = 10.001),
     ),
 
     TSH(
@@ -775,7 +788,11 @@ enum class LabMarker(
         this == TSAT && sex == "FEMALE" && ageYears >= MENOPAUSE_AGE -> band.copy(high = TSAT_MALE_HIGH)
 
         // WHO's anaemia thresholds climb through childhood and are the same for both sexes until 15.
-        this == HEMOGLOBIN && ageYears < ADULT_BLOOD_AGE -> band.copy(low = childHemoglobinLow(ageYears))
+        // Severe anaemia starts lower under five.
+        this == HEMOGLOBIN && ageYears < ADULT_BLOOD_AGE -> band.copy(
+            low = childHemoglobinLow(ageYears),
+            veryLow = if (ageYears < 5) 70.0 else band.veryLow,
+        )
 
         else -> band
     }
@@ -823,9 +840,9 @@ enum class LabMarker(
     }
 
     /**
-     * The stored value on the scale the profile reads, rounded to the unit's own step — where a
-     * chart draws it. Printed figures go through [printed] instead, which never lets that rounding
-     * carry a figure across the band beside it.
+     * The stored value on the scale the profile reads, rounded to the unit's own step. Printed figures
+     * go through [printed] instead, which never lets that rounding carry a figure across the band
+     * beside it, and a chart draws the figure unrounded ([onScale]).
      *
      * The imperial form is rounded the way that unit is printed — a lab reports 97 mg/dL, not 97.3,
      * but it reports creatinine as 1.13 rather than 1, and a whole number there would collapse the
@@ -836,6 +853,9 @@ enum class LabMarker(
             val scale = 10.0.pow(it.decimals)
             (it.of(value) * scale).roundToInt() / scale
         } ?: value
+
+    /** The stored value on the scale the profile reads, as it is: 1.17 and 1.23 mg/dL are two heights on a chart. */
+    fun onScale(value: Double, imperialUnits: Boolean): Double = unit(imperialUnits)?.of(value) ?: value
 
     /** The reverse of [display]: what was typed, in the unit the band is written in. */
     fun stored(typed: Double, imperialUnits: Boolean): Double = storedIn(typed, unit(imperialUnits))
@@ -1042,7 +1062,7 @@ private val WHOLE_NUMBER_MARKERS = setOf(
 )
 
 /** The finest a lab figure is printed at: the three decimals the form accepts (see labDecimalInput). */
-private const val MAX_PRINT_PLACES = 3
+internal const val MAX_PRINT_PLACES = 3
 
 /**
  * The decimals one marker's figures are printed at, where [readings] are printed side by side with
@@ -1059,10 +1079,13 @@ private const val MAX_PRINT_PLACES = 3
  * The verdict itself never moves: it is read off the stored value, which is also what the
  * machine-readable export carries.
  */
-fun LabMarker.printPlaces(readings: Collection<LabReading>, sex: String, imperialUnits: Boolean): Int =
-    (decimals(imperialUnits)..MAX_PRINT_PLACES).firstOrNull { places ->
-        readings.all { printsTrue(it, sex, imperialUnits, places) }
+fun LabMarker.printPlaces(readings: Collection<LabReading>, sex: String, imperialUnits: Boolean): Int {
+    // A year of a glucose sensor is a hundred thousand readings of a few hundred figures.
+    val distinct = readings.distinctBy { listOf(it.value, it.ageYears, it.fasting, it.status, it.reported) }
+    return (decimals(imperialUnits)..MAX_PRINT_PLACES).firstOrNull { places ->
+        distinct.all { printsTrue(it, sex, imperialUnits, places) }
     } ?: MAX_PRINT_PLACES
+}
 
 /**
  * A stored figure as a row prints it: on the profile's scale, at [places], trailing zeros dropped.
@@ -1150,9 +1173,25 @@ private fun LabMarker.printsTrue(
     val band = bandFor(sex, reading.ageYears, reading.fasting)
     return when {
         shown == 0.0 -> reading.value == 0.0
+        !readsBeside(reading.value, reading.reported, imperialUnits, places, shown) -> false
         band == null -> true
         else -> printedStatus(shown, band, imperialUnits, places) == reading.status
     }
+}
+
+/**
+ * Whether [value], printed at [places], reads on the same side of each edge of the laboratory's own [range],
+ * printed beside it, as it is on: 1.24 ng/dL over its 1.23 is not "1.2 of 0.8 – 1.2".
+ */
+internal fun LabMarker.readsBeside(
+    value: Double,
+    range: ReportedRange?,
+    imperialUnits: Boolean,
+    places: Int,
+    shown: Double = shown(value, imperialUnits, places).toDouble(),
+): Boolean = listOfNotNull(range?.low, range?.high).all { edge ->
+    val side = if (sameLabFigure(edge, value)) 0 else value.compareTo(edge)
+    side == shown.compareTo(shown(edge, imperialUnits, places).toDouble())
 }
 
 /**
@@ -1223,7 +1262,7 @@ val LabMarker.withoutBandRes: Int
  */
 val LabReading.fastingRes: Int?
     get() = (if (fasting) R.string.labs_fasting else R.string.labs_fed)
-        .takeIf { marker.fedBand != null || marker == LabMarker.INSULIN }
+        .takeIf { marker.readFasting }
 
 /** Who published the band [LabMarker.bandFor] gives, or null where nobody is recorded. */
 val LabMarker.bandSourceRes: Int? get() = BAND_SOURCES[this]
@@ -1360,7 +1399,7 @@ fun labHistory(entries: List<JournalEntry>, profile: UserProfile): Map<LabMarker
     val panelsOfDay = mutableMapOf<String, MutableList<Map<LabMarker, LabReading>>>()
     // Read once rather than per panel: [inferredFasting] walks it for every sheet, and the journal
     // handed in here is the whole of it.
-    val mealTimes = entries.filter { it.kind == KIND_EAT }.map(JournalEntry::occurredAt)
+    val mealTimes = entries.filter { it.kind == KIND_EAT }.map(JournalEntry::occurredAt).sorted()
     entries.sortedWith(compareBy(JournalEntry::occurredAt, JournalEntry::id)).forEach { entry ->
         val payload = entry.measurementPayloadJson ?: return@forEach
         if (LabMarker.entries.none { it.key in payload } && GLUCOSE_MG_DL_KEY !in payload) return@forEach
@@ -1423,16 +1462,15 @@ private fun typedReadings(
  * The figures that follow from one day's panels taken together, where none of the panels gave them
  * on its own. A sheet saved again writes only what the day's panels lack ([unsavedLabValues]), so one
  * visit can lie in two rows — the total cholesterol in the first, the HDL in the second — and read
- * row by row, its non-HDL would be nowhere. Only a figure read once that day is used: two of one marker are two
- * draws, and which of them the other half belongs to is not known.
+ * row by row, its non-HDL would be nowhere. Not on a day with a marker in two of the panels: those are two
+ * draws, and which of them a half belongs to is not known.
  */
 private fun derivedAcrossPanels(panels: List<Map<LabMarker, LabReading>>, profile: UserProfile): List<LabReading> {
     if (panels.size < 2) return emptyList()
     val own = panels.flatMap { derivedLabs(it, profile) }.map(LabReading::marker).toSet()
-    val once = panels.flatMap { it.values }.groupBy(LabReading::marker)
-        .mapNotNull { (_, readings) -> readings.singleOrNull() }
-        .associateBy(LabReading::marker)
-    return derivedLabs(once, profile).filter { it.marker !in own }
+    val readings = panels.flatMap { it.values }
+    val once = readings.associateBy(LabReading::marker)
+    return if (once.size < readings.size) emptyList() else derivedLabs(once, profile).filter { it.marker !in own }
 }
 
 /**
@@ -1491,7 +1529,9 @@ internal fun derivedLabs(
     },
     typed[LabMarker.CHOLESTEROL]?.let { total ->
         typed[LabMarker.HDL]?.let { hdl ->
-            total.derive(LabMarker.NON_HDL, total.value - hdl.value, profile)
+            // As decimals: 6.8 − 1.1 is 5.7, the line it is graded at, and not the 5.699… of two doubles.
+            val rest = BigDecimal.valueOf(total.value) - BigDecimal.valueOf(hdl.value)
+            total.derive(LabMarker.NON_HDL, rest.toDouble(), profile)
         }
     },
     typed[LabMarker.GLUCOSE]?.takeIf { it.fasting }?.let { glucose ->
@@ -1681,7 +1721,7 @@ fun activityLabAdvice(
     today: LocalDate,
 ): Advice? {
     val marker = readings.firstOrNull {
-        it.marker in MOVEMENT_SENSITIVE && it.outside && it.isRecent(today)
+        it.marker in MOVEMENT_SENSITIVE && it.worse && it.isRecent(today)
     } ?: return null
     val age = (currentYear - profile.birthYear).coerceIn(0, 120)
     val reference = if (age >= 60) 6_000L else 7_000L
@@ -1794,7 +1834,7 @@ fun sampleContextAdvice(
     today: LocalDate,
 ): Advice? {
     val marker = readings
-        .filter { it.marker in DRAW_SENSITIVE && it.outside && it.isRecent(today) }
+        .filter { it.marker in DRAW_SENSITIVE && it.worse && it.isRecent(today) }
         .maxByOrNull { it.status?.ordinal ?: 0 }
         ?: return null
     val drawn = marker.day.toLocalDateOrNull() ?: return null
@@ -1803,10 +1843,12 @@ fun sampleContextAdvice(
         .filter { it.kind == KIND_ACTIVITY }
         .filter { it.occurredAt in (marker.occurredAt - EXERTION_HOURS_BEFORE * 3_600_000L)..marker.occurredAt }
         .sumOf { (it.met ?: 0.0) * (it.durationMinutes ?: 0.0) }
-    val proteinPerKg = journal.dailyNutrient(drawn, HYDRATION_DAYS_BEFORE) { it.proteinG }
+    // The days before the sample: what was eaten and drunk on its own day came after it as a rule.
+    val before = drawn.minusDays(1)
+    val proteinPerKg = journal.dailyNutrient(before, HYDRATION_DAYS_BEFORE) { it.proteinG }
         .values.averageOrNull()
         ?.div(profile.weightKg.coerceAtLeast(1.0))
-    val waterShare = journal.dailyWaterMl(drawn, HYDRATION_DAYS_BEFORE)
+    val waterShare = journal.dailyWaterMl(before, HYDRATION_DAYS_BEFORE)
         .values.averageOrNull()
         ?.div(waterTargetMl(profile.weightKg).coerceAtLeast(1))
 
@@ -1881,10 +1923,12 @@ fun lipidDietAdvice(
         ?: return null
     val saturated = journal.dailyNutrient(today, SUGAR_WINDOW_DAYS) { it.saturatedFatG }
     val energy = journal.dailyNutrient(today, SUGAR_WINDOW_DAYS) { it.calories }
-    val fiber = journal.dailyNutrient(today, SUGAR_WINDOW_DAYS) { it.fiberG }
+    val fiber = journal.dailyNutrient(today, SUGAR_WINDOW_DAYS, whole = true) { it.fiberG }
 
     val saturatedShare = saturated.values.averageOrNull()?.let { grams ->
-        energy.values.averageOrNull()?.takeIf { it > 0 }?.let { kcal -> grams * 9.0 / kcal }
+        // The energy of the very days the fat was read on.
+        energy.filterKeys(saturated::containsKey).values.averageOrNull()?.takeIf { it > 0 }
+            ?.let { kcal -> grams * 9.0 / kcal }
     }
     val fiberMean = fiber.values.averageOrNull().takeIf { fiber.size >= SUGAR_MIN_LOGGED_DAYS }
     return when {
@@ -1950,14 +1994,14 @@ fun labsSectionAdvice(
  * The triglyceride figure that belongs in a different conversation from the one the band is having.
  *
  * The Endocrine Society's 2012 guideline puts 150-999 mg/dL in the cardiovascular register and
- * anything at or above 1000 mg/dL — 11.3 mmol/L — in another one entirely. Our band tops out at
+ * anything at or above 1000 mg/dL — 11.29 mmol/L — in another one entirely. Our band tops out at
  * 5.6, so without this a figure three times that would be announced in the same words as a mildly
  * raised one, which is the wrong register rather than the wrong number.
  *
  * No condition is named here and no threshold is quoted at the reader: the sentence says the figure
  * is far past the band and that it is worth taking to somebody soon. That is the whole of it.
  */
-const val TRIGLYCERIDES_URGENT_MMOL = 11.3
+const val TRIGLYCERIDES_URGENT_MMOL = 11.29
 
 fun triglyceridesUrgentAdvice(readings: List<LabReading>, imperial: Boolean, today: LocalDate): Advice? {
     val reading = readings
@@ -2152,7 +2196,12 @@ internal fun labsEntry(
     title = resources.getString(R.string.labs_title),
     calories = 0.0,
     measurementPayloadJson = labsPayload(values, fasting, attachments, specimen, method, reportedRanges, typedUnits),
-    note = values.entries.joinToString(" · ") { (marker, value) ->
+    note = labsNote(resources, values, imperial),
+)
+
+/** A panel's figures as its journal row says them: see [labsEntry]. */
+internal fun labsNote(resources: Resources, values: Map<LabMarker, Double>, imperial: Boolean): String =
+    values.entries.joinToString(" · ") { (marker, value) ->
         resources.getString(
             R.string.labs_note_value,
             resources.getString(marker.titleRes),
@@ -2160,8 +2209,7 @@ internal fun labsEntry(
             // A pH has no unit to name; the dash that stands for one in a table is not a word here.
             if (marker.unitless) "" else resources.getString(marker.unitLabelRes(imperial)),
         ).trim()
-    },
-)
+    }
 
 /**
  * The unit a marker is stored in, as UCUM spells it.
@@ -2354,10 +2402,11 @@ internal fun labsPayload(
     reportedRangesJson(reportedRanges)?.let { put(REPORTED_RANGES_KEY, it) }
     values.forEach { (marker, value) -> put(marker.key, value) }
     // Only beside a figure that was saved: a unit with no number under it says nothing.
-    typedUnits.filterKeys(values::containsKey).takeIf { it.isNotEmpty() }?.let { units ->
-        put(TYPED_UNITS_KEY, JSONObject().apply { units.forEach { (marker, unit) -> put(marker.key, unit) } })
-    }
+    typedUnitsJson(typedUnits.filterKeys(values::containsKey))?.let { put(TYPED_UNITS_KEY, it) }
 }.toString()
+
+private fun typedUnitsJson(units: Map<LabMarker, String>): JSONObject? = units.takeIf { it.isNotEmpty() }
+    ?.let { JSONObject().apply { it.forEach { (marker, unit) -> put(marker.key, unit) } } }
 
 /**
  * The figures of [values] that no panel among [saved] — the rows of the draw's day — already holds
@@ -2365,10 +2414,128 @@ internal fun labsPayload(
  * is one result and not two: written twice, it would draw the same point twice on every trend and
  * list it twice for the doctor. A figure that differs is kept, since two draws in one day are two results.
  */
-internal fun unsavedLabValues(values: Map<LabMarker, Double>, saved: List<JournalEntry>): Map<LabMarker, Double> {
+internal fun unsavedLabValues(
+    values: Map<LabMarker, Double>,
+    saved: List<JournalEntry>,
+    fasting: Boolean? = null,
+): Map<LabMarker, Double> {
     val panels = saved.labPanels().map { (_, panel) -> panel }
-    return values.filterNot { (marker, value) -> panels.any { it.holdsFigure(marker, value) } }
+    return values.filterNot { (marker, value) -> panels.any { it.holdsResult(marker, value, fasting) } }
 }
+
+/**
+ * The figures of [values] the day's panels hold otherwise, each with the one they hold: another number, or
+ * the same one saved with another answer to [fasting] than the form's — null where the form gave none — or
+ * beside another printed range than the form's. [units] are the ones the form's figures were typed in. A
+ * form cannot tell a slip put right from a second draw, so its Save asks ([correctedPanels], or a panel of
+ * its own).
+ */
+internal fun heldOtherwise(
+    values: Map<LabMarker, Double>,
+    saved: List<JournalEntry>,
+    fasting: Boolean?,
+    ranges: Map<LabMarker, ReportedRange> = emptyMap(),
+    units: Map<LabMarker, String> = emptyMap(),
+): Map<LabMarker, Double> {
+    val panels = saved.labPanels()
+    return values.mapNotNull { (marker, value) ->
+        val held = panels.any { (_, panel) ->
+            panel.holdsResult(marker, value, fasting) &&
+                !panel.rangeDiffers(marker, value, ranges[marker], units[marker])
+        }
+        panels.panelOf(marker, value, fasting, values)?.takeUnless { held }
+            ?.let { (_, panel) -> marker to panel.getDouble(marker.key) }
+    }.toMap()
+}
+
+/**
+ * The panel a figure put right belongs to: the one that holds it already, the sample's own answer to
+ * [fasting] before another's, else of those with the marker the one most like the whole [sheet] it was typed
+ * with, the last written on a tie.
+ */
+private fun List<Pair<JournalEntry, JSONObject>>.panelOf(
+    marker: LabMarker,
+    value: Double,
+    fasting: Boolean?,
+    sheet: Map<LabMarker, Double>,
+): Pair<JournalEntry, JSONObject>? = asReversed().filter { (_, panel) -> !panel.optDouble(marker.key).isNaN() }
+    .maxWithOrNull(
+        compareBy(
+            { (_, panel) -> panel.holdsResult(marker, value, fasting) },
+            { (_, panel) -> panel.holdsFigure(marker, value) },
+            { (_, panel) -> panel.likeness(sheet, fasting) },
+        ),
+    )
+
+/** How much of a [sheet] a panel holds, and of two that hold as much, whether it gives its answer to [fasting]. */
+private fun JSONObject.likeness(sheet: Map<LabMarker, Double>, fasting: Boolean?): Int =
+    2 * sheet.count { (marker, value) -> holdsResult(marker, value, fasting) } +
+        (if (fasting != null && labFasting() == fasting) 1 else 0)
+
+/**
+ * Whether the panel keeps a range for [marker] that is not [printed], typed in [unit]. Copied in one unit twice,
+ * an edge that moved from 5.5 to 5.6 was put right; between two units that much is their rounding, unless
+ * it leaves the figure, held already and now typed as [value], on the other side of the edge.
+ */
+private fun JSONObject.rangeDiffers(marker: LabMarker, value: Double, printed: ReportedRange?, unit: String?): Boolean {
+    val held = reportedRanges()[marker] ?: return false
+    val slack = if (typedUnits()[marker] == unit) SAME_FIGURE else SAME_RANGE_EDGE
+    fun apart(a: Double?, b: Double?) =
+        if (a == null || b == null) a != b else abs(a - b) > slack * maxOf(1.0, abs(a), abs(b))
+    fun beyond(figure: Double, edge: Double?) = if (edge == null ||
+        sameLabFigure(edge, figure)
+    ) {
+        0
+    } else {
+        figure.compareTo(edge)
+    }
+    fun within(figure: Double, range: ReportedRange) = beyond(figure, range.low) >= 0 && beyond(figure, range.high) <= 0
+    return printed != null && (
+        apart(held.low, printed.low) || apart(held.high, printed.high) ||
+            within(value, printed) != within(optDouble(marker.key), held)
+        )
+}
+
+/**
+ * The day's panels with [values] put in place of what they hold for the same markers, each in its own
+ * ([panelOf]), by the whole [sheet] they were typed with. The unit and the printed range go with the figure. An
+ * answer to [fasting] is the whole panel's, since it was one draw; a switch nobody touched says nothing (null),
+ * and leaves the panel's own answer. [note] writes the row's own line out of the panel's figures.
+ */
+@Suppress("LongParameterList") // What was typed, what the day holds, and the row's own line.
+internal fun correctedPanels(
+    values: Map<LabMarker, Double>,
+    saved: List<JournalEntry>,
+    fasting: Boolean?,
+    ranges: Map<LabMarker, ReportedRange>,
+    units: Map<LabMarker, String>,
+    sheet: Map<LabMarker, Double> = values,
+    note: (Map<LabMarker, Double>) -> String,
+): List<JournalEntry> {
+    val panels = saved.labPanels()
+    return values.entries.groupBy { (marker, value) ->
+        panels.panelOf(marker, value, fasting, sheet)
+    }.mapNotNull { (held, changed) ->
+        val (row, panel) = held ?: return@mapNotNull null
+        val printed = panel.reportedRanges().toMutableMap()
+        val typed = panel.typedUnits().toMutableMap()
+        fasting?.let { panel.put(FASTING_KEY, it) }
+        changed.forEach { (marker, value) ->
+            panel.put(marker.key, value)
+            ranges[marker]?.let { printed[marker] = it }
+            units[marker]?.let { typed[marker] = it }
+        }
+        reportedRangesJson(printed)?.let { panel.put(REPORTED_RANGES_KEY, it) }
+        typedUnitsJson(typed)?.let { panel.put(TYPED_UNITS_KEY, it) }
+        val figures = LabMarker.entries.mapNotNull { marker ->
+            panel.optDouble(marker.key).takeIf { !it.isNaN() && !marker.derived }?.let { marker to it }
+        }.toMap()
+        row.copy(measurementPayloadJson = panel.toString(), note = note(figures))
+    }
+}
+
+/** Whether a fasting sample of this marker is read otherwise than a fed one. */
+internal val LabMarker.readFasting: Boolean get() = fedBand != null || this == LabMarker.INSULIN
 
 /**
  * The day's panel a sheet saved again belongs to, with what the sheet brings and the panel lacks — or
@@ -2378,26 +2545,33 @@ internal fun unsavedLabValues(values: Map<LabMarker, Double>, saved: List<Journa
  * Figures typed by hand, and the laboratory's PDF read afterwards to keep the original beside them:
  * every figure is held already, so nothing is written, and the page would say "already saved" over a
  * file attached to no row, which the sweep of files no row names would then let go of. The file goes to the
- * panel holding the most of the sheet's figures, the first of them on a tie. The laboratory's name,
+ * panel holding the most of the sheet's figures — a fasting glucose is not the fed one of the same value, where
+ * the sheet answers [fasting] — the first of them on a tie. The laboratory's name,
  * the specimen and a printed range are added only where that panel has none: what was saved is never
  * replaced by a second reading of it.
  */
-internal fun panelWithSheet(values: Map<LabMarker, Double>, saved: List<JournalEntry>, sheet: String): JournalEntry? {
+internal fun panelWithSheet(
+    values: Map<LabMarker, Double>,
+    saved: List<JournalEntry>,
+    sheet: String,
+    fasting: Boolean? = null,
+): JournalEntry? {
     val (row, panel) = saved.labPanels()
-        .map { it to values.count { (marker, value) -> it.second.holdsFigure(marker, value) } }
-        .filter { (_, held) -> held > 0 }
-        .maxByOrNull { (_, held) -> held }?.first ?: return null
+        .filter { (_, panel) -> values.any { (marker, value) -> panel.holdsResult(marker, value, fasting) } }
+        .maxByOrNull { (_, panel) -> panel.likeness(values, fasting) } ?: return null
     val before = panel.toString()
     val brought = JSONObject(sheet)
     val files = medicalAttachments(panel.optString(ATTACHMENTS_KEY))
-    val added = medicalAttachments(brought.optString(ATTACHMENTS_KEY))
-        .filter { file -> files.none { it.uri == file.uri } }
-    if (added.isNotEmpty()) panel.put(ATTACHMENTS_KEY, storeMedicalAttachments(files + added))
+    val sheets = medicalAttachments(brought.optString(ATTACHMENTS_KEY))
+    // A file already here takes what was written of it since, where it had nothing.
+    val described = files.map { file -> sheets.firstOrNull { it.uri == file.uri }?.let(file::describedBy) ?: file }
+    val added = sheets.filter { file -> files.none { it.uri == file.uri } }
+    if (described + added != files) panel.put(ATTACHMENTS_KEY, storeMedicalAttachments(described + added))
     listOf(METHOD_KEY, SPECIMEN_KEY).filter { brought.has(it) && !panel.has(it) }
         .forEach { panel.put(it, brought.get(it)) }
     brought.optJSONObject(REPORTED_RANGES_KEY)?.let { printed ->
         val own = panel.optJSONObject(REPORTED_RANGES_KEY)
-        val lacking = values.filter { (marker, value) -> panel.holdsFigure(marker, value) }.keys
+        val lacking = values.filter { (marker, value) -> panel.holdsResult(marker, value, fasting) }.keys
             .filter { printed.has(it.name) && own?.has(it.name) != true }
         if (lacking.isNotEmpty()) {
             val ranges = own ?: JSONObject()
@@ -2438,20 +2612,33 @@ internal fun labSaveOutcome(
     }
 }
 
-/** The panels among a day's rows, each with its payload read; a payload that will not parse is no panel. */
-private fun List<JournalEntry>.labPanels(): List<Pair<JournalEntry, JSONObject>> =
-    filter { it.kind == KIND_LABS }.mapNotNull { row ->
+/**
+ * The panels among a day's rows in the order they were written down, each with its payload read; a payload
+ * that will not parse is no panel.
+ */
+private fun List<JournalEntry>.labPanels(): List<Pair<JournalEntry, JSONObject>> = filter { it.kind == KIND_LABS }
+    .sortedWith(compareBy(JournalEntry::occurredAt, JournalEntry::id))
+    .mapNotNull { row ->
         row.measurementPayloadJson?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { row to it }
     }
 
 /** Whether a panel's payload holds [value] for [marker], to within [SAME_FIGURE]. */
-private fun JSONObject.holdsFigure(marker: LabMarker, value: Double): Boolean {
-    val held = optDouble(marker.key)
-    return !held.isNaN() && abs(held - value) <= SAME_FIGURE * maxOf(1.0, abs(value))
-}
+private fun JSONObject.holdsFigure(marker: LabMarker, value: Double): Boolean =
+    sameLabFigure(optDouble(marker.key), value)
+
+/** Whether two stored figures are one, to within [SAME_FIGURE]; NaN is no figure. */
+internal fun sameLabFigure(held: Double, value: Double): Boolean =
+    abs(held - value) <= SAME_FIGURE * maxOf(1.0, abs(value))
+
+/** The same, and with the answer to [fasting] the form gives, if it gives one: that changes how it is read. */
+private fun JSONObject.holdsResult(marker: LabMarker, value: Double, fasting: Boolean?): Boolean =
+    holdsFigure(marker, value) && (fasting == null || !marker.readFasting || labFasting() == fasting)
 
 /** How near two stored figures are one figure: unit arithmetic's noise, far inside anything a sheet prints. */
 private const val SAME_FIGURE = 1e-9
+
+/** How far apart one printed range's edges come out when a sheet gives it in two units, each rounded in its own. */
+private const val SAME_RANGE_EDGE = 0.02
 
 internal const val FASTING_KEY = "fasting"
 
@@ -2655,11 +2842,14 @@ private const val HOUR_MS = 60L * 60L * 1000L
  * Only where there is evidence the person was keeping a food diary at the time. A stretch with no
  * meals in it is silence, not an empty stomach, and reading silence as fasting would move every
  * triglyceride onto the tighter band and manufacture findings for everybody who does not log food.
+ *
+ * [mealTimes] is in order: a meter's years of readings each ask it, against years of meals.
  */
 internal fun inferredFasting(drawnAtMs: Long, mealTimes: List<Long>): Boolean {
-    val keepingDiary = mealTimes.any { it in (drawnAtMs - LAB_DIARY_EVIDENCE_HOURS * HOUR_MS)..drawnAtMs }
-    if (!keepingDiary) return false
-    return mealTimes.none { it in (drawnAtMs - LAB_FASTING_HOURS * HOUR_MS)..drawnAtMs }
+    val at = mealTimes.binarySearch(drawnAtMs)
+    val lastMeal = mealTimes.getOrNull(if (at >= 0) at else -at - 2) ?: return false
+    val since = drawnAtMs - lastMeal
+    return since > LAB_FASTING_HOURS * HOUR_MS && since <= LAB_DIARY_EVIDENCE_HOURS * HOUR_MS
 }
 
 /** [labFasting] for a journal row; false for a row with no payload or one that does not parse. */
@@ -2708,6 +2898,17 @@ private const val OVERWEIGHT_BMI = 25.0
 /** AASLD: 7–10% of body mass is the loss that moves the enzymes, not just the fat. */
 private const val LIVER_WEIGHT_LOSS_SHARE = 0.07
 
+/**
+ * Outside on the side food, movement and a hard session push it to: under the band for HDL and the
+ * filtration rate, over it for the rest. A glucose of 3.2 is nothing to walk off.
+ */
+private val LabReading.worse: Boolean
+    get() = status in if (marker == LabMarker.HDL || marker == LabMarker.EGFR) {
+        setOf(LabStatus.BELOW, LabStatus.FAR_BELOW)
+    } else {
+        setOf(LabStatus.ABOVE, LabStatus.FAR_ABOVE)
+    }
+
 private fun List<LabReading>.raisedAmong(markers: Set<LabMarker>, today: LocalDate): LabReading? =
     firstOrNull {
         it.marker in markers &&
@@ -2715,16 +2916,22 @@ private fun List<LabReading>.raisedAmong(markers: Set<LabMarker>, today: LocalDa
             it.isRecent(today)
     }
 
-/** Days that actually carry the column, summed. A missing column is unknown, never zero. */
+/**
+ * The days that carry the column, summed; a missing column is unknown, never zero. So a day with one is a
+ * least figure, enough to say a day held too much; to say it held too little, [whole] keeps only the days
+ * whose every meal has it.
+ */
 private fun List<JournalEntry>.dailyNutrient(
     until: LocalDate,
     windowDays: Int,
+    whole: Boolean = false,
     of: (JournalEntry) -> Double?,
 ): Map<String, Double> {
     val from = until.minusDays(windowDays - 1L)
-    return filter { it.kind == KIND_EAT && of(it) != null }
+    return filter { it.kind == KIND_EAT }
         .filter { it.day.toLocalDateOrNull()?.let { d -> d in from..until } == true }
         .groupBy(JournalEntry::day)
+        .filterValues { meals -> if (whole) meals.all { of(it) != null } else meals.any { of(it) != null } }
         .mapValues { (_, meals) -> meals.sumOf { of(it) ?: 0.0 } }
 }
 

@@ -93,11 +93,11 @@ class ReportLabContextTest {
             weighIn(laterLdl.minusDays(5), 81.5),
             drink(laterLdl.minusDays(3)),
         ) +
-            (0L until 42L).flatMap { back ->
+            (1L..42L).flatMap { back ->
                 listOf(meal(laterLdl.minusDays(back), 8), meal(laterLdl.minusDays(back), 19))
             }
 
-    private fun steps(): List<DaySteps> = (0L until 20L).map { DaySteps(laterLdl.minusDays(it).toString(), 8_000) }
+    private fun steps(): List<DaySteps> = (1L..20L).map { DaySteps(laterLdl.minusDays(it).toString(), 8_000) }
 
     private fun report(
         entries: List<JournalEntry>,
@@ -204,7 +204,7 @@ class ReportLabContextTest {
             panel(earlierLdl, mapOf(LabMarker.GGT to 30.0), id = 1),
             panel(laterLdl, mapOf(LabMarker.GGT to 28.0), id = 2),
         ) +
-            (0L until 56L).flatMap { back ->
+            (1L..56L).flatMap { back ->
                 val day = laterLdl.minusDays(back)
                 listOf(meal(day, 8), meal(day, 19)) + listOfNotNull(drink(day).takeIf { back % 4 == 0L })
             }
@@ -308,7 +308,7 @@ class ReportLabContextTest {
             panel(earlierLdl, mapOf(LabMarker.LDL to 3.4), id = 1),
             panel(laterLdl, mapOf(LabMarker.LDL to 3.0), id = 2),
         ) +
-            (0L until 3L).flatMap { back ->
+            (1L..3L).flatMap { back ->
                 listOf(meal(laterLdl.minusDays(back), 8), meal(laterLdl.minusDays(back), 19))
             }
         val row = report(thin).context()!!.rows
@@ -472,13 +472,13 @@ class ReportLabContextTest {
         assertTrue(rows.any { (it.value as? ReportText.Res)?.id == R.string.safety_creatine })
     }
 
-    /** Vitamin D marked above NASEM's 100 µg upper level, read off the table and not typed here. */
+    /** Vitamin D marked above NASEM's 100 µg upper level over the month before the draw. */
     @Test
     fun vitaminDAboveTheUpperLevelIsSaid() {
         val draw = LocalDate.of(2026, 9, 10)
         val d3 = course(7, "Vitamin D3", contents = "VITAMIN_D=125", start = draw.minusDays(40))
         val journal = listOf(panel(draw, mapOf(LabMarker.VITAMIN_D to 140.0), id = 1)) +
-            (0L until 30L).map { marked(d3, draw.minusDays(it), id = 100 + it) }
+            (1L..30L).map { marked(d3, draw.minusDays(it), id = 100 + it) }
         val rows = report(journal, medications = listOf(d3)).context()!!.rows
 
         val intake = rows.single { (it.value as? ReportText.Res)?.id == R.string.safety_vitamin_d_intake }
@@ -492,6 +492,12 @@ class ReportLabContextTest {
         )
         // 140 nmol/L is over the band's own 125 edge, drawn while the doses were marked.
         assertTrue(rows.any { (it.value as? ReportText.Res)?.id == R.string.safety_vitamin_d_level })
+
+        // Three days of the same capsule are 12.5 µg a day over the month, not a month above 100.
+        val begun = d3.copy(startDay = draw.minusDays(2).toString())
+        val three = journal.take(1) + (0L until 3L).map { marked(begun, draw.minusDays(it), id = 100 + it) }
+        val fresh = report(three, medications = listOf(begun)).context()?.rows.orEmpty()
+        assertTrue(fresh.none { (it.value as? ReportText.Res)?.id == R.string.safety_vitamin_d_intake })
     }
 
     /**

@@ -24,12 +24,13 @@ class EditorWiringTest {
     @Test
     fun theRepCounterCrossesARecreation() {
         val card = function("RepCounterCard")
-        listOf("running", "reps", "seconds", "startedAt").forEach {
+        listOf("running", "reps", "seconds", "startedAt", "interrupted").forEach {
             assertTrue(it, "var $it by rememberSaveable(spec.code)" in card)
         }
-        // The samples do not cross, so the recount goes on top of what they had counted.
-        assertTrue(card, "reps = carried + count.reps" in card)
-        assertTrue(card, "onStop(reps, seconds)" in card)
+        // The samples cross as well, so the set is recounted whole; one that lost them is not offered as whole.
+        assertTrue(card, "val samples = retain(spec.code)" in card)
+        assertTrue(card, "if (running && samples.isEmpty()) interrupted = true" in card)
+        assertTrue(card, "onStop(if (interrupted) 0 else reps, seconds)" in card)
     }
 
     /** The rest timer, likewise: a turn does not put it back at nought, stopped, in the middle of a rest. */
@@ -47,8 +48,9 @@ class EditorWiringTest {
     @Test
     fun aSaveReadsTheClockOnce() {
         val editor = function("EntryEditorScreen")
-        assertTrue("recordingDay = initialDay?.let(LocalDate::parse) ?: clock.toLocalDate()," in editor)
-        assertTrue("now = clock.toLocalTime()," in editor)
+        assertTrue("recordingDay = moment.toLocalDate()," in editor)
+        assertTrue("now = moment.toLocalTime()," in editor)
+        assertEquals(1, Regex("now = LocalDateTime.now\\(\\)").findAll(editor).count())
         assertFalse("LocalTime.now()" in editor)
     }
 
@@ -113,7 +115,7 @@ class EditorWiringTest {
     @Test
     fun saveWaitsForTheRowBeingCorrected() {
         val editor = function("EntryEditorScreen")
-        assertTrue("enabled = valid && !saving && savedRowLoaded(entryId, original)," in editor)
+        assertTrue("enabled = valid && !saving && !phoneCounting && savedRowLoaded(entryId, original)," in editor)
         assertTrue("if (saving || !savedRowLoaded(entryId, original)) return" in editor)
     }
 

@@ -51,11 +51,14 @@ class CaffeineCupLogTest {
     }
 
     @Test
-    fun theRecentMealsLeaveTheCappuccinoOut() = runBlocking {
+    fun aCappuccinoRepeatedFromTheRecentMealsKeepsItsCaffeine() = runBlocking {
         val lunch = JournalEntry(day = day, occurredAt = at, kind = "EAT", title = "Soup", calories = 200.0)
         db.dao().insertJournalEntries(listOf(lunch))
         db.logCaffeine(cupEntry("Cappuccino", CaffeineDrink.CAPPUCCINO, STANDARD_CUP_ML, day, at + 60_000))
 
-        assertEquals(listOf("Soup"), db.dao().recentMeals().first().map(JournalEntry::title))
+        val recent = db.dao().recentMeals().first()
+        assertEquals(listOf("Cappuccino", "Soup"), recent.map(JournalEntry::title))
+        val caffeine = FoodState().withMeal(recent.first()).portionExtra(ExtraNutrient.CAFFEINE)
+        assertEquals(80.0, requireNotNull(caffeine), 0.05)
     }
 }

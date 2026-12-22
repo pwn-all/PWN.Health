@@ -48,7 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,7 +71,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
@@ -302,23 +301,30 @@ private fun rememberDocumentCapture(onFile: (String) -> Unit): LabImportLaunch {
             onFile(uri.toString())
         }
     }
-    val scope = rememberCoroutineScope()
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val shot = capture
-        capture = null
-        if (shot != null && taken) {
+    // A photo taken and not handed over yet, in the page's saved state: a turn of the phone meanwhile
+    // brings the page back to finish with it.
+    var taken by rememberSaveable { mutableStateOf<String?>(null) }
+    val handOver by rememberUpdatedState(onFile)
+    LaunchedEffect(taken) {
+        taken?.let { shot ->
             // Brought to its kept size first, off the main thread: whatever reads the file after
             // the page has it — a panel's reading, a backup — reads the copy that stays.
-            scope.launch {
-                withContext(Dispatchers.IO) { shrinkLabCapture(context.applicationContext, shot.toUri()) }
-                onFile(shot)
-            }
+            withContext(Dispatchers.IO) { shrinkLabCapture(context.applicationContext, shot.toUri()) }
+            taken = null
+            handOver(shot)
+        }
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { done ->
+        val shot = capture
+        capture = null
+        if (shot != null && done) {
+            taken = shot
         } else if (shot != null) {
             context.contentResolver.delete(shot.toUri(), null, null)
         }
     }
     return LabImportLaunch(
-        ready = capture == null,
+        ready = capture == null && taken == null,
         photo = {
             runCatching {
                 newLabCapture(context).also {
@@ -362,7 +368,8 @@ internal fun LabDocumentEntry(
         title = file?.let { labFileName(it) }
             ?: stringResource(if (photo) R.string.progress_photo_take else R.string.file_import_pick),
         hint = stringResource(if (photo) R.string.lab_add_photo_hint else R.string.lab_add_file_hint),
-        enabled = capture.ready,
+        // Not while the last one is read: its rows would be saved with this file.
+        enabled = capture.ready && !saving,
     ) { if (photo) capture.photo() else capture.files() }
     content()
     OutlinedButton(onClick = onPickDay, modifier = Modifier.fillMaxWidth()) {
@@ -372,7 +379,8 @@ internal fun LabDocumentEntry(
     NoteField(note, onNote)
     Button(
         onClick = { file?.let(onSave) },
-        enabled = file != null && !saving,
+        // Nor while a photo just taken is being brought to its size: this would keep the one before it.
+        enabled = file != null && capture.ready && !saving,
         modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
     ) { Text(stringResource(R.string.labs_save)) }
 }

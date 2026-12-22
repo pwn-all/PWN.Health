@@ -106,7 +106,7 @@ class SensorsAndSessionsEdgeCasesExtraTest {
      * already taken by then, since the session fills that box in from the live plan when it ends.
      */
     @Test
-    fun `a load is stored to the hundredth and read back the way loads are shown`() {
+    fun `a load is stored to the hundredth and read back as it was typed`() {
         val plan = listOf(completed(reps = "5", load = "21.25", seconds = 40))
 
         val json = plan.encodeToJson()
@@ -114,7 +114,7 @@ class SensorsAndSessionsEdgeCasesExtraTest {
         val reopened = decodeSetsFromJson(json).single()
 
         assertEquals(21.25, written.getDouble("loadKg"), 1e-9)
-        assertEquals("21.3", reopened.load)
+        assertEquals("21.25", reopened.load)
         assertEquals("5", reopened.reps)
         assertEquals(40, reopened.actualSeconds)
     }

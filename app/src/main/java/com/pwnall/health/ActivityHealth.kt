@@ -242,7 +242,7 @@ internal suspend fun exportActivityRecords(
         TotalCaloriesBurnedRecord::class,
         TOTAL_ENERGY_CLIENT_ID_PREFIX,
         totalEnergyRecords.mapNotNull { it.metadata.clientRecordId }.toSet() +
-            keptEnergyHistoryIds(db, now, zone),
+            keptEnergyHistoryIds(db, localEvents, now, zone),
     )
     removeStalePwnFitRecords(
         context,
@@ -351,10 +351,10 @@ internal suspend fun dailyTotalEnergyRecords(
     val owner = profile ?: return emptyList()
     val storedWeightKg = db.dao().profileNow()?.weightKg ?: owner.weightKg
     val from = now.atZone(zone).toLocalDate().minusDays(ENERGY_EXPORT_LOOKBACK_DAYS)
-    val stepsByDay = db.dao().allDays()
-        .filter { it.day.toLocalDateOrNull()?.let { day -> day >= from } == true }
-    return stepsByDay.mapNotNull { day ->
-        val date = day.day.toLocalDateOrNull() ?: return@mapNotNull null
+    val steps = db.dao().allDays().associate { it.day to it.steps }
+    val sessions = localEvents.filter { it.kind == KIND_ACTIVITY }.groupBy(JournalEntry::day)
+    return energyDays(steps.keys, localEvents).mapNotNull { day ->
+        val date = day.toLocalDateOrNull()?.takeIf { it >= from } ?: return@mapNotNull null
         val start = date.atStartOfDay(zone).toInstant()
         val midnight = date.plusDays(1).atStartOfDay(zone).toInstant()
         val end = midnight.coerceAtMost(now)
@@ -363,8 +363,8 @@ internal suspend fun dailyTotalEnergyRecords(
         val total = dayTotalCalories(
             profile = owner.copy(weightKg = weightKg),
             year = date.year,
-            sessions = localEvents.filter { it.kind == KIND_ACTIVITY && it.day == day.day },
-            steps = day.steps,
+            sessions = sessions[day].orEmpty(),
+            steps = steps[day] ?: 0,
             // A day is not always 24 hours long: the offset changes under it twice a year.
             coveredShare = Duration.between(start, end).toMillis().toDouble() /
                 Duration.between(start, midnight).toMillis(),
@@ -377,7 +377,7 @@ internal suspend fun dailyTotalEnergyRecords(
             endZoneOffset = zone.rules.getOffset(end),
             energy = Energy.kilocalories(total),
             metadata = Metadata.manualEntry(
-                clientRecordId = TOTAL_ENERGY_CLIENT_ID_PREFIX + day.day,
+                clientRecordId = TOTAL_ENERGY_CLIENT_ID_PREFIX + day,
                 clientRecordVersion = version,
             ),
         )
@@ -389,13 +389,22 @@ internal suspend fun dailyTotalEnergyRecords(
  * so the sweep may only withdraw what [dailyTotalEnergyRecords] was still asked to re-issue — by the
  * same [now], so the two cannot fall either side of a midnight.
  */
-private suspend fun keptEnergyHistoryIds(db: StepsDb, now: Instant, zone: ZoneId): Set<String> {
+private suspend fun keptEnergyHistoryIds(
+    db: StepsDb,
+    localEvents: List<JournalEntry>,
+    now: Instant,
+    zone: ZoneId,
+): Set<String> {
     val from = now.atZone(zone).toLocalDate().minusDays(ENERGY_EXPORT_LOOKBACK_DAYS)
-    return db.dao().allDays()
-        .filter { it.day.toLocalDateOrNull()?.isBefore(from) == true }
-        .map { TOTAL_ENERGY_CLIENT_ID_PREFIX + it.day }
+    return energyDays(db.dao().allDays().map(DaySteps::day), localEvents)
+        .filter { it.toLocalDateOrNull()?.isBefore(from) == true }
+        .map { TOTAL_ENERGY_CLIENT_ID_PREFIX + it }
         .toSet()
 }
+
+/** The days a total goes out for: one with a workout and no steps — before the app, or uncounted — among them. */
+private fun energyDays(stepDays: Collection<String>, localEvents: List<JournalEntry>): Set<String> =
+    stepDays.toSet() + localEvents.filter { it.kind == KIND_ACTIVITY }.map(JournalEntry::day)
 
 /**
  * What a day cost, by the home screen's formulas, for the [profile] handed in: the export's carries
@@ -424,14 +433,16 @@ internal fun JournalEntry.sessionInterval(now: Instant): Pair<Instant, Instant>?
     val minutes = durationMinutes?.takeIf { it > 0.0 } ?: return null
     val loggedAt = Instant.ofEpochMilli(occurredAt)
     val durationMillis = (minutes * 60_000).toLong().coerceAtLeast(1_000)
-    val fromAFile = healthConnectRecordKey?.startsWith(FILE_IMPORT_MARKER_PREFIX) == true
-    val (start, end) = if (fromAFile || activityCode in DIRECT_LIVE_ACTIVITY_CODES) {
+    val (start, end) = if (startStamped) {
         loggedAt to loggedAt.plusMillis(durationMillis).coerceAtMost(now)
     } else {
         loggedAt.minusMillis(durationMillis) to loggedAt
     }
     return (start to end).takeIf { end > start }
 }
+
+/** Whether the row's moment is its session's start rather than its end. */
+internal val JournalEntry.startStamped: Boolean get() = cameFromAFile || activityCode in DIRECT_LIVE_ACTIVITY_CODES
 
 /**
  * The package an imported row's marker names as its source. The marker is in
@@ -494,7 +505,7 @@ internal suspend fun importActivityDetails(db: StepsDb, client: HealthConnectCli
     val since = now.minus(Duration.ofDays(HEALTH_IMPORT_DAYS)).toEpochMilli()
     val owed = db.dao().allJournal().filter {
         it.kind == KIND_ACTIVITY && it.activityCode?.startsWith("HEALTH_CONNECT") == true &&
-            it.healthConnectRecordKey != null && it.editedAt == null && (it.durationMinutes ?: 0.0) > 0.0 &&
+            it.healthConnectRecordKey != null && it.editedAt == null && it.sessionEndMs() > it.occurredAt &&
             it.occurredAt >= since && it.owesMeasuredEnergy(now)
     }
     for (session in owed) {

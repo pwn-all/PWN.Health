@@ -55,13 +55,15 @@ data class PainDaySeries(val answered: Set<LocalDate>, val pain: Map<LocalDate, 
 data class PainEpisode(
     val first: LocalDate,
     val last: LocalDate,
-    val painDays: Int,
+    /** Its own days: another pain's can lie between two of them, where a follow-up joined it across a gap. */
+    val days: Set<LocalDate>,
     val fit: SorenessFit,
     val reasons: Set<SorenessReason>,
     val opening: JournalEntry,
     val session: JournalEntry?,
 ) {
     val fitsSoreness: Boolean get() = fit == SorenessFit.FITS
+    val painDays: Int get() = days.size
 }
 
 /** Pain days whose gap to the next is at most this are one episode. */
@@ -112,7 +114,8 @@ class PainDiary(internal val journal: List<JournalEntry>, internal val zone: Zon
         rows = journal.filter { it.kind == KIND_PAIN }.mapNotNull { entry ->
             val day = entry.localDay() ?: return@mapNotNull null
             val report = decodePainPayload(entry.measurementPayloadJson)
-            if (report.none) null else PainDiaryRow(entry, day, report, zone) { trainingSoreness(entry, sifted, zone) }
+            if (report.none) return@mapNotNull null
+            PainDiaryRow(entry, day, report, zone) { areas -> trainingSoreness(entry, sifted, zone, areas) }
         }
         // A painkiller noted on its own "for pain" says the day had pain: never a day without, until a
         // pain row — "No pain today" among them — answers it.
@@ -134,15 +137,14 @@ class PainDiary(internal val journal: List<JournalEntry>, internal val zone: Zon
     }
 }
 
-/** A pain row with its day, its answers and — worked out when first asked — its soreness verdict. */
+/** A pain row with its day, its answers and its soreness verdict on a set of areas. */
 internal class PainDiaryRow(
     val entry: JournalEntry,
     val day: LocalDate,
     val report: PainReport,
     zone: ZoneId,
-    verdictOf: () -> SorenessVerdict,
+    val verdictOn: (Set<PainRegion>) -> SorenessVerdict,
 ) {
-    val verdict: SorenessVerdict by lazy(verdictOf)
 
     /**
      * The days the pain can have begun on, by the same reading of the onset answer the soreness rule
@@ -151,7 +153,7 @@ internal class PainDiaryRow(
      * "about a week ago". Null for a month or more back ([PainOnset.longStanding]).
      */
     val onsetDays: ClosedRange<LocalDate>? = painOnsetSpan(report, entry, zone)?.let { span ->
-        fun dayOf(at: Long) = minOf(day, Instant.ofEpochMilli(at).atZone(zone).toLocalDate())
+        fun dayOf(at: Long) = minOf(day, Instant.ofEpochMilli(at).atZone(entry.clockZone(zone)).toLocalDate())
         dayOf(span.first)..dayOf(span.last)
     }
 }
@@ -185,33 +187,33 @@ fun PainDiary.episodes(areas: Set<PainRegion>, window: ClosedRange<LocalDate>): 
     // The day each first report of a pain was filed on, for the follow-ups that name it.
     val firstDays = rows.filter { it.report.same == null }.associate { it.entry.occurredAt to it.day }
     val runs = mutableListOf<MutableList<LocalDate>>()
+    // The days come in order, so the run reaching latest is the one last added to.
+    var latest: MutableList<LocalDate>? = null
     days.forEach { (day, areaDay) ->
-        val run = runs.lastOrNull()
-        val close = run != null && ChronoUnit.DAYS.between(run.last(), day) <= PAIN_EPISODE_GAP_DAYS + 1
-        // Said to be the same pain as one in the run: one episode however long the gap.
-        val linked = run != null && areaDay.rows.any { row -> row.report.same?.let(firstDays::get) in run }
-        if (run != null && (close || linked)) {
-            run += day
-        } else {
-            runs += mutableListOf(day)
-        }
+        // Said to be the same pain as one in a run: one episode however long the gap, and whatever came between.
+        val same = areaDay.rows.mapNotNullTo(HashSet()) { row -> row.report.same?.let(firstDays::get) }
+        val run = same.takeIf { it.isNotEmpty() }?.let { runs.lastOrNull { run -> run.any(it::contains) } }
+            ?: latest?.takeIf { ChronoUnit.DAYS.between(it.last(), day) <= PAIN_EPISODE_GAP_DAYS + 1 }
+            ?: mutableListOf<LocalDate>().also { runs += it }
+        run += day
+        latest = run
     }
     return runs.filter { it.last() >= window.start }
-        .map { run -> episodeOf(run, days.getValue(run.first()).rows.first()) }
+        .map { run -> episodeOf(run, days.getValue(run.first()).rows.first(), areas) }
 }
 
 /**
- * The episode over [run], judged from the row that opened it. A pain that fit the usual timing but
+ * The episode over [run] in [areas], judged from the row that opened it. A pain that fit the usual timing but
  * was still being recorded past the seventh day after the session no longer fits: soreness is
  * usually over within a week.
  */
-private fun episodeOf(run: List<LocalDate>, opening: PainDiaryRow): PainEpisode {
-    val verdict = opening.verdict
+private fun episodeOf(run: List<LocalDate>, opening: PainDiaryRow, areas: Set<PainRegion>): PainEpisode {
+    val verdict = opening.verdictOn(areas)
     val sessionDay = verdict.session?.localDay()
     val outlasted = sessionDay != null && run.last() > sessionDay.plusDays(SORENESS_EPISODE_DAYS)
     val fit = if (verdict.fit == SorenessFit.FITS && outlasted) SorenessFit.NOT_TYPICAL else verdict.fit
     val reasons = if (outlasted) verdict.reasons + SorenessReason.LASTED_OVER_A_WEEK else verdict.reasons
-    return PainEpisode(run.first(), run.last(), run.size, fit, reasons, opening.entry, verdict.session)
+    return PainEpisode(run.first(), run.last(), run.toSet(), fit, reasons, opening.entry, verdict.session)
 }
 
 /**
@@ -307,7 +309,7 @@ fun PainDiary.summary(group: PainGroup, window: ClosedRange<LocalDate>): PainGro
         group = group,
         answeredDays = series.answered.size,
         painDays = series.pain.size,
-        sorenessDays = series.pain.keys.count { day -> sore.any { day in it.first..it.last } },
+        sorenessDays = series.pain.keys.count { day -> sore.any { day in it.days } },
         ratedDays = rated.size,
         medianNrs = rated.map(Int::toDouble).medianOrNull(),
         highestNrs = rated.maxOrNull(),
@@ -554,7 +556,7 @@ fun PainDiary.trainedArea(muscle: Muscle, window: ClosedRange<LocalDate>): Train
     val answeredIn = answered.within(window)
     val starts = startsFrom(areas, window)
     val sore = episodes(areas, window).filter { it.fitsSoreness }
-    val soreStarts = starts.keys.filter { day -> sore.any { day in it.first..it.last } }.toSet()
+    val soreStarts = starts.keys.filter { day -> sore.any { day in it.days } }.toSet()
     val inWindows = { began: ClosedRange<LocalDate> ->
         generateSequence(began.start) { it.plusDays(1) }.takeWhile { it <= began.endInclusive }.all { it in covered }
     }

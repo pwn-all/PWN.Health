@@ -53,12 +53,98 @@ Newest first. Each entry says what changed and, where the change is not self-evi
   night interrupted by short wakings is estimated whole.
 - **Floors.** Standing before the stairs no longer loses a floor.
 
+### Laboratory results and the doctor's report
+
+- **Sheets.** A tilted photograph is straightened before its rows are read. A result under the assay's
+  limit, the last visit's column and a range printed before the figure are no longer taken for the
+  result.
+- **Correcting a draw.** A figure that differs from the one saved that day is asked about: put right, or
+  a second draw. The laboratory's range, the unit and the fasting answer go with it.
+- **Grading.** Glucose, triglycerides, LDL, CRP and children's haemoglobin are graded on the side of the
+  line their source puts them, in mg/dL as in mmol/L. Body mass index too.
+- **Allergy panels** keep the "<" and ">" of their figures, and every panel on file is printed in the
+  report, not the newest alone.
+- **Report.** Examinations kept as files are listed, one glucose reading is counted once, and macros are
+  averaged only over meals that state them. A chart shades a reference band only where every result was
+  read against it.
+
+### Food and drinks
+
+- **Search** finds the most logged foods by their names in every language of the app, and "bread" is
+  bread before it is breaded chicken. A fried egg is a food of its own.
+- **Labels.** Panels in French, Spanish, Italian, Portuguese, Turkish, Indonesian and Chinese are read,
+  as are two columns printed close together, a table told as running text and figures with the unit in
+  front.
+- **Portions.** A repeated meal, a favourite and a dish follow their weight when it is changed. A
+  photographed dish that the catalogue holds under its own name is that food.
+- **Caffeine** of coffee, tea and energy drinks picked from the catalogue is counted, and a glass of
+  plain water picked there is water.
+- **Allergens** are named for far more dishes, in the dish builder and under a photograph too.
+- **Drinks and smokes** logged from a day of the calendar are filed under that day.
+- **Imported meals** without their energy are counted by their protein, fat and carbohydrate.
+
+### Workouts
+
+- **Rest timer.** The end of a rest or of a timed set is announced with the screen off or another app open;
+  where the phone's notifications are off, the session says so.
+- **Sessions.** A template and a freestyle session survive a pause, a turn of the phone and a restart of
+  the app. Leaving a running one asks first, and so does leaving a template half
+  written. A session ended in a pause, or saved long after its end, stands at the time it was over.
+- **One workout is one row.** A session logged here takes the place of the watch's copy of it, and one
+  read from a file is not brought in again, whichever came first and after a restore too. A run two apps
+  wrote into one file is one, and so is a session read from the logs of two training apps. Two walks at the
+  same hour on both sides of a border are two, and yoga does not hide a run.
+- **Hours.** A workout typed for another day stands at its noon, a machine's at the minute it ended. A
+  session finished past midnight, or the morning after, is the day's it was done on.
+- **Counting by the phone.** A second set counted into the form adds to the first, and a turn of the phone
+  loses no repetition. Save waits until the count is stopped, and a timed exercise can be typed in minutes.
+- **Machines.** The energy a console shows is counted less the body's rest, which the day adds anyway. A
+  stair machine read from a file is costed as one, and intervals on a treadmill are not counted beside
+  their own steps.
+- **Records.** A best of more than twelve repetitions is shown, a record that reads like the one before it
+  is none, and steps or jumps are no strength record. Warm-ups are no part of the records or the volume.
+- **Templates.** A deleted template stays deleted after a restore, with its plans.
+- **Health Connect.** A ride on a gym's bike and a walk on a treadmill are written as what they are. A day
+  with a workout and no steps has its energy written too.
+
+### Body logs
+
+- **Cycle.** Nothing is predicted through a pregnancy, while breastfeeding or on a method with no monthly
+  break; on the pill, the patch and the ring the next bleed is still expected and no fertile days are shown.
+  Cycles from before are not averaged with those after. Once the expected day is a week gone, its fertile
+  days leave the calendar and the chart too. Those of the cycles ahead are marked on both, until a period is
+  late. Cycles on a pill since stopped are not compared with the ones after it. The home card keeps the last
+  period's date through a pregnancy.
+- **Chosen day.** Mood, bathroom and intimacy entries opened from a day of the calendar are filed under
+  that day, and a second mood of an earlier day is no longer refused.
+- **Time zones.** An entry is shown at the hour of the place it was made in, imported ones included.
+- **Advice** about bowel habits and prostate symptoms needs a log kept long enough to compare with; long
+  periods are judged by an adolescent's own figure under 18.
+- **Periods from files and Health Connect** are paired with their own ends; one reopened here stays when
+  its app deletes it.
+- **Pain.** A pain marked as the same one joins its own episode, whatever came in between. A stroke is
+  picked up near its line only, and moving the figure stays on through a rotation. An area struck off the
+  list is not painted on the summary or the sheet, and sore thighs no longer make a headache of the same
+  entry a training soreness.
+- **Measurements.** Averages are rounded to the nearest figure, inches read back as they were set, and the
+  calendar shows girths, body fat, body water and imported temperatures in your units. A reading from a file
+  is named by its app. Imported pressures and oxygen readings are titled with their figures.
+- **Bathroom.** What was ticked, blood among the rest, is shown on the entry.
+- **Patterns** no longer take days with nothing but a watch's data for days without a drink or a workout.
+- **Photos.** Progress photos open inside the app, with zoom; one deleted on a phone stays deleted after a
+  restore.
+- **Restore** names the periods it left out because they overlap those already here.
+- **Doctor's sheet.** Sexual desire is printed only when the sexual health part is chosen, and the question says so.
+
 ### Build
 
 - **F-Droid.** The app can be built for F-Droid from source, with a store listing in English, Russian
   and Chinese.
 - **ONNX Runtime 1.32.0** is built from source, without telemetry, and is no longer kept in the
   repository as a file.
+- **Style check.** ktlint is handed the sources by name; it walked the build folder too, and failed when a
+  compile beside it deleted a file.
+- **Updates.** Gradle 9.9.4, KSP 2.3.16.
 
 ## 2.0.4
 

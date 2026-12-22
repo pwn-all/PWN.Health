@@ -58,6 +58,18 @@ class BackupRestoreTest {
         db.dao().saveProgressPhoto(ProgressPhoto(day = DAY, takenAt = TAKEN, file = "$TAKEN.jpg"))
     }
 
+    /** A photograph deleted and then picked again comes back whole on another phone: its deletion was taken back. */
+    @Test
+    fun aPhotographPickedAgainIsNoLongerADeletedOne() = runBlocking {
+        val photo = ProgressPhoto(day = DAY, takenAt = TAKEN, file = "$TAKEN.jpg")
+        db.dao().saveTombstone(JournalTombstone(photoTombstoneKey(photo.file), TAKEN))
+
+        db.keepProgressPhoto(photo)
+
+        assertEquals(emptyList<JournalTombstone>(), db.dao().allTombstones())
+        assertEquals(listOf(photo.file), db.dao().allProgressPhotos().map { it.file })
+    }
+
     /**
      * The row stays and the file does not — a phone moved before the folder travelled with it. Taken
      * for the picture already here, the row would keep the restore from ever bringing the file back.

@@ -35,9 +35,18 @@ class RoutineBoundsTest {
         // A rest that was one is counted to the second.
         assertEquals(90, rested.finalSets(130_000, counted = true, unitFactor = 1.0).last().rest)
         assertEquals(90, rested.beginning(130_000).sets.last().rest)
-        // A set of reps left running as long is held the same way; a walk is as long as it was.
+        // And a session finished in the morning is the evening's.
+        assertEquals(rested.setEnd + MAX_COUNTED_REST_SECONDS * 1_000L, rested.overAt(morning, counted = true))
+        assertEquals(rested.setEnd + 1_000, rested.overAt(rested.setEnd + 1_000, counted = true))
         val running = FreestyleState(code = "BENCH_PRESS", sessionStart = 0, setStart = 0)
+        assertEquals(0L, running.overAt(morning, counted = true))
+        assertEquals(morning, running.overAt(morning, counted = false))
+        // A set of reps left running as long is held the same way; a walk is as long as it was.
         assertEquals(MAX_COUNTED_REST_SECONDS, running.stopping(morning, counted = true, unitFactor = 1.0).entering)
+        // The next set is offered the load the last one was done with, a 1.25 kg step whole.
+        val lifted = FreestyleState(sets = listOf(FreeSet("LAT_PULLDOWN", 30, reps = 10, loadKg = 11.25)))
+        val next = lifted.choosing("LAT_PULLDOWN").beginning(0).stopping(30_000, counted = true, unitFactor = 1.0)
+        assertEquals("11.25", next.entryLoad)
         assertEquals(43_240, running.stopping(morning, counted = false, unitFactor = 1.0).sets.single().seconds)
     }
 
@@ -203,5 +212,12 @@ class RoutineBoundsTest {
         assertEquals("Legs", read.name)
         assertEquals(listOf("SQUATS"), read.rows.map { it.activityCode })
         assertNull(read.jpeg)
+    }
+
+    /** A set said to be over ten seconds before the pause ran those ten seconds less. */
+    @Test
+    fun aSetOverBeforeThePauseRanUpToItsEnd() {
+        assertEquals(30_000L, stretchRan(pausedRan = 40_000, startedAt = 0, at = 90_000, pausedSince = 100_000))
+        assertEquals(40_000L, stretchRan(pausedRan = 40_000, startedAt = 0, at = 150_000, pausedSince = 100_000))
     }
 }

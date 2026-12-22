@@ -189,4 +189,26 @@ class StrengthRecordsTest {
         assertEquals(2_000.0, volume.value, 1e-9)
         assertEquals(1_500.0, volume.was, 1e-9)
     }
+
+    /** One rep more with a one-kilogram dumbbell is a new volume. */
+    @Test
+    fun aVolumeUpByOneKilogramIsARecord() {
+        val before = exerciseRecords(listOf(row(1L, 10 to 1.0)))
+        val now = brokenRecords("BENCH_PRESS", before, listOf(set(11, 1.0)))
+        assertEquals(listOf(RecordKind.VOLUME), now.map { it.kind })
+        assertTrue(brokenRecords("BENCH_PRESS", before, listOf(set(10, 1.05))).none { it.kind == RecordKind.VOLUME })
+    }
+
+    /** A file's warm-up is no part of the volume it is measured by, unless it is all there was. */
+    @Test
+    fun aWarmUpIsNoPartOfTheRecords() {
+        fun payload(
+            vararg sets: String,
+        ) = row(1L).copy(measurementPayloadJson = """{"sets":[${sets.joinToString()}]}""")
+        val warmUp = """{"reps":10,"loadKg":40.0,"warmup":true}"""
+        val work = """{"reps":5,"loadKg":80.0}"""
+        assertEquals(400.0, checkNotNull(exerciseRecords(listOf(payload(warmUp, work)))).bestVolumeKg, 1e-9)
+        assertEquals(null, exerciseRecords(listOf(payload(warmUp))))
+        assertEquals(listOf(StrengthSet(80.0, 5, 1L)), strengthSetsOf(payload(warmUp, work)))
+    }
 }

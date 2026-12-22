@@ -40,6 +40,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +50,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +80,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -116,12 +119,22 @@ internal data class FreestyleState(
     val entryReps: String = "",
     val entryLoad: String = "",
     val entryFloors: String = "",
+    /** What a kilogram is in the unit [entryLoad] is in ([loadUnitFactor]); 0 until a set has been stopped. */
+    val entryFactor: Double = 0.0,
 ) {
     /** The first set has begun: that, not choosing an exercise, is what begins a session. */
     val started: Boolean get() = sessionStart >= 0
 
     /** No set running and none waiting for its reps. */
     val idle: Boolean get() = setStart < 0 && entering < 0
+
+    /** The same session with a load waiting in another unit put into the one [factor] stands for. */
+    fun inUnit(factor: Double): FreestyleState = if (entryFactor == 0.0 || entryFactor == factor) {
+        this
+    } else {
+        val load = entryLoad.number().takeIf { it > 0.0 }?.let { (it / entryFactor * factor).asTypedInput() }
+        copy(entryLoad = load.orEmpty(), entryFactor = factor)
+    }
 
     /** The sets of the exercise under way done so far, in the whole session. */
     val doneOfCode: Int get() = sets.count { it.code == code }
@@ -178,8 +191,26 @@ internal fun FreestyleState.stopping(
     return stopped.copy(
         entering = ran,
         entryReps = tracked?.count?.toString() ?: last?.reps?.takeIf { it > 0 }?.toString().orEmpty(),
-        entryLoad = last?.loadKg?.let { (it * unitFactor).pretty() }.orEmpty(),
+        entryLoad = last?.loadKg?.let { (it * unitFactor).asTypedInput() }.orEmpty(),
+        entryFactor = unitFactor,
         entryFloors = tracked?.floors?.takeIf { it > 0 }?.toString().orEmpty(),
+    )
+}
+
+/**
+ * The set waiting for its reps let go of as never done: the rest it was taken for goes on from the end of the set
+ * before it, and a session with no other set has not begun.
+ */
+internal fun FreestyleState.dropped(): FreestyleState {
+    val rested = sets.lastOrNull()?.rest ?: 0
+    return copy(
+        sets = if (sets.isEmpty()) sets else sets.dropLast(1) + sets.last().copy(rest = 0),
+        sessionStart = if (sets.isEmpty()) -1L else sessionStart,
+        entering = -1,
+        entryReps = "",
+        entryLoad = "",
+        entryFloors = "",
+        setEnd = if (sets.isEmpty()) -1L else setEnd - (entering + rested) * 1_000L,
     )
 }
 
@@ -211,6 +242,16 @@ internal fun FreestyleState.finalSets(now: Long, counted: Boolean, unitFactor: D
     }
 }
 
+/**
+ * When a session ended at [now] was over: the rest after its last set lasts for as long as a rest counts, and a set
+ * of reps left running is no part of it. One finished the morning after is the evening's.
+ */
+internal fun FreestyleState.overAt(now: Long, counted: Boolean): Long = when {
+    setStart >= 0 -> if (counted) setStart else now
+    setEnd >= 0 -> minOf(now, setEnd + MAX_COUNTED_REST_SECONDS * 1_000L)
+    else -> now
+}
+
 internal fun FreestyleState.json(): String = JSONObject()
     .put("sets", JSONArray(sets.map { it.json() }))
     .put("code", code)
@@ -221,6 +262,7 @@ internal fun FreestyleState.json(): String = JSONObject()
     .put("entryReps", entryReps)
     .put("entryLoad", entryLoad)
     .put("entryFloors", entryFloors)
+    .put("entryFactor", entryFactor)
     .toString()
 
 /** The session [text] holds; none for nothing saved or anything unreadable. */
@@ -238,6 +280,7 @@ internal fun freestyleState(text: String?): FreestyleState = text?.let {
             entryReps = json.getString("entryReps"),
             entryLoad = json.getString("entryLoad"),
             entryFloors = json.optString("entryFloors"),
+            entryFactor = json.optDouble("entryFactor", 0.0),
         )
     }.getOrNull()
 } ?: FreestyleState()
@@ -322,7 +365,7 @@ internal fun freestyleOutcomes(sets: List<FreeSet>): List<RoutineOutcome> {
  *
  * Limitation: the clocks are wall time, read while the page is open — no foreground service, so nothing
  * sounds or counts on screen while the app is hidden, though the time is right when it comes back; and
- * a session left open overnight is logged on the day it is finished.
+ * a walk or a dance left running overnight is logged on the day it is finished ([overAt]).
  */
 @Composable
 internal fun FreestyleSession(
@@ -330,22 +373,42 @@ internal fun FreestyleSession(
     imperial: Boolean,
     sex: String,
     restingKcalPerHour: Double,
-    onLog: suspend (List<RoutineOutcome>) -> Int,
+    onLog: suspend (outcomes: List<RoutineOutcome>, endedAt: Long) -> Int,
     onWalk: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf(context.savedFreestyle()) }
+    val factor = loadUnitFactor(imperial)
+    // Kept in preferences from the first Start only; what is chosen before it is kept through a turn of the phone here.
+    var chosen by rememberSaveable { mutableStateOf("") }
+    var state by remember {
+        val kept = context.savedFreestyle().inUnit(factor)
+        mutableStateOf(if (kept.started || chosen.isEmpty()) kept else kept.choosing(chosen))
+    }
     var picking by rememberSaveable { mutableStateOf(!state.started) }
     // How many exercises the end logged; -1 until the session has ended.
     var logged by rememberSaveable { mutableIntStateOf(-1) }
     var finished by rememberSaveable(stateSaver = DoneExercisesSaver) { mutableStateOf(emptyList<DoneExercise>()) }
-    // The records the session is measured against, read just before it is written. Not kept through
-    // a rotation: the done page then marks no record rather than one it can no longer check.
-    var recordsBefore by remember { mutableStateOf<Map<String, ExerciseRecords>?>(null) }
-    val recordsContext = LocalContext.current
-    var ending by remember { mutableStateOf(false) }
+    // The records the session is measured against, read just before it is written. Kept through a rotation and not
+    // through the process's death: the done page then marks no record rather than one it can no longer check.
+    var recordsBefore by retain { mutableStateOf<Map<String, ExerciseRecords>?>(null) }
+    // Set from the start on a page that comes up with the summary and no count: the page before it began the end.
+    // The write lets the kept session go as its last act, so a session gone is one written; one that stays was cut
+    // off with its process before it landed, and goes on from where it stood.
+    var ending by remember { mutableStateOf(logged < 0 && finished.isNotEmpty()) }
+    LaunchedEffect(Unit) {
+        if (!ending) return@LaunchedEffect
+        val written = withTimeoutOrNull(WRITE_WAIT_MILLIS) {
+            while (context.savedFreestyle().started) delay(WRITE_LOOK_MILLIS)
+        }
+        if (written == null) {
+            finished = emptyList()
+            ending = false
+        } else {
+            logged = loggedCount(finished)
+        }
+    }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     fun update(next: FreestyleState) {
@@ -354,45 +417,48 @@ internal fun FreestyleSession(
         context.saveFreestyle(next)
     }
 
+    val spec = ACTIVITY_CATALOG.firstOrNull { it.code == state.code }
+    val counted = spec != null && spec.input != ActivityInput.DURATION
+    val tracker = rememberSetTrackers(state.code, running = state.setStart >= 0) {
+        System.currentTimeMillis() - state.setStart
+    }.of(0)
     // On while a session is under way only: the cards before its first set and the page it ends on
-    // are read in hand, and the screen goes off by itself there as anywhere else.
+    // are read in hand, and the screen goes off by itself there as anywhere else. Nor for a rest, or a set of reps
+    // never stopped, past what either counts for: a phone forgotten on the bench goes dark.
     val view = LocalView.current
-    val awake = state.started && logged < 0
+    val waiting = if (state.setStart >= 0) state.setStart.takeIf { counted } else state.setEnd.takeIf { it >= 0 }
+    val awake = state.started && logged < 0 &&
+        (waiting == null || now - waiting <= MAX_COUNTED_REST_SECONDS * 1_000L)
     DisposableEffect(view, awake) {
         view.keepScreenOn = awake
         onDispose { view.keepScreenOn = false }
     }
-
-    val spec = ACTIVITY_CATALOG.firstOrNull { it.code == state.code }
-    val counted = spec != null && spec.input != ActivityInput.DURATION
-    val factor = loadUnitFactor(imperial)
-    val tracker = rememberSetTracker(state.code, running = state.setStart >= 0)
     // A set of reps needs one; a walk's or a dance's time stands without a count.
     val entryRange = if (counted) 1..MAX_FREE_REPS else 0..MAX_FREE_COUNT
 
     fun end() {
         if (ending || logged >= 0) return
-        val outcomes = freestyleOutcomes(state.finalSets(System.currentTimeMillis(), counted, factor))
+        val at = System.currentTimeMillis()
+        val endedAt = state.overAt(at, counted)
+        val outcomes = freestyleOutcomes(state.finalSets(at, counted, factor))
         if (outcomes.isEmpty()) {
             update(FreestyleState())
             onClose()
             return
         }
-        // Let go of first: a session still kept after Finish is one to finish, and write, a second time.
-        // Only the kept copy, though. The page goes on showing the session it ended, its buttons off,
-        // until the write is done: emptied as well, it would have no exercise left to show and would
-        // stand as the catalogue's cards for as long as the write took, with a way out of the page among them.
-        context.saveFreestyle(FreestyleState())
+        // The page goes on showing the session it ended, its buttons off, until the write is done.
         ending = true
         finished = sessionSummary(outcomes)
         val codes = finished.map { it.code }
-        // Undispatched and non-cancellable, as a breathing session's save is. The session kept is
-        // already let go, so the write is all that holds it for good: it is neither dropped before it
-        // began nor left at the read before it because the page went away.
+        // Undispatched and non-cancellable, as a breathing session's save is: it is neither dropped before it
+        // began nor left at the read before it because the page went away. The kept session is let go of only once
+        // the journal has it.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             withContext(NonCancellable) {
-                recordsBefore = recordsByExercise(StepsDb.get(recordsContext).dao(), codes)
-                logged = onLog(outcomes)
+                recordsBefore = recordsByExercise(StepsDb.get(context).dao(), codes)
+                val count = onLog(outcomes, endedAt)
+                context.saveFreestyle(FreestyleState())
+                logged = count
             }
         }
     }
@@ -434,6 +500,7 @@ internal fun FreestyleSession(
             onBack = { if (state.started) picking = false else onClose() },
             onOutdoors = onWalk,
         ) {
+            chosen = it
             update(state.choosing(it))
             picking = false
         }
@@ -442,7 +509,10 @@ internal fun FreestyleSession(
 
     val setLabel = stringResource(R.string.routines_set_number, state.doneOfCode + 1)
     // The other workouts' list changes the workout between sets, never during one.
-    val switchOther = { other: ActivitySpec -> update(state.choosing(other.code)) }.takeIf { state.idle && !ending }
+    val switchOther = { other: ActivitySpec ->
+        chosen = other.code
+        update(state.choosing(other.code))
+    }.takeIf { state.idle && !ending }
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Box(Modifier.fillMaxSize().panelVerticalScroll(rememberScrollState())) {
@@ -474,6 +544,12 @@ internal fun FreestyleSession(
                                 load,
                             ->
                             update(state.copy(entryReps = reps, entryLoad = load))
+                        }
+                    }
+                    // Start hit by mistake, or a set given up: neither is a set of one rep.
+                    if (state.entering >= 0) {
+                        TextButton(onClick = { update(state.dropped()) }, enabled = !ending) {
+                            Text(stringResource(R.string.common_cancel))
                         }
                     }
                     when {
@@ -619,17 +695,17 @@ internal fun FreestyleLog(
     var seconds by rememberSaveable {
         mutableIntStateOf(((seed.prefillQuantity("DURATION", "duration") ?: 0.0) * 60).roundToInt())
     }
-    var count by rememberSaveable { mutableIntStateOf((seed.prefillCount("SETS") ?: 1).coerceIn(1, MAX_PLAN_SETS)) }
+    var count by rememberSaveable { mutableIntStateOf((seed.prefillCount("SETS") ?: 1).coerceIn(1, MAX_FORM_SETS)) }
     var reps by rememberSaveable { mutableStateOf(seed.prefillCount("REPS")?.toString().orEmpty()) }
     var load by rememberSaveable {
-        mutableStateOf(seed.prefillQuantity("LOAD", "mass")?.let { (it / 1000 * factor).pretty() }.orEmpty())
+        mutableStateOf(seed.prefillQuantity("LOAD", "mass")?.let { (it / 1000 * factor).asTypedInput() }.orEmpty())
     }
     var note by rememberSaveable { mutableStateOf(seed.prefillNote()) }
     var logged by rememberSaveable { mutableIntStateOf(-1) }
     var finished by rememberSaveable(stateSaver = DoneExercisesSaver) { mutableStateOf(emptyList<DoneExercise>()) }
-    // The records the session is measured against, read just before it is written. Not kept through
-    // a rotation: the done page then marks no record rather than one it can no longer check.
-    var recordsBefore by remember { mutableStateOf<Map<String, ExerciseRecords>?>(null) }
+    // The records the session is measured against, read just before it is written. Kept through a rotation and not
+    // through the process's death: the done page then marks no record rather than one it can no longer check.
+    var recordsBefore by retain { mutableStateOf<Map<String, ExerciseRecords>?>(null) }
     val recordsContext = LocalContext.current
     // Set from the start on a page that comes up with the summary and no count: the page before it had
     // Log tapped, and a turn of the phone took it away while the workout was being written. That write
@@ -699,7 +775,7 @@ internal fun FreestyleLog(
                         }
                     }
                     if (counted) {
-                        SetCountCard(count) { count = it }
+                        SetCountCard(count, max = MAX_FORM_SETS) { count = it }
                         RoutineCard(Modifier.fillMaxWidth()) {
                             Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
                                 SetFigures(
@@ -1065,8 +1141,12 @@ internal fun RestStrip(seconds: Int) {
 }
 
 /** Where the session in progress is kept between visits. */
-private const val FREESTYLE_PREFS = "freestyle"
+internal const val FREESTYLE_PREFS = "freestyle"
 private const val FREESTYLE_KEY = "session"
+
+/** How long a page rebuilt during the write waits for the kept session to go, and how often it looks. */
+private const val WRITE_WAIT_MILLIS = 5_000L
+private const val WRITE_LOOK_MILLIS = 100L
 
 /** How long the drawing is held before it turns into the muscles. */
 private const val MUSCLE_HOLD_MILLIS = 2_000L

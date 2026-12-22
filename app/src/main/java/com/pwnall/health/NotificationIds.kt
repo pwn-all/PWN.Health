@@ -32,6 +32,9 @@ internal object NotificationIds {
     /** The workout planned for today, on its morning. */
     const val PLANNED_WORKOUT = 302
 
+    /** The end of a rest or a timed set, for a session whose page is off the screen. */
+    const val WORKOUT_SESSION = 303
+
     /** Nothing eaten for four hours, and nothing drunk for two. */
     const val MEAL = 400
     const val WATER = 401

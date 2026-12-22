@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * The week-by-week series of the sex-life charts page: twelve weeks of seven days ending on today; a
@@ -259,6 +260,23 @@ class IntimateChartSeriesTest {
         val shortImport = (0..3).map { night(dayOf(6, it), 7 * 60) } +
             sleep(dayOf(6, 3), 23, 150).let { it.copy(sleepStartAt = it.sleepStartAt!! + 30 * 60_000L) }
         assertEquals((4 * 7 * 60 + 120) / 5.0 / 60.0, weeklyNightHours(shortImport, weeks, zone)[6]!!, 1e-9)
+    }
+
+    /** Nights slept abroad belong to the mornings they ended in there, not to the evening it was at home. */
+    @Test
+    fun aNightAbroadKeepsItsMorning() {
+        val tokyo = ZoneOffset.ofHours(9)
+        val rows = (0..3).map { index ->
+            val end = dayOf(11, index).atTime(6, 0).toInstant(tokyo).toEpochMilli()
+            night(dayOf(11, index), 7 * 60).copy(
+                occurredAt = end,
+                sleepStartAt = end - 7 * 60 * 60_000L,
+                sleepEndAt = end,
+                zoneOffsetSeconds = tokyo.totalSeconds,
+            )
+        }
+
+        assertEquals(7.0, weeklyNightHours(rows, weeks, zone)[11]!!, 1e-9)
     }
 
     /**

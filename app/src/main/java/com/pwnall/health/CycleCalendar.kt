@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,7 +80,8 @@ internal fun CycleCalendarPage(
 ) {
     val locale = LocalLocale.current.platformLocale
     val firstDay = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
-    var month by remember(today) { mutableStateOf(YearMonth.from(today)) }
+    var monthText by rememberSaveable(today) { mutableStateOf(YearMonth.from(today).toString()) }
+    val month = YearMonth.parse(monthText)
     val days = remember(facts, month, firstDay, acts) { facts.calendarMonth(month, firstDay, acts) }
     val title = remember(locale) { localizedDatePattern(locale, "yMMMM", "LLLL yyyy") }
     val fullDate = remember(locale) { localizedDatePattern(locale, "yMMMMEEEEd", "EEEE d MMMM yyyy") }
@@ -95,7 +97,7 @@ internal fun CycleCalendarPage(
         ) {
             Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = CALENDAR_MAX_WIDTH).fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { month = month.minusMonths(1) }) {
+                    IconButton(onClick = { monthText = month.minusMonths(1).toString() }) {
                         Icon(
                             Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
                             stringResource(R.string.m3_cal_previous_month),
@@ -109,7 +111,7 @@ internal fun CycleCalendarPage(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )
-                    IconButton(onClick = { month = month.plusMonths(1) }) {
+                    IconButton(onClick = { monthText = month.plusMonths(1).toString() }) {
                         Icon(
                             Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                             stringResource(R.string.m3_cal_next_month),

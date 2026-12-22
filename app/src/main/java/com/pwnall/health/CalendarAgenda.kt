@@ -68,6 +68,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
 
@@ -390,7 +391,14 @@ internal fun CalendarAgenda(
             Text(stringResource(R.string.calendar_empty), Modifier.padding(24.dp), color = PwnMuted)
         }
     }
-    val clockColumn = clockColumnWidth(events.map { eventClock(it.at) })
+    val zone = ZoneId.systemDefault()
+
+    // Filed for a day gone by, a row stands at a midday nobody gave ([untimedAct]).
+    fun clockOf(item: AgendaItem): String = when {
+        item.entry?.let { untimedAct(it, zone) } == true -> ""
+        else -> eventClock(item.at, item.entry?.clockZone(zone) ?: zone)
+    }
+    val clockColumn = clockColumnWidth(events.map(::clockOf))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         events.forEach { item ->
             val entry = item.entry
@@ -401,7 +409,7 @@ internal fun CalendarAgenda(
                     Modifier.width(clockColumn).padding(top = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(eventClock(item.at), style = MaterialTheme.typography.labelMedium, color = PwnMuted)
+                    Text(clockOf(item), style = MaterialTheme.typography.labelMedium, color = PwnMuted)
                     Spacer(Modifier.height(10.dp))
                     Box(Modifier.size(7.dp).background(tint, CircleShape))
                     Spacer(Modifier.height(6.dp))

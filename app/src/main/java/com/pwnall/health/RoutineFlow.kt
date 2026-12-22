@@ -74,6 +74,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -111,6 +112,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.room.withTransaction
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -288,22 +290,22 @@ private fun List<RoutineBlock>.withRest(step: Int, seconds: Int): List<RoutineBl
 internal data class RoutineTotals(val minutes: Int, val kcal: Int)
 
 /**
- * The minutes a session from [blocks] takes — every exercise's own and every rest between steps —
- * and the energy its exercises use at [restingKcalPerHour] for a [bodyKg] body, by the same net figure
- * a logged session is written with, so the estimate on the page is what the journal will say.
+ * The minutes a session from [blocks] takes — every exercise's own and every rest — and the energy it uses at
+ * [restingKcalPerHour] for a [bodyKg] body, both of the session done as planned ([plannedOutcomes]) and by the
+ * figures a logged one is written with ([sessionRows]), so the estimate on the page is what the journal will say.
  */
 internal fun routineTotals(blocks: List<RoutineBlock>, restingKcalPerHour: Double, bodyKg: Double): RoutineTotals {
-    val rows = routineRows(blocks)
-    val seconds = rows.sumOf { it.durationMinutes * 60 } + rows.sumOf { it.restSeconds }
-    val kcal = rows.sumOf { row ->
+    val outcomes = plannedOutcomes(blocks)
+    val kcal = outcomes.sumOf { outcome ->
+        val row = outcome.exercise
         // The working weight the journal will write: the mean of the loaded sets.
         val loads = routineSets(row).mapNotNull { it.loadKg?.takeIf { kg -> kg > 0.0 } }
         val loadKg = if (loads.isEmpty()) row.loadKg else loads.average()
         ACTIVITY_CATALOG.firstOrNull { it.code == row.activityCode }?.let {
-            netActivityCalories(loadedMet(it.code, it.met, bodyKg, loadKg), restingKcalPerHour, row.durationMinutes)
+            netActivityCalories(loadedMet(it.code, it.met, bodyKg, loadKg), restingKcalPerHour, outcome.minutes)
         } ?: 0.0
     }
-    return RoutineTotals((seconds / 60).roundToInt(), kcal.roundToInt())
+    return RoutineTotals(outcomes.sumOf { it.minutes }.roundToInt(), kcal.roundToInt())
 }
 
 /** The muscle groups a template works most, most-worked first, at most [limit] of them. */
@@ -371,10 +373,14 @@ internal fun routineSetsText(resources: Resources, sets: List<RoutineSet>, imper
             ).joinToString(" · ")
 
         else -> {
+            val reps = resources.getString(R.string.workout_reps_short)
+            // The unit once, at the end — or by each set, where one is lifted and the next is not.
+            val mixed = sets.any { it.loadKg == null } && sets.any { it.loadKg != null }
             val each = sets.joinToString(" · ") { set ->
-                set.loadKg?.let { "${set.reps} × ${shownLoad(resources, it, imperial)}" } ?: "${set.reps}"
+                val load = set.loadKg?.let { " × ${shownLoad(resources, it, imperial)}" }.orEmpty()
+                "${set.reps}$load" + if (mixed) " ${if (set.loadKg != null) unit else reps}" else ""
             }
-            "$each ${if (sets.any { it.loadKg != null }) unit else resources.getString(R.string.workout_reps_short)}"
+            if (mixed) each else "$each ${if (first.loadKg != null) unit else reps}"
         }
     }
 }
@@ -410,11 +416,11 @@ internal fun routineSetText(resources: Resources, set: RoutineSet, imperial: Boo
     }
 
 /** [kg] in the profile's unit, as a set's box shows it: the field's text, read back on the way out. */
-private fun loadText(kg: Double, imperial: Boolean): String = (kg * loadUnitFactor(imperial)).pretty()
+private fun loadText(kg: Double, imperial: Boolean): String = (kg * loadUnitFactor(imperial)).asTypedInput()
 
 /** [loadText] for a line a person reads, with the decimal mark of the language showing: "22,5" in German. */
 private fun shownLoad(resources: Resources, kg: Double, imperial: Boolean): String =
-    (kg * loadUnitFactor(imperial)).pretty(resources.configuration.locales[0])
+    shownFigure(loadText(kg, imperial).ifEmpty { "0" }, resources.configuration.locales[0])
 
 /**
  * The editor's own pair, for the one other place a load is typed: the label on the box, and what
@@ -553,7 +559,7 @@ private fun importedExercise(json: JSONObject): RoutineExercise? = runCatching {
             sets = row.sets?.takeIf { it in 1..MAX_COUNT },
             reps = row.reps?.takeIf { it in 1..MAX_COUNT },
             loadKg = row.loadKg?.takeIf { it.isFinite() && it > 0.0 && it <= MAX_LOAD_KG },
-            restSeconds = row.restSeconds.coerceAtMost(MAX_REST_SECONDS),
+            restSeconds = row.restSeconds.coerceIn(0, MAX_REST_SECONDS),
             setsJson = routineSetsJson(sets),
         )
     }
@@ -600,7 +606,7 @@ internal suspend fun StepsDb.saveRoutine(
     blocks: List<RoutineBlock>,
 ): Routine {
     val stored = if (routine.id == 0L) {
-        dao().allRoutinesNow().firstOrNull { it.createdAt == routine.createdAt }
+        routineBegunAt(routine.createdAt)
     } else {
         null
     }
@@ -618,7 +624,9 @@ internal suspend fun StepsDb.saveRoutine(
     val today = LocalDate.now().toString()
     val saved = withTransaction {
         val dao = dao()
-        val row = routine.copy(id = stored?.id ?: routine.id, photo = photo)
+        // Asked again now that no other save can be under way: the first may have landed since.
+        val twin = stored ?: if (routine.id != 0L) null else routineBegunAt(routine.createdAt)
+        val row = routine.copy(id = twin?.id ?: routine.id, photo = photo.ifEmpty { twin?.photo.orEmpty() })
         val id = if (row.id == 0L) dao.insertRoutine(row) else row.id.also { dao.updateRoutine(row) }
         dao.deleteRoutineExercises(id)
         val rows = routineRows(blocks)
@@ -633,6 +641,9 @@ internal suspend fun StepsDb.saveRoutine(
     replaced?.let { withContext(Dispatchers.IO) { routinePhotoFile(context, it)?.delete() } }
     return saved
 }
+
+private suspend fun StepsDb.routineBegunAt(createdAt: Long): Routine? =
+    dao().allRoutinesNow().firstOrNull { it.createdAt == createdAt }
 
 /**
  * Writing a workout template, or changing one, page by page as adding lab results is, with the same
@@ -651,6 +662,7 @@ internal fun RoutineFlow(
     editing: Routine?,
     rows: List<RoutineExercise>,
     profile: UserProfile,
+    onAtStake: (Boolean) -> Unit,
     onLeave: () -> Unit,
     onOpen: (Long) -> Unit,
     onAnother: () -> Unit,
@@ -701,6 +713,18 @@ internal fun RoutineFlow(
         }
     }
 
+    // Leaving the first page leaves the template: one with anything written in it since it was opened asks first.
+    // Above the exercise page, which would let go of what the template was opened as.
+    var discarding by rememberSaveable { mutableStateOf(false) }
+    val opened = rememberSaveable { listOf(name, description, photo, days, blocks.hashCode()).toString() }
+    val written = step != RoutineStep.DONE &&
+        (pending || opened != listOf(name, description, photo, days, blocks.hashCode()).toString())
+    // A route from outside asks before it takes the page away, as back does.
+    DisposableEffect(written) {
+        onAtStake(written)
+        onDispose { onAtStake(false) }
+    }
+
     if (exerciseStep != NO_PAGE) {
         val current = blocks.getOrNull(exerciseStep)?.exercises?.getOrNull(exerciseAt)
         BackHandler { exerciseStep = NO_PAGE }
@@ -717,16 +741,18 @@ internal fun RoutineFlow(
     }
 
     fun leaveStep() {
-        if (step == RoutineStep.FLOW) {
-            step = RoutineStep.ABOUT
-        } else {
-            onLeave()
+        when {
+            step == RoutineStep.FLOW -> step = RoutineStep.ABOUT
+            step == RoutineStep.ABOUT && written -> discarding = true
+            else -> onLeave()
         }
     }
+    if (discarding) WorkoutDiscardDialog(onDismiss = { discarding = false }, onConfirm = onLeave)
     // Back walks the pages, as the arrow does; from the first page and from the last it leaves.
     BackHandler { leaveStep() }
 
     fun save() {
+        if (saving) return
         saving = true
         scope.launch {
             // Not cut off by a back press mid-transaction: the page's scope goes with the page.
@@ -815,6 +841,7 @@ internal fun RoutineFlow(
                                 photo = ""
                                 shots++
                             },
+                            scope = scope,
                             days = days,
                             onDays = { days = it },
                             onContinue = { step = RoutineStep.FLOW },
@@ -918,6 +945,7 @@ private fun AboutPage(
     shots: Int,
     onPicked: () -> Unit,
     onRemove: () -> Unit,
+    scope: CoroutineScope,
     days: Int,
     onDays: (Int) -> Unit,
     onContinue: () -> Unit,
@@ -946,7 +974,7 @@ private fun AboutPage(
             ),
             modifier = Modifier.weight(1f),
         )
-        RoutinePhotoButton(shown, shots, onPicked, onRemove)
+        RoutinePhotoButton(shown, shots, scope, onPicked, onRemove)
     }
     OutlinedTextField(
         value = description,
@@ -1019,12 +1047,18 @@ internal fun DayCircles(days: Int, onDays: (Int) -> Unit) {
 /**
  * The square beside the template's name: a picture to add while there is none, the picture once
  * there is. A tap offers the camera and the gallery either way — a template's picture is as often one
- * already saved as one taken on the spot — and, once there is one, taking it off.
+ * already saved as one taken on the spot — and, once there is one, taking it off. Read in the flow's own
+ * [scope]: a big picture still being shrunk as the next page is opened is the template's all the same.
  */
 @Composable
-private fun RoutinePhotoButton(shown: File?, shots: Int, onPicked: () -> Unit, onRemove: () -> Unit) {
+private fun RoutinePhotoButton(
+    shown: File?,
+    shots: Int,
+    scope: CoroutineScope,
+    onPicked: () -> Unit,
+    onRemove: () -> Unit,
+) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     val capture = remember(context) {
         FileProvider.getUriForFile(
@@ -1296,7 +1330,7 @@ internal fun routineCountText(rows: List<RoutineExercise>): String = pluralStrin
     R.plurals.routines_exercise_count,
     rows.size,
     rows.size,
-    rows.sumOf { it.durationMinutes }.shown(),
+    remember(rows) { plannedMinutes(rows) }.shown(),
 )
 
 /** The three pages "Add exercise" opens on. */
@@ -1723,9 +1757,9 @@ private fun ExerciseHero(spec: ActivitySpec) {
     }
 }
 
-/** "Number of sets": a minus, the count in large type and a plus, from one to [MAX_PLAN_SETS]. */
+/** "Number of sets": a minus, the count in large type and a plus, from one to [max]. */
 @Composable
-internal fun SetCountCard(count: Int, onCount: (Int) -> Unit) {
+internal fun SetCountCard(count: Int, max: Int = MAX_PLAN_SETS, onCount: (Int) -> Unit) {
     RoutineCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1743,7 +1777,7 @@ internal fun SetCountCard(count: Int, onCount: (Int) -> Unit) {
                     )
                 }
             }
-            CountStepper(count, 1..MAX_PLAN_SETS, onCount)
+            CountStepper(count, 1..max, onCount)
         }
     }
 }

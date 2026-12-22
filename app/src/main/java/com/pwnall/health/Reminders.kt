@@ -15,6 +15,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -273,7 +274,14 @@ internal class ReminderWorker(context: Context, params: WorkerParameters) :
             val journal = db.dao().allJournal()
             val advice = AdviceLog.pushable(
                 applicationContext,
-                allAdvice(days, journal, profile, LocalDate.now(), Year.now().value),
+                allAdvice(
+                    days,
+                    journal,
+                    profile,
+                    LocalDate.now(),
+                    Year.now().value,
+                    body = cycleBody(db.dao().medicalHistory().first(), LocalDate.now()),
+                ),
             )
             if (advice != null && notifyAdvice(advice)) {
                 mark(ADVICE_KEY, today)

@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.math.PI
 import kotlin.math.abs
@@ -43,6 +44,12 @@ data class SleepSummary(
  */
 const val SLEEP_TARGET_MINUTES = 480
 
+/** The clock a row was written on: [zone] where it agrees with it, which also knows when the clocks change. */
+internal fun JournalEntry.clockZone(zone: ZoneId): ZoneId {
+    val here = zone.rules.getOffset(Instant.ofEpochMilli(occurredAt)).totalSeconds
+    return zoneOffsetSeconds?.takeIf { it != here }?.let(ZoneOffset::ofTotalSeconds) ?: zone
+}
+
 /**
  * Summarises the sleep the app can actually see.
  *
@@ -75,9 +82,13 @@ fun sleepSummary(entries: List<JournalEntry>, zone: ZoneId = ZoneId.systemDefaul
     // than the start plus the whole minutes slept, so on the night the clocks change a waking at
     // seven still reads as seven, and 23:14:37 to 07:02:11 wakes at 07:02, as wakeMinuteOf reads it,
     // not at 07:01.
+    //
+    // And on the clock the night was slept by: a flight since does not move the bedtimes before it.
+    val zones = entries.mapNotNull { row -> row.sleepSpan()?.let { it.first to row.clockZone(zone) } }.toMap()
     val clocks = nights.map { (night, _) ->
-        val bed = Instant.ofEpochMilli(night.first).atZone(zone)
-        val wake = Instant.ofEpochMilli(night.second).atZone(zone)
+        val clock = zones[night.first] ?: zone
+        val bed = Instant.ofEpochMilli(night.first).atZone(clock)
+        val wake = Instant.ofEpochMilli(night.second).atZone(clock)
         val bedClock = bed.hour * 60 + bed.minute
         val wakeClock = wake.hour * 60 + wake.minute
         val dayOffset = ChronoUnit.DAYS.between(bed.toLocalDate(), wake.toLocalDate()).toInt()

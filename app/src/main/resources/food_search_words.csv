@@ -1,0 +1,122 @@
+id;words
+apple;Apfel,manzana,pomme,mela,maçã,jabłko,jablko,elma,apel,りんご,リンゴ,사과,苹果,सेब,تفاح,Äpfel,manzanas,pommes,mele,maçãs,jabłka,jablka
+banana;Banane,plátano,banan,banán,muz,pisang,バナナ,바나나,香蕉,केला,موز,Bananen,plátanos,bananes,banany,banány
+orange;Orange,Apfelsine,naranja,arancia,laranja,pomarańcza,pomeranč,portakal,jeruk,オレンジ,오렌지,橙子,संतरा,برتقال,Orangen,naranjas,arance,laranjas,pomarańcze,pomeranče
+mandarin;Mandarine,mandarina,mandarino,tangerina,mandarynka,mandarinka,mandalina,jeruk mandarin,みかん,귤,橘子,कीनू,يوسفي,Mandarinen,mandarini,tangerinas,mandarynki,mandarinky
+lemon_raw;Zitrone,limón,citron,limone,limão,cytryna,citrón,limon,lemon,レモン,레몬,柠檬,नींबू,ليمون,Zitronen,limones,limoni,limões,cytryny,citrony
+grapefruit_raw;pomelo,pamplemousse,pompelmo,toranja,grejpfrut,greyfurt,グレープフルーツ,자몽,西柚,चकोतरा,جريب فروت
+pear;Birne,pera,poire,pêra,gruszka,hruška,armut,pir,梨,洋梨,배,梨子,नाशपाती,كمثرى,Birnen,peras,poires,pere,gruszki,hrušky
+grapes;Trauben,Weintrauben,uvas,raisin,uva,winogrona,hroznové víno,üzüm,anggur,ぶどう,포도,葡萄,अंगूर,عنب,uve
+strawberry;Erdbeeren,fresa,frutilla,fraise,fragola,morango,truskawki,jahody,çilek,stroberi,いちご,딸기,草莓,स्ट्रॉबेरी,فراولة,fresas,frutillas,fraises,fragole,morangos,truskawka,jahoda
+blueberry;Heidelbeeren,Blaubeeren,arándanos,myrtille,mirtilli,mirtilo,borówki,borůvky,yaban mersini,ブルーベリー,블루베리,蓝莓,ब्लूबेरी,توت أزرق,myrtilles,mirtilos
+raspberry;Himbeeren,frambuesa,framboise,lampone,framboesa,maliny,ahududu,ラズベリー,라즈베리,树莓,रसभरी,توت العليق,frambuesas,framboises,lamponi,framboesas
+watermelon;Wassermelone,sandía,pastèque,anguria,cocomero,melancia,arbuz,vodní meloun,karpuz,semangka,すいか,수박,西瓜,तरबूज,بطيخ
+melon;Melone,melón,melão,meloun,kavun,blewah,メロン,멜론,甜瓜,哈密瓜,खरबूजा,شمام
+mango;manga,mangga,マンゴー,망고,芒果,आम,مانجو
+pineapple;Ananas,piña,abacaxi,ananás,nanas,パイナップル,파인애플,菠萝,अनानास,أناناس
+kiwi;キウイ,키위,猕猴桃,कीवी,كيوي
+peach;Pfirsich,melocotón,durazno,pêche,pesca,pêssego,brzoskwinia,broskev,şeftali,persik,桃,もも,복숭아,桃子,आड़ू,خوخ,Pfirsiche,melocotones,duraznos,pêches,pesche,pêssegos,brzoskwinie,broskve
+plums_raw;Pflaume,Zwetschge,ciruela,prune,prugna,susina,ameixa,śliwka,švestka,erik,プラム,자두,李子,आलूबुखारा,برقوق,Pflaumen,Zwetschgen,ciruelas,prugne,susine,ameixas,śliwki,švestky
+apricots_raw;Aprikose,Marille,albaricoque,damasco,abricot,albicocca,morela,meruňka,kayısı,aprikot,あんず,살구,杏子,खुबानी,مشمش,Aprikosen,albaricoques,damascos,abricots,albicocche,morele,meruňky
+cherries_sweet_raw;Kirschen,cerezas,cerises,ciliegie,cerejas,czereśnie,třešně,kiraz,ceri,さくらんぼ,체리,樱桃,चेरी,كرز,Kirsche,cereza,cerise,ciliegia,cereja
+pomegranate_raw;Granatapfel,granada,grenade,melagrana,romã,granat,granátové jablko,nar,delima,ざくろ,석류,石榴,अनार,رمان
+date;Datteln,dátiles,dattes,datteri,tâmaras,daktyle,datle,hurma,kurma,デーツ,대추야자,椰枣,खजूर,تمر,Dattel,dátil,datte,dattero,tâmara
+raisins;Rosinen,pasas,raisins secs,uvetta,passas,rodzynki,rozinky,kuru üzüm,kismis,レーズン,건포도,葡萄干,किशमिश,زبيب
+avocado;aguacate,palta,avocat,abacate,awokado,avokádo,avokado,alpukat,アボカド,아보카도,牛油果,एवोकाडो,أفوكادو,Avocados,aguacates,avocats
+tomato;Tomate,Paradeiser,jitomate,pomodoro,pomidor,rajče,domates,tomat,トマト,토마토,西红柿,番茄,टमाटर,طماطم,Tomaten,pomodori,jitomates,pomidory
+cucumber;Gurke,pepino,concombre,cetriolo,ogórek,okurka,salatalık,timun,mentimun,きゅうり,오이,黄瓜,खीरा,خيار,Gurken,cetrioli,ogórki,okurky
+radish;Radieschen,rábano,radis,ravanello,rabanete,rzodkiewka,ředkvička,turp,lobak,ラディッシュ,무,萝卜,मूली,فجل,ravanelli,rabanetes,rzodkiewki,ředkvičky
+carrot;Karotte,Möhre,zanahoria,carotte,carota,cenoura,marchew,mrkev,havuç,wortel,にんじん,당근,胡萝卜,गाजर,جزر,Karotten,Möhren,zanahorias,carottes,carote,cenouras,marchewka
+beets_boiled;Rote Bete,remolacha,betterave,barbabietola,beterraba,burak,červená řepa,pancar,bit,ビーツ,비트,甜菜根,चुकंदर,شمندر,Rüben,buraki,barbabietole,beterrabas
+broccoli;Brokkoli,brócoli,brocoli,brócolos,brokuły,brokolice,brokoli,ブロッコリー,브로콜리,西兰花,ब्रोकली,بروكلي
+cauliflower;Blumenkohl,Karfiol,coliflor,chou-fleur,cavolfiore,couve-flor,kalafior,květák,karnabahar,kembang kol,カリフラワー,콜리플라워,花菜,फूलगोभी,قرنبيط
+white_cabbage;Weißkohl,Kohl,col,repollo,chou,cavolo,repolho,kapusta,zelí,lahana,kol,キャベツ,양배추,卷心菜,पत्ता गोभी,ملفوف
+spinach;Spinat,espinacas,épinards,spinaci,espinafre,szpinak,špenát,ıspanak,bayam,ほうれん草,시금치,菠菜,पालक,سبانخ
+bell_pepper;Paprika,pimiento,poivron,peperone,pimentão,papryka,biber,パプリカ,ピーマン,파프리카,甜椒,शिमला मिर्च,فلفل رومي
+onion;Zwiebel,cebolla,oignon,cipolla,cebola,cebula,cibule,soğan,bawang bombay,玉ねぎ,양파,洋葱,प्याज,بصل
+olives_black;Oliven,aceitunas,olives,azeitonas,oliwki,olivy,zeytin,zaitun,オリーブ,올리브,橄榄,जैतून,زيتون
+corn;Mais,maíz,elote,maïs,milho,kukurydza,kukuřice,mısır,jagung,とうもろこし,옥수수,玉米,मक्का,ذرة
+green_peas;Erbsen,guisantes,petits pois,piselli,ervilhas,groszek,hrášek,bezelye,kacang polong,グリーンピース,완두콩,豌豆,मटर,بازلاء
+zucchini;Zucchini,calabacín,courgette,zucchine,abobrinha,curgete,cukinia,cuketa,kabak,ズッキーニ,애호박,西葫芦,तोरी,كوسة,calabacines,zucchina,cukinie,cukety
+pumpkin_cooked_boiled;Kürbis,calabaza,citrouille,potiron,zucca,abóbora,dynia,dýně,balkabağı,labu,かぼちゃ,호박,南瓜,कद्दू,يقطين
+eggplant;Aubergine,berenjena,melanzana,berinjela,beringela,bakłażan,lilek,patlıcan,terong,なす,가지,茄子,बैंगन,باذنجان,Auberginen,berenjenas,melanzane,berinjelas,bakłażany
+mushrooms;Pilze,Champignons,champiñones,setas,funghi,cogumelos,grzyby,pieczarki,houby,žampiony,mantar,jamur,きのこ,버섯,蘑菇,मशरूम,فطر,Pilz,Champignon,champiñón,fungo,cogumelo,pieczarka
+potato_boiled;Kartoffel,Erdäpfel,patata,papa,pomme de terre,batata,ziemniaki,brambory,patates,kentang,じゃがいも,감자,土豆,आलू,بطاطس,Kartoffeln,patatas,papas,pommes de terre,patate,batatas,ziemniak,brambora
+mashed_potato;Kartoffelpüree,puré de patatas,purée de pommes de terre,purè di patate,purê de batata,puree ziemniaczane,bramborová kaše,patates püresi,kentang tumbuk,マッシュポテト,매시드 포테이토,土豆泥,मैश्ड आलू,بطاطس مهروسة
+sweet_potato;Süßkartoffel,batata dulce,camote,boniato,patate douce,patata dolce,batata-doce,bataty,batát,tatlı patates,ubi jalar,さつまいも,고구마,红薯,शकरकंद,بطاطا حلوة,Süßkartoffeln,batatas dulces,boniatos,patates douces,patate dolci,batatas-doces
+fast_food_fries;Pommes frites,patatas fritas,papas fritas,frites,patatine fritte,batatas fritas,frytki,hranolky,patates kızartması,kentang goreng,フライドポテト,감자튀김,薯条,फ्रेंच फ्राइज़,بطاطس مقلية
+egg_boiled;Ei,Eier,huevo,huevos,œuf,oeuf,uovo,uova,ovo,ovos,jajko,jajka,vejce,yumurta,telur,卵,たまご,달걀,계란,鸡蛋,अंडा,بيض,œufs,oeufs,jaja,vejce natvrdo
+egg_fried;Spiegelei,Spiegeleier,huevo frito,huevos fritos,œuf au plat,œufs au plat,oeuf au plat,uovo fritto,uova fritte,ovo frito,ovo estrelado,jajko sadzone,volské oko,sahanda yumurta,telur ceplok,telur mata sapi,目玉焼き,계란프라이,煎蛋,荷包蛋,तला हुआ अंडा,بيض مقلي
+egg_scrambled;Rührei,huevos revueltos,œufs brouillés,uova strapazzate,ovos mexidos,jajecznica,míchaná vejce,çırpılmış yumurta,telur orak-arik,スクランブルエッグ,스크램블 에그,炒蛋,अंडे की भुर्जी,بيض مخفوق
+omelet;Omelett,tortilla francesa,omelette,frittata,omelete,omlet,omeleta,telur dadar,オムレツ,오믈렛,煎蛋卷,ऑमलेट,عجة
+milk_whole;Milch,leche,lait,latte,leite,mleko,mléko,süt,susu,牛乳,우유,牛奶,दूध,حليب
+kefir;Kefir,kéfir,kefír,ケフィア,케피어,开菲尔,केफिर,كفير
+yogurt_plain;Joghurt,yogur,yaourt,iogurte,jogurt,yoğurt,yogurt,ヨーグルト,요거트,요구르트,酸奶,दही,زبادي
+greek_yogurt;griechischer Joghurt,yogur griego,yaourt grec,yogurt greco,iogurte grego,jogurt grecki,řecký jogurt,süzme yoğurt,ギリシャヨーグルト,그릭 요거트,希腊酸奶,ग्रीक योगर्ट,زبادي يوناني
+sour_cream;Sauerrahm,Schmand,crema agria,crème aigre,panna acida,creme azedo,śmietana,zakysaná smetana,ekşi krema,krim asam,サワークリーム,사워크림,酸奶油,खट्टी क्रीम,كريمة حامضة
+cottage_cheese_5;Quark,Topfen,fromage blanc,twaróg,tvaroh,lor peyniri
+cottage_cheese;Hüttenkäse,körniger Frischkäse,requesón,queso cottage,fiocchi di latte,requeijão,serek wiejski,cottage sýr,keju cottage,カッテージチーズ,코티지 치즈,农家干酪,कॉटेज चीज़,جبن قريش
+cheddar;Käse,queso,fromage,formaggio,queijo,ser żółty,sýr,peynir,keju,チーズ,치즈,奶酪,चीज़,جبن
+butter;Butter,mantequilla,manteca,beurre,burro,manteiga,masło,máslo,tereyağı,mentega,バター,버터,黄油,मक्खन,زبدة
+cream_cheese_regular_plain;Frischkäse,queso crema,fromage à tartiner,formaggio spalmabile,cream cheese,serek śmietankowy,smetanový sýr,krem peynir,keju krim,クリームチーズ,크림치즈,奶油奶酪,क्रीम चीज़,جبن كريمي
+cheese_goat;Ziegenkäse,queso de cabra,fromage de chèvre,formaggio di capra,queijo de cabra,kozi ser,kozí sýr,keçi peyniri,ヤギのチーズ,염소 치즈,山羊奶酪,बकरी का पनीर,جبن ماعز
+white_bread;Brot,Weißbrot,pan,pan blanco,pain,pain blanc,pane,pão,chleb,chléb,ekmek,roti tawar,パン,食パン,빵,식빵,面包,ब्रेड,خبز
+whole_wheat_bread;Vollkornbrot,pan integral,pain complet,pane integrale,pão integral,chleb pełnoziarnisty,celozrnný chléb,tam buğday ekmeği,roti gandum,全粒粉パン,통밀빵,全麦面包,ब्राउन ब्रेड,خبز القمح الكامل
+rye_bread;Roggenbrot,pan de centeno,pain de seigle,pane di segale,pão de centeio,chleb żytni,žitný chléb,çavdar ekmeği,ライ麦パン,호밀빵,黑麦面包,राई की रोटी,خبز الجاودار
+white_rice;Reis,arroz,riz,riso,ryż,rýže,pirinç,pilav,nasi,nasi putih,ご飯,ごはん,白米,밥,쌀밥,米饭,चावल,أرز
+brown_rice;Vollkornreis,Naturreis,arroz integral,riz complet,riso integrale,ryż brązowy,hnědá rýže,esmer pirinç,nasi merah,玄米,현미밥,糙米饭,ब्राउन राइस,أرز بني
+pasta_cooked;Nudeln,Spaghetti,pasta,fideos,macarrones,pâtes,massa,macarrão,makaron,těstoviny,makarna,パスタ,スパゲッティ,파스타,意大利面,पास्ता,معكرونة
+oatmeal_water;Haferbrei,avena,gachas,porridge,papas de aveia,mingau de aveia,owsianka,ovesná kaše,yulaf lapası,bubur oat,オートミール,오트밀,燕麦粥,दलिया,شوفان
+oats_dry;Haferflocken,copos de avena,flocons d'avoine,fiocchi d'avena,flocos de aveia,płatki owsiane,ovesné vločky,yulaf ezmesi,oat,オーツ麦,귀리,燕麦片,ओट्स,رقائق الشوفان
+buckwheat;Buchweizen,trigo sarraceno,alforfón,sarrasin,grano saraceno,trigo sarraceno,kasza gryczana,pohanka,karabuğday,そばの実,메밀,荞麦,कुट्टू,حنطة سوداء
+lentils;Linsen,lentejas,lentilles,lenticchie,lentilhas,soczewica,čočka,mercimek,レンズ豆,렌틸콩,小扁豆,मसूर,عدس
+chickpeas;Kichererbsen,garbanzos,pois chiches,ceci,grão-de-bico,ciecierzyca,cizrna,nohut,kacang arab,ひよこ豆,병아리콩,鹰嘴豆,काबुली चना,حمص حب
+beans;Bohnen,frijoles,alubias,judías,haricots,fagioli,feijão,fasola,fazole,fasulye,kacang merah,豆,いんげん豆,콩,豆子,राजमा,فاصوليا
+beans_snap_green_2;grüne Bohnen,judías verdes,ejotes,haricots verts,fagiolini,feijão verde,vagem,fasolka szparagowa,zelené fazolky,taze fasulye,buncis,さやいんげん,껍질콩,四季豆,हरी बीन्स,فاصوليا خضراء
+chicken_breast_grilled;Hähnchenbrust,Hühnerbrust,Hähnchen,Huhn,pechuga de pollo,pollo,blanc de poulet,poulet,petto di pollo,peito de frango,frango,pierś z kurczaka,kurczak,kuřecí prsa,kuře,tavuk göğsü,tavuk,dada ayam,ayam,鶏むね肉,鶏肉,닭가슴살,닭고기,鸡胸肉,鸡肉,चिकन ब्रेस्ट,चिकन,صدر دجاج,دجاج,pechugas de pollo,petti di pollo,peitos de frango,piersi z kurczaka,blancs de poulet
+chicken_thigh_roasted;Hähnchenschenkel,muslo de pollo,cuisse de poulet,coscia di pollo,coxa de frango,udko z kurczaka,kuřecí stehno,tavuk but,paha ayam,鶏もも肉,닭다리살,鸡腿肉,चिकन थाई,فخذ دجاج,muslos de pollo,cuisses de poulet,cosce di pollo,coxas de frango
+turkey_breast;Putenbrust,Truthahn,pavo,pechuga de pavo,dinde,tacchino,peru,indyk,krůta,hindi,kalkun,七面鳥,칠면조,火鸡,टर्की,ديك رومي
+ground_beef;Hackfleisch,carne picada,carne molida,viande hachée,bœuf haché,carne macinata,carne moída,mięso mielone,mleté maso,kıyma,daging giling,ひき肉,다진 소고기,牛肉末,कीमा,لحم مفروم
+beef_steak;Rindersteak,Rindfleisch,bistec,carne de res,filete de ternera,bifteck,bœuf,bistecca,manzo,bife,carne bovina,stek wołowy,wołowina,hovězí steak,hovězí,biftek,dana eti,steak sapi,daging sapi,牛肉,ステーキ,소고기,스테이크,牛排,बीफ़ स्टेक,شريحة لحم,لحم بقري
+pork_chop;Schweinekotelett,Schweinefleisch,chuleta de cerdo,cerdo,côte de porc,porc,braciola di maiale,maiale,costeleta de porco,porco,kotlet schabowy,wieprzowina,vepřová kotleta,vepřové,domuz pirzolası,daging babi,豚肉,돼지고기,猪排,猪肉,सूअर का मांस,لحم خنزير,Koteletts,chuletas de cerdo,côtes de porc,braciole di maiale,costeletas de porco
+lamb;Lammfleisch,cordero,agneau,agnello,cordeiro,borrego,jagnięcina,jehněčí,kuzu eti,daging domba,ラム肉,양고기,羊肉,मटन,لحم ضأن
+bacon;Speck,Bacon,tocino,panceta,lard,pancetta,toucinho,boczek,slanina,pastırma,ベーコン,베이컨,培根,बेकन,لحم مقدد
+ham;Schinken,jamón,jambon,prosciutto,presunto,fiambre,szynka,šunka,ハム,햄,火腿,हैम
+sausage;Wurst,Würstchen,salchicha,saucisse,salsiccia,salsicha,kiełbasa,parówka,klobása,párek,sosis,ソーセージ,소시지,香肠,सॉसेज,نقانق,Würste,salchichas,saucisses,salsicce,salsichas,kiełbaski,parówki,párky
+salmon;Lachs,salmón,saumon,salmone,salmão,łosoś,losos,somon,鮭,サーモン,연어,三文鱼,सैल्मन,سلمون
+tuna_canned;Thunfisch,atún,thon,tonno,atum,tuńczyk,tuňák,ton balığı,ikan tuna,ツナ,ツナ缶,참치,金枪鱼,टूना,تونة
+cod;Kabeljau,Dorsch,bacalao,cabillaud,morue,merluzzo,bacalhau,dorsz,treska,morina,ikan kod,タラ,대구,鳕鱼,कॉड,سمك القد
+trout;Forelle,trucha,truite,trota,truta,pstrąg,pstruh,alabalık,マス,송어,鳟鱼,ट्राउट,تروتة
+mackerel;Makrele,caballa,maquereau,sgombro,cavala,makrela,uskumru,ikan kembung,サバ,고등어,鲭鱼,बांगड़ा,ماكريل
+sardines;Sardinen,sardinas,sardine,sardinhas,sardynki,sardinky,sardalya,sarden,イワシ,정어리,沙丁鱼,सार्डिन,سردين
+shrimp;Garnelen,gambas,camarones,crevettes,gamberetti,gamberi,camarão,krewetki,krevety,karides,udang,エビ,海老,새우,虾,झींगा,روبيان,جمبري
+crab;Krabbe,cangrejo,crabe,granchio,caranguejo,krab,yengeç,kepiting,カニ,게살,蟹肉,केकड़ा,سلطعون
+almonds;Mandeln,almendras,amandes,mandorle,amêndoas,migdały,mandle,badem,kacang almond,アーモンド,아몬드,杏仁,बादाम,لوز
+walnuts;Walnüsse,nueces,noix,noci,nozes,orzechy włoskie,vlašské ořechy,ceviz,kenari,くるみ,호두,核桃,अखरोट,جوز
+hazelnuts;Haselnüsse,avellanas,noisettes,nocciole,avelãs,orzechy laskowe,lískové ořechy,fındık,ヘーゼルナッツ,헤이즐넛,榛子,हेज़लनट,بندق
+peanuts;Erdnüsse,cacahuetes,maní,cacahuètes,arachidi,amendoim,orzeszki ziemne,arašídy,yer fıstığı,kacang tanah,ピーナッツ,땅콩,花生,मूंगफली,فول سوداني
+cashews;Cashewkerne,anacardos,noix de cajou,anacardi,castanha de caju,nerkowce,kešu,kaju,kacang mete,カシューナッツ,캐슈넛,腰果,काजू,كاجو
+pistachio_nuts_nfs;Pistazien,pistachos,pistaches,pistacchi,pistácios,pistacje,pistácie,antep fıstığı,ピスタチオ,피스타치오,开心果,पिस्ता,فستق
+peanut_butter;Erdnussbutter,mantequilla de cacahuete,crema de cacahuate,beurre de cacahuète,burro di arachidi,manteiga de amendoim,masło orzechowe,arašídové máslo,fıstık ezmesi,selai kacang,ピーナッツバター,땅콩버터,花生酱,पीनट बटर,زبدة الفول السوداني
+sunflower_seeds;Sonnenblumenkerne,pipas de girasol,graines de tournesol,semi di girasole,sementes de girassol,pestki słonecznika,slunečnicová semínka,ayçekirdeği,biji bunga matahari,ひまわりの種,해바라기씨,葵花籽,सूरजमुखी के बीज,بذور دوار الشمس
+honey;Honig,miel,miele,mel,miód,med,bal,madu,はちみつ,꿀,蜂蜜,शहद,عسل
+sugar;Zucker,azúcar,sucre,zucchero,açúcar,cukier,cukr,şeker,gula,砂糖,설탕,糖,चीनी,سكر
+dark_chocolate;Zartbitterschokolade,chocolate negro,chocolate amargo,chocolat noir,cioccolato fondente,czekolada gorzka,hořká čokoláda,bitter çikolata,cokelat hitam,ダークチョコレート,다크 초콜릿,黑巧克力,डार्क चॉकलेट,شوكولاتة داكنة
+milk_chocolate;Schokolade,Milchschokolade,chocolate con leche,chocolat au lait,cioccolato al latte,chocolate ao leite,czekolada mleczna,mléčná čokoláda,sütlü çikolata,cokelat susu,チョコレート,초콜릿,牛奶巧克力,巧克力,चॉकलेट,شوكولاتة
+ice_cream;Eis,Eiscreme,helado,glace,gelato,sorvete,gelado,lody,zmrzlina,dondurma,es krim,アイスクリーム,아이스크림,冰淇淋,आइसक्रीम,مثلجات,آيس كريم
+croissant;cruasán,cornetto,rogalik,kruvasan,クロワッサン,크루아상,牛角包,क्रोइसैन,كرواسون
+pancakes;Pfannkuchen,tortitas,panqueques,crêpes,frittelle,panquecas,naleśniki,palačinky,krep,panekuk,パンケーキ,팬케이크,煎饼,पैनकेक,فطائر محلاة,crêpe,naleśnik,palačinka
+potato_chips;Kartoffelchips,patatas de bolsa,chips,patatine in busta,batata frita de pacote,chipsy,brambůrky,cips,keripik kentang,ポテトチップス,감자칩,薯片,आलू के चिप्स,رقائق البطاطس
+chicken_soup;Hühnersuppe,sopa de pollo,soupe au poulet,zuppa di pollo,sopa de frango,canja,rosół,kuřecí polévka,tavuk çorbası,sup ayam,チキンスープ,치킨 수프,鸡汤,चिकन सूप,حساء دجاج
+lentil_soup;Linsensuppe,sopa de lentejas,soupe de lentilles,zuppa di lenticchie,sopa de lentilhas,zupa z soczewicy,čočková polévka,mercimek çorbası,レンズ豆のスープ,렌틸콩 수프,扁豆汤,दाल,شوربة عدس
+tea;Tee,té,thé,tè,chá,herbata,čaj,çay,teh,お茶,차,茶,चाय,شاي
+coffee_black;Kaffee,café,caffè,kawa,káva,kahve,kopi,コーヒー,커피,咖啡,कॉफ़ी,قهوة
+orange_juice;Orangensaft,zumo de naranja,jugo de naranja,jus d'orange,succo d'arancia,suco de laranja,sumo de laranja,sok pomarańczowy,pomerančový džus,portakal suyu,jus jeruk,オレンジジュース,오렌지 주스,橙汁,संतरे का जूस,عصير برتقال
+apple_juice;Apfelsaft,zumo de manzana,jugo de manzana,jus de pomme,succo di mela,suco de maçã,sok jabłkowy,jablečný džus,elma suyu,jus apel,りんごジュース,사과 주스,苹果汁,सेब का जूस,عصير تفاح
+water_nfs;Wasser,agua,eau,acqua,água,woda,voda,su,air putih,水,물,पानी,ماء
+garlic_raw;Knoblauch,ajo,ail,aglio,alho,czosnek,česnek,sarımsak,bawang putih,にんにく,마늘,大蒜,लहसुन,ثوم
+lettuce_raw;Kopfsalat,lechuga,laitue,lattuga,alface,sałata,hlávkový salát,marul,selada,レタス,상추,生菜,सलाद पत्ता,خس
+olive_oil;Olivenöl,aceite de oliva,huile d'olive,olio d'oliva,azeite,oliwa z oliwek,olivový olej,zeytinyağı,minyak zaitun,オリーブオイル,올리브유,橄榄油,जैतून का तेल,زيت زيتون
+sunflower_oil;Sonnenblumenöl,aceite de girasol,huile de tournesol,olio di girasole,óleo de girassol,olej słonecznikowy,slunečnicový olej,ayçiçek yağı,minyak bunga matahari,ひまわり油,해바라기유,葵花籽油,सूरजमुखी का तेल,زيت دوار الشمس
+catsup;Ketchup,kétchup,keczup,kečup,ketçap,saus tomat,ケチャップ,케첩,番茄酱,केचप,كاتشب
+tofu_raw_firm;Tofu,tofú,tahu,豆腐,두부,टोफू,توفو

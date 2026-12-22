@@ -237,7 +237,7 @@ class LabsTest {
         )
         val derived = derivedLabs(typed, profile()).associateBy { it.marker }
         assertEquals(79.0, derived.getValue(LabMarker.EGFR).value, 1.5)
-        assertEquals(4.6, derived.getValue(LabMarker.NON_HDL).value, 0.001)
+        assertEquals(4.6, derived.getValue(LabMarker.NON_HDL).value, 0.0)
         assertEquals(3.6, derived.getValue(LabMarker.HOMA_IR).value, 0.05)
     }
 

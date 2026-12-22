@@ -50,6 +50,10 @@ class CycleNormsTest {
 
         assertNull("ACOG 651 calls this normal", cycleAdvice(journal, ageYears = 15, today = today))
         assertEquals("cycle-long", cycleAdvice(journal, ageYears = 30, today = today)?.id)
+        // Each band is cited to whoever drew it.
+        assertEquals(R.string.advice_source_figo, cycleAdvice(journal, 30, today)?.sourceRes)
+        val long = cycleAdvice(cycles(5, 47, "2026-01-05"), ageYears = 15, today = day("2026-08-01"))
+        assertEquals(R.string.advice_source_acog, long?.sourceRes)
     }
 
     /** And the adolescent band has a far end of its own: 46 days is long at any age. */
@@ -78,11 +82,11 @@ class CycleNormsTest {
 
         val oneLong = period("2026-05-04", 5) + period("2026-06-01", 5) +
             period("2026-06-29", 5) + period("2026-07-27", 11)
-        assertNull("one long period is a month, not a pattern", prolongedPeriodAdvice(oneLong))
+        assertNull("one long period is a month, not a pattern", prolongedPeriodAdvice(oneLong, 30, day("2026-08-20")))
 
         val twoLong = period("2026-05-04", 5) + period("2026-06-01", 9) +
             period("2026-06-29", 5) + period("2026-07-27", 11)
-        val advice = prolongedPeriodAdvice(twoLong)
+        val advice = prolongedPeriodAdvice(twoLong, 30, day("2026-08-20"))
         assertEquals("period-long", advice?.id)
         assertEquals(AdviceLevel.CLINICIAN, advice?.level)
         // Two of four, the longest eleven days, against the eight-day figure — which travels as an
@@ -91,12 +95,18 @@ class CycleNormsTest {
             listOf(2, 4, 11, PERIOD_LONG_DAYS),
             advice?.args?.filterIsInstance<Counted>()?.map { it.quantity },
         )
+        // 4 May to 6 August, not the thirty days of bleeding in between.
+        assertEquals(95, advice?.windowDays)
+
+        // Two long periods of two years back are no pattern of now, whatever came last week.
+        val longAgo = period("2024-05-04", 9) + period("2024-06-01", 9) + period("2026-08-10", 5)
+        assertNull(prolongedPeriodAdvice(longAgo, 30, day("2026-08-20")))
     }
 
     /** Eight days is inside the range; nine is the first one outside it. */
     @Test
     fun eightDaysIsNotProlonged() {
-        fun run(lengthDays: Long) = prolongedPeriodAdvice(
+        fun run(lengthDays: Long, ageYears: Int = 30) = prolongedPeriodAdvice(
             (0 until 4).flatMap { index ->
                 val start = day("2026-05-04").plusDays(28L * index)
                 listOf(
@@ -104,10 +114,15 @@ class CycleNormsTest {
                     entry(KIND_CYCLE_END, start.plusDays(lengthDays - 1).toString()),
                 )
             },
+            ageYears,
+            day("2026-08-20"),
         )
 
         assertNull(run(PERIOD_LONG_DAYS.toLong()))
         assertEquals("period-long", run(PERIOD_LONG_DAYS + 1L)?.id)
+        // An adolescent's reaches seven days, so eight is already the first one outside it.
+        assertEquals("period-long", run(PERIOD_LONG_DAYS.toLong(), ageYears = 15)?.id)
+        assertNull(run(PERIOD_LONG_DAYS - 1L, ageYears = 15))
     }
 
     /**
@@ -141,7 +156,7 @@ class CycleNormsTest {
             entry(KIND_CYCLE_END, "2026-08-01"),
         )
 
-        assertNull(prolongedPeriodAdvice(journal))
+        assertNull(prolongedPeriodAdvice(journal, 30, day("2026-08-20")))
         assertNull(cycleSummary(journal, day("2026-08-20")).periodLengthDays)
     }
 

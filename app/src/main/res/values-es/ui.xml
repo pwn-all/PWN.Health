@@ -200,6 +200,7 @@
     <string name="food_catalog_title">Catálogo de alimentos</string>
     <string name="food_catalog_search">Buscar alimento o plato</string>
     <string name="food_catalog_empty">Sin coincidencias. Aun así puedes introducir el alimento a mano.</string>
+    <string name="food_enter_manually">Introducir a mano</string>
     <string name="food_catalog_suggestions">Coincidencias del catálogo sin conexión</string>
     <string name="food_catalog_per_100">por 100 g</string>
     <string name="food_catalog_portion">Ración estándar</string>
@@ -253,7 +254,7 @@
     <string name="editor_count_support">número</string>
     <string name="editor_working_weight">Peso de trabajo</string>
     <string name="editor_save_changes">Guardar los cambios</string>
-    <string name="editor_met_calculation">%1$.1f MET × energía en reposo por hora (peso, estatura, edad) × duración. Las series y el peso del equipo se guardan, pero no sustituyen a una medición de MET.</string>
+    <string name="editor_met_calculation">(%1$.1f − 1) MET × energía en reposo por hora (peso, estatura, edad) × duración. Las series y el peso del equipo se guardan, pero no sustituyen a una medición de MET.</string>
     <string name="measurement_log_title">Medida corporal</string>
     <string name="add_measurement">Registrar datos</string>
     <string name="add_measurement_body">Peso, altura, frecuencia cardíaca, medidas con cinta o sueño</string>
@@ -402,9 +403,9 @@
     <string name="report_months_6">6 meses</string>
     <string name="report_months_12">1 año</string>
     <string name="report_contents">Qué incluye</string>
-    <string name="report_preview_empty">Aún no hay nada registrado en este período. El PDF llevaría solo el perfil.</string>
-    <string name="report_nothing_chosen">No hay nada marcado. El PDF llevaría solo el perfil.</string>
-    <string name="report_ticked_empty">Nada de lo que marcaste está registrado en este período. El PDF llevaría solo el perfil; un período más largo u otras secciones pueden llenarlo.</string>
+    <string name="report_preview_empty">Aún no hay nada registrado en este período. El PDF llevaría solo el perfil y las alergias.</string>
+    <string name="report_nothing_chosen">No hay nada marcado. El PDF llevaría solo el perfil y las alergias.</string>
+    <string name="report_ticked_empty">Nada de lo que marcaste está registrado en este período. El PDF llevaría solo el perfil y las alergias; un período más largo u otras secciones pueden llenarlo.</string>
     <string name="report_save">Guardar el PDF</string>
     <string name="report_share_pdf">Compartir el PDF</string>
     <string name="report_save_zip">Guardar el ZIP</string>
@@ -521,7 +522,7 @@
     <string name="report_changes_blood">Resultados analíticos entre dos extracciones</string>
     <string name="report_changes_blood_window">%1$s en los %2$s previos a cada resultado</string>
     <string name="report_changes_blood_value">%1$s; \u2068%2$s\u2069 %3$s (\u2068%4$s\u2069 → \u2068%5$s\u2069)</string>
-    <string name="report_changes_blood_not_recorded">Antes del resultado del %1$s: sin registrar</string>
+    <string name="report_changes_blood_not_recorded">Antes del resultado del %1$s: registros insuficientes</string>
     <string name="report_changes_background">Contexto (investigación publicada, no referida a esta persona): %1$s Fuente: %2$s.</string>
     <string name="report_changes_background_weight_steps">El peso y la actividad pueden modificarse mutuamente. A lo largo de 20 años, los adultos jóvenes que se mantuvieron muy activos ganaron menos peso que quienes se mantuvieron menos activos; en niños, un análisis genético situó primero un índice de masa corporal más alto y después una actividad menor.</string>
     <string name="report_changes_background_wound_up_partnered">En un estudio de 14 días con personas en pareja que se valoraban seis veces al día, los momentos valorados como más tensos iban acompañados de menor interés sexual y menor excitación en ese mismo momento, y las relaciones sexuales iban acompañadas de un cortisol más bajo después. Midió momentos, no meses.</string>
@@ -786,6 +787,7 @@
     <string name="report_sexual_detailed_body">Recuentos y fechas concretas</string>
     <string name="report_sensitive_title">¿Incluir la actividad sexual?</string>
     <string name="report_sensitive_body">Esta sección lleva cuántos actos se registraron en el período y si se usó protección. No contiene nada sobre ninguna otra persona. Nunca se incluye si no la eliges aquí, y ningún preajuste puede añadirla.</string>
+    <string name="report_sensitive_desire">La sección del ciclo indica entonces también cuántos días anotaste cada nivel de deseo.</string>
     <string name="report_sensitive_detail_note">Un resumen responde a la mayoría de las preguntas clínicas. Las fechas concretas solo merece la pena enviarlas si tu médico las ha pedido.</string>
     <string name="report_sensitive_summary">Incluir un resumen</string>
     <string name="report_sensitive_detailed">Incluir también las fechas</string>
@@ -902,6 +904,7 @@
     <string name="backup_held_back">Registros eliminados aquí y no restaurados: %1$d</string>
     <string name="backup_undated">Registros con fecha ilegible, no restaurados: %1$d</string>
     <string name="backup_overlapping_work">Sesiones de trabajo que se solapan con una de aquí, no restauradas: %1$d</string>
+    <string name="backup_clashing_periods">Reglas que se solapan con una de aquí, no restauradas: %1$d</string>
     <string name="backup_auto_folder_gone">la carpeta ya no está accesible — elígela de nuevo</string>
     <string name="about_title">Acerca de la aplicación</string>
     <string name="about_version">Versión %1$s (%2$d)</string>
@@ -1193,6 +1196,10 @@
     <string name="labs_empty">Aún no hay nada registrado</string>
     <string name="labs_save">Guardar los resultados</string>
     <string name="labs_saved">Resultados guardados</string>
+    <string name="labs_held_title">Ese día ya tiene otros resultados</string>
+    <string name="labs_held_line">%1$s: %2$s → %3$s %4$s</string>
+    <string name="labs_held_replace">Reemplazar</string>
+    <string name="labs_held_second">Conservar ambos</string>
     <string name="labs_note_value">%1$s %2$s %3$s</string>
     <string name="labs_marker_glucose">Glucosa</string>
     <string name="labs_marker_hba1c">HbA1c</string>
@@ -1731,7 +1738,7 @@
     <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">Estimada a partir de la lectura de impedancia de la báscula. Cambia con la hidratación y con la hora del día — lee la tendencia, no el número.</string>
     <string name="cycle_nudge_open">El período que registraste sigue abierto</string>
-    <string name="cycle_nudge_late">Nada registrado desde %1$s</string>
+    <string name="cycle_nudge_late">Ningún período nuevo registrado desde %1$s</string>
     <string name="cycle_nudge_never">Aún no se ha registrado ningún período</string>
     <string name="cycle_title">Ciclo</string>
     <string name="cycle_add">Registrar el inicio de la regla</string>
@@ -1823,8 +1830,8 @@
         <item quantity="other">Sí, %1$d días</item>
     </plurals>
     <string name="cycle_quick_accident">Fue un error — bórralo</string>
-    <string name="cycle_insight_mood_follicular">Con el ánimo registrado en %1$s, fue mejor en la primera mitad del ciclo que en la segunda.</string>
-    <string name="cycle_insight_mood_luteal">Con el ánimo registrado en %1$s, fue mejor en la segunda mitad del ciclo que en la primera.</string>
+    <string name="cycle_insight_mood_follicular">Con el ánimo registrado en %1$s, fue mejor antes de la ovulación estimada que después.</string>
+    <string name="cycle_insight_mood_luteal">Con el ánimo registrado en %1$s, fue mejor después de la ovulación estimada que antes.</string>
     <string name="cycle_insight_sleep_shorter">Dormiste unos %1$d minutos menos por noche los días en que registraste sangrado, a lo largo de %2$s.</string>
     <string name="cycle_insight_sleep_longer">Dormiste unos %1$d minutos más por noche los días en que registraste sangrado, a lo largo de %2$s.</string>
     <string name="cycle_legend_predicted">Regla prevista</string>
@@ -1952,20 +1959,20 @@
     <string name="advice_source_labs">Franjas de referencia de la OMS, la ADA y la ESC/EAS</string>
     <string name="advice_topic_insights">Patrones en tus días</string>
     <string name="insight_steps_title">Caminar y cómo te sentiste</string>
-    <string name="insight_steps_body">En %1$s en que caminaste más de lo habitual, valoraste tu ánimo en %2$s sobre 5. En %3$s en que caminaste menos, %4$s. Una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
+    <string name="insight_steps_body">En %1$s en que caminaste más de lo habitual, valoraste tu ánimo en %2$s sobre 5. En %3$s en que caminaste menos, %4$s. Descontados el día de la semana y los cambios graduales, una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
     <string name="insight_alcohol_title">El alcohol y el día siguiente</string>
-    <string name="insight_alcohol_body">En %1$s siguientes a un día con más alcohol registrado, valoraste tu ánimo en %2$s sobre 5. En %3$s siguientes a uno más ligero o sin nada, %4$s. Una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
+    <string name="insight_alcohol_body">En %1$s siguientes a un día con más alcohol registrado, valoraste tu ánimo en %2$s sobre 5. En %3$s siguientes a uno más ligero o sin nada, %4$s. Descontados el día de la semana y los cambios graduales, una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
     <string name="insight_direction_followed">En un estudio de diarios apareció el mismo orden, y solo por encima de una cantidad moderada — con un consumo de bajo riesgo no se encontró nada.</string>
     <string name="insight_direction_either_way">Sentirse mejor también hace que la gente haga más de esto, así que puede ir en cualquiera de los dos sentidos.</string>
     <string name="insight_direction_early">Es un patrón todavía temprano en tus días, y puede ir en cualquiera de los dos sentidos.</string>
     <string name="insight_source_steps">Estudios de diarios sobre la actividad y el ánimo</string>
     <string name="insight_source_alcohol">Estudios de diarios sobre el alcohol y el ánimo del día siguiente</string>
     <string name="insight_sleep_title">El sueño y el día siguiente</string>
-    <string name="insight_sleep_body">En %1$s siguientes a una noche en que dormiste más de lo habitual, valoraste tu ánimo en %2$s sobre 5. En %3$s siguientes a una noche más corta, %4$s. Una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
+    <string name="insight_sleep_body">En %1$s siguientes a una noche en que dormiste más de lo habitual, valoraste tu ánimo en %2$s sobre 5. En %3$s siguientes a una noche más corta, %4$s. Descontados el día de la semana y los cambios graduales, una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
     <string name="insight_intimacy_title">La intimidad y el día siguiente</string>
-    <string name="insight_intimacy_body">En %1$s siguientes a un día con intimidad registrada, valoraste tu ánimo en %2$s sobre 5. En %3$s siguientes a un día sin ella, %4$s. Una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
+    <string name="insight_intimacy_body">En %1$s siguientes a un día con intimidad registrada, valoraste tu ánimo en %2$s sobre 5. En %3$s siguientes a un día sin ella, %4$s. Descontados el día de la semana y los cambios graduales, una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
     <string name="insight_sugar_title">Los dulces y cómo te sentiste</string>
-    <string name="insight_sugar_body">En %1$s en que comiste más azúcar de lo habitual, valoraste tu ánimo en %2$s sobre 5. En %3$s en que comiste menos, %4$s. Una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
+    <string name="insight_sugar_body">En %1$s en que comiste más azúcar de lo habitual, valoraste tu ánimo en %2$s sobre 5. En %3$s en que comiste menos, %4$s. Descontados el día de la semana y los cambios graduales, una diferencia de %5$s — en algún punto entre %6$s y %7$s. A partir de %8$s con las dos cosas anotadas. %9$s</string>
     <string name="insight_direction_followed_sleep">En estudios de diarios apareció el mismo orden, y con más fuerza que al revés.</string>
     <string name="insight_direction_followed_intimacy">En un estudio de diarios de 21 días con 152 adultos apareció el mismo orden, y el inverso no. Conviene saberlo: cuando hay ciclo, el deseo y el ánimo se mueven los dos con él, y algunos medicamentos afectan a los dos.</string>
     <string name="insight_source_sleep">Estudios de diarios sobre el sueño y el ánimo del día siguiente</string>
@@ -1976,7 +1983,7 @@
     <string name="lab_library_intro">Lectura de referencia, igual para todo el mundo, sobre lo que contienen estos paneles y cómo se leen habitualmente. No habla de tus propios resultados y aquí no hay ningún consejo — solo un profesional sanitario que pueda ver el cuadro completo puede decirte qué significan tus cifras.</string>
     <string name="lab_library_glycemia">El azúcar en sangre se lee a partir de más de una cifra, porque cada una responde a una pregunta distinta. Una muestra en ayunas es una instantánea; la HbA1c refleja aproximadamente las ocho a doce semanas previas y se apoya sobre todo en las más recientes. La práctica clínica no suele zanjar nada con un solo resultado — un diagnóstico pide normalmente dos, ya sean dos pruebas distintas sobre una misma muestra o la misma prueba repetida. Cerca de los límites, repetir el análisis meses después es el paso siguiente habitual, más que cualquier otra cosa.\n\nLa HbA1c deja de ser una imagen fiable del azúcar en sangre cuando los glóbulos rojos no se comportan con normalidad: anemia, estado del hierro, variantes de la hemoglobina, una pérdida de sangre o una transfusión recientes, el final del embarazo, la enfermedad renal avanzada. En esas situaciones las lecturas de glucosa sostienen una parte mayor de la imagen que el porcentaje.\n\nLa insulina y el cálculo HOMA-IR que se construye a partir de ella se muestran aquí solo como cifras. El rango impreso de la insulina es el intervalo de referencia de una técnica de laboratorio, y las recomendaciones sobre el uso del laboratorio reservan ese cálculo para la investigación y no para leer con él el resultado de una persona.</string>
     <string name="lab_library_lipids">El colesterol es una medición hecha de varias. El colesterol total, el colesterol LDL, el colesterol HDL y el colesterol no HDL que se deriva de ellos describen fracciones distintas, y la conversación sobre el riesgo se ha desplazado hacia el colesterol no HDL y la apolipoproteína B, más que hacia una sola cifra.\n\nAntes de considerar cualquier otra cosa, la práctica clínica mira qué más podría estar elevando las cifras: la función tiroidea, el azúcar en sangre, el alcohol, los resultados de hígado y de riñón. Se sabe que una TSH elevada y un colesterol LDL elevado en el mismo informe van juntos, y se ha medido que tratar la primera mueve el segundo.\n\nLa lipoproteína(a) es en gran parte hereditaria y por lo general se mide una vez en la vida en lugar de seguirse. Las dos unidades en que se informa no se convierten de forma fiable entre técnicas, así que una cifra se lee frente al rango impreso a su lado.\n\nEn cuanto a la dieta, los ensayos controlados van de sustitución y no de supresión: sustituir la grasa saturada por grasa insaturada mueve las cifras, y sustituirla por carbohidratos no. La fibra soluble en concreto — no la fibra total — es la fracción que midieron esos ensayos.\n\nEl colesterol HDL baja mientras se está perdiendo peso de forma activa y vuelve a subir cuando el peso se estabiliza, algo que conviene saber antes de leer como un retroceso un resultado obtenido a mitad de una dieta.</string>
-    <string name="lab_library_kidney">La creatinina por sí sola dice poco sin el filtrado glomerular estimado que se calcula a partir de ella, y esa estimación usa la edad y el sexo en su ecuación. La versión que se usa aquí es solo de creatinina y no lleva ningún término de raza.\n\nLo más importante de un filtrado estimado bajo es que una sola lectura no permite distinguir una agresión pasajera de un cambio duradero. Las guías de atención renal son explícitas en que la cronicidad no se da por supuesta a partir de un resultado: un mínimo de tres meses separa las dos preguntas, así que repetir el análisis pasado ese intervalo es el paso siguiente habitual. La albúmina en orina es la otra mitad de la imagen, y se registra con una muestra de orina como cociente albúmina/creatinina.\n\nEl ácido úrico por encima del rango de referencia sin síntomas se deja a menudo como está. Las guías de reumatología recomiendan de forma condicional no tratarlo en ausencia de crisis, incluso cuando acompaña a una enfermedad renal o cardiovascular.</string>
+    <string name="lab_library_kidney">La creatinina por sí sola dice poco sin el filtrado glomerular estimado que se calcula a partir de ella, y esa estimación usa la edad y el sexo en su ecuación. La versión que se usa aquí es solo de creatinina y no lleva ningún término de raza.\n\nLo más importante de un filtrado estimado bajo es que una sola lectura no permite distinguir una agresión pasajera de un cambio duradero. Las guías de atención renal son explícitas en que la cronicidad no se da por supuesta a partir de un resultado: un mínimo de tres meses separa las dos preguntas, así que repetir el análisis pasado ese intervalo es el paso siguiente habitual. Un valor bajo por primera vez se repite además antes, en un plazo de dos semanas, para descartar una caída brusca (NICE NG203). La albúmina en orina es la otra mitad de la imagen, y se registra con una muestra de orina como cociente albúmina/creatinina.\n\nEl ácido úrico por encima del rango de referencia sin síntomas se deja a menudo como está. Las guías de reumatología recomiendan de forma condicional no tratarlo en ausencia de crisis, incluso cuando acompaña a una enfermedad renal o cardiovascular.</string>
     <string name="lab_library_liver">La ALT y la AST son enzimas, no una medida de cómo está funcionando el hígado, y un único resultado elevado suele repetirse antes de que se haga nada más. Cuando se estudia, los primeros pasos habituales son una prueba que aclare — la GGT, para decir si una fosfatasa alcalina elevada viene siquiera del hígado — y una anamnesis.\n\nLos rangos de referencia que imprime la mayoría de los laboratorios son más amplios que las cifras que las guías de gastroenterología describen como el verdadero valor normal de una persona sana, y por eso un resultado dentro del rango y otro marcado pueden aparecer en un mismo informe procedentes de laboratorios distintos. El rango impreso junto a tu propio resultado es el que usó ese laboratorio.\n\nUn patrón en el que la AST queda por encima de la ALT, junto a un consumo semanal de alcohol considerable, es uno de los que las guías nombran específicamente. El conocido cociente de dos a uno aparece en su texto, y no como una recomendación numerada, así que es una regla aproximada y no un límite.\n\nUn índice que se calcula con cifras de estos informes es el FIB-4, que combina la edad, la AST, la ALT y el recuento de plaquetas: edad × AST ÷ (plaquetas × √ALT). Los puntos de corte publicados son 1,3 y 2,67, con 2,0 en lugar del más bajo por encima de los 65, y se describe como poco preciso por debajo de los 35. Aquí se expone para que se pueda leer sobre él, y esta aplicación no lo calcula con los valores de nadie.\n\nUna bilirrubina total elevada no se puede interpretar sin el desglose en directa e indirecta, que es una petición aparte.</string>
     <string name="lab_library_blood">Una hemoglobina por debajo de los umbrales de la OMS — 130 g/L en hombres y 120 g/L en mujeres no embarazadas, cifras acotadas a las edades de 15 a 65 años — es el punto desde el que suele leerse un hemograma. La OMS afirma que no debe hacerse ningún ajuste por raza ni por etnia. Por encima de los 65 la evidencia para un umbral es escasa, así que la línea de los adultos es una orientación aproximada y no una frontera.\n\nLa dirección que toma el estudio depende del tamaño de los glóbulos, que viene en el propio hemograma: los pequeños apuntan al hierro; los grandes, a la B12, al folato, al tiroides, al hígado o al alcohol; los de tamaño normal, a otro sitio distinto.\n\nLa ferritina es donde vive la mayor parte de la dificultad. Sube con la inflamación además de con las reservas de hierro, así que una cifra tomada durante una infección puede parecer tranquilizadora sin serlo — la OMS propone leerla frente a una cifra más alta cuando hay inflamación, y pide dos marcadores de inflamación donde esta aplicación guarda uno. Las guías de gastroenterología también leen la ferritina frente a una cifra bastante más alta en alguien con anemia que en alguien sin ella.\n\nLas reservas de hierro y la hemoglobina se recuperan con relojes distintos: la hemoglobina se mueve en unas cuatro semanas, la ferritina a lo largo de tres a seis meses. No es útil volver a comprobarlas juntas.\n\nLa pérdida menstrual es el mayor factor modificable de las reservas de hierro en quien menstrúa, y es uno que esta aplicación puede ver a partir de tus propios registros del ciclo.</string>
     <string name="lab_library_inflammation">La proteína C reactiva responde a dos preguntas bastante distintas según lo alta que esté. El extremo bajo, medido con una técnica de alta sensibilidad, se usa al hablar del riesgo cardiovascular. Por encima de unos 10 mg/L las guías dejan de tratarla como una cifra de riesgo y buscan en su lugar una infección o una inflamación — y repetir el análisis es el paso habitual, porque una única lectura alta durante una enfermedad no dice nada del valor de partida de nadie.\n\nLa proteína C reactiva se mueve además enormemente por sí sola. Su variación dentro de una misma persona se ha medido por encima del cuarenta por ciento, lo que significa que dos lecturas tienen que diferir aproximadamente al doble antes de que la diferencia sea algo más que ruido. Una infección respiratoria en la semana de la extracción explica más que cualquier dieta, y por eso nada en esta aplicación intenta relacionar la proteína C reactiva con lo que comiste.</string>
@@ -2062,7 +2069,7 @@
     <string name="advice_labs_alcohol_title">Aquí el alcohol es lo primero de la lista</string>
     <string name="advice_labs_alcohol_body">%1$s está por encima de su franja y los últimos siete días suman unas %2$s unidades de bebida estándar frente a las %3$s donde las cifras poblacionales empiezan a curvarse. Este marcador es de los primeros que mueve el alcohol; unas semanas sin beber antes de repetir el análisis son la forma más barata de saber si fue eso.</string>
     <string name="advice_labs_context_title">Los días alrededor de la extracción</string>
-    <string name="advice_labs_context_body">%1$s está fuera de su franja y %2$s. Eso por sí solo eleva este marcador, así que conviene repetirlo en condiciones normales antes de leer nada en la cifra.</string>
+    <string name="advice_labs_context_body">%1$s está fuera de su franja y %2$s. Eso por sí solo puede alterar este marcador, así que conviene repetirlo en condiciones normales antes de leer nada en la cifra.</string>
     <string name="advice_labs_context_exertion">hubo una sesión dura en los dos días anteriores</string>
     <string name="advice_labs_context_protein">los días previos promediaron más de 2 g de proteína por kg de peso corporal</string>
     <string name="advice_labs_context_water">los tres días previos registraron bastante menos del objetivo diario de agua</string>

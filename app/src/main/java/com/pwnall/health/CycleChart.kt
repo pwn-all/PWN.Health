@@ -73,7 +73,8 @@ internal data class SeriesReading(val answered: Int, val peak: CycleLog, val pea
  * A column counts as answered only where it holds a rung of hers. A day of a cycle outside its
  * period with no flow written on it is drawn as a measured nought ([CycleScale.absentIsNone]) and
  * is in [CycleSeries.recorded] for the stroke's sake, and counting it would say "1 days recorded" of
- * a day she never answered.
+ * a day she never answered. The peak is hers for the same reason: a forecast point spoken as the highest
+ * of what was recorded would name a flow that has not happened; the days ahead are named after the curves.
  *
  * The fertility estimate has no reading: nobody recorded it and its ladder is borrowed, so its
  * peak would be spoken as "Egg white", a mucus nobody saw. Its days are the fertile days and the
@@ -81,16 +82,13 @@ internal data class SeriesReading(val answered: Int, val peak: CycleLog, val pea
  */
 internal fun CycleSeries.spokenReading(): SeriesReading? {
     val rungs = points.map { height -> height?.let(scale::rungAt) }
-    val peak = points.indices.filter { points[it] != null }.maxByOrNull { points[it] ?: 0.0 }
+    val hers = rungs.indices.filter { recorded[it] && rungs[it] != null }
+    val peak = hers.maxByOrNull { points[it] ?: 0.0 }
     val rung = peak?.let(rungs::get)
     return if (role == CycleSeriesRole.ESTIMATE || peak == null || rung == null) {
         null
     } else {
-        SeriesReading(
-            answered = rungs.indices.count { recorded[it] && rungs[it] != null },
-            peak = scale.logs[rung - 1],
-            peakIndex = peak,
-        )
+        SeriesReading(answered = hers.size, peak = scale.logs[rung - 1], peakIndex = peak)
     }
 }
 
@@ -124,7 +122,7 @@ data class CycleChart(
     /** The first column of the next period the average predicts, so the plot can name its date. */
     val predictedStart: Int?,
 ) {
-    val empty: Boolean get() = series.isEmpty()
+    val empty: Boolean get() = series.isEmpty() && (bleeding + predicted + fertile).isEmpty()
 }
 
 /**
@@ -178,6 +176,7 @@ fun CycleFacts.chart(phase: CyclePhase, window: CycleWindow, acts: Boolean): Cyc
 
     val days = columns.flatten()
     val anchorKind = anchorOf(today)?.kind
+    val fertile = fertileWindows()
     val series = listOfNotNull(
         curve(columns, phase.scale(), anchorKind),
         phase.secondScale().takeIf { acts || it != CycleScale.DESIRE }?.let { curve(columns, it, anchorKind) },
@@ -193,7 +192,7 @@ fun CycleFacts.chart(phase: CyclePhase, window: CycleWindow, acts: Boolean): Cyc
         // named in the key, said aloud as, and answered as under a held finger.
         bleeding = runsOf(columns, recordedBleedingDays(entries).filterNot { isSpottingDay(it) }.toSet()),
         predicted = runsOf(columns, predictedPeriodDays(summary, today, days.lastOrNull())),
-        fertile = runsOf(columns, fertileDays(days)),
+        fertile = runsOf(columns, days.filterTo(HashSet()) { day -> fertile.any { day in it } }),
         ovulation = ovulationDay(days)?.let { day -> columns.indexOfFirst { day in it } }
             ?.takeIf { it >= 0 },
         ticks = tickColumns(columns, window, todayIndex),
@@ -265,14 +264,15 @@ private fun CycleFacts.curve(
  *
  * It is not drawn as a second line beside hers. In a window that begins today there is nothing for
  * it to compare against: every column but the first is forecast, and the forecast is these very
- * numbers, so the two lines would be one line striped in two colours.
+ * numbers, so the two lines would be one line striped in two colours. Nor is there one while nothing
+ * can be foretold ([CycleBody.silent]): her usual month is no forecast of a pregnancy.
  */
 private fun CycleFacts.typicalPoints(
     columns: List<List<LocalDate>>,
     scale: CycleScale,
     anchorKind: CycleAnchorKind?,
 ): List<Double?> {
-    if (anchorKind == null) return columns.map { null }
+    if (anchorKind == null || summary.body.silent) return columns.map { null }
     val byDay = mutableMapOf<LocalDate, Double>()
     columns.flatten().forEach { day ->
         val anchor = anchorOf(day, anchorKind)
@@ -341,13 +341,22 @@ internal fun predictedPeriodDays(summary: CycleSummary, today: LocalDate, until:
 }
 
 /**
- * The fertile days inside the window: the observed one of every finished cycle, counted back from
- * the start that actually followed, plus the estimated one of the cycle running now.
+ * The fertile days the chart and the calendar mark: the observed ones of every finished cycle, counted back from
+ * the start that actually followed, plus the estimated ones of the cycle running now and of the ones
+ * the prediction chains on after it — a predicted ovulation never stands on an ordinary day.
  */
-private fun CycleFacts.fertileDays(days: List<LocalDate>): Set<LocalDate> {
-    val windows = views.mapNotNull { it.fertile }
-    return days.filter { day -> windows.any { day in it } }.toSet()
+internal fun CycleFacts.fertileWindows(): List<ClosedRange<LocalDate>> {
+    val coming = comingStart()?.let { expected ->
+        (0..CHART_PREDICT_CYCLES).mapNotNull { cycle ->
+            fertileWindow(summary.copy(lastStart = expected.plusDays(summary.averageLengthDays.toLong() * cycle)))
+        }
+    }
+    return views.mapNotNull { it.fertile } + coming.orEmpty()
 }
+
+/** The ovulations inside them, no later than [until]. */
+internal fun CycleFacts.ovulations(until: LocalDate?): List<LocalDate> =
+    views.mapNotNull { it.ovulation } + comingStart()?.let { predictedOvulations(summary, until) }.orEmpty()
 
 /** How hard the middle of the three is held. Flat would be 1, and flat moves peaks. */
 private const val SMOOTH_CENTRE = 4.0
@@ -379,10 +388,11 @@ private fun CycleFacts.ovulationFor(date: LocalDate): LocalDate? {
         !date.isBefore(cycle.start) && cycle.nextStart?.let { date.isBefore(it) } == true
     }
     return if (finished?.nextStart != null) {
-        observedFertileWindow(finished.start, finished.nextStart)?.endInclusive
+        finished.ovulation
     } else {
         cycleSpanOf(date)
-            ?.takeIf { summary.regular }
+            ?.takeIf { it.start == summary.lastStart || comingStart() != null }
+            ?.takeIf { fertileWindow(summary) != null && predictionStands(summary, today) }
             ?.let { span -> span.endInclusive.minusDays(LUTEAL_DAYS).takeIf { it.isAfter(span.start) } }
     }
 }
@@ -394,16 +404,14 @@ private fun CycleFacts.ovulationFor(date: LocalDate): LocalDate? {
  * A woman opening this screen on day two wants to know when the fertile days are coming, so the plot
  * marks them before they arrive and not only once they have.
  */
-private fun CycleFacts.ovulationDay(days: List<LocalDate>): LocalDate? {
-    val candidates = views.mapNotNull { it.ovulation } + predictedOvulations(summary, days.lastOrNull())
-    return candidates.firstOrNull { it in days }
-}
+private fun CycleFacts.ovulationDay(days: List<LocalDate>): LocalDate? =
+    ovulations(days.lastOrNull()).firstOrNull { it in days }
 
 /** Where the average puts ovulation in the periods it predicts: fourteen days before each start. */
 private fun predictedOvulations(summary: CycleSummary, until: LocalDate?): List<LocalDate> {
     val expected = summary.nextExpected ?: return emptyList()
     val last = until ?: return emptyList()
-    if (summary.averageLengthDays <= 0 || !summary.regular) return emptyList()
+    if (summary.averageLengthDays <= 0 || fertileWindow(summary) == null) return emptyList()
     val out = mutableListOf<LocalDate>()
     var start = expected
     repeat(CHART_PREDICT_CYCLES + 1) {

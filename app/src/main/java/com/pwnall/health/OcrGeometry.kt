@@ -1,5 +1,6 @@
 package com.pwnall.health
 
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -51,6 +52,44 @@ internal data class Region(
             return Box(floor(cx - dx).toInt(), floor(cy - dy).toInt(), ceil(cx + dx).toInt(), ceil(cy + dy).toInt())
         }
 }
+
+/**
+ * Each region's upright box with the page's tilt taken out: the box the region would have if the sheet
+ * had been photographed level.
+ *
+ * Rows are assembled by height, and a table is wide and its lines close: one degree of tilt lifts the
+ * right end of a line by a whole row, and a name would then share its row with the next one's figure.
+ * The tilt is the middle one of the regions long enough to have a direction, weighted by length, so a
+ * stamp or a logo standing askew does not count.
+ */
+internal fun List<Region>.levelBounds(): List<Box> {
+    val lines = filter { it.length > it.thickness * LINE_ASPECT }.sortedBy { it.tilt }
+    val half = lines.sumOf { it.length } / 2
+    var passed = 0.0
+    val tilt = lines.firstOrNull {
+        passed += it.length
+        passed >= half
+    }?.tilt ?: 0.0
+    val along = cos(tilt)
+    val across = sin(tilt)
+    return map { region ->
+        with(region) {
+            Region(
+                cx = cx * along + cy * across,
+                cy = cy * along - cx * across,
+                ux = ux * along + uy * across,
+                uy = uy * along - ux * across,
+                vx = vx * along + vy * across,
+                vy = vy * along - vx * across,
+            ).bounds
+        }
+    }
+}
+
+private val Region.tilt: Double get() = atan2(uy, ux)
+
+/** How much longer than tall a region is before its long side says which way the text runs. */
+private const val LINE_ASPECT = 3
 
 /** One point of a detected component's outline, in detection-map pixels. */
 internal data class Point(val x: Int, val y: Int)
@@ -348,22 +387,90 @@ private val TRAILING_FIGURE = Regex(
  */
 internal fun List<TextBox>.asPerHundredColumn(): String? {
     val rows = rowsOfText()
-    val header = rows.firstNotNullOfOrNull { row ->
-        row.firstOrNull { PER_HUNDRED_HEAD.containsMatchIn(it.text.lowercase()) }
-    } ?: return null
-    val centre = (header.box.x0 + header.box.x1) / 2
+    val table = rows.map { row -> row.filter { FIGURE_ONLY.matches(it.text.trim()) } }.filter { it.size >= 2 }
+    val columns = table.flatten().map { it.centre }
+    if (columns.isEmpty()) return null
+    // The heading that stands over a column: the table's own title may say "per 100 g" too, across them all.
+    val header = rows.flatMap { row -> row.filter { it.headsPerHundredIn(row) } }
+        .minWithOrNull(
+            compareBy<TextBox> { head -> if (table.any { row -> row.count(head::over) >= 2 }) 1 else 0 }
+                .thenBy { head -> columns.minOf { abs(it - head.centre) } }
+                .thenBy { it.box.x1 - it.box.x0 },
+        ) ?: return null
     val kept = rows.map { row ->
         val figures = row.filter { FIGURE_ONLY.matches(it.text.trim()) }
-        val nearest = figures.takeIf { it.size >= 2 }
-            ?.minByOrNull { abs((it.box.x0 + it.box.x1) / 2 - centre) }
-        if (nearest == null) row else row.filter { it !in figures || it === nearest }
+        val name = (row - figures.toSet()).joinToString(" ") { it.text }.ocrLowercase()
+        val own = figures.takeIf { it.size >= 2 }?.let { header.ownFigures(it, name) }
+        if (own == null) row else row.mapNotNull { box -> if (box in figures) own.find { it.box == box.box } else box }
     }
-    val dropped = kept.withIndex().any { (index, row) -> row.size < rows[index].size }
     // The header itself is the parser's evidence that what is left is per 100 g.
     return kept.joinToString("\n") { row -> row.joinToString(" ") { it.text } }
         .plus("\nper 100 g")
-        .takeIf { dropped }
+        .takeIf { kept != rows }
 }
+
+/**
+ * The figures of the row called [name] under this 100 g heading: one, or an energy told in kilojoules and calories.
+ * A box that heads both columns has no middle to go by, only their order.
+ */
+private fun TextBox.ownFigures(figures: List<TextBox>, name: String): List<TextBox>? {
+    val boxes = figures.sortedBy { it.centre }
+    val across = if (boxes.tellsEnergyTwice()) boxes.chunked(2).map { it.inEnergyUnits() } else boxes.map(::listOf)
+    return when {
+        boxes.areOneEnergy(name) -> boxes.inEnergyUnits()
+        servingColumnLeads(text) -> across[1]
+        hundredColumnLeads(text) -> across[0]
+        else -> across.minByOrNull { column -> abs(column.sumOf { it.centre } / column.size - centre) }
+    }
+}
+
+/** "418 kJ", "100 kcal", "837 kJ", "200 kcal": two columns of four boxes, each pair one energy in both its units. */
+private fun List<TextBox>.tellsEnergyTwice(): Boolean = size >= 4 && size % 2 == 0 &&
+    mapNotNull { it.energyFigure() }.chunked(2).all { pair ->
+        pair.size == 2 && pair.min() > 0.0 && pair.max() / pair.min() in KJ_PAIR_RATIO
+    }
+
+/**
+ * Two boxes that are one column's energy: one in kilojoules and one in calories, or neither in a row whose [name] has
+ * both units. Two of one unit are two columns, a 25 g serving's kilojoules standing at the very same ratio.
+ */
+private fun List<TextBox>.areOneEnergy(name: String): Boolean {
+    if (size != 2) return false
+    val figures = mapNotNull { it.energyFigure() }.filter { it > 0.0 }
+    val both = listOf(joinToString(" ") { it.text }.ocrLowercase(), name).any { text ->
+        listOf(KILOJOULES, KILOCALORIES).all { it.findAll(text).count() == 1 }
+    }
+    return both && figures.size == 2 && figures.max() / figures.min() in KJ_PAIR_RATIO
+}
+
+private val KILOJOULES = Regex("kj|кдж")
+private val KILOCALORIES = Regex("kcal|ккал")
+
+/** An energy is printed to the unit, so "1,674" is a thousand and more. */
+private fun TextBox.energyFigure(): Double? = LEADING_FIGURE.find(text)?.value?.let { figure ->
+    if (THOUSANDS_GROUP.matches(figure)) figure.filter(Char::isDigit) else figure.replace(',', '.')
+}?.toDoubleOrNull()
+
+/** The pair with its units written out where the row names them once: "84 20" would be joined into 8420. */
+private fun List<TextBox>.inEnergyUnits(): List<TextBox> {
+    val kilojoules = maxOf { it.energyFigure() ?: 0.0 }
+    return map { box ->
+        when {
+            box.text.any(Char::isLetter) -> box
+            box.energyFigure() == kilojoules -> box.copy(text = "${box.text} kJ")
+            else -> box.copy(text = "${box.text} kcal")
+        }
+    }
+}
+
+private val LEADING_FIGURE = Regex("[0-9]+(?:[.,][0-9]+)?")
+
+private val TextBox.centre: Int get() = (box.x0 + box.x1) / 2
+
+private fun TextBox.over(figure: TextBox): Boolean = figure.centre in box.x0..box.x1
+
+/** Lowercased, with a Turkish "İ" an "i" like any other: lowercased it is an "i" and a dot of its own. */
+internal fun String.ocrLowercase(): String = lowercase(Locale.ROOT).replace("\u0307", "")
 
 /**
  * The loudest figure on the page, when the page is a nutrition panel.
@@ -381,7 +488,7 @@ internal fun List<TextBox>.asPerHundredColumn(): String? {
  * Null unless the page looks like a panel at all, and unless one figure really does stand out.
  */
 internal fun List<TextBox>.headlineFigure(): Double? {
-    val anchored = any { box -> PANEL_WORDS.any(box.text.lowercase()::contains) }
+    val anchored = any { box -> PANEL_WORDS.any(box.text.ocrLowercase()::contains) }
     val heights = map { it.box.y1 - it.box.y0 }.filter { it > 0 }.sorted()
     if (!anchored || heights.size < MIN_PANEL_BOXES) return null
     val median = heights[heights.size / 2]
@@ -393,25 +500,25 @@ internal fun List<TextBox>.headlineFigure(): Double? {
     }.maxByOrNull { it.first.box.y1 - it.first.box.y0 }?.second
 }
 
-/**
- * A heading naming the 100 g column, in more languages than English and Russian: pro and je head it
- * in Czech and German, pour in French, por in Spanish and Portuguese, na in Czech, Slovak and the
- * South Slavic languages, w in Polish. Those only as words of their own and never before a
- * percent — "w 100%" on a Polish claim heads no column.
- */
-private val PER_HUNDRED_HEAD =
-    Regex(
-        """per$SPACE*100|/$SPACE*100|на$SPACE*100|в$SPACE*100|""" +
-            """(?<!\p{L})(?:pro|je|pour|por|na|w)$SPACE*100(?![0-9]|$SPACE*%)""",
-    )
+/** A heading naming the 100 g column, by the words that name a table's basis or as "/ 100 g". */
+private fun String.headsPerHundred(): Boolean = namesPerHundred(this) || SLASH_HUNDRED.containsMatchIn(this) ||
+    servingColumnLeads(this) || hundredColumnLeads(this)
+
+/** Or by "100 g" and no more, in a [row] where another box heads the serving's column. */
+private fun TextBox.headsPerHundredIn(row: List<TextBox>): Boolean = text.headsPerHundred() ||
+    (namesOnlyHundred(text) && row.any { it !== this && namesServingColumn(it.text) })
+
+private val SLASH_HUNDRED = Regex("/$SPACE*100(?![0-9]|$SPACE*%)")
 
 /**
  * A box that is a figure and nothing else — or a figure with its unit, which is how the OCR most
  * often boxes "593 kJ" and "3.4 g" on a two-column panel. Bare figures alone would make the column
- * rule blind to exactly the tables it is written for.
+ * rule blind to exactly the tables it is written for. "909kJ/217kcal" is a figure too, one energy told twice.
  */
+private const val FIGURE = "[0-9]{1,4}(?:[.,][0-9]{1,3})?$SPACE*"
 private val FIGURE_ONLY = Regex(
-    """[0-9]{1,4}(?:[.,][0-9]{1,3})?$SPACE*(?:kj|kcal|g|mg|ml|кдж|ккал|г|мг|мл)?""",
+    "$FIGURE(?:(?:kj|кдж)$SPACE*[/(]?$SPACE*$FIGURE(?:kcal|ккал)[)]?|" +
+        "(?:kcal|ккал)$SPACE*[/(]?$SPACE*$FIGURE(?:kj|кдж)[)]?|(?:kj|kcal|g|mg|ml|кдж|ккал|г|мг|мл)?)",
     RegexOption.IGNORE_CASE,
 )
 private val PANEL_WORDS = listOf("nutrition", "facts", "calor", "serving", "daily value", "энергет", "пищевая")
@@ -432,7 +539,7 @@ private const val MAX_HEADLINE_KCAL = 999.0
  */
 internal fun List<TextBox>.panelBounds(width: Int, height: Int): Box? {
     val panel = filter { box ->
-        val text = box.text.lowercase()
+        val text = box.text.ocrLowercase()
         TABLE_WORDS.any(text::contains) || FIGURE_ONLY.matches(box.text.trim())
     }
     if (panel.size < MIN_PANEL_BOXES) return null
@@ -481,17 +588,19 @@ private fun String.hasDigit(): Boolean = any(Char::isDigit)
 
 /** The words worth borrowing a figure for; the parser owns the full vocabulary from here on. */
 private fun String.namesNutrient(): Boolean {
-    val text = lowercase()
+    val text = ocrLowercase()
     return NUTRIENT_ROOTS.any(text::contains)
 }
 
 private val NUTRIENT_ROOTS = listOf(
     "calor", "kcal", "ккал", "энерг", "энэрг", "energ", "熱量", "ネルギー",
     "protein", "белк", "たんぱ", "fat", "жир", "脂質", "carb", "углевод", "化物",
+    "énerg", "enerji", "能量", "protéin", "proteín", "蛋白", "matières", "lipid", "lípid", "grasa", "gordura", "grassi",
+    "yağ", "lemak", "脂肪", "glucid", "hidrat", "碳水",
 )
 
 private fun String.namesSubNutrient(): Boolean {
-    val text = lowercase()
+    val text = ocrLowercase()
     return SUB_NUTRIENT_ROOTS.any(text::contains)
 }
 

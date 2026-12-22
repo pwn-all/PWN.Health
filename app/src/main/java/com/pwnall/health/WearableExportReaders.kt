@@ -249,7 +249,7 @@ private val FITBIT_OFFSET: DateTimeFormatter =
  * sit on the evening before for anybody west of Greenwich.
  */
 private fun ExportTable.fitbitSaturation(context: HealthReadContext): List<HealthRecord> = rows.mapNotNull { row ->
-    val day = row["timestamp"].asDay() ?: return@mapNotNull null
+    val day = row["timestamp"].writtenDay() ?: return@mapNotNull null
     val percent = row.number("averagevalue")?.takeIf { it in Vital.OXYGEN_SATURATION.valid } ?: return@mapNotNull null
     val noon = day.atTime(NOON_HOUR, 0).atZone(context.zone).toInstant().toEpochMilli()
     VitalRecord(noon, Vital.OXYGEN_SATURATION, percent, wallClock = true)
@@ -258,12 +258,12 @@ private fun ExportTable.fitbitSaturation(context: HealthReadContext): List<Healt
 /** The period boundaries, out of a file that is present with a header and no rows for most accounts. */
 private fun ExportTable.fitbitCycles(): List<HealthRecord> = rows.flatMap { row ->
     listOfNotNull(
-        row["periodstartdate"].asDay()?.let { PeriodRecord(it, start = true) },
-        row["periodenddate"].asDay()?.let { PeriodRecord(it, start = false) },
+        row["periodstartdate"].writtenDay()?.let { PeriodRecord(it, start = true) },
+        row["periodenddate"].writtenDay()?.let { PeriodRecord(it, start = false) },
     )
 }
 
-private fun String.asDay(): LocalDate? = trim().takeIf { it.isNotBlank() }
+internal fun String.writtenDay(): LocalDate? = trim().takeIf { it.isNotBlank() }
     ?.let { it.take(ISO_DAY_LENGTH).toLocalDateOrNull() }
 
 private const val ISO_DAY_LENGTH = 10
@@ -610,7 +610,7 @@ private fun ExportTable.withingsSleep(): List<HealthRecord> = cells.mapNotNull {
 
 /** `date, value`: the day's steps, already added up by Withings. */
 private fun ExportTable.withingsSteps(): List<HealthRecord> = cells.mapNotNull { row ->
-    val day = row.getOrNull(0)?.asDay() ?: return@mapNotNull null
+    val day = row.getOrNull(0)?.writtenDay() ?: return@mapNotNull null
     val steps = row.getOrNull(1)?.toDoubleOrNull()?.toLong()?.takeIf { it > 0 } ?: return@mapNotNull null
     StepDayRecord(day, steps)
 }
@@ -914,7 +914,7 @@ internal fun googleHealthReader() = HealthExportReader(
     read = { parts, context ->
         parts.tables().flatMap { table ->
             table.rows.flatMap { row ->
-                val day = row["date"].asDay() ?: return@flatMap emptyList()
+                val day = row["date"].writtenDay() ?: return@flatMap emptyList()
                 val noon = day.atTime(NOON_HOUR, 0).atZone(context.zone).toInstant().toEpochMilli()
                 listOfNotNull(
                     row.number("stepcount")?.takeIf { it > 0 }?.let { StepDayRecord(day, it.toLong()) },

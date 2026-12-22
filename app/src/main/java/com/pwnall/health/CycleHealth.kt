@@ -51,12 +51,19 @@ internal fun CyclePeriod.publishedInterval(zone: ZoneId, now: Instant): Pair<Ins
  * Over the cap the record constructor throws, which would abort this export and every one queued
  * behind it; a start and an end that far apart are a forgotten "period ended" tap rather than a
  * measurement, so the pair is left out instead of being cut to fit.
+ *
+ * Paired over the whole journal and only then asked whose they are: with another app's start left out first, the
+ * end tapped here would close a start forgotten weeks before it.
  */
-internal fun exportablePeriods(entries: List<JournalEntry>, zone: ZoneId): List<CyclePeriod> =
-    cyclePeriods(entries).filter { period ->
+internal fun exportablePeriods(entries: List<JournalEntry>, zone: ZoneId): List<CyclePeriod> {
+    val own = entries.filter { (it.kind == KIND_CYCLE || it.kind == KIND_CYCLE_END) && locallyOwnedJournalRow(it) }
+        .mapTo(HashSet()) { it.kind to it.localDay() }
+    return cyclePeriods(entries).filter { period ->
         val (start, end) = period.exportInterval(zone)
-        Duration.between(start, end) <= MAX_PERIOD_LENGTH
+        (KIND_CYCLE to period.start) in own && (KIND_CYCLE_END to period.end) in own &&
+            Duration.between(start, end) <= MAX_PERIOD_LENGTH
     }
+}
 
 /**
  * Mirrors the cycle to Health Connect: the period as an interval, everything else as the day it was
@@ -71,6 +78,9 @@ internal fun exportablePeriods(entries: List<JournalEntry>, zone: ZoneId): List<
  * own backup instead, so the one way to lose them is to reinstall without taking one. A [CycleLog]
  * absent from every table ([HC_FLOW] and its siblings) is dropped here without a word, so this note
  * is the only thing standing between that choice and a later reader reading it as a bug.
+ *
+ * [acts] is whether the profile's age offers the sex log ([sexLogOffered]). Where it does not, an act a
+ * backup brought is hidden here and is not published either; what was published before is left standing.
  */
 // One branch per Health Connect record type, like the main export.
 @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -78,11 +88,13 @@ internal suspend fun exportCycleRecords(
     context: Context,
     client: HealthConnectClient,
     now: Instant,
-    localEvents: List<JournalEntry>,
+    journal: List<JournalEntry>,
     zone: ZoneId,
     version: Long,
+    acts: Boolean,
 ) {
-    val periodRecords = exportablePeriods(localEvents, zone).mapNotNull { period ->
+    val localEvents = journal.filter(::locallyOwnedJournalRow)
+    val periodRecords = exportablePeriods(journal, zone).mapNotNull { period ->
         val (start, end) = period.publishedInterval(zone, now) ?: return@mapNotNull null
         MenstruationPeriodRecord(
             startTime = start,
@@ -162,7 +174,7 @@ internal suspend fun exportCycleRecords(
     client.insertChanged(spottingRecords)
     client.insertChanged(ovulationRecords)
     client.insertChanged(mucusRecords)
-    client.insertChanged(sexRecords)
+    if (acts) client.insertChanged(sexRecords)
 
     removeStalePwnFitRecords(
         context,
@@ -206,14 +218,16 @@ internal suspend fun exportCycleRecords(
         CYCLE_CLIENT_ID_PREFIX,
         mucusRecords.mapNotNull { it.metadata.clientRecordId }.toSet(),
     )
-    removeStalePwnFitRecords(
-        context,
-        client,
-        now,
-        SexualActivityRecord::class,
-        CYCLE_CLIENT_ID_PREFIX,
-        sexRecords.mapNotNull { it.metadata.clientRecordId }.toSet(),
-    )
+    if (acts) {
+        removeStalePwnFitRecords(
+            context,
+            client,
+            now,
+            SexualActivityRecord::class,
+            CYCLE_CLIENT_ID_PREFIX,
+            sexRecords.mapNotNull { it.metadata.clientRecordId }.toSet(),
+        )
+    }
 }
 
 /**

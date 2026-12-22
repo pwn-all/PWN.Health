@@ -74,8 +74,8 @@ private val STICK_INSET = 10.dp
 
 /**
  * The cycle over a window of time, drawn straight onto the violet: a stick at every date the axis
- * names, the curve of what she recorded with its own light spilling under it carried on by what her
- * own past cycles do, and a dashed line at the level the record has been running at.
+ * names, and the curve of what she recorded with its own light spilling under it carried on by what her
+ * own past cycles do.
  *
  * The plot and its axis are one canvas, because a stick and the date under it are one mark. Drawn
  * as two, the sticks would be seven evenly spaced divisions of the width and the dates would fall
@@ -248,7 +248,6 @@ private fun DrawScope.drawCyclePlot(
     chart.bleeding.forEach { drawBleedingRibbon(ribbonSpan(it, slot, plot), look.peach, filled = true) }
     chart.predicted.forEach { drawBleedingRibbon(ribbonSpan(it, slot, plot), look.peach, filled = false) }
     chart.ovulation?.let { drawOvulationMark(x(it), plot, look.ink) }
-    drawRecordedLevel(chart, plot, look.grid)
 
     // The comparison first and the record over it, so a day that went exactly as it usually does
     // shows the peach as an edge either side of the white rather than vanishing under it.
@@ -262,7 +261,6 @@ private fun DrawScope.drawCyclePlot(
                 x = ::x,
                 allEstimate = series.role != CycleSeriesRole.RECORDED,
                 leading = index == 0,
-                todayIndex = chart.todayIndex,
                 dotted = seriesStroke(index, series.role) == SeriesStroke.DOTTED,
             )
         }
@@ -371,28 +369,6 @@ private fun DrawScope.drawFertileRibbon(span: Rect, colour: Color) {
 }
 
 /**
- * The dashed line ruled across the plot: the level the record has actually been running at over
- * this window, so the curve can be read as above or below its own usual.
- *
- * Drawn before the curves, so they cross it rather than being interrupted by it, and only where
- * there is enough of a record for a level to mean anything.
- */
-private fun DrawScope.drawRecordedLevel(chart: CycleChart, plot: Rect, colour: Color) {
-    val values = chart.series.firstOrNull { it.role == CycleSeriesRole.RECORDED }
-        ?.points?.filterNotNull()
-        ?.takeIf { it.size >= CHART_TYPICAL_MIN_POINTS }
-        ?: return
-    val y = plot.bottom - (values.average().toFloat() * plot.height)
-    drawLine(
-        color = colour,
-        start = Offset(plot.left, y),
-        end = Offset(plot.right, y),
-        strokeWidth = 1.5.dp.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
-    )
-}
-
-/**
  * One curve across the whole window, drawn twice: dashed end to end, then solid again over the
  * stretches that are her own record.
  *
@@ -414,7 +390,6 @@ private fun DrawScope.drawCycleSeries(
     x: (Int) -> Float,
     allEstimate: Boolean,
     leading: Boolean,
-    todayIndex: Int,
     dotted: Boolean,
 ) {
     val width = if (allEstimate) ESTIMATE_STROKE.toPx() else RECORDED_STROKE.toPx()
@@ -439,7 +414,7 @@ private fun DrawScope.drawCycleSeries(
         )
         if (!allEstimate) {
             drawHerOwn(series, run, plot, colour, x, width, dotted)
-            drawCurveDots(series, run, plot, colour, x, todayIndex, dotted)
+            drawCurveDots(series, run, plot, colour, x, dotted)
         }
     }
 }
@@ -514,20 +489,17 @@ private fun DrawScope.drawHerOwn(
     }
 }
 
-/** The two ends of the record and today, which are the three points the eye looks for. */
+/** The two ends of the record, which are the points the eye looks for; a forecast has none. */
 private fun DrawScope.drawCurveDots(
     series: CycleSeries,
     run: List<Int>,
     plot: Rect,
     colour: Color,
     x: (Int) -> Float,
-    todayIndex: Int,
     dotted: Boolean,
 ) {
     val own = run.filter { series.recorded.getOrElse(it) { false } }
-    setOf(own.firstOrNull(), own.lastOrNull(), todayIndex)
-        .filterNotNull()
-        .filter { it in run }
+    setOfNotNull(own.firstOrNull(), own.lastOrNull())
         .forEach { drawCurveDot(colour, Offset(x(it), plotY(series.points[it]!!, plot)), DOT_RADIUS.toPx(), dotted) }
 }
 

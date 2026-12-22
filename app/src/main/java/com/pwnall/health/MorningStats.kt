@@ -116,7 +116,7 @@ fun morningWakings(journal: List<JournalEntry>, window: ClosedRange<LocalDate>, 
     val checks = morningsIn(journal, window).filterValues { !it.tookNow() }
     val source = wakeSourceOf(checks, checks.keys)
     val counted = checks.values.filter { it.wake == source }
-    val minutes = counted.map { seamedWakeMinute(it.wokeAt, zone) }
+    val minutes = counted.map { seamedWakeMinute(it.wokeAt, it.clock(zone)) }
     return Wakings(
         count = minutes.size,
         medianMinute = minutes.takeIf { it.isNotEmpty() }?.median()?.roundToInt()?.mod(MINUTES_PER_DAY),

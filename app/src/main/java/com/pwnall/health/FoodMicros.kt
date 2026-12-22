@@ -161,7 +161,7 @@ internal fun JournalEntry.foodSourceOrInferred(): String? =
  */
 internal fun JournalEntry.inferredFoodSource(): String? {
     val eligible = kind == KIND_EAT && foodSource == null && servingG > 0.0
-    val named = CATALOG_BY_NAME[title.trim()].orEmpty().takeIf { eligible }.orEmpty()
+    val named = catalogRowsNamed(title.trim()).takeIf { eligible }.orEmpty()
     val qualifier = subtitle.trim()
     val qualified = named.filter { qualifier == it.detail.ru || qualifier == it.detail.en }.ifEmpty { named }
     return qualified.mapNotNull { catalogVariant(it, servingG, calories, proteinG, fatG, carbsG) }
@@ -170,6 +170,8 @@ internal fun JournalEntry.inferredFoodSource(): String? {
 }
 
 /** Every catalogue row under each of its names, the way the picker writes a name onto a meal. */
+internal fun catalogRowsNamed(name: String): List<TopFood> = CATALOG_BY_NAME[name].orEmpty()
+
 private val CATALOG_BY_NAME: Map<String, List<TopFood>> by lazy {
     TOP_FOODS.flatMap { food -> setOf(food.name.ru, food.name.en).filter(String::isNotBlank).map { it to food } }
         .groupBy({ it.first }, { it.second })
@@ -192,16 +194,28 @@ internal fun catalogVariant(
     carbsG: Double,
 ): DishItem? {
     val scale = servingG / 100.0
-    fun near(actual: Double, per100g: Double): Boolean =
-        abs(actual - per100g * scale) <= MACRO_SLACK_G + MACRO_SLACK_SHARE * per100g * scale
     fun describes(per100: CatalogNutrition): Boolean =
-        abs(kcal - per100.kcal * scale) <= maxOf(KCAL_SLACK_SHARE * per100.kcal * scale, KCAL_SLACK) &&
-            near(proteinG, per100.proteinG) && near(fatG, per100.fatG) && near(carbsG, per100.carbsG)
+        near(kcal, per100.kcal * scale, KCAL_SLACK, KCAL_SLACK_SHARE) && nearMacro(proteinG, per100.proteinG * scale) &&
+            nearMacro(fatG, per100.fatG * scale) && nearMacro(carbsG, per100.carbsG * scale)
     return if (describes(food.nutrition)) {
         DishItem(food, servingG)
     } else {
         food.fatSteps.firstOrNull { describes(food.nutrition.atFatPercent(it)) }?.let { DishItem(food, servingG, it) }
     }
+}
+
+private fun near(actual: Double, expected: Double, slack: Double, share: Double): Boolean =
+    abs(actual - expected) <= maxOf(slack, share * expected)
+
+private fun nearMacro(actual: Double, expected: Double): Boolean =
+    abs(actual - expected) <= MACRO_SLACK_G + MACRO_SLACK_SHARE * expected
+
+/** Whether two kept foods hold one another's figures at whatever weight each was kept: [catalogVariant]'s allowance. */
+internal fun FavoriteFood.hasFiguresOf(other: FavoriteFood): Boolean {
+    val scale = if (other.servingG > 0.0) servingG / other.servingG else return false
+    return near(calories, other.calories * scale, KCAL_SLACK, KCAL_SLACK_SHARE) &&
+        nearMacro(proteinG, other.proteinG * scale) && nearMacro(fatG, other.fatG * scale) &&
+        nearMacro(carbsG, other.carbsG * scale)
 }
 
 private const val KCAL_SLACK = 2.0

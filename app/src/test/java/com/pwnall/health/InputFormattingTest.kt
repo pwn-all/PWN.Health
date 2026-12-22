@@ -44,6 +44,19 @@ class InputFormattingTest {
         assertEquals("1234567.", "12345678.".decimalInput())
     }
 
+    /** Text off a clipboard is a figure or it is nothing: never a figure with its sign or its commas lost. */
+    @Test
+    fun aLabFieldTakesNoFigureOutOfTextThatIsNotOne() {
+        for (pasted in listOf("<5", "-5", "5-7", "5–7", "1,250.5", "5.4 mmol/L", "7.2.5", "12 5", "12\t5")) {
+            assertEquals(pasted, "4.1", labFieldInput("4.1", pasted))
+        }
+        assertEquals("5.4", labFieldInput("", " 5,4 "))
+        assertEquals("1200.5", labFieldInput("", "1 200,5"))
+        assertEquals("5.", labFieldInput("5", "5."))
+        assertEquals("", labFieldInput("5", ""))
+        assertEquals("72", labFieldInput("", "٧٢"))
+    }
+
     /** A fully suppressed thyroid prints three decimals, and TSH's accepted range starts there. */
     @Test
     fun labDecimalInputKeepsTheThirdDecimalOfASuppressedTsh() {

@@ -194,6 +194,93 @@ class CycleVisualisationTest {
         assertFalse(day("2026-11-14") in bleeding)
     }
 
+    /** The ovulation predicted in the cycle after next's start stands inside fertile days, not ordinary ones. */
+    @Test
+    fun aPredictedOvulationStandsInFertileDays() {
+        val today = day("2026-12-05")
+        val journal = regularJournal()
+        val facts = CycleFacts(journal, cycleSummary(journal, today), today)
+        val chart = facts.chart(facts.phase(), CycleWindow.MONTH, acts = true)
+        val fertile = chart.fertile.flatMap { it.toList() }.map { chart.buckets[it].start }
+
+        // Due on 7 December and again on 4 January: ovulation fourteen days before that.
+        assertEquals(day("2026-12-21"), chart.ovulation?.let { chart.buckets[it].start })
+        assertEquals((16..21).map { day("2026-12-$it") }, fertile)
+    }
+
+    /** The calendar marks the fertile days and the ovulation of the months ahead that the chart marks. */
+    @Test
+    fun theCalendarAndTheChartMarkTheSameFertileDays() {
+        val today = day("2026-12-05")
+        val journal = regularJournal()
+        val december = CycleFacts(journal, cycleSummary(journal, today), today)
+            .calendarMonth(YearMonth.of(2026, 12), DayOfWeek.MONDAY, acts = false)
+            .filter { it.date in day("2026-12-05")..day("2026-12-31") }
+
+        assertEquals((16..21).map { day("2026-12-$it") }, december.filter { it.fertile }.map { it.date })
+        assertEquals(listOf(day("2026-12-21")), december.filter { it.ovulation }.map { it.date })
+    }
+
+    /** Five days late, nobody knows when the next cycle's fertile days are: the word and the plot both say none. */
+    @Test
+    fun aLatePeriodLeavesNoFertileDaysAfterIt() {
+        val journal = regularJournal(cycle = 24)
+        fun facts(today: String) = day(today).let { CycleFacts(journal, cycleSummary(journal, it), it) }
+        val late = facts("2026-10-25")
+        assertEquals(day("2026-10-20"), late.summary.nextExpected)
+        assertEquals(FertilityLevel.LOW, late.fertility()?.level)
+        val chart = late.chart(late.phase(), CycleWindow.MONTH, acts = true)
+        assertEquals(emptyList<IntRange>(), chart.fertile)
+        assertNull(chart.ovulation)
+        assertTrue(chart.series.none { it.role == CycleSeriesRole.ESTIMATE })
+        // On the day it is due they still stand.
+        val due = facts("2026-10-20")
+        assertTrue(due.chart(due.phase(), CycleWindow.MONTH, acts = true).fertile.isNotEmpty())
+        // And once it is given up on, today is a day of no cycle foretold.
+        assertNull(facts("2026-11-02").let { it.cycleSpanOf(it.today) })
+    }
+
+    /** A forecast period is something to show with no answer on any curve. */
+    @Test
+    fun aChartWithAForecastPeriodIsNotEmpty() {
+        val today = day("2026-02-24")
+        val journal = listOf(
+            entry(KIND_CYCLE, "2026-01-01"),
+            entry(KIND_CYCLE_END, "2026-01-04"),
+            entry(KIND_CYCLE, "2026-01-29"),
+            entry(KIND_CYCLE_END, "2026-02-01"),
+        )
+        val facts = CycleFacts(journal, cycleSummary(journal, today), today)
+        val chart = facts.chart(facts.phase(), CycleWindow.WEEK, acts = true)
+        assertTrue(chart.predicted.isNotEmpty())
+        assertFalse(chart.empty)
+    }
+
+    /** The cycles of a pill she has stopped are not what her own are compared with. */
+    @Test
+    fun aStoppedPillsCyclesAreNotCompared() {
+        val today = day("2026-11-20")
+        val journal = regularJournal()
+        fun compared(body: CycleBody) = CycleFacts(journal, cycleSummary(journal, today, body), today).comparable
+        assertEquals(11, compared(CycleBody()).size)
+        val since = day("2026-10-01")
+        assertEquals(listOf(day("2026-10-12")), compared(CycleBody(ownFrom = since)).map { it.start })
+    }
+
+    /** Her usual month is no forecast of a pregnancy: nothing is drawn on the days ahead. */
+    @Test
+    fun aPregnancyHasNoForecastCurve() {
+        val today = day("2026-11-20")
+        val journal = regularJournal()
+        val summary = cycleSummary(journal, today, CycleBody(pregnant = true, held = true, silent = true))
+        val facts = CycleFacts(journal, summary, today)
+        val series = facts.chart(facts.phase(), CycleWindow.MONTH, acts = true).series
+
+        assertTrue(series.all { curve -> curve.points.indices.all { curve.recorded[it] || curve.points[it] == null } })
+        val running = CyclePhase.Menstruation(day("2026-11-09"), 12, null)
+        assertTrue(cycleFlags(summary, today, running, 31).isEmpty())
+    }
+
     /**
      * The window starts today and runs forward, and it is the same width whatever the record holds.
      *
@@ -387,10 +474,11 @@ class CycleVisualisationTest {
         assertEquals(FertilityLevel.LOW, word(5))
         assertEquals(FertilityLevel.LOW, word(19))
 
-        // The calendar shades the whole span and rings the one estimated day inside it.
+        // The calendar shades the whole span and rings the one estimated day inside it — and, as the chart
+        // does, the next cycle's, which the grid's last week reaches.
         val today = last.plusDays(17)
         val may = CycleFacts(journal, summary, today).calendarMonth(YearMonth.of(2026, 5), DayOfWeek.MONDAY, false)
-        assertEquals(listOf(day("2026-05-08")), may.filter { it.ovulation }.map { it.date })
+        assertEquals(listOf(day("2026-05-08"), day("2026-06-05")), may.filter { it.ovulation }.map { it.date })
         assertTrue(may.single { it.date == day("2026-05-12") }.fertile)
         assertFalse(may.single { it.date == day("2026-05-13") }.fertile)
     }
@@ -416,6 +504,21 @@ class CycleVisualisationTest {
         assertTrue("six days late it still stands", forecast(day("2026-12-13"), 90).isNotEmpty())
         assertTrue("a week late it does not", forecast(day("2026-12-14"), 90).isEmpty())
         assertTrue("nor on a record gone quiet", forecast(day("2026-11-09").plusDays(250), 90).isEmpty())
+    }
+
+    /** Nor are fertile days and ovulation drawn from a start that has not come: not back in its cycle, not ahead. */
+    @Test
+    fun fertileDaysGoWithThePrediction() {
+        val journal = regularJournal()
+        fun estimated(today: LocalDate): List<LocalDate> {
+            val facts = CycleFacts(journal, cycleSummary(journal, today), today)
+            return (11..13).flatMap { month ->
+                facts.calendarMonth(YearMonth.of(2026, 1).plusMonths(month - 1L), DayOfWeek.MONDAY, acts = false)
+            }.filter { (it.fertile || it.ovulation) && it.date > day("2026-11-09") }.map { it.date }.distinct()
+        }
+
+        assertTrue("six days late", estimated(day("2026-12-13")).isNotEmpty())
+        assertEquals("a week late", emptyList<LocalDate>(), estimated(day("2026-12-14")))
     }
 
     /**
@@ -502,10 +605,11 @@ class CycleVisualisationTest {
         val dry = CycleSeries(CycleScale.FLOW, CycleSeriesRole.RECORDED, listOf(0.0, 0.0), listOf(true, false))
         assertNull(dry.spokenReading())
 
-        // The same day ahead of a forecast period: its peak is named, and none of it is hers.
-        val heights = listOf(0.0, 1.0, 2.0 / 3)
+        // A forecast ahead of her record is not its highest day, and alone it is no record at all.
+        val heights = listOf(CycleScale.FLOW.heightOf(1), 1.0, 2.0 / 3)
         val ahead = CycleSeries(CycleScale.FLOW, CycleSeriesRole.RECORDED, heights, listOf(true, false, false))
-        assertEquals(SeriesReading(answered = 0, peak = CycleLog.FLOW_HEAVY, peakIndex = 1), ahead.spokenReading())
+        assertEquals(SeriesReading(answered = 1, peak = CycleLog.FLOW_LIGHT, peakIndex = 0), ahead.spokenReading())
+        assertNull(ahead.copy(recorded = listOf(false, false, false)).spokenReading())
 
         val estimate = CycleSeries(CycleScale.MUCUS, CycleSeriesRole.ESTIMATE, listOf(0.2, 1.0), listOf(false, false))
         assertNull("nobody recorded the estimate, and its peak is no mucus", estimate.spokenReading())

@@ -3,6 +3,7 @@ package com.pwnall.health
 import android.icu.text.Transliterator
 import java.text.Normalizer
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * A deliberately small, offline-first food reference.
@@ -19,7 +20,7 @@ import java.util.Locale
 internal data class CatalogText(val ru: String, val en: String) {
     /**
      * The long tail of the catalogue comes from USDA and carries English only — some 2 600 of the
-     * 4 995 rows have no Russian name, past what anyone translates by hand — so a missing side
+     * 5 000 rows have no Russian name, past what anyone translates by hand — so a missing side
      * falls back to the one that exists rather than showing a person an empty row. The app's other
      * fourteen languages read the English: the catalogue has no column of theirs, and nobody has
      * translated five thousand food names into them.
@@ -133,6 +134,10 @@ private val CatalogPortion.isMeasure: Boolean
 private val CatalogPortion.isSpoon: Boolean
     get() = SPOON_WORDS.any(label.en.lowercase(Locale.ROOT)::contains)
 
+/** USDA's smallest helping of a taco or a sandwich is the party one: "1 miniature/slider", "1 cocktail size". */
+private val CatalogPortion.isMiniature: Boolean
+    get() = label.en.lowercase(Locale.ROOT).let { "miniature" in it || "cocktail" in it }
+
 /** A pound is what the butcher wraps, never what is on the plate — even under the weight ceiling. */
 private val CatalogPortion.isShopWeight: Boolean
     get() = label.en.lowercase(Locale.ROOT).split(NON_LETTERS).any { it == "lb" || it == "pound" || it == "pounds" }
@@ -156,6 +161,8 @@ internal data class TopFood(
     val aliases: List<String>,
     /** The fat percentages this product is sold at, or empty for a food that comes only one way. */
     val fatSteps: List<Double> = emptyList(),
+    /** What the app's other languages call it, normalised: for the search alone ([FOOD_SEARCH_WORDS]). */
+    val otherNames: List<String> = emptyList(),
 ) {
     /**
      * The portion the weight form starts from.
@@ -173,7 +180,8 @@ internal data class TopFood(
         get() {
             val servable = portions.filter { it.grams <= MAX_DEFAULT_PORTION_G && !it.isShopWeight }
             val helpings = servable.filter { it.grams >= MIN_DEFAULT_PORTION_G }
-            return helpings.firstOrNull { !it.isMeasure }
+            return helpings.firstOrNull { !it.isMeasure && !it.isMiniature }
+                ?: helpings.firstOrNull { !it.isMeasure }
                 ?: helpings.filter { it.isSpoon }.maxByOrNull { it.grams }
                 ?: servable.maxByOrNull { it.grams }
                 ?: portions.first()
@@ -188,13 +196,16 @@ internal data class TopFood(
     }
 
     /**
-     * The same phrases, normalised once and kept. The catalogue is 4 995 rows and every keystroke
+     * The same phrases, normalised once and kept. The catalogue is 5 000 rows and every keystroke
      * walks all of them: normalising on the fly would mean tens of thousands of Unicode decompositions
      * per letter typed, which is a visibly janky list on a mid-range phone.
      */
     val searchIndex: List<String> by lazy {
         searchablePhrases().map(::normalizeFoodText).filter(String::isNotEmpty)
     }
+
+    /** The two names as a person types one whole. */
+    val nameIndex: List<String> by lazy { listOf(name.ru, name.en).map(::normalizeFoodText).filter(String::isNotEmpty) }
 
     /** The phrases as their words, split once: every keystroke asks for a word that begins with the query. */
     val searchWords: List<List<String>> by lazy { searchIndex.map { it.split(' ') } }
@@ -204,7 +215,7 @@ internal data class TopFood(
 
     /**
      * The words of the two names alone, normalised once: a photograph asks [catalogNameMatch] about
-     * every word of every label it was offered, and each question would otherwise walk all 4 995 rows
+     * every word of every label it was offered, and each question would otherwise walk all 5 000 rows
      * folding both names again.
      */
     val nameWords: Set<String> by lazy {
@@ -217,6 +228,9 @@ internal data class TopFood(
     }
 
     val namePhraseWords: Set<String> by lazy { namePhrases.flatMap { it.split(' ') }.toSet() }
+
+    /** Once a row, and not at every drawing of a page of them: hundreds of words are looked for in its name. */
+    val allergens: Set<Allergen> by lazy { FoodAllergens.of(this) }
 }
 
 /** Popular first: an empty catalogue opens on the foods most likely to be logged in one tap. */
@@ -228,7 +242,7 @@ internal val TOP_FOOD_GROUPS: List<FoodCategory> by lazy { TOP_FOODS.map(TopFood
 /**
  * The catalogue by id.
  *
- * `TOP_FOODS.firstOrNull { it.id == … }` walks 4 995 rows, and the places that ask are the
+ * `TOP_FOODS.firstOrNull { it.id == … }` walks 5 000 rows, and the places that ask are the
  * ones that ask repeatedly: a dish resolves every one of its ingredients, and a rail of chips
  * resolves every chip. Built once, on first use, like the catalogue itself.
  */
@@ -244,10 +258,35 @@ internal val TOP_FOODS_BY_ID: Map<String, TopFood> by lazy { TOP_FOODS.associate
  * app's window calls this as it opens, so a page that asks later finds the answer standing, and
  * one that asks sooner waits out the rest of this pass rather than starting its own.
  */
-internal fun warmFoodCatalog(): Int = TOP_FOODS_BY_ID.values.sumOf { it.searchIndex.size }
+internal fun warmFoodCatalog(): Int {
+    check(ROW_OF_PHRASE.isNotEmpty() && ROW_OF_OTHER_NAME.isNotEmpty())
+    val _ = allergensInOtherWords("")
+    val _ = namesDishOf("", TOP_FOODS.first().id)
+    val _ = catalogRowsNamed("")
+    return TOP_FOODS_BY_ID.values.sumOf { it.searchIndex.size }
+}
+
+/** The first row each whole phrase belongs to, for [catalogPhraseMatch]: a chip a meal asks for its picture. */
+private val ROW_OF_PHRASE: Map<String, TopFood> by lazy {
+    HashMap<String, TopFood>().apply {
+        TOP_FOODS.forEach { food -> food.searchIndex.forEach { phrase -> putIfAbsent(phrase, food) } }
+    }
+}
+
+private val ROW_OF_OTHER_NAME: Map<String, TopFood> by lazy {
+    HashMap<String, TopFood>().apply {
+        TOP_FOODS.forEach { food -> food.otherNames.forEach { name -> putIfAbsent(name, food) } }
+    }
+}
 
 private const val CATALOG_RESOURCE = "/top_foods.csv"
 private const val CATALOG_COLUMNS = 18
+
+/**
+ * Everyday foods in the languages the catalogue has no names in: a Spanish screen's "manzana" is the apple.
+ * Kept out of the aliases, which the allergens and the photograph's labels are read against in English.
+ */
+private const val FOOD_SEARCH_WORDS = "/food_search_words.csv"
 
 /** The hand-edited tables — this one, the dish templates, the model's label map — all load here. */
 internal fun catalogResource(path: String): String =
@@ -255,10 +294,14 @@ internal fun catalogResource(path: String): String =
         "$path is missing from the build"
     }.bufferedReader().use { it.readText() }
 
-private fun parseCatalog(): List<TopFood> =
-    catalogResource(CATALOG_RESOURCE).lineSequence().drop(1).filter(String::isNotBlank).map(::parseFood).toList()
+private fun parseCatalog(): List<TopFood> {
+    val otherNames = catalogResource(FOOD_SEARCH_WORDS).lineSequence().drop(1).filter(String::isNotBlank)
+        .associate { line -> line.substringBefore(';') to line.substringAfter(';').split(',').map(::normalizeFoodText) }
+    return catalogResource(CATALOG_RESOURCE).lineSequence().drop(1).filter(String::isNotBlank)
+        .map { parseFood(it, otherNames) }.toList()
+}
 
-private fun parseFood(line: String): TopFood {
+private fun parseFood(line: String, otherNames: Map<String, List<String>>): TopFood {
     val cell = line.split(';')
     require(cell.size == CATALOG_COLUMNS) { "$CATALOG_RESOURCE: expected $CATALOG_COLUMNS columns in `$line`" }
     return TopFood(
@@ -280,6 +323,7 @@ private fun parseFood(line: String): TopFood {
         portions = cell[14].split('|').map(::parsePortion),
         aliases = cell[15].split(',').filter(String::isNotBlank),
         fatSteps = cell[16].split('|').mapNotNull(String::toDoubleOrNull),
+        otherNames = otherNames[cell[0]].orEmpty(),
     )
 }
 
@@ -328,13 +372,56 @@ internal fun searchTopFoods(
 }
 
 /** How well [query] as typed matches [food], lower first; null for no match. */
-internal fun foodSearchScore(food: TopFood, query: String, queryTokens: List<String>): Int? {
+internal fun foodSearchScore(food: TopFood, query: String, queryTokens: List<String>): Int? =
+    listOfNotNull(ownNameScore(food, query, queryTokens), otherNameScore(food, query)).minOrNull()
+
+/**
+ * After a row of the catalogue's own called exactly that, "pancetta" before the bacon it is a kind of — but for
+ * "latte", which is milk to an Italian before it is the coffee. On an English or Russian screen after all the
+ * catalogue's own names: "raisin" there is not the French grape.
+ */
+private fun otherNameScore(food: TopFood, query: String): Int? {
+    val language = Locale.getDefault().language
+    val score = when {
+        food.otherNames.any { it == query } -> if (query == "latte" && language == "it") 0 else 1
+
+        food.otherNames.any { it.startsWith(query) } -> 5
+
+        // "Manzanas", where the table has the apple as one.
+        food.otherNames.any { it.length >= SINGULAR_MIN && query.startsWith(it) && query.drop(it.length) in PLURALS } ->
+            6
+
+        food.otherNames.any { " $query" in it } -> 10
+
+        else -> return null
+    }
+    return if (language in CATALOG_LANGUAGES) score + 5 else score
+}
+
+private val CATALOG_LANGUAGES = setOf("en", "ru")
+
+/** What a plural adds to its word in the languages of the table; "pescado" is no plural of the Italian peach. */
+private val PLURALS = setOf("s", "es", "x", "n", "en", "e", "er")
+
+private fun ownNameScore(food: TopFood, query: String, queryTokens: List<String>): Int? {
     val phrases = food.searchIndex
     val directScore = when {
-        phrases.any { it == query } -> 0
+        query in food.nameIndex -> 0
+
+        phrases.any { it == query } -> 1
+
+        // The word itself before one it only begins, and in a name before a detail: "bread" is white
+        // bread, then breaded chicken or a dish served "with bread".
+        query in food.nameWords -> 3
+
+        food.namePhrases.any { it.startsWith("$query ") } -> 4
+
         phrases.any { it.startsWith(query) } -> 5
+
         food.searchWords.any { words -> words.any { word -> word.startsWith(query) } } -> 10
+
         phrases.any { it.contains(query) } -> 15
+
         else -> null
     }
     if (directScore != null) return directScore
@@ -346,21 +433,20 @@ internal fun foodSearchScore(food: TopFood, query: String, queryTokens: List<Str
     return if (tokenScores.any { it >= NO_MATCH }) null else 30 + tokenScores.sum()
 }
 
-private fun tokenDistance(query: String, target: String): Int = when {
-    query == target -> 0
-
+private fun tokenDistance(query: String, target: String): Int {
+    if (query == target) return 0
     // Both sides must be a real word before a prefix counts. "McDonald's" normalises to
     // "mcdonald s", and that stray "s" would make Big Mac a prefix match for every food
     // beginning with one — invisible while a person is typing and reading the list, fatal when
     // something automatic picks the first row.
-    (target.length >= PREFIX_MIN && query.startsWith(target)) ||
-        (query.length >= PREFIX_MIN && target.startsWith(query)) -> 1
-
-    query.length >= 4 && levenshtein(query, target) <= typoAllowance(query.length) -> {
-        2 + levenshtein(query, target)
-    }
-
-    else -> NO_MATCH
+    val prefix = (target.length >= PREFIX_MIN && query.startsWith(target)) ||
+        (query.length >= PREFIX_MIN && target.startsWith(query))
+    if (prefix) return 1
+    val allowed = typoAllowance(query.length)
+    // Every keystroke comes here for each word of the catalogue: lengths too far apart settle most of them.
+    if (query.length < 4 || abs(query.length - target.length) > allowed) return NO_MATCH
+    val distance = levenshtein(query, target)
+    return if (distance <= allowed) 2 + distance else NO_MATCH
 }
 
 private fun typoAllowance(length: Int): Int = if (length >= 5) 2 else 1
@@ -396,8 +482,12 @@ private fun latinSearchScore(food: TopFood, query: String, queryTokens: List<Str
         food.namePhraseWords.minOfOrNull { word ->
             when {
                 token.length < LATIN_WORD_MIN -> NO_MATCH
+
                 word.startsWith(token) -> 0
-                token.length >= LATIN_TYPO_MIN && levenshtein(token, word) == 1 -> 1
+
+                token.length >= LATIN_TYPO_MIN && abs(token.length - word.length) <= 1 &&
+                    levenshtein(token, word) == 1 -> 1
+
                 else -> NO_MATCH
             }
         } ?: NO_MATCH
@@ -430,9 +520,12 @@ private val PRIMES = Regex("['\"]")
  */
 internal fun catalogPhraseMatch(phrase: String): TopFood? {
     val needle = normalizeFoodText(phrase)
-    if (needle.length < CATALOG_WORD_MIN) return null
-    return TOP_FOODS.firstOrNull { food -> food.searchIndex.any { it == needle } }
+    return if (needle.length < CATALOG_WORD_MIN) null else ROW_OF_PHRASE[needle]
 }
+
+/** [catalogPhraseMatch], or the first row another language calls [phrase]. */
+internal fun catalogNamesake(phrase: String): TopFood? =
+    catalogPhraseMatch(phrase) ?: ROW_OF_OTHER_NAME[normalizeFoodText(phrase)]
 
 /**
  * Then one word against the *names* only, for labels the catalogue has no row for: "Coconut rice"
@@ -451,6 +544,9 @@ internal fun catalogNameMatch(word: String): TopFood? {
 
 private const val CATALOG_WORD_MIN = 3
 private const val PREFIX_MIN = 3
+
+/** Shorter, a name with two letters more is another word. */
+private const val SINGULAR_MIN = 4
 
 private fun levenshtein(left: String, right: String): Int {
     if (left == right) return 0
@@ -472,8 +568,10 @@ private fun levenshtein(left: String, right: String): Int {
     return previous[right.length]
 }
 
-private fun normalizeFoodText(value: String): String = Normalizer.normalize(
-    value.lowercase(Locale.ROOT).replace('ё', 'е'),
+internal fun normalizeFoodText(value: String): String = Normalizer.normalize(
+    value.lowercase(Locale.ROOT).replace('ё', 'е')
+        // The letters no accent is taken off by the folding, as people type them without: "brokuly", "ISPANAK".
+        .replace('ł', 'l').replace('ı', 'i').replace("ß", "ss").replace("œ", "oe"),
     Normalizer.Form.NFD,
 ).replace(DIACRITICS, "")
     .replace(NON_ALPHANUMERIC, " ")
@@ -481,6 +579,9 @@ private fun normalizeFoodText(value: String): String = Normalizer.normalize(
     .replace(SPACES, " ")
 
 private const val NO_MATCH = 1_000
-private val DIACRITICS = Regex("\\p{Mn}+")
-private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{Nd}]+")
+
+// The accents of Latin, Greek and Cyrillic and the vowel points of Arabic, which a person may leave out. The
+// vowel signs of Hindi are letters of the word: without them pasta and pistachio are spelled alike.
+private val DIACRITICS = Regex("[\u0300-\u036f\u064b-\u065f\u0670\u093c]+")
+private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{M}\\p{Nd}]+")
 private val SPACES = Regex("$SPACE+")

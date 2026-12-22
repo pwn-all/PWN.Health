@@ -23,7 +23,10 @@ class HealthImportOverlapTest {
     private fun fromFile(app: HealthExportApp, vararg records: HealthRecord) =
         HealthImportFile(app, records.toList()).rows(zone, testTitles()).entries
 
-    /** A row the exchange filed: the publishing app's package and the record's id are its marker. */
+    /**
+     * A row the exchange filed, on the clock of the place: the publishing app's package and the record's id are
+     * its marker.
+     */
     private fun published(packageName: String, iso: String, filled: JournalEntry.() -> JournalEntry) =
         JournalEntry(
             day = iso.take(10),
@@ -33,6 +36,7 @@ class HealthImportOverlapTest {
             calories = 0.0,
             measurementSource = "HEALTH_CONNECT",
             healthConnectRecordKey = "Health Connect:$packageName:$iso",
+            zoneOffsetSeconds = zone.rules.getOffset(Instant.parse(iso)).totalSeconds,
         ).filled()
 
     /**
@@ -169,13 +173,14 @@ class HealthImportOverlapTest {
         val later = published("com.hevy", "2026-03-22T17:00:00Z") { copy(kind = "ACTIVITY") }
 
         // The file read after the exchange: the session of a day the file states goes, the other stays.
-        assertEquals(listOf(session), sets.sessionsTheSetsReplace(listOf(session, later)))
+        assertEquals(listOf(session), sets.sessionsTheSetsReplace(listOf(session, later), zone = zone))
         // So does the evening's session of that very day, which a file cut off after the morning never saw.
         val evening = published("com.hevy", "2026-03-20T23:00:00Z") { copy(kind = "ACTIVITY") }
-        assertEquals(listOf(session), sets.sessionsTheSetsReplace(listOf(session, evening)))
-        assertEquals(emptyList<JournalEntry>(), sets.sessionsTheSetsReplace(emptyList()))
+        assertEquals(listOf(session), sets.sessionsTheSetsReplace(listOf(session, evening), zone = zone))
+        assertEquals(emptyList<JournalEntry>(), sets.sessionsTheSetsReplace(emptyList(), zone = zone))
         // A session corrected by hand is the person's own row and is not taken away.
-        assertEquals(emptyList<JournalEntry>(), sets.sessionsTheSetsReplace(listOf(session.copy(editedAt = 1))))
+        val corrected = session.copy(editedAt = 1)
+        assertEquals(emptyList<JournalEntry>(), sets.sessionsTheSetsReplace(listOf(corrected), zone = zone))
         // The exchange after the file: that session is not filed, and one the file never saw is.
         assertTrue(FiledFacts(sets).cover(session))
         assertFalse(FiledFacts(sets).cover(later))
@@ -194,6 +199,42 @@ class HealthImportOverlapTest {
         assertFalse(mostlyOverlap(run, span("2026-03-20T09:00:00Z", "2026-03-20T10:00:00Z")))
     }
 
+    /** The morning's run published says nothing of the evening's, whichever of the two roads came first. */
+    @Test
+    fun aDaysOtherWorkoutIsStillBrought() {
+        val file = fromFile(
+            HealthExportApp.FITBIT,
+            WorkoutRecord(at("2026-03-20T06:00:00Z"), "Run", 1_800),
+            WorkoutRecord(at("2026-03-20T17:00:00Z"), "Run", 1_800),
+        )
+        val morning = published(fitbit, "2026-03-20T06:30:20Z") { copy(kind = "ACTIVITY", durationMinutes = 30.0) }
+
+        val fresh = file.withoutWhatHealthConnectBrought(listOf(morning))
+
+        assertEquals(listOf(at("2026-03-20T17:00:00Z")), fresh.map(JournalEntry::occurredAt))
+        assertTrue(FiledFacts(file).cover(morning))
+        assertFalse(FiledFacts(fresh).cover(morning))
+    }
+
+    /** A run another app published, or one logged here, is not read from a file a second time. */
+    @Test
+    fun aWorkoutAlreadyHereIsNotReadFromAFileAgain() {
+        val file = fromFile(HealthExportApp.FITBIT, WorkoutRecord(at("2026-03-20T17:00:00Z"), "Run", 1_800))
+        val watch = published("com.watch", "2026-03-20T17:01:00Z") {
+            copy(kind = "ACTIVITY", activityCode = "HEALTH_CONNECT_STEPS", durationMinutes = 30.0)
+        }
+        val here = listOf("17:15", "17:30").map { published("x", "2026-03-20T$it:00Z") { copy(kind = "ACTIVITY") } }
+            .map { it.copy(healthConnectRecordKey = null, activityCode = "RUN", durationMinutes = 15.0) }
+
+        assertTrue(file.withoutWorkoutsHere(listOf(watch)).isEmpty())
+        assertTrue(file.withoutWorkoutsHere(here).isEmpty())
+        // Yoga logged here is another workout: when it was is a guess from when it was saved.
+        val yoga = here.last().copy(activityCode = "YOGA", durationMinutes = 30.0)
+        assertEquals(file, file.withoutWorkoutsHere(listOf(yoga)))
+        assertEquals(file, file.withoutWorkoutsHere(here.take(1).map { it.copy(durationMinutes = 5.0) }))
+        assertEquals(file, file.withoutWorkoutsHere(emptyList()))
+    }
+
     /** Two sessions an hour apart: a set inside the second is the second's alone. */
     @Test
     fun aSetBelongsToTheOneSessionItStandsIn() {
@@ -208,7 +249,7 @@ class HealthImportOverlapTest {
             title = "Squat",
             calories = 0.0,
         )
-        assertEquals(listOf(late), listOf(set).sessionsTheSetsReplace(listOf(morning, late)))
+        assertEquals(listOf(late), listOf(set).sessionsTheSetsReplace(listOf(morning, late), zone = zone))
     }
 
     /** Back to back, the set at the hour belongs to the session that starts then, and only to it. */
@@ -224,7 +265,7 @@ class HealthImportOverlapTest {
             title = "Squat",
             calories = 0.0,
         )
-        assertEquals(listOf(ten), listOf(set).sessionsTheSetsReplace(listOf(nine, ten)))
+        assertEquals(listOf(ten), listOf(set).sessionsTheSetsReplace(listOf(nine, ten), zone = zone))
     }
 
     /** A file stamps a set to the minute: 11:37 is the start of the session that began at 11:37:24. */
@@ -238,10 +279,10 @@ class HealthImportOverlapTest {
             title = "Squat",
             calories = 0.0,
         )
-        assertEquals(listOf(session), listOf(set).sessionsTheSetsReplace(listOf(session)))
+        assertEquals(listOf(session), listOf(set).sessionsTheSetsReplace(listOf(session), zone = zone))
         // A minute before that is before the session.
         val early = set.copy(occurredAt = at("2026-03-20T11:36:00Z"))
-        assertEquals(emptyList<JournalEntry>(), listOf(early).sessionsTheSetsReplace(listOf(session)))
+        assertEquals(emptyList<JournalEntry>(), listOf(early).sessionsTheSetsReplace(listOf(session), zone = zone))
     }
 
     /** Two dishes of one breakfast that weigh alike in calories are two facts, told by what else they hold. */
@@ -283,6 +324,6 @@ class HealthImportOverlapTest {
             title = "Squat",
             calories = 0.0,
         )
-        assertEquals(emptyList<JournalEntry>(), listOf(set).sessionsTheSetsReplace(listOf(morning, late)))
+        assertEquals(emptyList<JournalEntry>(), listOf(set).sessionsTheSetsReplace(listOf(morning, late), zone = zone))
     }
 }

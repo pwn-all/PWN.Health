@@ -250,6 +250,7 @@
     <string name="food_catalog_title">Food catalog</string>
     <string name="food_catalog_search">Search food or dish</string>
     <string name="food_catalog_empty">No matches. You can still enter the food manually.</string>
+    <string name="food_enter_manually">Enter manually</string>
     <string name="food_catalog_suggestions">Matches from the offline catalog</string>
     <string name="food_catalog_per_100">per 100 g</string>
     <string name="food_catalog_portion">Standard portion</string>
@@ -307,7 +308,7 @@
     <string name="editor_count_support">count</string>
     <string name="editor_working_weight">Working weight</string>
     <string name="editor_save_changes">Save changes</string>
-    <string name="editor_met_calculation">%1$.1f MET × resting energy an hour (weight, height, age) × duration. Sets and equipment weight are stored but do not replace a MET measurement.</string>
+    <string name="editor_met_calculation">(%1$.1f − 1) MET × resting energy an hour (weight, height, age) × duration. Sets and equipment weight are stored but do not replace a MET measurement.</string>
     <string name="measurement_log_title">Body measurement</string>
     <string name="add_measurement">Record data</string>
     <string name="add_measurement_body">Weight, height, heart rate, tape measurements or sleep</string>
@@ -468,10 +469,10 @@
     <string name="report_months_6">6 months</string>
     <string name="report_months_12">1 year</string>
     <string name="report_contents">What goes in</string>
-    <string name="report_preview_empty">Nothing recorded in this period yet. The PDF would carry the profile alone.</string>
-    <string name="report_nothing_chosen">Nothing is ticked. The PDF would carry the profile alone.</string>
+    <string name="report_preview_empty">Nothing recorded in this period yet. The PDF would carry only the profile and the allergies.</string>
+    <string name="report_nothing_chosen">Nothing is ticked. The PDF would carry only the profile and the allergies.</string>
     <!-- Something is ticked and the period holds records, just none under the ticks. -->
-    <string name="report_ticked_empty">Nothing you ticked is recorded in this period. The PDF would carry the profile alone; a longer period or other sections may fill it.</string>
+    <string name="report_ticked_empty">Nothing you ticked is recorded in this period. The PDF would carry only the profile and the allergies; a longer period or other sections may fill it.</string>
     <string name="report_save">Save PDF</string>
     <string name="report_share_pdf">Share PDF</string>
     <string name="report_save_zip">Save ZIP</string>
@@ -613,7 +614,7 @@
          so they are left outside an isolate here: one around them would lay their arrow out left to
          right in every language. -->
     <string name="report_changes_blood_value">%1$s; \u2068%2$s\u2069 %3$s (\u2068%4$s\u2069 → \u2068%5$s\u2069)</string>
-    <string name="report_changes_blood_not_recorded">Before the %1$s result: not recorded</string>
+    <string name="report_changes_blood_not_recorded">Before the %1$s result: not enough recorded</string>
     <!-- One footnote per pair printed: published research about other people, never about this one.
          %1$s is a sentence of its own; %2$s is the citation, which is not translated. -->
     <string name="report_changes_background">Background (published research, not about this person): %1$s Source: %2$s.</string>
@@ -925,6 +926,7 @@
     <string name="report_sexual_detailed_body">Counts and individual dates</string>
     <string name="report_sensitive_title">Include sexual activity?</string>
     <string name="report_sensitive_body">This section carries how many acts were recorded over the period and whether protection was used. It holds nothing about anyone else. It is never included unless you choose it here, and no preset can add it.</string>
+    <string name="report_sensitive_desire">The cycle section then also says on how many days you noted each level of desire.</string>
     <string name="report_sensitive_detail_note">A summary answers most clinical questions. Individual dates are worth sending only if your doctor asked for them.</string>
     <string name="report_sensitive_summary">Include a summary</string>
     <string name="report_sensitive_detailed">Include dates too</string>
@@ -1052,6 +1054,7 @@
     <string name="backup_held_back">Deleted here and not brought back: %1$d</string>
     <string name="backup_undated">Entries with an unreadable date, left out: %1$d</string>
     <string name="backup_overlapping_work">Work sessions overlapping one here, left out: %1$d</string>
+    <string name="backup_clashing_periods">Periods clashing with one here, left out: %1$d</string>
     <string name="backup_auto_folder_gone">the folder is no longer reachable — choose it again</string>
     <string name="about_title">About the app</string>
     <string name="about_version">Version %1$s (%2$d)</string>
@@ -1372,6 +1375,10 @@
     <string name="labs_empty">Nothing recorded yet</string>
     <string name="labs_save">Save results</string>
     <string name="labs_saved">Results saved</string>
+    <string name="labs_held_title">This day already has other results</string>
+    <string name="labs_held_line">%1$s: %2$s → %3$s %4$s</string>
+    <string name="labs_held_replace">Replace</string>
+    <string name="labs_held_second">Keep both</string>
     <string name="labs_note_value">%1$s %2$s %3$s</string>
     <string name="labs_marker_glucose">Glucose</string>
     <string name="labs_marker_hba1c">HbA1c</string>
@@ -1398,7 +1405,7 @@
     <string name="lab_library_intro">Reference reading, the same for everybody, about what these panels hold and how they are usually read. It is not about your own results and nothing here is advice — only a healthcare professional who can see the whole picture can tell you what your figures mean.</string>
     <string name="lab_library_glycemia">Blood sugar is read from more than one figure because each answers a different question. A fasting sample is a snapshot; HbA1c reflects roughly the previous eight to twelve weeks and leans on the most recent of them. Practice does not usually settle anything on a single result — a diagnosis normally wants two, either two different tests on one sample or the same test repeated. Near the margins a repeat months later is the usual next step rather than anything more.\n\nHbA1c stops being a reliable picture of blood sugar when red cells are not behaving normally: anaemia, iron status, haemoglobin variants, recent blood loss or transfusion, late pregnancy, advanced kidney disease. In those situations glucose readings carry more of the picture than the percentage does.\n\nInsulin and the HOMA-IR calculation built from it are shown here as figures only. The printed range on insulin is a laboratory’s reference interval, and laboratory-utilisation guidance reserves the calculation for research rather than for reading somebody’s result by.</string>
     <string name="lab_library_lipids">Cholesterol is one measurement made of several. Total cholesterol, LDL, HDL and the non-HDL figure derived from them describe different fractions, and the risk conversation has moved onto non-HDL and apolipoprotein B rather than any single number.\n\nBefore anything else is considered, practice looks at what else could be lifting the figures: thyroid function, blood sugar, alcohol, liver and kidney results. A raised thyroid-stimulating hormone and a raised LDL on the same sheet are known to travel together, and treating the first has been measured to move the second.\n\nLipoprotein(a) is largely inherited and is generally measured once in a lifetime rather than followed. The two units it is reported in do not convert reliably between assays, so a figure is read against the range printed beside it.\n\nOn diet, the controlled trials are about substitution rather than subtraction: replacing saturated fat with unsaturated fat moves the numbers, and replacing it with carbohydrate does not. Soluble fibre specifically — not total fibre — is the fraction those trials measured.\n\nHDL falls during active weight loss and rises again once weight is stable, which is worth knowing before a mid-diet result is read as a setback.</string>
-    <string name="lab_library_kidney">Creatinine on its own says little without the estimated filtration rate calculated from it, and that estimate uses age and sex in its equation. The version used here is creatinine-only and carries no race term.\n\nThe single most important thing about a low filtration estimate is that one reading cannot tell a passing insult from a lasting change. Kidney guidance is explicit that chronicity is not assumed from one result: a minimum of three months separates the two questions, so a repeat after that interval is the ordinary next step. Urine albumin is the other half of the picture, entered with a urine sample as the albumin-to-creatinine ratio.\n\nUrate above the reference range without symptoms is frequently left alone. The rheumatology guidance conditionally recommends against treating it in the absence of attacks, including alongside kidney or cardiovascular disease.</string>
+    <string name="lab_library_kidney">Creatinine on its own says little without the estimated filtration rate calculated from it, and that estimate uses age and sex in its equation. The version used here is creatinine-only and carries no race term.\n\nThe single most important thing about a low filtration estimate is that one reading cannot tell a passing insult from a lasting change. Kidney guidance is explicit that chronicity is not assumed from one result: a minimum of three months separates the two questions, so a repeat after that interval is the ordinary next step. A newly low figure is repeated sooner as well, within two weeks, to rule out a sudden fall (NICE NG203). Urine albumin is the other half of the picture, entered with a urine sample as the albumin-to-creatinine ratio.\n\nUrate above the reference range without symptoms is frequently left alone. The rheumatology guidance conditionally recommends against treating it in the absence of attacks, including alongside kidney or cardiovascular disease.</string>
     <string name="lab_library_liver">ALT and AST are enzymes, not a measurement of how the liver is working, and a single raised result is usually repeated before anything follows it. Where it is followed up, the usual first steps are a clarifying test — gamma-GT to say whether a raised alkaline phosphatase is coming from the liver at all — and a history.\n\nThe reference ranges most laboratories print are wider than the figures gastroenterology guidance describes as a true healthy normal, which is why an in-range result and a flagged one can both appear on the same sheet from different laboratories. The range printed beside your own result is the one that laboratory used.\n\nA pattern where AST sits above ALT, alongside substantial weekly alcohol, is one the guidance names specifically. The familiar two-to-one ratio appears in its narrative rather than as a numbered recommendation, so it is a rule of thumb rather than a line.\n\nOne index calculated from figures on these sheets is FIB-4, which combines age, AST, ALT and the platelet count: age × AST ÷ (platelets × √ALT). Published cut-offs are 1.3 and 2.67, with 2.0 used in place of the lower one above 65, and it is described as having low accuracy under 35. It is set out here so it can be read about, and this app does not calculate it from anybody’s values.\n\nA raised total bilirubin cannot be interpreted without the split into direct and indirect, which is a separate request.</string>
     <string name="lab_library_blood">Haemoglobin below the WHO thresholds — 130 g/L for men and 120 g/L for non-pregnant women, figures scoped to ages 15 to 65 — is where a blood count is usually read from. WHO states that no adjustment for race or ethnicity should be made. Above 65 the evidence for a threshold is thin, so the adult line is a rough guide rather than a boundary.\n\nWhich direction the investigation takes depends on cell size, which is on the count itself: small cells point at iron, large ones at B12, folate, thyroid, liver or alcohol, ordinary-sized ones somewhere else again.\n\nFerritin is where most of the difficulty lives. It rises with inflammation as well as with iron stores, so a figure taken during an infection can look reassuring when it is not — WHO suggests reading it against a higher figure when inflammation is present, and asks for two inflammation markers where this app holds one. Gastroenterology guidance also reads ferritin against a substantially higher figure in somebody who is anaemic than in somebody who is not.\n\nIron stores and haemoglobin recover on different clocks: haemoglobin moves within about four weeks, ferritin over three to six months. They are not usefully re-checked together.\n\nMenstrual loss is the largest single modifiable driver of iron stores in anybody who menstruates, and it is one this app can see from your own cycle records.</string>
     <string name="lab_library_inflammation">CRP answers two quite different questions depending on how high it is. The low end, measured by a high-sensitivity assay, is used in cardiovascular risk discussion. Above about 10 mg/L the guidance stops treating it as a risk figure at all and looks for infection or inflammation instead — and a repeat is the usual step, because a single high reading during an illness says nothing about anybody’s baseline.\n\nCRP also moves enormously on its own. Its within-person variation has been measured at over forty per cent, which means two readings have to differ by roughly double before the difference is more than noise. A chest infection in the week of a blood draw explains more than any diet does, which is why nothing in this app tries to relate CRP to what you ate.</string>
@@ -1956,7 +1963,7 @@
     <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">Estimated from the scale’s impedance reading. It moves with hydration and time of day — read the trend, not the number.</string>
     <string name="cycle_nudge_open">The period you logged is still open</string>
-    <string name="cycle_nudge_late">Nothing logged since %1$s</string>
+    <string name="cycle_nudge_late">No new period logged since %1$s</string>
     <string name="cycle_nudge_never">No period has been logged yet</string>
     <string name="cycle_title">Cycle</string>
     <string name="cycle_add">Log period start</string>
@@ -2052,8 +2059,8 @@
         <item quantity="other">Yes, %1$d days</item>
     </plurals>
     <string name="cycle_quick_accident">A slip — delete it</string>
-    <string name="cycle_insight_mood_follicular">Over %1$s you recorded a mood, it read better in the first half of the cycle than the second.</string>
-    <string name="cycle_insight_mood_luteal">Over %1$s you recorded a mood, it read better in the second half of the cycle than the first.</string>
+    <string name="cycle_insight_mood_follicular">Over %1$s you recorded a mood, it read better before the estimated ovulation than after it.</string>
+    <string name="cycle_insight_mood_luteal">Over %1$s you recorded a mood, it read better after the estimated ovulation than before it.</string>
     <string name="cycle_insight_sleep_shorter" tools:ignore="PluralsCandidate">You slept about %1$d minutes less a night on the days you recorded bleeding, over %2$s.</string>
     <string name="cycle_insight_sleep_longer" tools:ignore="PluralsCandidate">You slept about %1$d minutes more a night on the days you recorded bleeding, over %2$s.</string>
     <string name="cycle_calendar_title">Calendar</string>
@@ -2176,6 +2183,7 @@
     <string name="advice_source_steps">Lancet Public Health, 2022–2025</string>
     <string name="advice_source_who5">WHO-5 reporting bands</string>
     <string name="advice_source_figo">FIGO reference ranges, 2018</string>
+    <string name="advice_source_acog" translatable="false">ACOG Committee Opinion 651, 2015</string>
     <string name="advice_sleep_run_title">Several short nights in a row</string>
     <string name="advice_sleep_run_body">%1$s in a row came in under %2$s hours. In a study of 1,958 adults, runs like this went together with slightly lower mood and more aches and pains — and most of that showed up on the first short night rather than building up over the run.</string>
     <string name="advice_source_sleep_run">Diary study of 1,958 adults, Annals of Behavioral Medicine 2022</string>
@@ -2186,20 +2194,20 @@
     <string name="health_sleep_score">%1$s out of 100, from how long you sleep and how regular your bedtime is. This app records when you sleep, not what stage you are in — a phone on a bedside table cannot see stages, and a score built on invented ones would be worse than none.</string>
     <string name="advice_topic_insights">Patterns in your days</string>
     <string name="insight_steps_title">Walking and how you felt</string>
-    <string name="insight_steps_body">On the %1$s you walked more than usual, you rated your mood %2$s out of 5. On the %3$s you walked less, %4$s. A difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
+    <string name="insight_steps_body">On the %1$s you walked more than usual, you rated your mood %2$s out of 5. On the %3$s you walked less, %4$s. With weekdays and slow drift evened out, a difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
     <string name="insight_alcohol_title">Drinking and the day after</string>
-    <string name="insight_alcohol_body">On the %1$s after you logged a heavier drinking day, you rated your mood %2$s out of 5. On the %3$s after a lighter one or none, %4$s. A difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
+    <string name="insight_alcohol_body">On the %1$s after you logged a heavier drinking day, you rated your mood %2$s out of 5. On the %3$s after a lighter one or none, %4$s. With weekdays and slow drift evened out, a difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
     <string name="insight_direction_followed">In a diary study the same order appeared, and only above a moderate amount — at low-risk drinking nothing was found.</string>
     <string name="insight_direction_either_way">Feeling better also makes people do more of this, so it can run either way round.</string>
     <string name="insight_direction_early">This is an early pattern in your days, and it can run either way round.</string>
     <string name="insight_source_steps">Daily-diary studies of activity and mood</string>
     <string name="insight_source_alcohol">Daily-diary studies of drinking and next-day mood</string>
     <string name="insight_sleep_title">Sleep and the day after</string>
-    <string name="insight_sleep_body">On the %1$s after you slept longer than usual, you rated your mood %2$s out of 5. On the %3$s after a shorter night, %4$s. A difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
+    <string name="insight_sleep_body">On the %1$s after you slept longer than usual, you rated your mood %2$s out of 5. On the %3$s after a shorter night, %4$s. With weekdays and slow drift evened out, a difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
     <string name="insight_intimacy_title">Intimacy and the day after</string>
-    <string name="insight_intimacy_body">On the %1$s after you logged intimacy, you rated your mood %2$s out of 5. On the %3$s after a day without, %4$s. A difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
+    <string name="insight_intimacy_body">On the %1$s after you logged intimacy, you rated your mood %2$s out of 5. On the %3$s after a day without, %4$s. With weekdays and slow drift evened out, a difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
     <string name="insight_sugar_title">Sweet things and how you felt</string>
-    <string name="insight_sugar_body">On the %1$s you ate more sugar than usual, you rated your mood %2$s out of 5. On the %3$s you ate less, %4$s. A difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
+    <string name="insight_sugar_body">On the %1$s you ate more sugar than usual, you rated your mood %2$s out of 5. On the %3$s you ate less, %4$s. With weekdays and slow drift evened out, a difference of %5$s — somewhere between %6$s and %7$s. Based on %8$s with both written down. %9$s</string>
     <string name="insight_direction_followed_sleep">In diary studies the same order appeared, and more strongly than the other way round.</string>
     <string name="insight_direction_followed_intimacy">In a 21-day diary study of 152 adults the same order appeared, and the reverse did not. Worth knowing: where there is a cycle, desire and mood both move with it, and some medicines affect both.</string>
     <string name="insight_source_sleep">Daily-diary studies of sleep and next-day mood</string>
@@ -2267,7 +2275,7 @@
     <string name="advice_labs_alcohol_title">Alcohol is first on the list here</string>
     <string name="advice_labs_alcohol_body">%1$s is above its band, and the last seven days hold about %2$s standard drinks against the %3$s where the population figures start to bend. This marker is one of the first alcohol moves; a few dry weeks before a re-test is the cheapest way to find out whether that is what happened.</string>
     <string name="advice_labs_context_title">The days around the draw</string>
-    <string name="advice_labs_context_body">%1$s is outside its band, and %2$s. That alone lifts this marker, so a repeat under ordinary conditions is worth having before reading anything into the figure.</string>
+    <string name="advice_labs_context_body">%1$s is outside its band, and %2$s. That alone can shift this marker, so a repeat under ordinary conditions is worth having before reading anything into the figure.</string>
     <string name="advice_labs_context_exertion">there was a hard session in the two days before it</string>
     <string name="advice_labs_context_protein">the days before it averaged over 2 g of protein per kg of body weight</string>
     <string name="advice_labs_context_water">the three days before it recorded well under the daily water target</string>

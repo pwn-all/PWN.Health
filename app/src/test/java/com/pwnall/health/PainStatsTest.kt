@@ -260,6 +260,25 @@ class PainStatsTest {
         )
     }
 
+    /** The same pain come back after another of its group joins its own episode, not the one that came between. */
+    @Test
+    fun aPainComeBackIsNotTheOneInBetween() {
+        val first = pain(d(3, 2), PainRegion.NECK, nrs = 5)
+        val diary = PainDiary(
+            listOf(
+                first,
+                pain(d(3, 10), PainRegion.NECK, nrs = 3),
+                pain(d(3, 12), PainRegion.NECK, nrs = 5, same = first.occurredAt),
+            ),
+            zone,
+        )
+
+        assertEquals(
+            listOf(2, 1),
+            diary.episodes(PainGroup.NECK_SHOULDERS.areas, march).map { it.painDays },
+        )
+    }
+
     /** An episode begun before the window is one episode; days after the window are not read. */
     @Test
     fun episodesReachBackButNotForward() {
@@ -689,5 +708,38 @@ class PainStatsTest {
             setOf(PainRegion.HEAD_FRONT, PainRegion.TEMPLE, PainRegion.HEAD_TOP, PainRegion.HEAD_BACK, PainRegion.JAW),
             PainGroup.HEAD.areas,
         )
+    }
+
+    /** A pain of its own between two days of a soreness is not part of it: only a follow-up joins across a gap. */
+    @Test
+    fun aPainBetweenTwoDaysOfSorenessIsNotSoreness() {
+        val sore = pain(d(3, 3), PainRegion.THIGH_FRONT, nrs = 4, types = aching, onsetAt = at(d(3, 3), 8))
+        val diary = PainDiary(
+            listOf(
+                kept(d(3, 1)),
+                session(d(3, 2)),
+                sore,
+                pain(d(3, 7), PainRegion.KNEE, nrs = 6, types = listOf(PainType.SHARP)),
+                pain(d(3, 9), PainRegion.THIGH_FRONT, nrs = 2, types = aching, same = sore.occurredAt),
+            ),
+            zone,
+        )
+
+        val summary = diary.summary(PainGroup.HIPS_LEGS, march)
+        assertEquals(1, summary.sorenessEpisodes)
+        assertEquals(3, summary.painDays)
+        assertEquals(2, summary.sorenessDays)
+    }
+
+    /** Thighs sore after a session, and a headache told in the same entry: the head was not trained. */
+    @Test
+    fun aHeadacheBesideSoreThighsIsAPainOfItsOwn() {
+        val both =
+            pain(d(3, 3), PainRegion.HEAD_FRONT, PainRegion.THIGH_FRONT, types = aching, onsetAt = at(d(3, 3), 8))
+        val diary = PainDiary(listOf(kept(d(3, 1)), session(d(3, 2)), both), zone)
+
+        fun counted(group: PainGroup) = diary.summary(group, march).let { it.episodes to it.sorenessEpisodes }
+        assertEquals(0 to 1, counted(PainGroup.HIPS_LEGS))
+        assertEquals(1 to 0, counted(PainGroup.entries.first { PainRegion.HEAD_FRONT in it.areas }))
     }
 }

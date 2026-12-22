@@ -540,11 +540,11 @@ class NutritionLabelTest {
         assertEquals("Хлопья", state.title)
         assertEquals("40", state.serving)
         assertEquals("С этикетки", state.subtitle)
-        assertEquals("12.0", state.protein)
-        assertEquals("5.0", state.fat)
-        assertEquals("44.0", state.carbs)
-        assertEquals("270.0", state.reportedEnergy)
-        assertEquals("20.0", state.extra[ExtraNutrient.SUGAR])
+        assertEquals("12", state.protein)
+        assertEquals("5", state.fat)
+        assertEquals("44", state.carbs)
+        assertEquals("270", state.reportedEnergy)
+        assertEquals("20", state.extra[ExtraNutrient.SUGAR])
         assertNull(state.extra[ExtraNutrient.FIBER])
         // 40 g of a 270 kcal/100 g product on the plate.
         assertEquals(108.0, state.portionCalories, 0.01)
@@ -692,17 +692,17 @@ class NutritionLabelTest {
         assertEquals(200.0, requireNotNull(label.perServingG), 0.01)
     }
 
-    /** A label that named its portion fills the form on that portion, grams included. */
+    /** A label that named its portion fills the form with that portion, and half of it is half the energy. */
     @Test
-    fun theFormGetsThePortionBasisWhenTheLabelNamesOne() {
+    fun theFormGetsThePortionTheLabelNames() {
         val state = FoodState().withLabel(
             "С этикетки",
             NutritionLabel(kcal = 134.0, carbsG = 25.5, perServingG = 190.0),
         )
 
-        assertEquals(MealBasis.PER_PORTION, state.basis)
         assertEquals("190", state.serving)
         assertEquals(134.0, state.portionCalories, 0.01)
+        assertEquals(67.0, state.copy(serving = "95").portionCalories, 0.01)
     }
 
     /**

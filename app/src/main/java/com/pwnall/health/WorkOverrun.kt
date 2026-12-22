@@ -144,6 +144,16 @@ internal class WorkOverrunWorker(context: Context, params: WorkerParameters) : C
     }
 }
 
+/** Whether a notification on [channel], made here where it is new, would be shown at all. */
+internal fun noticeShows(context: Context, channel: NotificationChannel): Boolean {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val allowed = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED && manager.areNotificationsEnabled()
+    if (!allowed) return false
+    manager.createNotificationChannel(channel)
+    return manager.getNotificationChannel(channel.id).importance != NotificationManager.IMPORTANCE_NONE
+}
+
 /**
  * The same checks as the hourly reminders (Reminders.kt's `post`): the permission, the switch for
  * the whole app, and the channel's own switch. VISIBILITY_PRIVATE, as the reminders are: the text is
@@ -151,7 +161,7 @@ internal class WorkOverrunWorker(context: Context, params: WorkerParameters) : C
  * the notification's own: the forgotten-stop questions share one, the workplace check's notices
  * another. [channel] is the reminders' quiet one unless the caller has its own, as the workplace
  * check's notices do; [timeoutMs], when set, takes the notice away once what it offers no longer
- * holds.
+ * holds; [route] is the page a tap on it opens, the work page unless said otherwise, or none for the app as it stands.
  */
 internal fun postWorkNotice(
     context: Context,
@@ -165,14 +175,9 @@ internal fun postWorkNotice(
         NotificationManager.IMPORTANCE_LOW,
     ),
     timeoutMs: Long = 0L,
+    route: String? = WidgetRoute.WORK,
 ) {
-    val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
-    if (!granted) return
-    val manager = context.getSystemService(NotificationManager::class.java)
-    if (!manager.areNotificationsEnabled()) return
-    manager.createNotificationChannel(channel)
-    if (manager.getNotificationChannel(channel.id).importance == NotificationManager.IMPORTANCE_NONE) return
+    if (!noticeShows(context, channel)) return
     val builder = NotificationCompat.Builder(context, channel.id)
         .setSmallIcon(R.drawable.ic_steps)
         .setContentTitle(title)
@@ -183,7 +188,7 @@ internal fun postWorkNotice(
             PendingIntent.getActivity(
                 context,
                 id,
-                openAppIntent(context, WidgetRoute.WORK),
+                openAppIntent(context, route),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         )

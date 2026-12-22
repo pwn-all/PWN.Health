@@ -1377,6 +1377,9 @@ internal fun NumberField(
 
 internal fun String.digitsOnly(): String = filter(Char::isDigit).take(4)
 
+/** The most [digitsOnly] leaves of a number. */
+internal const val MAX_TYPED_COUNT = 9_999
+
 /**
  * Every character a keyboard this app is translated for sends when the person means "and now the
  * fraction". A non-ASCII digit is folded to ASCII here, and the separator beside it has to be too:

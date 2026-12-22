@@ -218,13 +218,14 @@ private class PainUndoStep(val strokes: List<PainStroke>) {
 }
 
 /**
- * Kept across a rotation as plain numbers: a view, a radius, then the points, per stroke. The
+ * Kept across a rotation as plain numbers: the side and whether one finger moves the figure, or a turned
+ * phone would paint with it; then a view, a radius and the points, per stroke. The
  * payload's own writer is not used for this because it gives up past its cap, and a turned phone
  * must not lose the painting it is holding.
  */
 internal val PAIN_DRAWING_SAVER = Saver<PainDrawing, List<Any>>(
     save = { drawing ->
-        listOf<Any>(drawing.view.ordinal) + drawing.strokes.map { stroke ->
+        listOf<Any>(drawing.view.ordinal, drawing.moving) + drawing.strokes.map { stroke ->
             floatArrayOf(stroke.view.ordinal.toFloat(), stroke.radius) +
                 stroke.points.flatMap { listOf(it.x, it.y) }.toFloatArray()
         }
@@ -237,7 +238,7 @@ internal val PAIN_DRAWING_SAVER = Saver<PainDrawing, List<Any>>(
                 (2 until flat.size step 2).map { Offset(flat[it], flat[it + 1]) },
             )
         }
-        PainDrawing(strokes, PainView.entries[saved.first() as Int])
+        PainDrawing(strokes, PainView.entries[saved.first() as Int]).apply { moving = saved[1] as Boolean }
     },
 )
 

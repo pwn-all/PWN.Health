@@ -216,7 +216,8 @@ private val PainGroup.sheetLabelRes: Int
 internal fun workSection(sources: ReportSources, period: ClosedRange<LocalDate>, zone: ZoneId): ReportSection? {
     val summary = workSummary(sources.entries, period, zone, sources.workDaysOff, sources.longDayMinutes)
     val sessions = summary.timedSessions + summary.typedSessions + summary.cappedSessions
-    if (sessions == 0) return null
+    // A shift begun the night before the period has its hours in it, and no session of its own.
+    if (sessions == 0 && summary.workDays == 0) return null
     val weekly = summary.weeks.size >= WORK_SHEET_MIN_WEEKS
     val workDays = ReportText.Quantity(R.plurals.report_work_days, summary.workDays)
     val rows = buildList {
@@ -224,10 +225,8 @@ internal fun workSection(sources: ReportSources, period: ClosedRange<LocalDate>,
             ReportRow(
                 label = res(R.string.report_work_days_tracked),
                 value = ReportText.Quantity(R.plurals.count_days, summary.workDays),
-                note = ReportText.Quantity(
-                    R.plurals.report_work_sessions,
-                    summary.timedSessions + summary.typedSessions,
-                ),
+                note = (summary.timedSessions + summary.typedSessions).takeIf { it > 0 }
+                    ?.let { ReportText.Quantity(R.plurals.report_work_sessions, it) },
             ),
         )
         if (weekly) addAll(workWeekRows(summary)) else add(workWeeksNotShown(summary.weeks.size))
@@ -247,7 +246,7 @@ internal fun workSection(sources: ReportSources, period: ClosedRange<LocalDate>,
     return ReportSection(
         part = ReportPart.WORK,
         rows = rows,
-        completeness = Completeness(summary.workDays, dayCount(period), sessions),
+        completeness = Completeness(summary.workDays, dayCount(period), sessions).takeIf { sessions > 0 },
         provenance = listOf(Provenance(ProvenanceCategory.MANUAL)),
         caveatRes = R.string.report_caveat_work,
         charts = listOfNotNull(workWeekChart(summary, period).takeIf { weekly }, workDayChart(summary, period))

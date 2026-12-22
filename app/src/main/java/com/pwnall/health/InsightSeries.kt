@@ -75,18 +75,18 @@ fun exposureSeries(
     predicate: (JournalEntry) -> Boolean,
 ): DailySeries {
     val marked = entries.filter(predicate).mapNotNull(JournalEntry::localDay).toSet()
-    return DailySeries(activeDays.associateWith { if (it in marked) 1.0 else 0.0 })
+    return DailySeries((activeDays + marked).associateWith { if (it in marked) 1.0 else 0.0 })
 }
 
 /**
  * The days the record shows somebody was actually keeping it.
  *
- * Any row at all counts. Without this, every gap in a diary would read as a day of no drinking, no
- * intimacy and no exercise, and a fortnight's holiday from the app would become a fortnight of
- * abstinence in every series at once.
+ * Any row written by hand counts, and none a watch or another app brings by itself ([keptDays]). Without this,
+ * every gap in a diary would read as a day of no drinking, no intimacy and no exercise, and a fortnight's holiday
+ * from the app, its pulse still coming in from a wrist, would become a fortnight of abstinence in every series.
  */
 fun activeDays(entries: List<JournalEntry>, from: LocalDate, until: LocalDate): Set<LocalDate> =
-    entries.mapNotNull(JournalEntry::localDay).filter { it in from..until }.toSet()
+    keptDays(entries).filterTo(HashSet()) { it in from..until }
 
 /** The row's day as a date, or null for one that does not parse — which is then no day at all. */
 internal fun JournalEntry.localDay(): LocalDate? = day.toLocalDateOrNull()

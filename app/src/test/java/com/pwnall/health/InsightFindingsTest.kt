@@ -176,4 +176,28 @@ class InsightFindingsTest {
         assertTrue(reverseRuledOut(reverse(range(-0.2, 0.4))))
         assertFalse(reverseRuledOut(reverse(range(0.1, 0.9))))
     }
+
+    /** A watch goes on sending through a fortnight nobody opened the app: those days are not days without a drink. */
+    @Test
+    fun aWatchAloneKeepsNoDiary() {
+        fun mood(day: LocalDate) =
+            JournalEntry(
+                day = day.toString(),
+                occurredAt = 0L,
+                kind = KIND_MOOD,
+                title = "Mood",
+                calories = 0.0,
+                moodScore = 3,
+            )
+        val rows = listOf(
+            mood(today.minusDays(3)),
+            mood(today.minusDays(2)).copy(measurementSource = "Watch", healthConnectRecordKey = "hc:1"),
+        )
+
+        val active = activeDays(rows, from, today)
+        assertEquals(setOf(today.minusDays(3)), active)
+        // The drink another app brought is a drink all the same.
+        val drunk = exposureSeries(rows, active) { it.healthConnectRecordKey != null }
+        assertEquals(mapOf(today.minusDays(3) to 0.0, today.minusDays(2) to 1.0), drunk.byDay)
+    }
 }

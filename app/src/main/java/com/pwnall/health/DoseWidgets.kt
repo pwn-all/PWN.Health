@@ -254,7 +254,7 @@ internal suspend fun markTappedDose(
 
 // --- the cycle ----------------------------------------------------------------------------------
 
-private val CYCLE_KINDS = listOf(KIND_CYCLE, KIND_CYCLE_END, KIND_CYCLE_LOG)
+internal val CYCLE_KINDS = listOf(KIND_CYCLE, KIND_CYCLE_END, KIND_CYCLE_LOG)
 
 /**
  * The cycle widget's two lines: the day of the cycle, and under it the period and its day or, on
@@ -277,6 +277,7 @@ internal fun cycleLines(
     phase: CyclePhase,
     dayMonth: DateTimeFormatter,
     dayMonthYear: DateTimeFormatter,
+    today: LocalDate,
 ): Pair<String, String> {
     val title = summary.dayOfCycle?.let { resources.getString(R.string.cycle_day, it) }
         ?: summary.lastStart?.let { resources.getString(R.string.cycle_nudge_late, it.format(dayMonthYear)) }
@@ -284,14 +285,24 @@ internal fun cycleLines(
     val caption = when (phase) {
         is CyclePhase.Menstruation -> resources.getString(R.string.widget_cycle_period, phase.dayOfPeriod)
 
-        is CyclePhase.Fertile, is CyclePhase.Ordinary -> summary.nextExpected?.let {
-            resources.getString(R.string.cycle_next, it.format(dayMonth))
-        }
-            ?: resources.getString(R.string.cycle_phase_ordinary)
+        is CyclePhase.Fertile, is CyclePhase.Ordinary ->
+            cycleOutlook(resources, summary, today, dayMonth) ?: resources.getString(R.string.cycle_phase_ordinary)
 
         CyclePhase.Unknown -> resources.getString(R.string.cycle_title)
     }
     return title to caption
+}
+
+/** When the next period is expected, or since when none is on record once that day has gone by; null with neither. */
+internal fun cycleOutlook(
+    resources: Resources,
+    summary: CycleSummary,
+    today: LocalDate,
+    dayMonth: DateTimeFormatter,
+): String? {
+    val next = summary.nextExpected ?: return null
+    if (next >= today) return resources.getString(R.string.cycle_next, next.format(dayMonth))
+    return summary.lastStart?.let { resources.getString(R.string.cycle_nudge_late, it.format(dayMonth)) }
 }
 
 class CycleWidget : GlanceAppWidget() {
@@ -301,12 +312,12 @@ class CycleWidget : GlanceAppWidget() {
             read = {
                 val today = LocalDate.now()
                 val entries = dao.journalOfKindsBefore(CYCLE_KINDS, today.plusDays(1).toString()).first()
-                val summary = cycleSummary(entries, today)
+                val summary = cycleSummary(entries, today, cycleBody(dao.medicalHistory().first(), today))
                 val phase = CycleFacts(entries, summary, today).phase()
                 val locale = Locale.getDefault()
                 val dayMonth = localizedDatePattern(locale, "dMMM", "d MMM")
                 val dayMonthYear = localizedDatePattern(locale, "yMMMd", "d MMM yyyy")
-                cycleLines(context.resources, summary, phase, dayMonth, dayMonthYear)
+                cycleLines(context.resources, summary, phase, dayMonth, dayMonthYear, today)
             },
         ) { (title, caption) ->
             WidgetFrame(onClick = openAppIntent(context, WidgetRoute.CYCLE)) {

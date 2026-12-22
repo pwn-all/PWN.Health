@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -125,7 +126,11 @@ class LabResaveTest {
         assertEquals(mapOf(LabMarker.HDL to 1.4), half.kept)
         assertEquals(mapOf(LabMarker.HDL to ReportedRange(1.0, null)), half.ranges)
         assertEquals(mapOf(LabMarker.HDL to "mg/dL"), half.units)
-        assertNull(half.merged)
+        // The range of the figure held already goes to its panel, and the sheet stays with the new one.
+        val ranged = JSONObject(half.merged!!.measurementPayloadJson!!)
+        assertEquals(7L, half.merged.id)
+        assertEquals(mapOf(LabMarker.GLUCOSE to ReportedRange(3.9, 6.1)), ranged.reportedRanges())
+        assertEquals("", half.merged.labAttachments())
 
         val whole = labPanelWrite(mapOf(LabMarker.GLUCOSE to 5.2), held, ranges, units, sheet)
         assertTrue(whole.kept.isEmpty())
@@ -133,5 +138,212 @@ class LabResaveTest {
         assertEquals(7L, merged.id)
         assertEquals(listOf("content://sheet.pdf"), attachmentUris(merged.labAttachments()))
         assertEquals(LabSaveOutcome.ATTACHED, labSaveOutcome(whole.kept, held, merged))
+    }
+
+    /** A field whose text is no figure its marker can hold is named, so Save opens it and writes nothing. */
+    @Test
+    fun aRefusedFieldIsNamedBeforeTheRestIsSaved() {
+        val typed = mapOf(LabMarker.GLUCOSE to "90", LabMarker.ALT to "22", LabMarker.URINE_PH to ".")
+        val values = labFormValues(LabSample.BLOOD, typed) { null }
+        assertEquals(mapOf(LabMarker.ALT to 22.0), values)
+        assertEquals(LabMarker.GLUCOSE, refusedLabField(LabSample.BLOOD, typed, values))
+        assertNull(refusedLabField(LabSample.BLOOD, typed - LabMarker.GLUCOSE, values))
+        assertEquals(LabMarker.URINE_PH, refusedLabField(LabSample.URINE, typed, emptyMap()))
+    }
+
+    /**
+     * A glucose saved as 54 and typed again as 5.4 is asked about, and put right in the panel that holds
+     * it: one row, its other figures, its file and its laboratory as they were.
+     */
+    @Test
+    fun aFigureTypedWrongIsPutRightInItsOwnPanel() {
+        val payload = labsPayload(
+            mapOf(LabMarker.GLUCOSE to 54.0, LabMarker.HDL to 1.4),
+            fasting = false,
+            attachments = "content://sheet",
+            method = "Laboratory",
+            reportedRanges = mapOf(LabMarker.GLUCOSE to ReportedRange(39.0, 61.0), LabMarker.HDL to ReportedRange(1.0)),
+        )
+        val saved = listOf(panel(7, payload), panel(8, labsPayload(mapOf(LabMarker.ALT to 20.0), fasting = false)))
+        val again = mapOf(LabMarker.GLUCOSE to 5.4, LabMarker.HDL to 1.4)
+        assertEquals(mapOf(LabMarker.GLUCOSE to 54.0), heldOtherwise(again, saved, fasting = false))
+
+        val row = correctedPanels(
+            mapOf(LabMarker.GLUCOSE to 5.4),
+            saved,
+            fasting = true,
+            ranges = mapOf(LabMarker.GLUCOSE to ReportedRange(3.9, 6.1)),
+            units = mapOf(LabMarker.GLUCOSE to "mmol/L"),
+        ) { figures -> figures.entries.joinToString { (marker, value) -> "$marker $value" } }.single()
+
+        assertEquals(7L, row.id)
+        assertEquals("GLUCOSE 5.4, HDL 1.4", row.note)
+        val stored = JSONObject(row.measurementPayloadJson!!)
+        assertEquals(5.4, stored.getDouble(LabMarker.GLUCOSE.key), 0.0)
+        assertTrue(stored.getBoolean(FASTING_KEY))
+        assertEquals("content://sheet", row.labAttachments())
+        assertEquals("Laboratory", stored.getString(METHOD_KEY))
+        assertEquals(ReportedRange(3.9, 6.1), stored.reportedRanges()[LabMarker.GLUCOSE])
+        assertEquals(ReportedRange(1.0), stored.reportedRanges()[LabMarker.HDL])
+        assertEquals("mmol/L", stored.typedUnits()[LabMarker.GLUCOSE])
+        assertTrue(heldOtherwise(again, listOf(row, saved[1]), fasting = true).isEmpty())
+    }
+
+    /** The same glucose, now said to be a fasting one, is another reading of it and not "already saved". */
+    @Test
+    fun theFastingAnswerIsPartOfWhatADayHolds() {
+        val saved =
+            listOf(panel(1, labsPayload(mapOf(LabMarker.GLUCOSE to 6.5, LabMarker.ALT to 20.0), fasting = false)))
+        val again = mapOf(LabMarker.GLUCOSE to 6.5, LabMarker.ALT to 20.0)
+        assertEquals(mapOf(LabMarker.GLUCOSE to 6.5), heldOtherwise(again, saved, fasting = true))
+        // The switch is off until somebody turns it on, so off says nothing against a fasting panel.
+        assertTrue(heldOtherwise(again, saved, fasting = false).isEmpty())
+    }
+
+    /** Two draws of a day: the correction goes to the later one, however the rows are handed over. */
+    @Test
+    fun aCorrectionIsTheLastDrawsUnlessAnotherHoldsTheFigure() {
+        val morning = panel(1, labsPayload(mapOf(LabMarker.GLUCOSE to 5.2), fasting = true))
+        val evening = panel(2, labsPayload(mapOf(LabMarker.GLUCOSE to 7.1), fasting = false))
+        val rows = listOf(evening, morning) // As the day is read: newest first.
+        val typed = mapOf(LabMarker.GLUCOSE to 7.2)
+        assertEquals(mapOf(LabMarker.GLUCOSE to 7.1), heldOtherwise(typed, rows, fasting = false))
+        assertEquals(2L, correctedPanels(typed, rows, false, emptyMap(), emptyMap()) { "" }.single().id)
+        // The morning's own figure, with its range put right, is the morning's.
+        val same = mapOf(LabMarker.GLUCOSE to 5.2)
+        assertEquals(1L, correctedPanels(same, rows, false, emptyMap(), emptyMap()) { "" }.single().id)
+    }
+
+    /** The figure put right is the draw's the rest of the sheet came from, not the later one's. */
+    @Test
+    fun aCorrectionGoesToTheDrawTheRestOfTheSheetIsFrom() {
+        fun draw(id: Long, glucose: Double, fasting: Boolean) =
+            panel(id, labsPayload(mapOf(LabMarker.GLUCOSE to glucose, LabMarker.ALT to 22.0), fasting))
+        val rows = listOf(draw(1, 5.2, true), draw(2, 6.5, false))
+        val sheet = mapOf(LabMarker.GLUCOSE to 5.2, LabMarker.ALT to 23.0)
+        val changed = heldOtherwise(sheet, rows, fasting = true)
+        assertEquals(mapOf(LabMarker.ALT to 22.0), changed)
+        val alt = sheet.filterKeys(changed::containsKey)
+        assertEquals(1L, correctedPanels(alt, rows, true, emptyMap(), emptyMap(), sheet) { "" }.single().id)
+        // With nothing but the answer to tell them apart, it does.
+        assertEquals(1L, correctedPanels(alt, rows, true, emptyMap(), emptyMap()) { "" }.single().id)
+        assertEquals(2L, correctedPanels(alt, rows, null, emptyMap(), emptyMap()) { "" }.single().id)
+    }
+
+    /** One value in a fed and a fasting draw: the fasting sheet's file and range are the fasting draw's. */
+    @Test
+    fun aSheetReadAgainGoesToTheDrawOfItsOwnFastingAnswer() {
+        val glucose = mapOf(LabMarker.GLUCOSE to 6.5)
+        val rows = listOf(panel(1, labsPayload(glucose, false)), panel(2, labsPayload(glucose, true)))
+        val range = mapOf(LabMarker.GLUCOSE to ReportedRange(3.9, 5.5))
+        val file = storeMedicalAttachments(listOf(MedicalAttachment("content://a", AttachmentKind.UNKNOWN, "", "")))
+        val sheet = labsPayload(glucose, fasting = true, attachments = file, reportedRanges = range)
+        val write = labPanelWrite(glucose, rows, range, emptyMap(), sheet, fasting = true)
+        assertEquals(2L, write.merged?.id)
+        assertEquals(1L, labPanelWrite(glucose, rows, range, emptyMap(), sheet).merged?.id)
+    }
+
+    /** Both draws came out at one figure: the fasting one's range put right is the fasting draw's. */
+    @Test
+    fun oneFigureInTwoDrawsIsToldApartByTheFastingAnswer() {
+        val glucose = mapOf(LabMarker.GLUCOSE to 6.5)
+        fun ranges(high: Double) = mapOf(LabMarker.GLUCOSE to ReportedRange(3.9, high))
+        val morning = panel(1, labsPayload(glucose, fasting = true, reportedRanges = ranges(5.5)))
+        val rows = listOf(morning, panel(2, labsPayload(glucose, fasting = false)))
+        assertEquals(glucose, heldOtherwise(glucose, rows, true, ranges(5.6)))
+        val row = correctedPanels(glucose, rows, true, ranges(5.6), emptyMap()) { "" }.single()
+        assertEquals(1L, row.id)
+        assertEquals(ReportedRange(3.9, 5.6), JSONObject(row.measurementPayloadJson!!).reportedRanges().values.single())
+    }
+
+    /** The answer to the fasting switch is the draw's, whichever of its figures was put right with it. */
+    @Test
+    fun aFastingAnswerGivenWithAnotherFigureIsThePanels() {
+        val payload = labsPayload(mapOf(LabMarker.GLUCOSE to 6.5, LabMarker.ALT to 22.0), fasting = false)
+        val alt = mapOf(LabMarker.ALT to 23.0)
+        val row = correctedPanels(alt, listOf(panel(1, payload)), true, emptyMap(), emptyMap()) { "" }.single()
+        assertTrue(row.labFasting())
+    }
+
+    /** The same PDF attached again with its description written keeps the description, and overwrites none. */
+    @Test
+    fun aFileAttachedAgainBringsWhatWasWrittenOfIt() {
+        fun file(description: String, day: String = "") =
+            storeMedicalAttachments(listOf(MedicalAttachment("content://a", AttachmentKind.UNKNOWN, description, day)))
+        val glucose = mapOf(LabMarker.GLUCOSE to 5.0)
+        fun payload(file: String) = labsPayload(glucose, fasting = false, attachments = file)
+        val saved = listOf(panel(1, payload(file(""))))
+        val described = checkNotNull(panelWithSheet(glucose, saved, payload(file("Biochemistry", "2026-09-30"))))
+        val held = medicalAttachments(described.labAttachments()).single()
+        assertEquals("Biochemistry" to "2026-09-30", held.description to held.studyDay)
+        assertNull(panelWithSheet(glucose, listOf(described), payload(file("Other"))))
+    }
+
+    /** A triglyceride put right through a form with its switch left off leaves the panel a fasting one. */
+    @Test
+    fun aCorrectionLeavesTheFastingAnswerNobodyGave() {
+        val payload = labsPayload(mapOf(LabMarker.GLUCOSE to 6.5, LabMarker.TRIGLYCERIDES to 1.8), fasting = true)
+        val row = correctedPanels(
+            mapOf(LabMarker.TRIGLYCERIDES to 1.9),
+            listOf(panel(1, payload)),
+            fasting = null,
+            ranges = emptyMap(),
+            units = emptyMap(),
+        ) { "" }.single()
+        assertTrue(row.labFasting())
+    }
+
+    /** The same figure beside another range is asked about; the same range restated in the other unit is not. */
+    @Test
+    fun aRangePutRightIsNotAlreadySaved() {
+        val glucose = mapOf(LabMarker.GLUCOSE to 5.0)
+        fun ranges(low: Double, high: Double) = mapOf(LabMarker.GLUCOSE to ReportedRange(low, high))
+        val saved = listOf(panel(1, labsPayload(glucose, fasting = false, reportedRanges = ranges(3.9, 11.0))))
+        assertEquals(glucose, heldOtherwise(glucose, saved, false, ranges(3.9, 5.5)))
+        assertTrue(
+            heldOtherwise(glucose, saved, false, ranges(3.885, 11.05), mapOf(LabMarker.GLUCOSE to "mg/dL")).isEmpty(),
+        )
+        assertEquals(glucose, heldOtherwise(glucose, saved, false, ranges(3.9, 11.1)))
+        // Two units' rounding is no correction, unless it puts the figure on the other side of the edge.
+        val hb = mapOf(LabMarker.HEMOGLOBIN to 130.0)
+        fun hbRange(low: Double) = mapOf(LabMarker.HEMOGLOBIN to ReportedRange(low, 170.0))
+        val held = listOf(panel(1, labsPayload(hb, false, reportedRanges = hbRange(130.0))))
+        assertEquals(hb, heldOtherwise(hb, held, false, hbRange(132.0), mapOf(LabMarker.HEMOGLOBIN to "g/dL")))
+        assertTrue(heldOtherwise(hb, held, false, hbRange(129.0), mapOf(LabMarker.HEMOGLOBIN to "g/dL")).isEmpty())
+        assertTrue(heldOtherwise(glucose, saved, false).isEmpty())
+        val row = correctedPanels(glucose, saved, false, ranges(3.9, 5.5), emptyMap()) { "" }.single()
+        assertEquals(ReportedRange(3.9, 5.5), JSONObject(row.measurementPayloadJson!!).reportedRanges().values.single())
+    }
+
+    @Test
+    fun aRangeThatIsNoneIsRefused() {
+        fun refused(low: String?, high: String?) = refusedRange(LabMarker.GLUCOSE, low, high, null)
+        assertFalse(refused("3.9", "5.5"))
+        assertFalse(refused("", "5.5"))
+        assertFalse(refused(null, null))
+        assertTrue(refused(".", "5.5"))
+        assertTrue(refused("6.1", "3.9"))
+        assertTrue(refused("70", "99")) // A mg/dL range left under mmol/L.
+    }
+
+    private fun panel(id: Long, payload: String) = JournalEntry(
+        id = id,
+        day = "2026-10-01",
+        occurredAt = 0L,
+        kind = KIND_LABS,
+        title = "",
+        calories = 0.0,
+        measurementPayloadJson = payload,
+    )
+
+    /** A switch turned off by hand takes a fasting answer back; one nobody touched leaves it. */
+    @Test
+    fun aFastingAnswerIsTakenBack() {
+        val values = mapOf(LabMarker.TRIGLYCERIDES to 1.8)
+        val saved = listOf(panel(1, labsPayload(values, fasting = true)))
+        assertTrue(heldOtherwise(values, saved, fasting = null).isEmpty())
+        assertEquals(values, heldOtherwise(values, saved, fasting = false))
+        val row = correctedPanels(values, saved, false, emptyMap(), emptyMap()) { "" }.single()
+        assertFalse(row.labFasting())
     }
 }

@@ -515,16 +515,25 @@ val detekt = tasks.register<JavaExec>("detekt") {
 // tasks and no guesswork.
 val ktlintCli = configurations.create("ktlintCli")
 
-// The Kotlin of every source set and the three build scripts of this one module. Named rather than
-// globbed as `**/*.kts`, which walked every file of the checkout, models and corpora among them.
-val ktlintSources = listOf("app/src/**/*.kt", "*.kts", "app/*.kts")
+// The Kotlin of every source set and the three build scripts of this one module. Handed over file by
+// file: given a glob, the CLI walks the whole checkout, app/build included, and dies when a compile
+// running beside it deletes a class file under the walk.
+val ktlintSources = rootProject.files(
+    fileTree("src") { include("**/*.kt") },
+    "build.gradle.kts",
+    "settings.gradle.kts",
+    "app/build.gradle.kts",
+)
 
 fun ktlintTask(name: String, vararg extraArgs: String) = tasks.register<JavaExec>(name) {
     group = "verification"
     classpath = ktlintCli
     mainClass = "com.pinterest.ktlint.Main"
     workingDir = rootProject.projectDir
-    args(*extraArgs, *ktlintSources.toTypedArray())
+    args(*extraArgs)
+    val root = rootProject.projectDir
+    val sources = ktlintSources
+    argumentProviders.add(CommandLineArgumentProvider { sources.map { it.relativeTo(root).path } })
 }
 
 // What the verdict rests on, and a report as the output, so that a tree ktlint has passed is not read
@@ -532,10 +541,8 @@ fun ktlintTask(name: String, vararg extraArgs: String) = tasks.register<JavaExec
 val ktlintReport = "app/build/reports/ktlint/ktlint.xml"
 val ktlintCheck = ktlintTask("ktlintCheck", "--reporter=plain", "--reporter=checkstyle,output=$ktlintReport")
 ktlintCheck.configure {
-    inputs.files(
-        fileTree("src") { include("**/*.kt") },
-        rootProject.files("build.gradle.kts", "settings.gradle.kts", "app/build.gradle.kts", ".editorconfig"),
-    ).withPropertyName("sourcesAndRules").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(ktlintSources, rootProject.file(".editorconfig"))
+        .withPropertyName("sourcesAndRules").withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.file(rootProject.file(ktlintReport))
 }
 ktlintTask("ktlintFormat", "--format")

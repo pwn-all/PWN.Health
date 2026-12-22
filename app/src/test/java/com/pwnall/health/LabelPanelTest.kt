@@ -33,6 +33,83 @@ class LabelPanelTest {
         assertTrue(nutritionLabel(kept).perHundred)
     }
 
+    /** One box that heads both columns: its middle is over neither, and the order it names them in decides. */
+    @Test
+    fun aHeadingOverBothColumnsGoesByItsOrder() {
+        fun kept(heading: String) = requireNotNull(
+            listOf(
+                box(150, 0, 420, 20, heading),
+                box(0, 40, 120, 60, "Protein"),
+                box(180, 40, 220, 60, "3.4"),
+                box(380, 40, 420, 60, "6.8"),
+            ).asPerHundredColumn(),
+        )
+
+        assertTrue(kept("Per serving (30 g) Per 100 g").let { "6.8" in it && "3.4" !in it })
+        assertTrue(kept("Per 100 g Per serving (30 g)").let { "3.4" in it && "6.8" !in it })
+        assertTrue(kept("Wartość w 100 g | w porcji (30 g)").let { "3.4" in it && "6.8" !in it })
+        assertTrue(kept("Portionsgröße 30 g | pro 100 g | pro Portion").let { "3.4" in it && "6.8" !in it })
+    }
+
+    /** Kilojoules and calories in boxes of their own are one column's energy, not two columns. */
+    @Test
+    fun anEnergyInBothUnitsIsReadFromTheHundredGramsColumn() {
+        listOf("Per serving (50 g) Per 100 g" to 200.0, "Nährwerte je 100 g | je Portion (50 g)" to 100.0)
+            .forEach { (heading, kcal) ->
+                val page = listOf(
+                    box(150, 0, 620, 20, heading),
+                    box(0, 40, 120, 60, "Energy"),
+                    box(150, 40, 240, 60, "418 kJ"),
+                    box(260, 40, 350, 60, "100 kcal"),
+                    box(420, 40, 510, 60, "837 kJ"),
+                    box(530, 40, 620, 60, "200 kcal"),
+                    box(0, 80, 120, 100, "Protein"),
+                    box(200, 80, 260, 100, "4 g"),
+                    box(480, 80, 540, 100, "8 g"),
+                )
+                val label = nutritionLabel(requireNotNull(page.asPerHundredColumn()))
+                assertEquals(heading, kcal to kcal / 25, label.kcal to label.proteinG)
+            }
+    }
+
+    /** Four energy boxes are two pairs, with a comma in the thousands or without a unit on any of them. */
+    @Test
+    fun energyPairsAreReadHoweverTheyArePrinted() {
+        fun kcal(vararg energy: String) = nutritionLabel(
+            requireNotNull(
+                listOf(
+                    box(150, 0, 620, 20, "Per 100 g Per serving (50 g)"),
+                    box(0, 40, 120, 60, "Energy (kJ/kcal)"),
+                    box(150, 40, 240, 60, energy[0]),
+                    box(260, 40, 350, 60, energy[1]),
+                    box(420, 40, 510, 60, energy[2]),
+                    box(530, 40, 620, 60, energy[3]),
+                    box(0, 80, 120, 100, "Protein"),
+                    box(200, 80, 260, 100, "8 g"),
+                    box(480, 80, 540, 100, "4 g"),
+                ).asPerHundredColumn(),
+            ),
+        ).kcal
+
+        assertEquals(400.0, kcal("1,674 kJ", "400 kcal", "837 kJ", "200 kcal")!!, 0.5)
+        assertEquals(20.0, kcal("84", "20", "42", "10")!!, 0.5)
+    }
+
+    /** "100 g" alone heads a column when a serving's stands beside it. */
+    @Test
+    fun aBareHundredHeadsItsColumn() {
+        val page = listOf(
+            box(180, 0, 260, 20, "100 g"),
+            box(360, 0, 520, 20, "1 Portion (30 g)"),
+            box(0, 40, 120, 60, "Protein"),
+            box(190, 40, 240, 60, "6.8 g"),
+            box(400, 40, 450, 60, "2.0 g"),
+        )
+        val kept = requireNotNull(page.asPerHundredColumn())
+        assertTrue(kept, "6.8" in kept && "2.0" !in kept)
+        assertTrue(kept, nutritionLabel(kept).perHundred)
+    }
+
     /** One column of figures has nothing to disambiguate, and the rule stands aside. */
     @Test
     fun oneColumnIsLeftAlone() {
@@ -43,6 +120,41 @@ class LabelPanelTest {
         )
 
         assertNull(page.asPerHundredColumn())
+    }
+
+    /** One column with its kilojoules and calories boxed apart is one energy, and both boxes stay. */
+    @Test
+    fun anEnergyBoxedApartInOneColumnIsNotTwoColumns() {
+        fun kcal(name: String, first: String, second: String) = LabelReader.readingsOf(
+            listOf(
+                box(280, 0, 480, 20, "per 100 g"),
+                box(0, 40, 160, 60, name),
+                box(300, 40, 360, 60, first),
+                box(380, 40, 440, 60, second),
+                box(0, 80, 160, 100, "Protein"),
+                box(300, 80, 360, 100, "3.4 g"),
+            ),
+        ).first().kcal
+
+        assertEquals(372.0, kcal("Energy", "1569 kJ", "372 kcal")!!, 0.0)
+        assertEquals(59.0, kcal("Energy (kJ/kcal)", "250", "59")!!, 0.0)
+    }
+
+    /** Both units in one cell are a figure like any other, and the serving's cell goes with its column. */
+    @Test
+    fun anEnergyInOneCellIsAFigureOfItsColumn() {
+        val page = listOf(
+            box(280, 0, 400, 20, "Per bar (45g)"),
+            box(480, 0, 600, 20, "Per 100g"),
+            box(0, 40, 160, 60, "Energy"),
+            box(270, 40, 410, 60, "909kJ/217kcal"),
+            box(470, 40, 610, 60, "2020kJ/483kcal"),
+            box(0, 80, 160, 100, "Protein"),
+            box(310, 80, 370, 100, "3.4 g"),
+            box(510, 80, 570, 100, "7.6 g"),
+        )
+        val label = LabelReader.readingsOf(page).first()
+        assertEquals(listOf(483.0, 7.6), listOf(label.kcal, label.proteinG))
     }
 
     /**

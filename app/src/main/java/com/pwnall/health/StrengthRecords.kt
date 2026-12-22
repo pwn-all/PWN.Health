@@ -1,5 +1,7 @@
 package com.pwnall.health
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
@@ -51,10 +53,11 @@ internal const val E1RM_MAX_REPS = 12
  * weight in its columns, and is read as that many identical sets.
  */
 internal fun strengthSetsOf(entry: JournalEntry): List<StrengthSet> {
-    val stored = payloadSets(entry).filter { it.reps > 0 }
+    val stored = payloadSets(entry).filter { (set) -> set.reps > 0 }
     val reps = entry.reps ?: 0
     return when {
-        stored.isNotEmpty() -> stored
+        // Warm-ups are no work to measure a record by, though they be all there is.
+        stored.isNotEmpty() -> stored.filterNot { (_, warmUp) -> warmUp }.map { it.first }
 
         reps <= 0 -> emptyList()
 
@@ -66,24 +69,28 @@ internal fun strengthSetsOf(entry: JournalEntry): List<StrengthSet> {
 }
 
 /**
- * The payload's sets as the numbers it stores. Not through [decodeSetsFromJson], whose load is the
- * text of a set box, to one decimal: 135 lb is 61.235 kg in the payload, would come back as 61.2 kg,
- * and the same 135 lb lifted again would then stand more than a rounding step above its own record.
+ * The payload's sets as the numbers it stores, each with whether it is a warm-up. Not through
+ * [decodeSetsFromJson], whose load is the text of a set box, to one decimal: 135 lb is 61.235 kg in the
+ * payload, would come back as 61.2 kg, and the same 135 lb lifted again would then stand more than a
+ * rounding step above its own record.
  */
-private fun payloadSets(entry: JournalEntry): List<StrengthSet> = runCatching {
+private fun payloadSets(entry: JournalEntry): List<Pair<StrengthSet, Boolean>> = runCatching {
     val json = entry.measurementPayloadJson
     if (json.isNullOrBlank()) return@runCatching emptyList()
     val array = JSONObject(json).optJSONArray("sets") ?: return@runCatching emptyList()
-    (0 until array.length()).map { i ->
-        val set = array.getJSONObject(i)
+    (0 until array.length()).map(array::getJSONObject).map { set ->
         // A backup edited by hand can hold anything under the key; only a finite weight is one.
         val kg = set.optDouble("loadKg", 0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0
-        StrengthSet(kg, set.optInt("reps"), entry.occurredAt)
+        StrengthSet(kg, set.optInt("reps"), entry.occurredAt) to set.optBoolean("warmup")
     }
 }.getOrDefault(emptyList())
 
-/** The records in [rows], all of one exercise; null when no row holds a set of reps at all. */
+/**
+ * The records in [rows], all of one exercise; null when no row holds a set of reps at all, or its count is of steps
+ * or jumps: a walk of 3,400 steps is no best set.
+ */
 internal fun exerciseRecords(rows: List<JournalEntry>): ExerciseRecords? {
+    if (rows.any { countsInOwnWords(it.activityCode.orEmpty()) }) return null
     val perRow = rows.map(::strengthSetsOf).filter { it.isNotEmpty() }
     if (perRow.isEmpty()) return null
     return recordsOf(perRow)
@@ -135,7 +142,7 @@ internal fun brokenRecords(
     return buildList {
         val e1rmNow = now.e1rmKg
         val e1rmBefore = before.e1rmKg
-        if (e1rmNow != null && e1rmBefore != null && e1rmNow > e1rmBefore + WEIGHT_STEP) {
+        if (e1rmNow != null && e1rmBefore != null && e1rmNow > e1rmBefore + ESTIMATE_STEP) {
             add(BrokenRecord(code, RecordKind.E1RM, e1rmNow, e1rmBefore))
         }
         val heavyNow = now.heaviest?.loadKg
@@ -148,7 +155,7 @@ internal fun brokenRecords(
         if (repsNow != null && repsBefore != null && repsNow > repsBefore) {
             add(BrokenRecord(code, RecordKind.REPS, repsNow.toDouble(), repsBefore.toDouble()))
         }
-        if (before.bestVolumeKg > 0.0 && volumeNow > before.bestVolumeKg + VOLUME_STEP) {
+        if (before.bestVolumeKg > 0.0 && volumeNow >= before.bestVolumeKg + VOLUME_STEP) {
             add(BrokenRecord(code, RecordKind.VOLUME, volumeNow, before.bestVolumeKg))
         }
     }
@@ -180,21 +187,25 @@ internal suspend fun recordsByExercise(
     dao: StepsDao,
     codes: Collection<String>,
     excludeId: Long? = null,
-): Map<String, ExerciseRecords> {
-    if (codes.isEmpty()) return emptyMap()
-    return dao.activitiesOf(codes.distinct()).filter { it.id != excludeId }.groupBy { it.activityCode.orEmpty() }
+): Map<String, ExerciseRecords> = withContext(Dispatchers.Default) {
+    if (codes.isEmpty()) return@withContext emptyMap()
+    dao.activitiesOf(codes.distinct()).filter { it.id != excludeId }.groupBy { it.activityCode.orEmpty() }
         .mapNotNull { (code, rows) -> exerciseRecords(rows)?.let { code to it } }
         .toMap()
 }
+
+/** A tenth of a kilogram, as an estimate is printed: a record that reads like the one it beat is none. */
+private const val ESTIMATE_STEP = 0.1
 
 /** A hundredth of a kilogram: below it, two weights are the same weight typed twice. */
 private const val WEIGHT_STEP = 0.01
 
 /**
- * Half a kilogram of volume: one more rep with the lightest plate a gym hands out. Below it a "new"
- * volume is the same session's loads rounded differently, summed over every rep.
+ * A kilogram of volume: one more rep with the lightest dumbbell a gym hands out. Below it a "new"
+ * volume is the same session's loads rounded differently, summed over every rep. Short of it by what a sum of
+ * doubles may be out by.
  */
-private const val VOLUME_STEP = 0.5
+private const val VOLUME_STEP = 0.999
 
 /** A form row says how many sets; past this it is a typo, not a session. */
-private const val MAX_FORM_SETS = 100
+internal const val MAX_FORM_SETS = 100

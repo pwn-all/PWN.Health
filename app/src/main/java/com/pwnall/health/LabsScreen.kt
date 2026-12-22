@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,12 +57,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.time.LocalDate
 
 /**
@@ -122,7 +127,9 @@ fun LabAddScreen(
     // a sheet copied or read in without a glance at the switch would put an ordinary result after
     // lunch under the fasting bands, and find in it a reason to see someone.
     var fasting by rememberSaveable { mutableStateOf(false) }
-    var openPanel by rememberSaveable { mutableStateOf<LabPanel?>(null) }
+    // Whether somebody has moved the switch: off untouched is no answer, see [savePanel].
+    var fastingSet by rememberSaveable { mutableStateOf(false) }
+    var openPanels by rememberSaveable { mutableStateOf(emptyList<LabPanel>()) }
     var attachments by rememberSaveable { mutableStateOf("") }
     // Which blood the sheet names, if it names one. Absent by default and absent when saved: a
     // specimen nobody chose is not a specimen, and the export would rather carry no code than one
@@ -146,6 +153,14 @@ fun LabAddScreen(
         scan.day?.let { sampleDay = it.toString() }
         panelRead = true
     }
+
+    // The rows are always the chosen file's: read again when another is picked, or when the type comes back
+    // to a panel over a file picked for something else.
+    fun readPanelOf(file: String) {
+        panelRows = ""
+        panelRead = false
+        readPanel(file)
+    }
     val reportedLow = rememberTypedLabs()
     val reportedHigh = rememberTypedLabs()
     var pickingDate by remember { mutableStateOf(false) }
@@ -161,7 +176,7 @@ fun LabAddScreen(
     // one the last panel recorded for it, and the profile's where none has — see lastTypedUnits.
     val unitPicks = rememberTypedLabs()
     val lastUnits by remember(today) {
-        db.dao().journalBetween(labWindowStart(today), "9999-12-31")
+        db.dao().journalOfKindBetween(KIND_LABS, labWindowStart(today), "9999-12-31")
             .map(::lastTypedUnits)
             .flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(emptyMap())
@@ -181,12 +196,15 @@ fun LabAddScreen(
             unitPicks[marker] = reading.printedUnit ?: marker.ucum.ucum
             val unit = unitOf(marker)
             typed[marker] = labImportNumber(reading.value, unit)
+            // The sheet's own word for its glucose; a sheet that says nothing leaves the switch alone.
+            if (marker == LabMarker.GLUCOSE && scan.fasting) fasting = true
             reportedLow[marker] = reading.range.low?.let { labImportNumber(it, unit) }.orEmpty()
             reportedHigh[marker] = reading.range.high?.let { labImportNumber(it, unit) }.orEmpty()
         }
         added.firstOrNull()?.marker?.panel?.let { panel ->
             type = panel.sample.addType()
-            openPanel = panel
+            // Every fold that took a figure stands open: one read wrong is caught by being seen.
+            openPanels = added.map { it.marker.panel }.distinct()
             scope.launch { scroll.animateScrollTo(0) }
         }
         // Read, whatever it found: the file hangs on the form now, and the import's own lines say what
@@ -202,17 +220,17 @@ fun LabAddScreen(
         onFill = fill,
     )
 
+    // A reading under way stops with the page it was started from.
+    fun leaveEntry(to: LabAddStep) {
+        importStatus.cancel()
+        panelStatus.cancel()
+        step = to
+    }
+
     fun leaveStep() {
         when (step) {
             LabAddStep.METHOD -> step = LabAddStep.TYPE
-
-            // A reading under way stops with the page it was started from.
-            LabAddStep.ENTRY -> {
-                importStatus.job?.cancel()
-                panelStatus.job?.cancel()
-                step = if (type == null) LabAddStep.TYPE else LabAddStep.METHOD
-            }
-
+            LabAddStep.ENTRY -> leaveEntry(if (type == null) LabAddStep.TYPE else LabAddStep.METHOD)
             else -> onBack()
         }
     }
@@ -226,6 +244,7 @@ fun LabAddScreen(
         read = false
         sampleDay = today.toString()
         fasting = false
+        fastingSet = false
         specimen = null
         laboratory = ""
         attachments = ""
@@ -236,83 +255,130 @@ fun LabAddScreen(
         panelOffered = false
         outcome = LabSaveOutcome.ADDED
         panelStatus.error = false
-        openPanel = null
+        openPanels = emptyList()
+        listOf(typed, reportedLow, reportedHigh, unitPicks).forEach { it.clear() }
         importStatus.lastScan = null
         importStatus.error = false
         step = LabAddStep.TYPE
     }
 
-    fun savePanel(chosen: LabSample) {
+    // The figures the day's panels hold otherwise, while the page asks what the new ones are.
+    var asked by remember { mutableStateOf<Map<LabMarker, Double>>(emptyMap()) }
+
+    // Stored in the unit the band is written in, like the value above it: a range typed beside a mg/dL
+    // reading has to travel the same conversion, or the sheet's own range would contradict its own number.
+    fun typedRanges(): Map<LabMarker, ReportedRange> = values.keys.associateWith { marker ->
+        ReportedRange(
+            low = reportedLow[marker]?.toDoubleOrNull()?.let { marker.storedIn(it, unitOf(marker)) },
+            high = reportedHigh[marker]?.toDoubleOrNull()?.let { marker.storedIn(it, unitOf(marker)) },
+        )
+    }.filterValues { !it.empty }
+
+    // Figures typed under another type are the rest of the same visit, and nothing on the page just saved
+    // said they were waiting. The form turns to them, with the fold that holds the first open, and keeps the
+    // sheet's file and laboratory for that panel too. Only the last thing saved goes on to the page that
+    // says so.
+    fun turnToWaiting(saved: LabSample?, outcome: LabSaveOutcome): Boolean {
+        val waiting = LabMarker.entries.firstOrNull { it.panel.sample != saved && !typed[it].isNullOrEmpty() }
+            ?: return false
+        type = waiting.panel.sample.addType()
+        openPanels = listOf(waiting.panel)
+        status = if (outcome == LabSaveOutcome.ADDED) savedText else resources.getString(outcome.titleRes)
+        scope.launch { scroll.animateScrollTo(0) }
+        return true
+    }
+
+    fun savePanel(chosen: LabSample, replacing: Boolean? = null) {
+        val refused = refusedLabField(chosen, typed, values) ?: values.keys.firstOrNull {
+            refusedRange(it, reportedLow[it], reportedHigh[it], unitOf(it))
+        }
+        refused?.let { marker ->
+            val (lowest, highest) = marker.acceptedBounds(unitOf(marker))
+            val bounds = resources.getString(R.string.labs_norm_range, lowest, highest)
+            openPanels = (openPanels + marker.panel).distinct()
+            status = "${resources.getString(marker.titleRes)}: ${resources.getString(R.string.labs_refused, bounds)}"
+            return
+        }
         // Read now, as the form stands at the tap; written once the day's panels have been looked at.
         val day = drawnOn
         val panelFasting = chosen == LabSample.BLOOD && fasting
+        // Off as the form opens is no answer; switched off by hand, it is one.
+        val answer = panelFasting.takeIf { chosen == LabSample.BLOOD && (it || fastingSet) }
         val sheet = attachments
         val sampled = if (chosen == LabSample.URINE) LabSpecimen.URINE else specimen
         val lab = laboratory
-        // Stored in the unit the band is written in, like the value above it: a range typed
-        // beside a mg/dL reading has to travel the same conversion, or the sheet's own range
-        // would contradict the sheet's own number.
-        val ranges = values.keys.associateWith { marker ->
-            ReportedRange(
-                low = reportedLow[marker]?.toDoubleOrNull()?.let { marker.storedIn(it, unitOf(marker)) },
-                high = reportedHigh[marker]?.toDoubleOrNull()?.let { marker.storedIn(it, unitOf(marker)) },
-            )
-        }.filterValues { !it.empty }
+        val ranges = typedRanges()
         val units = values.keys.filter { it.otherUnit != null }.associateWith { it.typedUnitCode(unitOf(it)) }
         saving = true
         scope.launch {
-            // Not cut off by a back press mid-transaction: the page's scope goes with the page. A sheet
-            // already saved and read again writes only what that day's panels do not hold yet.
-            outcome = withContext(NonCancellable) {
-                val held = db.dao().journalOnNow(day.toString())
-                val brought = labsPayload(values, panelFasting, sheet, sampled, lab, ranges, units)
-                val write = labPanelWrite(values, held, ranges, units, brought)
-                val merged = if (write.kept.isEmpty()) {
-                    write.merged?.also { db.saveJournalEvent(it) }
-                } else {
-                    val entry = labsEntry(
-                        resources = resources,
-                        values = write.kept,
-                        // Written false rather than left out on a urine panel: without the key the
-                        // history guesses fasting from the meals around the day, and the export would
-                        // call a urine sample a fasting one.
-                        fasting = panelFasting,
-                        imperial = imperial,
-                        day = day,
-                        attachments = sheet,
-                        specimen = sampled,
-                        method = lab,
-                        reportedRanges = write.ranges,
-                        typedUnits = write.units,
-                    )
-                    db.saveJournalEvent(entry)
-                    // Glucose reaches Health Connect the moment it is saved, the same way an edited
-                    // weight does; the rest of the panel has nowhere to go.
-                    writeLocalHealthIfAvailable(context, db)
-                    null
+            // Not cut off by a back press mid-write: the page's scope goes with the page.
+            withContext(NonCancellable) {
+                // A sheet already saved and read again writes only what that day's panels do not hold yet.
+                val saved = writtenOrNull {
+                    val stored = db.dao().journalOnNow(day.toString())
+                    val otherwise = heldOtherwise(values, stored, answer, ranges, units)
+                    if (otherwise.isNotEmpty() && replacing == null) {
+                        asked = otherwise
+                        return@writtenOrNull null
+                    }
+                    val corrected = if (replacing == true) {
+                        val note = { figures: Map<LabMarker, Double> -> labsNote(resources, figures, imperial) }
+                        val changed = values.filterKeys(otherwise::containsKey)
+                        correctedPanels(changed, stored, answer, ranges, units, values, note)
+                    } else {
+                        emptyList()
+                    }
+                    val held = stored.map { row -> corrected.firstOrNull { it.id == row.id } ?: row }
+                    val brought = labsPayload(values, panelFasting, sheet, sampled, lab, ranges, units)
+                    val write = if (replacing == false) {
+                        // A second draw is a panel of its own, with the results it shares with the first.
+                        LabPanelWrite(values, ranges, units, null)
+                    } else {
+                        labPanelWrite(values, held, ranges, units, brought, answer)
+                    }
+                    val written = if (write.kept.isEmpty()) {
+                        null
+                    } else {
+                        labsEntry(
+                            resources = resources,
+                            values = write.kept,
+                            // Written false rather than left out on a urine panel: without the key the
+                            // history guesses fasting from the meals around the day, and the export would
+                            // call a urine sample a fasting one.
+                            fasting = panelFasting,
+                            imperial = imperial,
+                            day = day,
+                            attachments = sheet,
+                            specimen = sampled,
+                            method = lab,
+                            reportedRanges = write.ranges,
+                            typedUnits = write.units,
+                        )
+                    }
+                    db.saveJournalEvents(corrected + listOfNotNull(write.merged, written))
+                    if (corrected.isEmpty()) labSaveOutcome(write.kept, held, write.merged) else LabSaveOutcome.ADDED
                 }
-                labSaveOutcome(write.kept, held, merged)
+                saving = false
+                if (saved == null) {
+                    // Asked about, or refused by the disk: the form stands as it was typed either way.
+                    if (asked.isEmpty()) status = resources.getString(R.string.quick_log_not_saved)
+                    return@withContext
+                }
+                outcome = saved
+                values.keys.forEach {
+                    typed.remove(it)
+                    reportedLow.remove(it)
+                    reportedHigh.remove(it)
+                }
+                if (!turnToWaiting(chosen, saved)) {
+                    openPanels = emptyList()
+                    step = LabAddStep.DONE
+                }
+                // Glucose reaches Health Connect the moment it is saved, the same way an edited weight does;
+                // the rest of the panel has nowhere to go. After the page has moved on: the mirror queues
+                // behind whatever exchange is running.
+                writeLocalHealthIfAvailable(context, db)
             }
-            values.keys.forEach {
-                typed.remove(it)
-                reportedLow.remove(it)
-                reportedHigh.remove(it)
-            }
-            // Figures typed under the other sample are the rest of the same visit, and nothing on this
-            // panel said they were waiting. The form turns to them, with the fold that holds the first
-            // open, and keeps the sheet's file and laboratory for that panel too. Only the last panel
-            // saved goes on to the page that says so.
-            val waiting = LabMarker.entries.firstOrNull { it.panel.sample != chosen && !typed[it].isNullOrEmpty() }
-            if (waiting != null) {
-                type = waiting.panel.sample.addType()
-                openPanel = waiting.panel
-                status = if (outcome == LabSaveOutcome.ADDED) savedText else resources.getString(outcome.titleRes)
-                scroll.animateScrollTo(0)
-            } else {
-                if (typed.values.all(String::isEmpty)) openPanel = null
-                step = LabAddStep.DONE
-            }
-            saving = false
         }
     }
 
@@ -328,9 +394,18 @@ fun LabAddScreen(
         }
         saving = true
         scope.launch {
-            withContext(NonCancellable) { db.saveJournalEvent(entry) }
+            val saved = withContext(NonCancellable) { writtenOrNull { db.saveJournalEvent(entry) } }
             saving = false
-            step = LabAddStep.DONE
+            if (saved == null) {
+                status = resources.getString(R.string.quick_log_not_saved)
+            } else if (turnToWaiting(null, LabSaveOutcome.ADDED)) {
+                // The document is on its row: the form that comes up holds figures alone.
+                method = LabAddMethod.MANUAL
+                document = null
+                note = ""
+            } else {
+                step = LabAddStep.DONE
+            }
         }
     }
 
@@ -357,7 +432,10 @@ fun LabAddScreen(
                         title = stringResource(R.string.labs_fasting),
                         body = stringResource(if (fasting) R.string.labs_fasting_on else R.string.labs_fasting_off),
                         checked = fasting,
-                        onCheckedChange = { fasting = it },
+                        onCheckedChange = {
+                            fasting = it
+                            fastingSet = true
+                        },
                         titleStyle = MaterialTheme.typography.bodyLarge,
                     )
                     // The specimen and the analyser are what turn a marker name into a test:
@@ -400,17 +478,19 @@ fun LabAddScreen(
                         reportedHigh = reportedHigh,
                         unitOf = ::unitOf,
                         onUnit = { marker, unit -> unitPicks[marker] = unit },
+                        enabled = !saving,
                     )
                 } ?: panels.forEach { panel ->
                     LabPanelSection(
                         panel = panel,
-                        open = openPanel == panel,
+                        open = panel in openPanels,
                         typed = typed,
                         reportedLow = reportedLow,
                         reportedHigh = reportedHigh,
                         unitOf = ::unitOf,
                         onUnit = { marker, unit -> unitPicks[marker] = unit },
-                        onToggle = { openPanel = if (openPanel == panel) null else panel },
+                        enabled = !saving,
+                        onToggle = { openPanels = if (panel in openPanels) openPanels - panel else openPanels + panel },
                     )
                 }
                 // A panel is usually a sheet of paper or a PDF the lab mailed: the numbers typed in
@@ -444,6 +524,8 @@ fun LabAddScreen(
                         )
                         LabAddType.entries.forEach { option ->
                             LabChoiceRow(option.icon, stringResource(option.titleRes), null) {
+                                val turned = option != type || !panelRead
+                                if (option == LabAddType.ALLERGY && turned) document?.let(::readPanelOf)
                                 type = option
                                 step = LabAddStep.METHOD
                             }
@@ -466,7 +548,7 @@ fun LabAddScreen(
                     }
 
                     LabAddStep.ENTRY -> {
-                        chosen?.let { LabChosenType(it) { step = LabAddStep.TYPE } }
+                        chosen?.let { LabChosenType(it) { leaveEntry(LabAddStep.TYPE) } }
                         val kind = chosen?.document
                         val photo = method == LabAddMethod.PHOTO
                         when {
@@ -475,11 +557,7 @@ fun LabAddScreen(
                                 file = document,
                                 onFile = { picked ->
                                     document = picked
-                                    if (chosen == LabAddType.ALLERGY) {
-                                        panelRows = ""
-                                        panelRead = false
-                                        readPanel(picked)
-                                    }
+                                    if (chosen == LabAddType.ALLERGY) readPanelOf(picked)
                                 },
                                 day = drawnOn,
                                 onPickDay = { pickingDate = true },
@@ -571,6 +649,21 @@ fun LabAddScreen(
 
     LabImportDrafts(importStatus, existing, drawnOn, fill)
 
+    if (asked.isNotEmpty()) {
+        HeldResultsDialog(
+            held = asked,
+            brought = values,
+            ranges = typedRanges(),
+            fasting = fasting.takeIf { sample == LabSample.BLOOD && (it || fastingSet) },
+            imperial = imperial,
+            onDismiss = { asked = emptyMap() },
+            onAnswer = { replacing ->
+                asked = emptyMap()
+                sample?.let { savePanel(it, replacing) }
+            },
+        )
+    }
+
     if (pickingDate) {
         SampleDateDialog(
             initial = drawnOn,
@@ -581,6 +674,78 @@ fun LabAddScreen(
             },
         )
     }
+}
+
+/**
+ * What [write] gives, or null where the database refused it: a full disk, a key the Keystore will not
+ * give. Uncaught, that would end the app with the form's figures still unsaved in it.
+ */
+private suspend fun <T : Any> writtenOrNull(write: suspend () -> T?): T? = try {
+    write()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
+}
+
+/**
+ * The day already holds other figures for these markers: a slip being put right, or a second draw. Without
+ * the question a corrected figure could only be saved beside the wrong one, which would stay on the chart
+ * and on the doctor's sheet.
+ */
+@Composable
+private fun HeldResultsDialog(
+    held: Map<LabMarker, Double>,
+    brought: Map<LabMarker, Double>,
+    ranges: Map<LabMarker, ReportedRange>,
+    fasting: Boolean?,
+    imperial: Boolean,
+    onDismiss: () -> Unit,
+    onAnswer: (replacing: Boolean) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.labs_held_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                held.forEach { (marker, figure) ->
+                    val value = brought[marker] ?: return@forEach
+                    val same = sameLabFigure(figure, value)
+                    // Fine enough to tell the two apart — 5.20 and 5.21 mmol/L are both 94 mg/dL — and, where
+                    // the figure is the same, to stand on its side of the sheet's range printed beside it.
+                    val places = (marker.decimals(imperial)..MAX_PRINT_PLACES).firstOrNull {
+                        if (same) {
+                            marker.readsBeside(value, ranges[marker], imperial, it)
+                        } else {
+                            marker.printed(figure, imperial, it) != marker.printed(value, imperial, it)
+                        }
+                    } ?: MAX_PRINT_PLACES
+                    val line = stringResource(
+                        R.string.labs_held_line,
+                        stringResource(marker.titleRes),
+                        marker.printed(figure, imperial, places),
+                        marker.printed(value, imperial, places),
+                        if (marker.unitless) "" else stringResource(marker.unitLabelRes(imperial)),
+                    )
+                    // The same figure is asked about where what stands beside it is new: the sheet's own
+                    // range, or the answer to whether the sample was a fasting one.
+                    val range = ranges[marker]?.takeIf { same }
+                        ?.let {
+                            stringResource(R.string.labs_reported_value, reportedText(marker, it, imperial, places))
+                        }
+                    val fast = fasting?.takeIf { same && marker.readFasting }
+                        ?.let { stringResource(if (it) R.string.labs_fasting else R.string.labs_fed) }
+                    Text(listOfNotNull(line, range, fast).joinToString(" · "))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.labs_held_replace)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.labs_held_second)) }
+        },
+    )
 }
 
 /**
@@ -599,6 +764,7 @@ private fun LabPanelSection(
     reportedHigh: MutableMap<LabMarker, String>,
     unitOf: (LabMarker) -> LabImperial?,
     onUnit: (LabMarker, String) -> Unit,
+    enabled: Boolean,
     onToggle: () -> Unit,
 ) {
     val fields = panel.fields()
@@ -654,7 +820,7 @@ private fun LabPanelSection(
             )
         }
         if (open) {
-            LabMarkerFields(fields, typed, reportedLow, reportedHigh, unitOf, onUnit)
+            LabMarkerFields(fields, typed, reportedLow, reportedHigh, unitOf, onUnit, enabled)
         }
     }
 }
@@ -676,13 +842,15 @@ private fun LabMarkerFields(
     reportedHigh: MutableMap<LabMarker, String>,
     unitOf: (LabMarker) -> LabImperial?,
     onUnit: (LabMarker, String) -> Unit,
+    enabled: Boolean,
 ) {
     fields.forEach { marker ->
         val unit = unitOf(marker)
         val figure = typed[marker]?.toDoubleOrNull()
         // A number the marker cannot accept is not saved, so the field says so and keeps it
         // rather than letting the save quietly swallow the reading.
-        val refused = figure?.let { marker.storedIn(it, unit) !in marker.valid } == true
+        val refused = !typed[marker].isNullOrBlank() &&
+            (figure == null || marker.storedIn(figure, unit) !in marker.valid)
         // Where the field takes two units, the figure in the other one while it is typed: a
         // figure copied against the wrong unit shows itself here, not on the next result.
         val converted = figure?.takeIf { !refused }?.let { marker.inOtherUnit(it, unit) }
@@ -699,7 +867,13 @@ private fun LabMarkerFields(
         }
         OutlinedTextField(
             value = typed[marker].orEmpty(),
-            onValueChange = { typed[marker] = it.labDecimalInput() },
+            onValueChange = { text ->
+                // The unit on screen is the one the figure is typed in: held from the first digit, so a
+                // default that arrives later cannot turn it into another.
+                if (typed[marker].isNullOrEmpty()) onUnit(marker, marker.typedUnitCode(unit))
+                typed[marker] = labFieldInput(typed[marker].orEmpty(), text)
+            },
+            enabled = enabled,
             label = { Text(stringResource(marker.titleRes)) },
             // A pH or a specific gravity has no unit, and a dash where one goes read as a blank.
             suffix = if (marker.unitless) null else ({ Text(stringResource(unit?.unitRes ?: marker.unitRes)) }),
@@ -730,6 +904,7 @@ private fun LabMarkerFields(
         // sheet printed, in the field's own unit, whichever way it printed it — one edge alone
         // is how half of them come.
         if (!typed[marker].isNullOrBlank()) {
+            val rangeRefused = refusedRange(marker, reportedLow[marker], reportedHigh[marker], unit)
             Text(
                 stringResource(R.string.labs_reported_range),
                 color = PwnMuted,
@@ -741,16 +916,20 @@ private fun LabMarkerFields(
             ) {
                 OutlinedTextField(
                     value = reportedLow[marker].orEmpty(),
-                    onValueChange = { reportedLow[marker] = it.labDecimalInput() },
+                    onValueChange = { reportedLow[marker] = labFieldInput(reportedLow[marker].orEmpty(), it) },
+                    enabled = enabled,
                     label = { Text(stringResource(R.string.labs_reported_from)) },
+                    isError = rangeRefused,
                     singleLine = true,
                     keyboardOptions = DECIMAL_NEXT,
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
                     value = reportedHigh[marker].orEmpty(),
-                    onValueChange = { reportedHigh[marker] = it.labDecimalInput() },
+                    onValueChange = { reportedHigh[marker] = labFieldInput(reportedHigh[marker].orEmpty(), it) },
+                    enabled = enabled,
                     label = { Text(stringResource(R.string.labs_reported_to)) },
+                    isError = rangeRefused,
                     singleLine = true,
                     keyboardOptions = DECIMAL_NEXT,
                     modifier = Modifier.weight(1f),
@@ -790,10 +969,11 @@ internal fun labFormValues(
 /**
  * What one Save writes, decided against the rows the day already holds: the figures its panels lack
  * ([unsavedLabValues]) as a new panel, with the printed ranges and the typed units of those figures
- * alone — a range beside a figure the day already holds belongs to the panel holding it. Where the day
- * holds every figure, nothing new is written, and nothing new is not nothing to keep: the file just
- * read, the laboratory's name and its printed ranges ([sheet], the payload a new panel would carry) go
- * to the panel that holds the figures ([panelWithSheet]) as [merged], null where they bring nothing.
+ * alone — a range beside a figure the day already holds belongs to the panel holding it, and goes there
+ * as [merged] if that panel has none. Where the day holds every figure, nothing new is written, and
+ * nothing new is not nothing to keep: the file just read, the laboratory's name and its printed ranges
+ * ([sheet], the payload a new panel would carry) go to the panel that holds the figures
+ * ([panelWithSheet]) as [merged], null where they bring nothing.
  */
 internal class LabPanelWrite(
     val kept: Map<LabMarker, Double>,
@@ -808,12 +988,15 @@ internal fun labPanelWrite(
     ranges: Map<LabMarker, ReportedRange>,
     units: Map<LabMarker, String>,
     sheet: String,
+    fasting: Boolean? = null,
 ): LabPanelWrite {
-    val kept = unsavedLabValues(values, held)
+    val kept = unsavedLabValues(values, held, fasting)
     return if (kept.isEmpty()) {
-        LabPanelWrite(kept, emptyMap(), emptyMap(), panelWithSheet(values, held, sheet))
+        LabPanelWrite(kept, emptyMap(), emptyMap(), panelWithSheet(values, held, sheet, fasting))
     } else {
-        LabPanelWrite(kept, ranges.filterKeys(kept::containsKey), units.filterKeys(kept::containsKey), null)
+        val lacking = reportedRangesJson(ranges)?.let { JSONObject().put(REPORTED_RANGES_KEY, it).toString() }
+        val merged = lacking?.let { panelWithSheet(values, held, it, fasting) }
+        LabPanelWrite(kept, ranges.filterKeys(kept::containsKey), units.filterKeys(kept::containsKey), merged)
     }
 }
 
@@ -841,6 +1024,44 @@ internal fun String.labDecimalInput(): String {
     } else {
         normalized.substring(0, dot).take(7) + "." + normalized.substring(dot + 1).replace(".", "").take(3)
     }
+}
+
+/**
+ * What a lab field holds after [typed] was put into it: the figure ([labDecimalInput]), or what it held
+ * before, [held], where the text is no plain figure. "<5", "5-7", "12 5" and "1,250.5" come off a clipboard
+ * whole, and with their signs taken out they would stand in the field as 5, 57, 125 and 1.2505.
+ */
+internal fun labFieldInput(held: String, typed: String): String {
+    val separators = typed.count { it in DECIMAL_SEPARATORS || it == '.' }
+    val text = typed.trim()
+    val figure = text.all { it.isDigit() || it in DECIMAL_SEPARATORS || it == '.' || it.isWhitespace() } &&
+        (text.none(Char::isWhitespace) || SPACED_THOUSANDS.containsMatchIn(text))
+    return if (figure && separators <= 1) typed.labDecimalInput() else held
+}
+
+/** "1 200" and "250 000": the one place a space stands inside a figure. */
+private val SPACED_THOUSANDS = Regex("""^\p{Nd}{1,3}(?:$SPACE\p{Nd}{3})+(?:[^\p{Nd}$SPACE_CHARS]\p{Nd}*)?$""")
+
+/**
+ * The first field of [sample] with something in it that is no figure its marker can hold: Save opens it
+ * rather than write the rest of the sheet without it.
+ */
+internal fun refusedLabField(
+    sample: LabSample,
+    typed: Map<LabMarker, String>,
+    values: Map<LabMarker, Double>,
+): LabMarker? = LabMarker.entries.firstOrNull {
+    it.panel.sample == sample && !typed[it].isNullOrBlank() && it !in values
+}
+
+/**
+ * Whether what is typed as the sheet's own range is none: an edge that is no figure, or past any result the
+ * marker can hold — a mg/dL range left under a unit turned to mmol/L — or the two the wrong way round.
+ */
+internal fun refusedRange(marker: LabMarker, low: String?, high: String?, unit: LabImperial?): Boolean {
+    val edges = listOf(low, high).filterNot { it.isNullOrBlank() }
+        .map { text -> text?.toDoubleOrNull()?.let { marker.storedIn(it, unit) } ?: return true }
+    return edges.any { it > marker.valid.endInclusive } || edges != edges.sorted()
 }
 
 /**

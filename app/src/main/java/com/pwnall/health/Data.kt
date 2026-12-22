@@ -338,8 +338,8 @@ data class JournalEntry(
     val editedAt: Long? = null,
     /**
      * The offset from UTC, in seconds, of the clock [occurredAt] was written on: stamped by the write
-     * door ([filedOffsetSeconds]), taken from the record for a row Health Connect brought, and null
-     * where nothing says — a file's row, one from a meter — which is read as the phone's own zone.
+     * door ([filedOffsetSeconds]), taken from the record for a row Health Connect brought, the phone's
+     * at the import for a file's row, and null where nothing says, which is read as the phone's own zone.
      *
      * Health Connect keeps an offset beside every instant, and it is the hour other apps show.
      * Worked out from the zone the phone is in at the exchange instead, a full publication after a
@@ -376,7 +376,8 @@ internal fun filedOffsetSeconds(previous: JournalEntry?, entry: JournalEntry, zo
  *
  * A deleted route leaves one here too, under [routeTombstoneKey] and written by [deleteWalk], and so
  * does a deleted line of the medical history, under [medicalHistoryTombstoneKey] and written by
- * [deleteMedicalHistory], and a deleted course and chat ([courseTombstoneKey], [chatTombstoneKey]):
+ * [deleteMedicalHistory], and a deleted course, template and chat ([courseTombstoneKey],
+ * [routineTombstoneKey], [chatTombstoneKey]):
  * those are there for the backup's merge alone, and the sync never asks.
  */
 @Entity(tableName = "journal_tombstones")
@@ -477,6 +478,9 @@ data class FavoriteFood(
     val saturatedFatG: Double? = null,
     val sodiumMg: Double? = null,
     val cholesterolMg: Double? = null,
+    val caffeineMg: Double? = null,
+    /** What it is made of, as [JournalEntry.foodSource] says it of a meal; see [FavoriteFood.foodSource]. */
+    val foodSource: String? = null,
     val createdAt: Long,
 )
 
@@ -1047,6 +1051,10 @@ interface StepsDao {
     @Query("SELECT * FROM journal WHERE kind = :kind AND day BETWEEN :from AND :to ORDER BY occurredAt DESC")
     fun journalOfKindBetween(kind: String, from: String, to: String): Flow<List<JournalEntry>>
 
+    /** [journalOfKindBetween], for a page of several kinds. */
+    @Query("SELECT * FROM journal WHERE kind IN (:kinds) AND day BETWEEN :from AND :to ORDER BY occurredAt DESC")
+    fun journalOfKindsBetween(kinds: List<String>, from: String, to: String): Flow<List<JournalEntry>>
+
     /**
      * The rows of [kinds] dated before [before]: the few kinds whose whole history a screen reads —
      * cycle starts and ends, lab panels — without the years of meals and drinks around them.
@@ -1208,17 +1216,12 @@ interface StepsDao {
      * Distinct recent meals, newest first: the shortcut that makes a food diary survive week two. Each
      * title's latest eaten, not its latest inserted: an older portion brought in by an import has the
      * higher id and would otherwise stand for today's.
-     *
-     * A cup with milk from the caffeine dialog ([isCaffeineCup], the same pair of columns) is left
-     * out: a meal repeated from here is saved without caffeine, so a daily cappuccino repeated from
-     * the top of this list would lose its milligrams. The dialog is where it is logged again.
      */
     @Query(
         "SELECT * FROM journal WHERE kind = 'EAT' AND id IN " +
             "(SELECT id FROM (SELECT id, ROW_NUMBER() OVER " +
-            "(PARTITION BY title ORDER BY occurredAt DESC, id DESC) AS latest FROM journal WHERE kind = 'EAT' " +
-            "AND NOT (caffeineMg IS NOT NULL AND foodSource LIKE '$CAPPUCCINO_FOOD_ID=%' " +
-            "AND foodSource NOT LIKE '%|%')) WHERE latest = 1) " +
+            "(PARTITION BY title ORDER BY occurredAt DESC, id DESC) AS latest FROM journal WHERE kind = 'EAT') " +
+            "WHERE latest = 1) " +
             "ORDER BY occurredAt DESC LIMIT :limit",
     )
     fun recentMeals(limit: Int = 12): Flow<List<JournalEntry>>
@@ -1335,7 +1338,14 @@ interface StepsDao {
     @Query("DELETE FROM progress_photos WHERE id = :id")
     suspend fun deleteProgressPhoto(id: Long)
 
-    /** Every row of these exercises, oldest first: what records and the editor's "Last time" are read from. */
+    /** The last row of this exercise but [except]: the editor's "Last time". */
+    @Query(
+        "SELECT * FROM journal WHERE kind = 'ACTIVITY' AND activityCode = :code " +
+            "AND (:except IS NULL OR id != :except) ORDER BY occurredAt DESC, id DESC LIMIT 1",
+    )
+    suspend fun lastActivityOf(code: String, except: Long?): JournalEntry?
+
+    /** Every row of these exercises, oldest first: what records are read from. */
     @Query(
         "SELECT * FROM journal WHERE kind = 'ACTIVITY' AND activityCode IN (:codes) ORDER BY occurredAt",
     )
@@ -1879,7 +1889,7 @@ internal fun forgetEditedJournalRows(ids: Set<Long>) {
         ChatRow::class,
         TrackPhotoEntity::class,
     ],
-    version = 49,
+    version = 50,
     // Committed under app/schemas, read by [RoomSchemaTest] and, from 25 on, executed on a device by
     // MigrationTest in app/src/androidTest: the hand-written migrations are otherwise verified by
     // nothing at all.
@@ -2554,6 +2564,17 @@ abstract class StepsDb : RoomDatabase() {
             }
         }
 
+        /**
+         * A kept food remembers the catalogue rows it was made of and its caffeine, as a meal does. One
+         * kept before says neither, and is read by its key and figures as it was.
+         */
+        internal val MIGRATION_49_50 = object : Migration(49, 50) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `favorite_foods` ADD COLUMN `caffeineMg` REAL")
+                db.execSQL("ALTER TABLE `favorite_foods` ADD COLUMN `foodSource` TEXT")
+            }
+        }
+
         /** A route remembers when it was last taken up again; one from before says nothing of it. */
         internal val MIGRATION_48_49 = object : Migration(48, 49) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -2795,6 +2816,7 @@ abstract class StepsDb : RoomDatabase() {
             MIGRATION_46_47,
             MIGRATION_47_48,
             MIGRATION_48_49,
+            MIGRATION_49_50,
         )
 
         /**
@@ -3102,11 +3124,21 @@ suspend fun StepsDb.stepLedger(): StepLedger {
  * so the row lands, and only what the page would have done afterwards is let go.
  */
 suspend fun StepsDb.saveJournalEvent(entry: JournalEntry): Long = withContext(NonCancellable) {
-    val id = writeJournalEvent(entry)
+    val id = withTransaction { writeJournalEvent(entry).also { dropCopiesOf(listOf(entry).filter(::isNewWorkout)) } }
     if (entry.movesMedicineAlarms()) refreshMedicineAfterWrite()
     refreshWidgetsAfterWrite(entry.kind)
     id
 }
+
+private fun isNewWorkout(row: JournalEntry) =
+    row.id == 0L && row.kind == KIND_ACTIVITY && row.healthConnectRecordKey == null
+
+/**
+ * The other accounts of [workouts], rows of this app's own just written, a watch's or a training log's, taken out of
+ * the journal ([copiesOf]): one workout is counted once, whichever of them came first.
+ */
+internal suspend fun StepsDb.dropCopiesOf(workouts: List<JournalEntry>) =
+    dao().workoutsAround(workouts).copiesOf(workouts).forEach { deleteJournalEvent(it.id) }
 
 /**
  * The rows that change what the medicine alarms say: a meal — a dose is taken with food, or before
@@ -3132,13 +3164,18 @@ internal suspend fun StepsDb.refreshMedicineAfterWrite() {
 }
 
 /**
- * A superset is one act of training, so it is one act of writing: both halves land, or neither does.
+ * Rows of one act, written as one: all of them land, or none does.
  *
- * Written in a single transaction rather than as two saves in a row, because a crash between them
- * would leave one exercise in the journal saying it was paired with another that is not there.
+ * A superset saved as two writes in a row would leave, after a crash between them, one exercise in the
+ * journal saying it was paired with another that is not there; a laboratory sheet, a corrected figure
+ * without the ones it came with.
  */
-suspend fun StepsDb.saveSupersetEvent(pair: List<JournalEntry>) {
-    withTransaction { pair.forEach { writeJournalEvent(it) } }
+suspend fun StepsDb.saveJournalEvents(rows: List<JournalEntry>) {
+    withTransaction {
+        // The later activities are priced again once, from the earliest row that moves them.
+        rows.mapNotNull { writeRow(it).second }.minOrNull()?.let { recalculateActivityCalories(dao(), it) }
+        dropCopiesOf(rows.filter(::isNewWorkout))
+    }
     refreshWidgetsAfterWrite()
 }
 
@@ -3147,9 +3184,14 @@ suspend fun StepsDb.saveSupersetEvent(pair: List<JournalEntry>) {
  * own transaction already encloses it, and the widgets are redrawn once it has committed.
  */
 private suspend fun StepsDb.writeJournalEvent(entry: JournalEntry): Long = withTransaction {
+    val (id, moved) = writeRow(entry)
+    if (moved != null) recalculateActivityCalories(dao(), moved)
+    id
+}
+
+/** The row's id, and the moment from which the activities are to be priced again, null where it moves none. */
+private suspend fun StepsDb.writeRow(entry: JournalEntry): Pair<Long, Long?> = withTransaction {
     val dao = dao()
-    // An edit can move a measurement later in time, and everything from where it used to stand is
-    // then out of date too, so the pass starts at the earlier of the two moments.
     val previous = if (entry.id == 0L) null else dao.journalEntry(entry.id)
     // A row saved under an id it already had is a row a person changed: the Health Connect import
     // leaves such a row alone rather than refreshing it from its source's record.
@@ -3167,13 +3209,10 @@ private suspend fun StepsDb.writeJournalEvent(entry: JournalEntry): Long = withT
             .filter { it.id != id && it.measurementSource == PHONE_ESTIMATE && it.sleepOverlaps(sleptFrom, sleptTo) }
             .forEach { deleteJournalEvent(it.id) }
     }
-    if (entry.movesActivityTimeline() || previous?.movesActivityTimeline() == true) {
-        recalculateActivityCalories(
-            dao,
-            minOf(entry.occurredAt, previous?.occurredAt ?: Long.MAX_VALUE),
-        )
-    }
-    id
+    // An edit can move a measurement later in time, and everything from where it used to stand is
+    // then out of date too, so the pass starts at the earlier of the two moments.
+    val moves = entry.movesActivityTimeline() || previous?.movesActivityTimeline() == true
+    id to minOf(entry.occurredAt, previous?.occurredAt ?: Long.MAX_VALUE).takeIf { moves }
 }
 
 /**
@@ -3404,11 +3443,11 @@ suspend fun StepsDb.logSmoking(entry: JournalEntry): Boolean {
 /**
  * Logs a mood unless the cooldown is still running. The screen checks it too, but the screen's copy
  * of the journal can be a moment stale, and the widget has no state at all — the rule belongs where
- * both of them end up.
+ * both of them end up. A mood for an earlier day has no moment to keep apart from another's.
  */
-suspend fun StepsDb.logMood(entry: JournalEntry): Boolean {
+suspend fun StepsDb.logMood(entry: JournalEntry, today: LocalDate = LocalDate.now()): Boolean {
     val logged = withTransaction {
-        val last = dao().lastMoodNear(entry.occurredAt)
+        val last = dao().lastMoodNear(entry.occurredAt).takeIf { entry.day >= today.toString() }
         if (moodCooldownLeftMs(last, entry.occurredAt) > 0L) {
             false
         } else {
@@ -3460,6 +3499,7 @@ suspend fun StepsDb.startOrResumeCycle(entry: JournalEntry, day: java.time.Local
     val resumed = withTransaction {
         val end = resumedPeriodEnd(dao().cycleMarksNow(), day)
         if (end != null) {
+            dao().keepStartOf(end)
             dao().journalOnNow(end.toString())
                 .filter { it.kind == KIND_CYCLE_END }
                 .forEach { deleteJournalEvent(it.id) }
@@ -3532,11 +3572,24 @@ suspend fun StepsDb.logCyclePeriod(start: JournalEntry, end: JournalEntry, previ
  */
 suspend fun StepsDb.reopenCyclePeriod(endDay: String) {
     withTransaction {
+        endDay.toLocalDateOrNull()?.let { dao().keepStartOf(it) }
         dao().journalOnNow(endDay)
             .filter { it.kind == KIND_CYCLE_END }
             .forEach { deleteJournalEvent(it.id) }
     }
     refreshWidgetsAfterWrite()
+}
+
+/**
+ * Marks the start another app brought of the period that ended on [end] as corrected here, before that end goes: the
+ * period is the person's now, and its record deleted at the source would take the start from under their new end
+ * ([importedRowsOf]).
+ */
+private suspend fun StepsDao.keepStartOf(end: java.time.LocalDate) {
+    val start = cyclePeriods(cycleMarksNow()).firstOrNull { it.end == end }?.start ?: return
+    journalOnNow(start.toString())
+        .filter { it.kind == KIND_CYCLE && it.healthConnectRecordKey != null && it.editedAt == null }
+        .forEach { val _ = saveJournalEntry(it.copy(editedAt = System.currentTimeMillis())) }
 }
 
 /** And it ends once a day, for the same reason and by the same rule. */
@@ -3894,6 +3947,15 @@ internal fun courseHeldBackBy(row: Medication): List<String> = if (row.createdAt
 internal const val COURSE_TOMBSTONE_PREFIX = "course:"
 
 /**
+ * How a deleted workout template is named once its row is gone: by the moment it was made, as a course
+ * is, or by a digest of its name where a file gave it none.
+ */
+internal fun routineTombstoneKey(row: Routine): String =
+    ROUTINE_TOMBSTONE_PREFIX + if (row.createdAt > 0L) row.createdAt else tombstoneDigest(row.name)
+
+internal const val ROUTINE_TOMBSTONE_PREFIX = "template:"
+
+/**
  * What a tombstone says of a medicine's name, a doctor's or a specialty: a digest, matched only for
  * equality. The tombstone outlives the row and travels in every backup written after it, and a name
  * the person deleted is not to be read back out of it.
@@ -3908,6 +3970,11 @@ internal fun chatTombstoneKey(key: String): String = "$CHAT_TOMBSTONE_PREFIX$key
 
 internal const val CHAT_TOMBSTONE_PREFIX = "chat:"
 
+/** How a deleted progress photograph is named: by its file, whose name is the moment it was taken. */
+internal fun photoTombstoneKey(file: String): String = "$PHOTO_TOMBSTONE_PREFIX$file"
+
+internal const val PHOTO_TOMBSTONE_PREFIX = "progress-photo:"
+
 /**
  * Takes a course off and leaves its tombstone, so that the first older backup restored does not
  * bring it back — and with it the alarms of a course somebody stopped. The doses it marked are
@@ -3920,8 +3987,8 @@ internal suspend fun StepsDao.deleteCourse(row: Medication) {
 }
 
 /**
- * Takes back every tombstone whose row is live here: a period day, a course, a chat, a line of the
- * medical history or a walk written again after its deletion, or kept here while another phone
+ * Takes back every tombstone whose row is live here: a period day, a course, a template, a chat, a line
+ * of the medical history or a walk written again after its deletion, or kept here while another phone
  * deleted it. A file written before tombstones were taken back carries both, and the
  * tombstone kept would hold back the next, newer copy of the row a later file brings.
  */
@@ -3930,7 +3997,9 @@ internal suspend fun StepsDao.dropTombstonesOfLiveRows() {
         PERIOD_TOMBSTONE_PREFIX,
         PERIOD_END_TOMBSTONE_PREFIX,
         COURSE_TOMBSTONE_PREFIX,
+        ROUTINE_TOMBSTONE_PREFIX,
         CHAT_TOMBSTONE_PREFIX,
+        PHOTO_TOMBSTONE_PREFIX,
         MEDICAL_HISTORY_TOMBSTONE_PREFIX,
         ROUTE_TOMBSTONE_PREFIX,
         VISIT_TOMBSTONE_PREFIX,
@@ -3945,7 +4014,9 @@ internal suspend fun StepsDao.dropTombstonesOfLiveRows() {
     // A course's own name alone: its day-and-name one may still keep out another course of that
     // name and day, deleted, out of a file too old to tell the two apart ([courseTombstoneKeys]).
     allMedications().mapTo(live, ::courseTombstoneKey)
+    allRoutinesNow().mapTo(live, ::routineTombstoneKey)
     allMedicalHistory().mapTo(live) { medicalHistoryTombstoneKey(it.key) }
+    allProgressPhotos().mapTo(live) { photoTombstoneKey(it.file) }
     allTracks().mapTo(live) { routeTombstoneKey(it.startedAt) }
     allAppointments().mapTo(live, ::visitTombstoneKey)
     // A live row under an older spelling of a record answers for a tombstone under the newer one too:

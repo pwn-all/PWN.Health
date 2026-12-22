@@ -116,6 +116,22 @@ class CyclePeriodTest {
         assertNull("nothing to publish before it began", period.publishedInterval(zone, start))
     }
 
+    /** An end tapped here for a period another app began closes that one, and is not published with a start of ours. */
+    @Test
+    fun anEndIsPublishedWithItsOwnStartOrNotAtAll() {
+        fun mark(kind: String, day: String, key: String? = null) = entry(kind, day).copy(healthConnectRecordKey = key)
+        val journal = listOf(
+            mark(KIND_CYCLE, "2026-08-20"),
+            mark(KIND_CYCLE, "2026-09-01", "hc:app:1"),
+            mark(KIND_CYCLE_END, "2026-09-05"),
+            mark(KIND_CYCLE, "2026-09-28"),
+            mark(KIND_CYCLE_END, "2026-10-02"),
+        )
+
+        // Without the imported start the end of 5 September would close the one forgotten in August.
+        assertEquals(listOf(LocalDate.parse("2026-09-28")), exportablePeriods(journal, zone).map { it.start })
+    }
+
     /**
      * Another app's period a day off one on record would take that one's end: its start falls inside
      * the period here, so checking only the day itself is not enough. It is left out whole; a period clear of the

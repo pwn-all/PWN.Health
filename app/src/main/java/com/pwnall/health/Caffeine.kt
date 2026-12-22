@@ -118,6 +118,19 @@ const val CAPPUCCINO_FOOD_ID = "coffee_cappuccino"
  */
 const val CAFFEINE_DAILY_LIMIT_MG = 400
 
+/** The same opinion's day for children and adolescents: 3 mg per kilogram of body weight. */
+private const val CAFFEINE_MINOR_MG_PER_KG = 3.0
+
+/** The daily figure for somebody of [ageYears] and [weightKg]; an unread age, which is 0, has the adult's. */
+internal fun caffeineDailyMg(ageYears: Int, weightKg: Double): Int =
+    if (ageYears in 1 until ADULT_AGE && weightKg > 0.0) {
+        minOf(CAFFEINE_DAILY_LIMIT_MG, (CAFFEINE_MINOR_MG_PER_KG * weightKg).roundToInt())
+    } else {
+        CAFFEINE_DAILY_LIMIT_MG
+    }
+
+private const val ADULT_AGE = 18
+
 /** Cup sizes the caffeine dialog steps through with its arrows. */
 val CUP_SIZES = listOf("S" to 100, "M" to 300, "L" to 500)
 
@@ -181,12 +194,10 @@ fun caffeineMgOf(entry: JournalEntry): Double? =
 fun dayCaffeineMg(entries: List<JournalEntry>): Double = entries.sumOf { caffeineMgOf(it) ?: 0.0 }
 
 /**
- * A cup from the caffeine dialog that was filed as food for its milk ([cupEntry]): a food row that
- * carries caffeine and points at the catalogue's cappuccino alone. The food editor puts no caffeine
- * on a meal it builds and an import carries no catalogue pointer, so the pair is the mark — and the
- * pointer is held to that one row, not to any: a cup corrected in the editor keeps both and stays a
- * cup, while an imported drink that carries caffeine and is later given another catalogue food in
- * the editor does not turn into one. [StepsDao.recentMeals] reads the same pair in SQL.
+ * A cup that was filed as food for its milk ([cupEntry]): a food row that carries caffeine and points
+ * at the catalogue's cappuccino alone, whether it came from the caffeine dialog or was picked in the
+ * food search. The pointer is held to that one row, not to any drink with caffeine: a cup corrected
+ * in the editor keeps both and stays a cup, and a meal with a coffee in it stays a meal.
  */
 val JournalEntry.isCaffeineCup: Boolean
     get() = kind == KIND_EAT && caffeineMg != null && foodSource?.let(CUP_SOURCE::matches) == true

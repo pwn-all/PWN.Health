@@ -196,6 +196,7 @@
     <string name="food_catalog_title">食品カタログ</string>
     <string name="food_catalog_search">食品または料理を検索</string>
     <string name="food_catalog_empty">一致するものがありません。手入力でも登録できます。</string>
+    <string name="food_enter_manually">手入力する</string>
     <string name="food_catalog_suggestions">オフラインカタログの候補</string>
     <string name="food_catalog_per_100">100 g あたり</string>
     <string name="food_catalog_portion">標準的な分量</string>
@@ -249,7 +250,7 @@
     <string name="editor_count_support">回数</string>
     <string name="editor_working_weight">使用重量</string>
     <string name="editor_save_changes">変更を保存</string>
-    <string name="editor_met_calculation">%1$.1f MET × 1時間あたりの安静時エネルギー（体重・身長・年齢）× 時間。セット数と器具の重量は保存されますが、MET による計算の代わりにはなりません。</string>
+    <string name="editor_met_calculation">(%1$.1f − 1) MET × 1時間あたりの安静時エネルギー（体重・身長・年齢）× 時間。セット数と器具の重量は保存されますが、MET による計算の代わりにはなりません。</string>
     <string name="measurement_log_title">身体測定</string>
     <string name="add_measurement">データを記録</string>
     <string name="add_measurement_body">体重・身長・心拍・メジャー計測・睡眠</string>
@@ -401,9 +402,9 @@
     <string name="report_months_6">6 か月</string>
     <string name="report_months_12">1 年</string>
     <string name="report_contents">含まれる内容</string>
-    <string name="report_preview_empty">この期間にはまだ記録がありません。PDF に載るのはプロフィールだけになります。</string>
-    <string name="report_nothing_chosen">何も選ばれていません。PDF に載るのはプロフィールだけになります。</string>
-    <string name="report_ticked_empty">選んだ項目は、この期間には記録がありません。PDF に載るのはプロフィールだけになりますが、より長い期間やほかの項目なら埋まるかもしれません。</string>
+    <string name="report_preview_empty">この期間にはまだ記録がありません。PDF に載るのはプロフィールとアレルギーだけになります。</string>
+    <string name="report_nothing_chosen">何も選ばれていません。PDF に載るのはプロフィールとアレルギーだけになります。</string>
+    <string name="report_ticked_empty">選んだ項目は、この期間には記録がありません。PDF に載るのはプロフィールとアレルギーだけになりますが、より長い期間やほかの項目なら埋まるかもしれません。</string>
     <string name="report_save">PDF を保存</string>
     <string name="report_share_pdf">PDF を共有</string>
     <string name="report_save_zip">ZIP を保存</string>
@@ -512,7 +513,7 @@
     <string name="report_changes_blood">2 回の採血のあいだの血液検査の結果</string>
     <string name="report_changes_blood_window">各結果の前 %2$s間の%1$s</string>
     <string name="report_changes_blood_value">%1$s；\u2068%2$s\u2069 %3$s（\u2068%4$s\u2069 → \u2068%5$s\u2069）</string>
-    <string name="report_changes_blood_not_recorded">%1$s の結果の前：記録なし</string>
+    <string name="report_changes_blood_not_recorded">%1$s の結果の前：記録が足りません</string>
     <string name="report_changes_background">背景（公表された研究で、この方についてのものではありません）：%1$s 出典：%2$s。</string>
     <string name="report_changes_background_weight_steps">体重と活動量は、互いに相手を動かしうるものです。20 年間にわたり、高い活動量を保った若年成人は、活動量が低いままだった人より体重の増加が少なく、小児では、遺伝学的解析が BMI の高さを活動量の低さより前に位置づけました。</string>
     <string name="report_changes_background_wound_up_partnered">パートナーのいる人が 1 日 6 回自分を評価した 14 日間の研究では、より張りつめていると評価した時点は、同じ時点の性的関心と性的興奮の低さと重なり、性行為にはその後のコルチゾールの低さが伴っていました。測ったのは数か月ではなく、その時々の時点です。</string>
@@ -715,7 +716,7 @@
     <string name="report_standard_drinks">標準ドリンク %1$s 杯（1 杯あたり純アルコール %2$s）</string>
     <string name="report_ethanol">純アルコール</string>
     <string name="report_cigarette_equivalents">紙巻きたばこ換算 %1$s 本</string>
-    <string name="report_per_day_rate">1 日 %1$s 回</string>
+    <string name="report_per_day_rate">1 日 %1$s</string>
     <string name="report_sexual_acts">性行為の記録回数</string>
     <string name="report_sexual_solo">マスターベーションの記録回数</string>
     <string name="report_sexual_unstated">避妊の記載なし</string>
@@ -749,6 +750,7 @@
     <string name="report_sexual_detailed_body">回数と個々の日付</string>
     <string name="report_sensitive_title">性生活を含めますか？</string>
     <string name="report_sensitive_body">この項目に入るのは、期間中に記録した行為の回数と避妊の有無です。ほかの人に関することは何も含みません。ここで選ばない限り含まれることはなく、プリセットが追加することもありません。</string>
+    <string name="report_sensitive_desire">その場合、周期の項目にも、性欲の各段階を記録した日数が載ります。</string>
     <string name="report_sensitive_detail_note">臨床上の問いのほとんどは、要約で答えられます。個々の日付まで送る意味があるのは、医師から求められた場合だけです。</string>
     <string name="report_sensitive_summary">要約を含める</string>
     <string name="report_sensitive_detailed">日付も含める</string>
@@ -857,6 +859,7 @@
     <string name="backup_held_back">ここで削除済みのため戻さなかった記録: %1$d</string>
     <string name="backup_undated">日付を読み取れず戻さなかった記録: %1$d</string>
     <string name="backup_overlapping_work">ここのセッションと重なるため戻さなかった勤務セッション: %1$d</string>
+    <string name="backup_clashing_periods">ここの月経と重なるため戻さなかった月経: %1$d</string>
     <string name="backup_auto_folder_gone">フォルダにアクセスできなくなりました — もう一度選んでください</string>
     <string name="about_title">このアプリについて</string>
     <string name="about_version">バージョン %1$s（%2$d）</string>
@@ -1091,7 +1094,7 @@
     <string name="breathing_subtitle">深い呼吸はストレスを和らげ、集中力とウェルビーイングを高めます</string>
     <string name="breathing_tab_practice">呼吸</string>
     <string name="breathing_tab_stats">統計</string>
-    <string name="breathing_pause">一時停止</string>
+    <string name="breathing_pause">止める</string>
     <string name="breathing_duration">長さ</string>
     <string name="breathing_duration_value">%1$d 分</string>
     <string name="breathing_tempo">呼吸のペース</string>
@@ -1134,6 +1137,10 @@
     <string name="labs_empty">まだ記録がありません</string>
     <string name="labs_save">結果を保存</string>
     <string name="labs_saved">結果を保存しました</string>
+    <string name="labs_held_title">この日には別の結果があります</string>
+    <string name="labs_held_line">%1$s: %2$s → %3$s %4$s</string>
+    <string name="labs_held_replace">置き換える</string>
+    <string name="labs_held_second">両方を残す</string>
     <string name="labs_note_value">%1$s %2$s %3$s</string>
     <string name="labs_marker_glucose">血糖</string>
     <string name="labs_marker_hba1c">HbA1c</string>
@@ -1681,7 +1688,7 @@
     <string name="body_fat_value">%1$s%% · %2$s kg</string>
     <string name="body_fat_note">体重計のインピーダンス測定からの推定値です。水分量や時刻で動くので、数値そのものではなく傾向を見てください。</string>
     <string name="cycle_nudge_open">記録した生理がまだ終了していません</string>
-    <string name="cycle_nudge_late">%1$s から記録がありません</string>
+    <string name="cycle_nudge_late">%1$s から新しい生理の記録がありません</string>
     <string name="cycle_nudge_never">まだ生理の記録がありません</string>
     <string name="cycle_title">月経周期</string>
     <string name="cycle_add">月経の開始を記録</string>
@@ -1763,8 +1770,8 @@
         <item quantity="other">はい、%1$d 日です</item>
     </plurals>
     <string name="cycle_quick_accident">押し間違い — 削除する</string>
-    <string name="cycle_insight_mood_follicular">気分を記録した %1$s を見ると、周期の前半のほうが後半より良い記録でした。</string>
-    <string name="cycle_insight_mood_luteal">気分を記録した %1$s を見ると、周期の後半のほうが前半より良い記録でした。</string>
+    <string name="cycle_insight_mood_follicular">気分を記録した %1$s を見ると、推定排卵日より前のほうが後より良い記録でした。</string>
+    <string name="cycle_insight_mood_luteal">気分を記録した %1$s を見ると、推定排卵日より後のほうが前より良い記録でした。</string>
     <string name="cycle_insight_sleep_shorter">%2$s を見ると、出血を記録した日の睡眠は 1 晩あたり約 %1$d 分短くなっていました。</string>
     <string name="cycle_insight_sleep_longer">%2$s を見ると、出血を記録した日の睡眠は 1 晩あたり約 %1$d 分長くなっていました。</string>
     <string name="cycle_legend_predicted">月経の予測</string>
@@ -1888,20 +1895,20 @@
     <string name="advice_source_labs">WHO、ADA、ESC/EAS の基準範囲</string>
     <string name="advice_topic_insights">日々のパターン</string>
     <string name="insight_steps_title">歩くことと、その日の気分</string>
-    <string name="insight_steps_body">ふだんより多く歩いた %1$s は、気分を 5 段階で %2$s と記録していました。あまり歩かなかった %3$s は %4$s でした。差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
+    <string name="insight_steps_body">ふだんより多く歩いた %1$s は、気分を 5 段階で %2$s と記録していました。あまり歩かなかった %3$s は %4$s でした。曜日やゆるやかな変化の影響を除くと、差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
     <string name="insight_alcohol_title">飲んだ日と、その翌日</string>
-    <string name="insight_alcohol_body">飲酒の多かった日の翌日にあたる %1$s は、気分を 5 段階で %2$s と記録していました。飲酒が少なめ、または飲まなかった日の翌日にあたる %3$s は %4$s でした。差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
+    <string name="insight_alcohol_body">飲酒の多かった日の翌日にあたる %1$s は、気分を 5 段階で %2$s と記録していました。飲酒が少なめ、または飲まなかった日の翌日にあたる %3$s は %4$s でした。曜日やゆるやかな変化の影響を除くと、差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
     <string name="insight_direction_followed">ある日記研究でも同じ順序が現れていて、それも中程度を超える量でのことです — リスクの低い飲酒量では何も見つかりませんでした。</string>
     <string name="insight_direction_either_way">気分が良いときほどこれを多くするという向きもあるので、どちら向きにも起こりえます。</string>
     <string name="insight_direction_early">これはあなたの日々に現れはじめたばかりのパターンで、どちら向きにも起こりえます。</string>
     <string name="insight_source_steps">活動と気分の日記研究</string>
     <string name="insight_source_alcohol">飲酒と翌日の気分の日記研究</string>
     <string name="insight_sleep_title">睡眠と、その翌日</string>
-    <string name="insight_sleep_body">ふだんより長く眠った夜の翌日にあたる %1$s は、気分を 5 段階で %2$s と記録していました。短かった夜の翌日にあたる %3$s は %4$s でした。差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
+    <string name="insight_sleep_body">ふだんより長く眠った夜の翌日にあたる %1$s は、気分を 5 段階で %2$s と記録していました。短かった夜の翌日にあたる %3$s は %4$s でした。曜日やゆるやかな変化の影響を除くと、差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
     <string name="insight_intimacy_title">性生活と、その翌日</string>
-    <string name="insight_intimacy_body">性行為のあった日の翌日にあたる %1$s は、気分を 5 段階で %2$s と記録していました。なかった日の翌日にあたる %3$s は %4$s でした。差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
+    <string name="insight_intimacy_body">性行為のあった日の翌日にあたる %1$s は、気分を 5 段階で %2$s と記録していました。なかった日の翌日にあたる %3$s は %4$s でした。曜日やゆるやかな変化の影響を除くと、差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
     <string name="insight_sugar_title">甘いものと、その日の気分</string>
-    <string name="insight_sugar_body">ふだんより糖類を多くとった %1$s は、気分を 5 段階で %2$s と記録していました。少なかった %3$s は %4$s でした。差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
+    <string name="insight_sugar_body">ふだんより糖類を多くとった %1$s は、気分を 5 段階で %2$s と記録していました。少なかった %3$s は %4$s でした。曜日やゆるやかな変化の影響を除くと、差は %5$s — %6$s 〜 %7$s のあいだのどこかです。どちらも記録がそろった %8$s をもとにしています。%9$s</string>
     <string name="insight_direction_followed_sleep">複数の日記研究でも同じ順序が現れていて、それも逆向きより強く出ています。</string>
     <string name="insight_direction_followed_intimacy">成人 152 人を対象とした 21 日間の日記研究でも同じ順序が現れ、逆向きは現れませんでした。知っておく価値があるのは、月経周期がある場合、性欲も気分もそれにつれて動くこと、そして薬によっては両方に影響するものがあることです。</string>
     <string name="insight_source_sleep">睡眠と翌日の気分の日記研究</string>
@@ -1912,7 +1919,7 @@
     <string name="lab_library_intro">誰にとっても同じ、参考のための読みものです。これらの検査項目に何が含まれ、それがふつうどう読み取られるかを書いています。あなた自身の結果についてのものではなく、ここにあるのはアドバイスでもありません — あなたの数値が何を意味するかを伝えられるのは、全体を見わたせる医師だけです。</string>
     <string name="lab_library_glycemia">血糖は複数の数値から読み取ります。それぞれが答えている問いが違うからです。空腹時の採血はその時点の一枚の写真で、HbA1c はおよそ直前の 8～12 週間を映し、そのうち直近の週ほど重く効きます。1 回の結果だけで何かを決めることは、診療ではふつうありません。診断にはふつう 2 つの値を必要とし、1 回の検体で 2 種類の検査を行うか、同じ検査を繰り返すかのどちらかです。境目の近くでは、数か月後の再検査がふつうの次の一手とされ、それ以上のことには進みません。\n\n赤血球のふるまいが通常と違うとき、HbA1c は血糖の像として当てにならなくなります。貧血、鉄の状態、ヘモグロビンの変異型、最近の出血や輸血、妊娠後期、進行した腎疾患などです。そうした状況では、パーセントの値よりも血糖の測定値のほうが多くを映します。\n\nインスリンと、そこから計算する HOMA-IR は、ここでは数値のみを表示します。インスリンに印字される範囲は検査機関の基準区間であり、検査の使い方に関するガイダンスは、この計算値を個々の結果を読み取るためのものではなく研究向けのものとしています。</string>
     <string name="lab_library_lipids">コレステロールは、ひとつの測定に見えて複数の値からなります。総コレステロール、LDL コレステロール、HDL コレステロール、そしてそれらから求める non-HDL コレステロールは、それぞれ違う分画を表していて、リスクの議論は単独の数値ではなく non-HDL コレステロールとアポリポプロテイン B へ移ってきました。\n\nほかのことを考える前に、診療ではまず、数値を押し上げているものがほかにないかを見ます。甲状腺の働き、血糖、アルコール、肝臓と腎臓の結果です。TSH の高値と LDL コレステロールの高値が同じ検査結果の用紙に並ぶことは、一緒に動くものとして知られていて、前者を治療すると後者が動くことも測られています。\n\nリポプロテイン(a) は大部分が遺伝で決まり、繰り返し追うのではなく生涯に 1 回測るのが一般的です。報告に使われる 2 つの単位は、測定法をまたいで確実には換算できないため、数値はそのそばに印字された範囲と照らして読みます。\n\n食事については、対照試験が扱っているのは減らすことではなく置き換えることです。飽和脂肪酸を不飽和脂肪酸に置き換えると数値は動き、炭水化物に置き換えても動きません。それらの試験が測ったのは、食物繊維の総量ではなく水溶性食物繊維です。\n\nHDL コレステロールは減量のさなかには下がり、体重が安定すればまた上がります。減量の途中の結果を後退と読む前に、知っておく価値があります。</string>
-    <string name="lab_library_kidney">クレアチニンは、そこから計算する推算糸球体濾過量（eGFR）がなければ、単独ではほとんど何も語りません。その推算式には年齢と性別が入ります。ここで使っているのはクレアチニンのみの式で、人種の項は含みません。\n\neGFR が低いときにいちばん大切なのは、1 回の測定では一過性の負荷と続いている変化を見分けられない、ということです。腎臓診療のガイダンスは、1 回の結果から慢性とは見なさないとはっきり述べています。この 2 つの問いを分けるには最低 3 か月が必要で、その間隔を置いての再検査がふつうの次の一手です。もう半分の像を作るのは尿アルブミンで、尿の検体でアルブミン／クレアチニン比として入力します。\n\n症状がないまま尿酸が基準範囲を上回っている場合、そのままにしておくことが少なくありません。リウマチ科のガイダンスは、発作がないときにこれを治療しないことを、腎疾患や心血管疾患を併せ持つ場合も含めて、条件付きで推奨しています。</string>
+    <string name="lab_library_kidney">クレアチニンは、そこから計算する推算糸球体濾過量（eGFR）がなければ、単独ではほとんど何も語りません。その推算式には年齢と性別が入ります。ここで使っているのはクレアチニンのみの式で、人種の項は含みません。\n\neGFR が低いときにいちばん大切なのは、1 回の測定では一過性の負荷と続いている変化を見分けられない、ということです。腎臓診療のガイダンスは、1 回の結果から慢性とは見なさないとはっきり述べています。この 2 つの問いを分けるには最低 3 か月が必要で、その間隔を置いての再検査がふつうの次の一手です。初めて低い値が出たときは、急な低下を除外するため、2 週間以内にも再検査します（NICE NG203）。もう半分の像を作るのは尿アルブミンで、尿の検体でアルブミン／クレアチニン比として入力します。\n\n症状がないまま尿酸が基準範囲を上回っている場合、そのままにしておくことが少なくありません。リウマチ科のガイダンスは、発作がないときにこれを治療しないことを、腎疾患や心血管疾患を併せ持つ場合も含めて、条件付きで推奨しています。</string>
     <string name="lab_library_liver">ALT と AST は酵素であって、肝臓がどう働いているかを測ったものではありません。1 回だけ高い結果は、次に何かが続く前にもう一度測るのがふつうです。先へ進む場合、最初の一手はたいてい、切り分けのための検査 — ALP の高値がそもそも肝臓から来ているのかを見る γ-GT — と、問診です。\n\n多くの検査機関が印字する基準範囲は、消化器のガイダンスが本当に健康な人の正常値として挙げる数値より広く、そのために同じ値でも、検査機関が違えば範囲内と出たり、印が付いたりします。ご自身の結果のそばに印字されている範囲が、その検査機関の使った範囲です。\n\nAST が ALT より高く、週あたりのアルコール量が多いという組み合わせは、ガイダンスが名指しで挙げているパターンです。よく知られた 2 対 1 という比は、番号の付いた推奨としてではなく本文の記述として出てくるもので、境目というより目安です。\n\nこの用紙にある数値から計算する指標のひとつが FIB-4 で、年齢、AST、ALT、血小板数を組み合わせます：age × AST ÷ (platelets × √ALT)。公表されているカットオフ値は 1.3 と 2.67 で、65 歳より上では低いほうの代わりに 2.0 を使い、35 歳未満では精度が低いとされています。ここに書いてあるのは読んで知っておくためのもので、このアプリが誰かの数値から計算することはありません。\n\n総ビリルビンの高値は、直接ビリルビンと間接ビリルビンへの分画なしには読み取れません。分画は別に依頼する検査です。</string>
     <string name="lab_library_blood">血球の検査は、WHO のしきい値 — 男性 130 g/L、妊娠していない女性 120 g/L、いずれも 15～65 歳を対象とした数値 — をヘモグロビンが下回っているかどうかから読み始めるのがふつうです。WHO は、人種や民族による補正は行うべきではないとしています。65 歳より上ではしきい値の根拠が乏しく、成人の線は境目というより大まかな目安です。\n\nどちらの方向へ調べていくかは、血球の大きさで決まります。大きさは血球の検査そのものに出ています。小さければ鉄、大きければ B12、葉酸、甲状腺、肝臓、アルコール、ふつうの大きさならまた別のところを指します。\n\nいちばん難しいのはフェリチンです。鉄の貯蔵だけでなく炎症でも上がるため、感染症のさなかに測った値は、実際はそうでないのに安心できるように見えることがあります — WHO は、炎症があるときはより高い数値と照らして読むこととし、炎症の指標を 2 つ求めていますが、このアプリが持っているのは 1 つです。消化器のガイダンスも、貧血がある人のフェリチンを、ない人よりかなり高い数値と照らして読みます。\n\n鉄の貯蔵とヘモグロビンでは、戻るまでの時計が違います。ヘモグロビンは 4 週間ほどで動き、フェリチンは 3～6 か月かけて動きます。この二つを一緒に測り直しても、あまり役には立ちません。\n\n月経のある人では、鉄の貯蔵を動かす要因のうち、変えられるものとして最も大きいのは月経による出血です。これはこのアプリが、ご自身の月経周期の記録から見ることのできる要因でもあります。</string>
     <string name="lab_library_inflammation">C 反応性たんぱく（CRP）は、値の高さによってまったく別の 2 つの問いに答えます。高感度法で測る低い領域は、心血管リスクの話に使われます。およそ 10 mg/L を超えると、ガイダンスはこれをリスクの数値としては扱わなくなり、代わりに感染や炎症を探します — そしてふつうは再検査に進みます。病気のさなかに 1 回高く出た値は、その人のふだんの水準について何も語らないからです。\n\nCRP はそれ自体が大きく揺れます。個人内変動は 40 パーセントを超えると測定されていて、2 つの測定値の差が雑音以上のものになるには、およそ 2 倍の開きが要るということです。採血のあった週の呼吸器の感染症は、どんな食事よりも多くを説明します。このアプリが CRP を食べたものと結びつけようとしないのは、そのためです。</string>
@@ -1998,7 +2005,7 @@
     <string name="advice_labs_alcohol_title">ここでまず挙がるのはアルコール</string>
     <string name="advice_labs_alcohol_body">%1$s が基準範囲を上回り、直近 7 日間には標準ドリンク約 %2$s があります。集団の数字が曲がり始めるのは %3$s です。この項目はアルコールで最初に動くもののひとつです。再検査の前に数週間飲まずに過ごすのが、それが原因かどうかを知るいちばん手軽な方法です。</string>
     <string name="advice_labs_context_title">採血の前後の日々</string>
-    <string name="advice_labs_context_body">%1$s が基準範囲から外れており、%2$s。それだけでもこの項目は上がるので、数値から何かを読み取る前に、ふだんの条件で受け直す価値があります。</string>
+    <string name="advice_labs_context_body">%1$s が基準範囲から外れており、%2$s。それだけでもこの項目は動くことがあるので、数値から何かを読み取る前に、ふだんの条件で受け直す価値があります。</string>
     <string name="advice_labs_context_exertion">その 2 日前にきつい運動がありました</string>
     <string name="advice_labs_context_protein">その前の数日は体重 1 kg あたり 2 g を超えるたんぱく質を摂っていました</string>
     <string name="advice_labs_context_water">その前の 3 日間は 1 日の水分の目標をかなり下回っていました</string>

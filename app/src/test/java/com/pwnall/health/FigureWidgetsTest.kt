@@ -177,7 +177,7 @@ class FigureWidgetsTest {
         val iso = DateTimeFormatter.ISO_LOCAL_DATE
         fun lines(entries: List<JournalEntry>): Pair<String, String> {
             val summary = cycleSummary(entries, today)
-            return cycleLines(resources, summary, CycleFacts(entries, summary, today).phase(), iso, iso)
+            return cycleLines(resources, summary, CycleFacts(entries, summary, today).phase(), iso, iso, today)
         }
         val start = today.minusDays(200)
         val quiet = JournalEntry(day = start.toString(), occurredAt = 0, kind = KIND_CYCLE, title = "", calories = 0.0)

@@ -133,7 +133,7 @@ internal enum class ResponseFlag {
     AMOUNT_NOT_COMPUTED,
 }
 
-/** What the diary's food held of a nutrient in the [SUPPLEMENT_FOOD_DAYS] up to one draw. */
+/** What the diary's food held of a nutrient in the [SUPPLEMENT_FOOD_DAYS] whole days before one draw. */
 internal data class FoodBeforeDraw(val day: LocalDate, val summary: FoodMicroSummary)
 
 /**
@@ -320,7 +320,7 @@ private fun markedUpTo(course: Medication, start: LocalDate, to: LocalDate, reco
 
 private fun foodAround(pairing: SupplementPairing, draws: Draws, journal: List<JournalEntry>): List<FoodBeforeDraw> =
     listOfNotNull(draws.before?.first, draws.after?.first).map { day ->
-        val summaries = foodMicroSummaries(journal, day.minusDays(SUPPLEMENT_FOOD_DAYS - 1L), day)
+        val summaries = foodMicroSummaries(journal, day.minusDays(SUPPLEMENT_FOOD_DAYS.toLong()), day.minusDays(1))
         FoodBeforeDraw(day, summaries.getValue(pairing.food))
     }
 

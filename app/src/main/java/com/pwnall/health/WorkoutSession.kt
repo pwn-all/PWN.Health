@@ -99,6 +99,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -151,6 +152,8 @@ internal data class PlannedSet(
     val exerciseCode: String? = null,
     /** The floors of a climb the phone counted, beside its steps in [reps]; none for anything else. */
     val floors: Int = 0,
+    /** A warm-up, as the file it came from says: kept among the sets, and left out of what they add up to. */
+    val warmup: Boolean = false,
 )
 
 /**
@@ -219,7 +222,7 @@ internal data class SessionClocks(
     val restElapsed: Int = 0,
 )
 
-private fun secondsBetween(from: Long, to: Long): Int = ((to - from) / 1_000L).toInt()
+private fun secondsBetween(from: Long, to: Long): Int = ((to - from) / 1_000L).toInt().coerceAtLeast(0)
 
 /**
  * The set at [index] under way since [at], counting on from [from]: the seconds typed into a hold,
@@ -404,13 +407,18 @@ internal fun List<PlannedSet>.completedExerciseGroups(
     return blocks.flatMap { block -> block.groupBy { it.exercise(spec, partner) }.toList() }
 }
 
+/** These sets less the warm-ups, unless they are all there is. */
+internal fun List<PlannedSet>.working(): List<PlannedSet> = filterNot { it.warmup }.ifEmpty { this }
+
 internal fun List<PlannedSet>.aggregate(): WorkoutAggregate {
     val done = filter { it.completed }
-    val loads = done.mapNotNull { it.load.number().takeIf { kg -> kg > 0 } }
+    // A twenty-kilogram warm-up dragging the average down would read as a week of lost strength.
+    val working = done.working()
+    val loads = working.mapNotNull { it.load.number().takeIf { kg -> kg > 0 } }
     return WorkoutAggregate(
         durationMinutes = done.sumOf { it.actualSeconds + it.actualRestSeconds } / 60.0,
-        sets = done.size,
-        reps = done.sumOf { it.reps.intNumber() },
+        sets = working.size,
+        reps = working.sumOf { it.reps.intNumber() },
         load = if (loads.isEmpty()) 0.0 else loads.average(),
     )
 }
@@ -451,6 +459,7 @@ internal fun List<PlannedSet>.encodeToJson(
         // restores every ACTIVITY row ever backed up as a second copy of itself.
         if (set.second) obj.put("second", true)
         set.rir?.let { obj.put("rir", it) }
+        if (set.warmup) obj.put("warmup", true)
         set.exerciseCode?.let { obj.put("exerciseCode", it) }
         if (i != done.lastIndex || (preserveTrailingRest && set.actualRestSeconds > 0)) {
             obj.put("restSeconds", set.actualRestSeconds)
@@ -485,6 +494,7 @@ internal val plannedSetsSaver: Saver<List<PlannedSet>, Any> = listSaver(
                 set.rir ?: NO_RIR,
                 set.exerciseCode.orEmpty(),
                 set.floors,
+                set.warmup,
             )
         }
     },
@@ -502,12 +512,13 @@ internal val plannedSetsSaver: Saver<List<PlannedSet>, Any> = listSaver(
                 rir = (next.next() as Int).takeIf { it != NO_RIR },
                 exerciseCode = (next.next() as String).ifBlank { null },
                 floors = next.next() as Int,
+                warmup = next.next() as Boolean,
             )
         }
     },
 )
 
-private const val PLANNED_SET_FIELDS = 10
+private const val PLANNED_SET_FIELDS = 11
 
 /** A Bundle list holds no nulls comfortably; an unanswered effort rating travels as this. */
 private const val NO_RIR = -1
@@ -520,12 +531,12 @@ internal fun supersetPartnerCode(json: String?): String? = runCatching {
 
 /**
  * The sets a row stored, with each load back in the reader's unit: the payload holds kilograms and
- * is multiplied out by [loadUnitFactor], whichever profile wrote it. Rounded to a hundredth before
- * it becomes text, so 100 lb stored as 45.359237 kg comes back as "100" and not "100.0".
+ * is multiplied out by [loadUnitFactor], whichever profile wrote it.
  *
- * The text is [pretty]'s, which keeps one decimal: the same payload reads "45.4" on a metric
- * profile, and 21.25 kg comes back as "21.3". It is what a set box shows; whatever compares two
- * weights reads the number the payload stores, as [strengthSetsOf] does.
+ * The text is [asTypedInput]'s, to the two decimals a set box takes: 100 lb stored as 45.359237 kg comes
+ * back as "100", and 11.25 kg as "11.25" — to one decimal it would go back into the row as 11.3 when
+ * the session is ended again. Whatever compares two weights reads the number the payload stores, as
+ * [strengthSetsOf] does.
  */
 internal fun decodeSetsFromJson(json: String?, loadUnitFactor: Double = 1.0): List<PlannedSet> = runCatching {
     if (json.isNullOrBlank()) return@runCatching emptyList()
@@ -536,7 +547,7 @@ internal fun decodeSetsFromJson(json: String?, loadUnitFactor: Double = 1.0): Li
         PlannedSet(
             reps = if (obj.has("reps")) obj.getInt("reps").toString() else "",
             load = if (obj.has("loadKg")) {
-                (obj.getDouble("loadKg") * loadUnitFactor).roundToHundredth().pretty()
+                (obj.getDouble("loadKg") * loadUnitFactor).asTypedInput()
             } else {
                 ""
             },
@@ -546,6 +557,7 @@ internal fun decodeSetsFromJson(json: String?, loadUnitFactor: Double = 1.0): Li
             rir = if (obj.has("rir")) obj.getInt("rir") else null,
             exerciseCode = obj.optString("exerciseCode").ifBlank { null },
             floors = obj.optInt("floors"),
+            warmup = obj.optBoolean("warmup"),
             completed = true,
         )
     }
@@ -2114,9 +2126,10 @@ private fun setDetailLine(set: PlannedSet, spec: ActivitySpec, loadUnitRes: Int)
         // No kilograms on a set — push-ups with nothing on top, a bar typed in as nought — is its reps.
         // The box's text keeps a point in every language; the line is read, and takes the language's.
         spec.input == ActivityInput.WEIGHTED_SETS && set.load.number() > 0 ->
-            "${set.load.number().shown()} ${stringResource(loadUnitRes)} × ${set.reps.ifBlank { "0" }}"
+            "${shownFigure(set.load.number().asTypedInput())} ${stringResource(loadUnitRes)} × " +
+                set.reps.ifBlank { "0" }
 
-        else -> "${set.reps} ${stringResource(R.string.workout_reps_short)}"
+        else -> pluralStringResource(R.plurals.count_repetitions, set.reps.intNumber(), set.reps.intNumber())
     }
     val rpe = set.rir?.let { stringResource(R.string.workout_rpe_short, it.rpeFromRir()) } ?: return body
     return if (body.isEmpty()) rpe else "$body · $rpe"
@@ -2157,8 +2170,8 @@ internal fun WorkoutSummaryScreen(
     onMachineKcal: ((Int?) -> Unit)? = null,
     /** False while the figures on this screen would not make a row worth saving. */
     doneEnabled: Boolean = true,
-    /** The saved row being finished again, left out of the records it is measured against. */
-    excludeId: Long? = null,
+    /** The [duration] is the session's own, its sets not timed one by one: a file's. */
+    wholeTimed: Boolean = false,
 ) {
     var checkShown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { checkShown = true }
@@ -2166,18 +2179,21 @@ internal fun WorkoutSummaryScreen(
     // loads on this screen are in the reader's unit; records are kept in kilograms.
     val imperial = loadUnitRes == R.string.unit_lb
     val toKg = if (imperial) POUNDS_IN_A_KILOGRAM else 1.0
-    val byExercise = remember(plannedSets, spec, partner) {
-        plannedSets.withIndex().groupBy { it.value.exercise(spec, partner).code }
+    // A set typed into the form, or counted by the phone for it, is measured as the session's sets are.
+    val done = remember(plannedSets, sets, reps, load) { plannedSets.ifEmpty { typedSets(sets, reps, load) } }
+    val byExercise = remember(done, spec, partner) {
+        done.withIndex().filterNot { it.value.warmup }.groupBy { it.value.exercise(spec, partner).code }
     }
-    val before = rememberRecordsBefore(byExercise.keys.toList(), excludeId)
+    // A saved workout opened again among them: its own best, announced as it was saved, is no news a second time.
+    val before = rememberRecordsBefore(byExercise.keys.toList())
     val sessionSets = remember(byExercise, toKg) {
         byExercise.mapValues { (_, sets) -> sets.map { it.value.strengthSet(toKg) } }
     }
     // The rows the save writes ([completedExerciseGroups]): a return to an exercise after another is
     // a row of its own, and a volume is one row's.
-    val sessionRows = remember(plannedSets, spec, partner, toKg) {
-        plannedSets.completedExerciseGroups(spec, partner)
-            .groupBy({ it.first.code }, { (_, sets) -> sets.map { it.strengthSet(toKg) } })
+    val sessionRows = remember(done, spec, partner, toKg) {
+        done.completedExerciseGroups(spec, partner)
+            .groupBy({ it.first.code }, { (_, sets) -> sets.filterNot { it.warmup }.map { it.strengthSet(toKg) } })
     }
     val broken = before?.let { records ->
         sessionSets.flatMap { (code, sets) ->
@@ -2266,7 +2282,7 @@ internal fun WorkoutSummaryScreen(
         if (onDuration != null) {
             MachineResultFields(duration, onDuration, machineKcal, onMachineKcal)
         } else {
-            SummaryStatsRow(spec, duration, sets, reps, load, loadUnitRes, plannedSets)
+            SummaryStatsRow(spec, duration, sets, reps, load, loadUnitRes, plannedSets, wholeTimed)
         }
         Spacer(Modifier.height(14.dp))
         if (machineKcal == null) WorkoutEnergyCard(calories, spec.met)
@@ -2285,6 +2301,17 @@ internal fun WorkoutSummaryScreen(
         Spacer(Modifier.height(16.dp))
     }
 }
+
+/** The [sets] of [reps] at [load] a form's boxes state, as the sets of a session; none where no reps are counted. */
+internal fun typedSets(sets: String, reps: String, load: String): List<PlannedSet> =
+    if (reps.intNumber() == 0) {
+        emptyList()
+    } else {
+        // As many as the records read of the saved row, a plan's nine being no limit to what was done.
+        List((sets.toIntOrNull() ?: 1).coerceIn(1, MAX_FORM_SETS)) {
+            PlannedSet(reps = reps.intNumber().toString(), load = load, completed = true)
+        }
+    }
 
 /** A set as the records read it: in kilograms, from boxes in the reader's unit ([toKg] divides). */
 private fun PlannedSet.strengthSet(toKg: Double) = StrengthSet(load.number() / toKg, reps.intNumber(), 0L)
@@ -2474,13 +2501,14 @@ private fun SummaryStatsRow(
     load: String,
     loadUnitRes: Int,
     plannedSets: List<PlannedSet>,
+    wholeTimed: Boolean,
 ) {
     val loadUnit = stringResource(loadUnitRes)
     val minutesUnit = stringResource(R.string.unit_minutes)
     // A pair is one block of work, so the tiles count the block. The editor's own fields hold leg
     // A alone — they become that row's columns — and reading them here would report half a session.
     val whole = plannedSets.takeIf { it.isNotEmpty() }?.aggregate()
-    val minutes = whole?.durationMinutes ?: duration.number()
+    val minutes = whole?.durationMinutes?.takeUnless { wholeTimed } ?: duration.number()
     val sets = whole?.sets?.takeIf { it > 0 }?.toString() ?: sets
     val reps = whole?.reps?.takeIf { it > 0 }?.toString() ?: reps
     val tiles = buildList {
@@ -2496,7 +2524,10 @@ private fun SummaryStatsRow(
                 if (reps.isNotBlank()) {
                     add(SummaryStat(stringResource(R.string.editor_reps), reps, art = R.drawable.ic_art_barbell))
                 }
-                val volume = plannedSets.filter { it.completed }.sumOf { it.reps.intNumber() * it.load.number() }
+                val volume = plannedSets.filter { it.completed && !it.warmup }.sumOf {
+                    it.reps.intNumber() *
+                        it.load.number()
+                }
                 if (volume > 0) {
                     add(
                         SummaryStat(

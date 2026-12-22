@@ -2,7 +2,9 @@ package com.pwnall.health
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * The measurements the journal holds from cuffs, oximeters, thermometers and scales, shown to the
@@ -323,6 +325,8 @@ data class VitalReading(
     val secondary: Double?,
     val occurredAt: Long,
     val day: String,
+    /** The clock it was read on, where the row holds it: taken in Los Angeles, it keeps that hour in New York. */
+    val offset: ZoneOffset? = null,
     /**
      * Where on the body the thermometer said it read. Null on every other vital, on the
      * thermometers that send no site at all, and on a name this app cannot place — for which
@@ -393,24 +397,35 @@ fun vitalHistory(entries: List<JournalEntry>, profile: UserProfile): Map<Vital, 
 }
 
 /**
+ * The mean of figures as they were measured, in decimals: ten readings of 37.9 added up as doubles come to
+ * 37.89999999999999, which [atStep] would floor to 37.8, under the lowest of them.
+ */
+private fun List<Double>.decimalMean(): Double =
+    sumOf(BigDecimal::valueOf).divide(BigDecimal(size), MEAN_PLACES, RoundingMode.HALF_UP).toDouble()
+
+private const val MEAN_PLACES = 9
+
+/**
  * Latest, lowest, highest, mean and how many, over one vital's series. Null when there is none.
  *
  * Lowest and highest are whole readings rather than bare numbers, so a blood pressure keeps its
  * pair: the lowest reading is the one with the lowest systolic, printed with the diastolic that was
- * measured with it. The mean is the single place the two halves are averaged apart, which is how a
+ * measured with it — of two with one systolic, the lower diastolic, and the higher for the highest.
+ * The mean is the single place the two halves are averaged apart, which is how a
  * home blood-pressure diary is averaged anyway — and both halves are averaged over exactly the same
  * readings, never over two different sets.
  */
 fun vitalStats(readings: List<VitalReading>): VitalStats? {
     if (readings.isEmpty()) return null
     val seconds = readings.mapNotNull(VitalReading::secondary)
+    val byFigures = compareBy(VitalReading::value, VitalReading::secondary)
     return VitalStats(
         vital = readings.first().vital,
         latest = readings.maxBy(VitalReading::occurredAt),
-        lowest = readings.minBy(VitalReading::value),
-        highest = readings.maxBy(VitalReading::value),
-        mean = readings.map(VitalReading::value).average(),
-        meanSecondary = seconds.takeIf { it.size == readings.size }?.average(),
+        lowest = readings.minWith(byFigures),
+        highest = readings.maxWith(byFigures),
+        mean = readings.map(VitalReading::value).decimalMean(),
+        meanSecondary = seconds.takeIf { it.size == readings.size }?.decimalMean(),
         count = readings.size,
     )
 }
@@ -576,6 +591,19 @@ private val GIRTH_VITALS = setOf(Vital.WAIST, Vital.HIP, Vital.CHEST)
 internal fun imperialGirth(cm: Double): Double = cm / CENTIMETRES_IN_AN_INCH
 
 /**
+ * [cm] as a tape in inches reads it. Set on a ruler of whole inches and kept as the nearest centimetre, 34 is read
+ * back as 34 and not 33.9; a centimetre no whole inch comes to was measured in centimetres and keeps its tenth. The
+ * edges of a band go the same way, so that 40 never stands beside "far above from 40.2".
+ */
+private fun tapeInches(cm: Double): Double {
+    val inches = imperialGirth(cm)
+    val whole = inches.roundToInt()
+    return if ((whole * CENTIMETRES_IN_AN_INCH).roundToInt() == cm.roundToInt()) whole.toDouble() else inches
+}
+
+private fun Vital.tapedInInches(imperial: Boolean): Boolean = imperial && this in GIRTH_VITALS
+
+/**
  * One reading as a person reads it out, on the scale they read it on: a bare number, or a pressure
  * over its diastolic. Written with [locale]'s digits and decimal mark, which a screen passes as the
  * reader's — "36,6" in Russian; the doctor's sheet leaves it at [Locale.US], the point every other
@@ -585,7 +613,7 @@ internal fun imperialGirth(cm: Double): Double = cm / CENTIMETRES_IN_AN_INCH
  * an average goes through [readingText] instead.
  */
 internal fun Vital.printed(value: Double, secondary: Double?, imperial: Boolean, locale: Locale = Locale.US): String {
-    val first = displayValue(value, imperial).pretty(locale)
+    val first = (if (tapedInInches(imperial)) tapeInches(value) else displayValue(value, imperial)).pretty(locale)
     val second = secondary?.let { displayValue(it, imperial).pretty(locale) }
     return if (second == null) first else "$first/$second"
 }
@@ -604,6 +632,27 @@ internal fun readingText(
     imperial: Boolean,
     locale: Locale = Locale.US,
 ): String = vital.printed(vital.atStep(value), secondary?.let(vital::atStep), imperial, locale)
+
+/**
+ * An average as it is printed: to the nearest step rather than down to one, since no verdict stands beside it. The
+ * mean of 70 and 71 is 71 here, and "60" beside a latest of 60 never says the latest is one below it. Rounded once,
+ * in the unit it is read in: a Celsius tenth taken first moves a Fahrenheit one. A girth in inches is read off the
+ * tape as its readings are, or the mean of two alike would stand beside neither.
+ */
+internal fun averageText(
+    vital: Vital,
+    value: Double,
+    secondary: Double?,
+    imperial: Boolean,
+    locale: Locale = Locale.US,
+): String {
+    val tape = vital.tapedInInches(imperial)
+    fun near(figure: Double): String =
+        BigDecimal.valueOf(if (tape) tapeInches(figure) else vital.displayValue(figure, imperial))
+            .setScale(if (vital.banded && vital.step >= 1.0 && !tape) 0 else 1, RoundingMode.HALF_UP)
+            .toDouble().pretty(locale)
+    return listOfNotNull(value, secondary).joinToString("/", transform = ::near)
+}
 
 /**
  * A measured figure at the resolution its band was compared at, rounded the one way that cannot
@@ -727,6 +776,7 @@ private fun JournalEntry.reading(vital: Vital, profile: UserProfile): VitalReadi
             secondary = secondary,
             occurredAt = occurredAt,
             day = day,
+            offset = zoneOffsetSeconds?.let(ZoneOffset::ofTotalSeconds),
             site = site,
             siteName = siteName,
             // The age on the day of the reading rather than today's, the same way [labHistory]
@@ -745,7 +795,7 @@ private fun JournalEntry.reading(vital: Vital, profile: UserProfile): VitalReadi
  * when a cuff or an oximeter did. A body-fat percentage is a column on every row a scale or an
  * import wrote and a payload key on the rows a Body Composition Service scale filled out in full.
  */
-private fun Vital.valueIn(entry: JournalEntry): Double? = when (this) {
+internal fun Vital.valueIn(entry: JournalEntry): Double? = when (this) {
     Vital.HEART_RATE -> entry.restingPulse(key)
 
     Vital.BODY_FAT -> entry.bodyFatPercent ?: entry.payloadNumber(key)

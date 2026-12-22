@@ -246,4 +246,18 @@ class PainOnsetTest {
         val underRibs = RegionSide.ALL.filter { it.region == PainRegion.UNDER_RIBS }
         assertTrue(painAreasMatching(russian, "живот").containsAll(underRibs))
     }
+
+    /** "Yesterday" is counted on the clock the report was made on, wherever the phone is now. */
+    @Test
+    fun aReportKeepsItsOwnClock() {
+        val newYork = ZoneOffset.ofHours(-5)
+        val row = pain(PainOnset.YESTERDAY).copy(zoneOffsetSeconds = newYork.totalSeconds)
+        val midnight = reportDay.atStartOfDay(newYork).toInstant().toEpochMilli()
+
+        val day = 24 * 60 * 60_000L
+        assertEquals(
+            midnight - day until midnight,
+            painOnsetSpan(decodePainPayload(row.measurementPayloadJson), row, zone),
+        )
+    }
 }

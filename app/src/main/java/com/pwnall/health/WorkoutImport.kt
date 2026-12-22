@@ -9,6 +9,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import java.util.Locale
+import kotlin.math.abs
 
 /*
  * Reading a training history out of the file another logger exported.
@@ -347,7 +348,8 @@ internal class ExportInstants(private val zone: ZoneId) {
      * session on the day before the one the file names.
      */
     private fun read(text: String): Long? {
-        val cleaned = text.trim().trim('"')
+        // A phone may write the space before AM as a no-break one, which no pattern below spells.
+        val cleaned = text.replace('\u202F', ' ').replace('\u00A0', ' ').trim().trim('"')
         if (cleaned.isBlank()) return null
         // The offset first. wger writes a Python datetime — an ISO date and time joined by a space,
         // carrying a UTC offset and sometimes microseconds — so swapping in the `T` it is missing
@@ -601,8 +603,9 @@ private fun hevyFormat(instants: ExportInstants) = ExportFormat(
         warmup = row["settype"].headerKey() == "warmup",
         sessionSeconds = instants.peek(row["endtime"])
             ?.minus(startedAt)
-            ?.takeIf { it > 0 }
-            ?.let { (it / MILLISECONDS_IN_A_SECOND).toInt() },
+            ?.div(MILLISECONDS_IN_A_SECOND)
+            ?.takeIf { it in 1..Int.MAX_VALUE }
+            ?.toInt(),
         wallClockStamp = instants.wallClockStampOf(row["starttime"]),
         wallClock = instants.isWallClock(row["starttime"]),
     )
@@ -789,11 +792,18 @@ private fun spanPartsSeconds(text: String): Int? {
 private val SPAN_PART = Regex("""([0-9]+)$SPACE*([\p{L}]+)""")
 private val SPAN_WHOLE = Regex("""(?:[0-9]+$SPACE*[\p{L}]+$SPACE*)+""")
 
-private fun String.spanUnitSeconds(): Int = when (first().lowercaseChar()) {
-    'h', 'ч', '時', '시' -> SECONDS_IN_AN_HOUR
-    's', 'с', '秒', '초' -> 1
-    else -> SECONDS_IN_A_MINUTE.toInt()
+private fun String.spanUnitSeconds(): Int {
+    val unit = lowercase(Locale.ROOT)
+    return when {
+        HOUR_UNITS.any(unit::startsWith) -> SECONDS_IN_AN_HOUR
+        SECOND_UNITS.any(unit::startsWith) -> 1
+        else -> SECONDS_IN_A_MINUTE.toInt()
+    }
 }
+
+/** Hours first: "Std" and "sa", a German and a Turkish hour, open as a second does. */
+private val HOUR_UNITS = listOf("h", "ч", "時", "시", "小", "st", "sa", "j")
+private val SECOND_UNITS = listOf("s", "с", "秒", "초", "dt")
 
 private const val SECONDS_IN_AN_HOUR = 3_600
 
@@ -937,6 +947,30 @@ internal fun activityCodeFor(exercise: String): String {
         ?: FALLBACK_ACTIVITY_CODE
 }
 
+/** The MET [spec] is costed at under the [names] a file gave it: a stair machine's is not that of a house's stairs. */
+internal fun importedMet(spec: ActivitySpec, vararg names: String): Double {
+    val machine = names.any { name ->
+        val words = name.lowercase(Locale.ROOT).replace('-', ' ').replace('_', ' ')
+        STAIR_MACHINES.any(words::containsPhrase)
+    }
+    return if (spec.code == "STAIRS" && machine) STAIR_MACHINE_MET else spec.met
+}
+
+private val STAIR_MACHINES =
+    listOf(
+        "stairmaster",
+        "stair master",
+        "stairmill",
+        "stair mill",
+        "stepmill",
+        "step mill",
+        "stair machine",
+        "stair climber",
+        "stair climbing machine",
+        "stair stepper",
+        "stair treadmill",
+    )
+
 /**
  * Whether [phrase] appears in this name as the start of a word rather than buried inside one.
  *
@@ -960,6 +994,8 @@ internal const val FALLBACK_ACTIVITY_CODE = "STRENGTH"
  * "squat"), and every phrase is one a real export writes.
  */
 private val EXERCISE_RULES: List<Pair<String, List<String>>> = listOf(
+    // An ergometer or a treadmill by name, and stairs all the same.
+    "STAIRS" to STAIR_MACHINES,
     // Machines first: each of these names contains a free-weight movement's name inside it.
     "SHOULDER_PRESS_MACHINE" to listOf("shoulder press (machine", "machine shoulder press", "shoulder press machine"),
     "CHEST_PRESS" to listOf("chest press", "machine press"),
@@ -970,10 +1006,10 @@ private val EXERCISE_RULES: List<Pair<String, List<String>>> = listOf(
     "CABLE_CROSSOVER" to listOf("crossover", "cable fly", "cable flye"),
     "LAT_PULLDOWN_CLOSE" to listOf("close grip lat", "narrow grip lat", "close grip pulldown", "v bar pulldown"),
     "LAT_PULLDOWN" to listOf("pulldown", "pull down", "lat pull"),
-    "SEATED_ROW" to listOf("seated row", "cable row", "seated cable", "narrow grip seated"),
+    "SEATED_ROW" to listOf("seated row", "cable row", "narrow grip seated", "row (machine"),
     // "Rowing" on its own is a session — what Apple, Strava and Garmin call one, and Strong's
     // "Rowing (Machine)" — and it has to be claimed here, before the barbell row whose "row" opens it.
-    "ROWING_MACHINE" to listOf("rowing", "row (machine", "rower", "ergometer", "concept2", "concept 2"),
+    "ROWING_MACHINE" to listOf("rowing", "rower", "ergometer", "concept2", "concept 2"),
     "TRICEPS_PUSHDOWN" to listOf("pushdown", "push down", "pressdown", "press down"),
     "LEG_PRESS" to listOf("leg press"),
     "LEG_EXTENSION" to listOf("leg extension", "quad extension", "knee extension"),
@@ -988,11 +1024,15 @@ private val EXERCISE_RULES: List<Pair<String, List<String>>> = listOf(
     "LUNGES" to listOf("lunge", "split squat", "step up", "bulgarian"),
     "DEADLIFT" to listOf("deadlift", "dead lift", "romanian", "rdl", "sumo pull"),
     "SQUATS" to listOf("squat", "hack squat", "pistol"),
+    // The close grip is the triceps' press and is loaded with a bar, not with a vest.
+    "TRICEPS_DUMBBELL" to listOf("close grip bench", "skull crusher", "skullcrusher"),
     "BENCH_PRESS" to listOf("bench press", "bench (barbell", "bench (dumbbell", "floor press"),
     "OVERHEAD_PRESS" to
         listOf("overhead press", "military press", "shoulder press", "ohp", "arnold press", "push press"),
     "BARBELL_ROW" to listOf("row", "pendlay", "t bar", "tbar"),
-    "TRICEPS_BODY" to listOf("close grip bench", "diamond push", "bench dip", "skull crusher", "skullcrusher"),
+    "TRICEPS_BODY" to listOf("diamond push", "bench dip"),
+    // A leg swung back on a cable is no triceps'.
+    FALLBACK_ACTIVITY_CODE to listOf("glute kickback", "leg kickback", "hip kickback", "donkey kick"),
     "TRICEPS_DUMBBELL" to listOf("tricep", "triceps", "french press", "kickback"),
     "BICEPS_CURL" to listOf("curl", "bicep", "biceps", "preacher", "concentration"),
     "PULLUPS" to listOf("pull up", "pullup", "chin up", "chinup", "muscle up"),
@@ -1018,6 +1058,19 @@ private val EXERCISE_RULES: List<Pair<String, List<String>>> = listOf(
     // Cardio and the rest, where a whole session rather than an exercise is what was logged. The
     // session exports name one in a word — Strava's and Fitbit's "Run", Strava's "Ride" — and unclaimed
     // they would fall through to strength training, with its MET and outside the day's count of steps.
+    // Carrying a load and stepping against a band are lifts, whatever they are called.
+    FALLBACK_ACTIVITY_CODE to
+        listOf(
+            "farmer",
+            "suitcase carry",
+            "loaded carry",
+            "overhead carry",
+            "monster walk",
+            "band walk",
+            "lateral walk",
+        ),
+    // A walk on a treadmill is a walk; a run is not, for walking between its intervals.
+    "WALK" to listOf("walking (treadmill", "treadmill walk", "incline walk", "walking treadmill"),
     "RUN" to listOf("run", "treadmill", "jog", "sprint", "5k", "10k"),
     "WALK" to listOf("walk", "rucking", "ruck"),
     "HIKING" to listOf("hik", "trek"),
@@ -1075,8 +1128,9 @@ internal fun importedJournalEntries(
     zone: ZoneId,
     imperial: Boolean,
     weightTitle: String,
-): List<JournalEntry> = importedWorkoutEntries(file, zone, imperial) +
-    file.weights.map { it.journalEntry(file.app, zone, weightTitle) }
+): List<JournalEntry> = (
+    importedWorkoutEntries(file, zone, imperial) + file.weights.map { it.journalEntry(file.app, zone, weightTitle) }
+    ).map { it.onClockOf(zone) }
 
 /**
  * One weighing, as the journal already stores one from the scales or from Health Connect: the kind
@@ -1137,11 +1191,8 @@ private fun importedWorkoutEntries(
             val plan = group.map { it.plannedSet(factor) }
             // Warm-ups are in the payload — they were done, and the editor shows every set — but
             // not in the three flat columns, which are the numbers the last-session panel compares
-            // one week against the next. A twenty-kilogram warm-up dragging the average down would
-            // read as a week of lost strength.
-            val working = group.filterNot(ImportedSet::warmup).map { it.plannedSet(factor) }
-                .ifEmpty { plan }
-                .aggregate()
+            // one week against the next ([aggregate]).
+            val working = plan.aggregate()
             JournalEntry(
                 day = Instant.ofEpochMilli(first.startedAtMs).atZone(zone).toLocalDate().toString(),
                 occurredAt = first.startedAtMs,
@@ -1153,11 +1204,11 @@ private fun importedWorkoutEntries(
                     // subtitle.
                     group.sumOf { it.distanceM ?: 0.0 }
                         .takeIf { it >= A_MEANINGFUL_DISTANCE_M }
-                        ?.let { "${(it / METRES_IN_A_KILOMETRE).pretty()} km" },
+                        ?.let { storedDistance(it, imperial) },
                 ).joinToString(" · "),
                 calories = 0.0,
                 activityCode = spec.code,
-                met = spec.met,
+                met = importedMet(spec, first.exercise),
                 durationMinutes = exerciseSeconds(group, setsPerSession[sessionKeyOf(first)] ?: group.size) /
                     SECONDS_IN_A_MINUTE,
                 sets = working.sets.takeIf { it > 0 },
@@ -1213,6 +1264,15 @@ internal fun String.withWallClockStamp(zone: ZoneId): String? {
 }
 
 /**
+ * The session of its file this row is one exercise of — the app and the moment of its marker — or null. A health
+ * export's workout is one row ([importMarker] of what it is): each is a session of its own.
+ */
+internal val JournalEntry.fileSession: String?
+    get() = healthConnectRecordKey?.takeIf { kind == KIND_ACTIVITY && it.startsWith(FILE_IMPORT_MARKER_PREFIX) }
+        ?.removePrefix(FILE_IMPORT_MARKER_PREFIX)?.split(':', limit = 3)
+        ?.takeIf { it.size == 3 && it[1].firstOrNull()?.isDigit() == true }?.take(2)?.joinToString(":")
+
+/**
  * Legacy resolved marker for a workout stamped inside a DST spring-forward gap (where older builds
  * shifted e.g. `02:30` to `03:30` via `atZone`), so re-importing the same file does not duplicate it.
  */
@@ -1242,7 +1302,115 @@ private fun ImportedSet.plannedSet(factor: Double) = PlannedSet(
     actualSeconds = seconds ?: 0,
     actualRestSeconds = 0,
     rir = rir,
+    warmup = warmup,
 )
+
+/**
+ * Those of these rows that are a session a watch, another app or a health service's own file told whole of [workouts],
+ * stated set by set ([coverSession]); one corrected by hand is kept as it is.
+ */
+internal fun List<JournalEntry>.toldWholeOf(
+    workouts: List<JournalEntry>,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<JournalEntry> {
+    val byDay = workouts.filter { it.kind == KIND_ACTIVITY }.groupBy { it.occurredAt.floorDiv(SESSION_REACH_MS) }
+    return filter { it.kind == KIND_ACTIVITY && it.editedAt == null && it.toldWhole }.filter { session ->
+        val day = session.occurredAt.floorDiv(SESSION_REACH_MS)
+        (day - 1..day + 1).flatMap { byDay[it].orEmpty() }.coverSession(session, now, zone)
+    }
+}
+
+/**
+ * The rows of a training log's sessions among these that [workouts], rows of this app's own with their sets, tell
+ * again. One a row of which was corrected here stays.
+ */
+private fun List<JournalEntry>.toldBySets(
+    workouts: List<JournalEntry>,
+    now: Instant,
+    zone: ZoneId,
+): List<JournalEntry> {
+    val told = workouts.filter { it.kind == KIND_ACTIVITY && (it.sets ?: 0) > 0 }
+    if (told.isEmpty()) return emptyList()
+    return filter { it.fileSession != null }.groupBy { it.fileSession }.values.filter { rows ->
+        rows.none { it.editedAt != null } && told.tellAgain(rows, now, zone)
+    }.flatten()
+}
+
+/** Whether these are the training log's session of [rows]: a run on the way to the gym is no account of the lifts. */
+private fun List<JournalEntry>.tellAgain(rows: List<JournalEntry>, now: Instant, zone: ZoneId): Boolean {
+    val whole = rows.asOneSession()
+    return filter { own -> abs(own.occurredAt - whole.occurredAt) < SESSION_REACH_MS }
+        .filter { own -> rows.any { it.stepCounted() == own.stepCounted() } }
+        .coverSession(whole, now, zone)
+}
+
+/** Those of these rows that tell [workouts], rows of this app's own, again: a watch's session or a training log's. */
+internal fun List<JournalEntry>.copiesOf(
+    workouts: List<JournalEntry>,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<JournalEntry> = toldWholeOf(workouts, now, zone) + toldBySets(workouts, now, zone)
+
+/** Whether this is [session] as another app's log told it; one app's own two of one minute are two. */
+private fun JournalEntry.isAnotherLogsOf(session: JournalEntry, zone: ZoneId): Boolean =
+    abs(occurredAt - session.occurredAt) < 60_000L && !session.standsAtMidday(zone) &&
+        fileSession?.substringBefore(':') != session.fileSession?.substringBefore(':')
+
+/** A training log's rows of one session, stamped with its start each, as the one workout they are. */
+private fun List<JournalEntry>.asOneSession(): JournalEntry =
+    minBy { it.occurredAt }.copy(durationMinutes = sumOf { it.durationMinutes ?: 0.0 })
+
+/** The tombstones of a session another account replaced; also by what it was, should its app write it again anew. */
+internal fun JournalEntry.sessionTombstoneKeys(): List<String> = journalTombstoneKeys(id, healthConnectRecordKey) +
+    listOfNotNull(foreignFactTombstoneKey(), foreignSessionTombstoneKey())
+
+/** Whether another app told this workout as one row, by Health Connect or in a health service's file. */
+private val JournalEntry.toldWhole: Boolean
+    get() = healthConnectRecordKey?.startsWith(HEALTH_IMPORT_MARKER_PREFIX) == true ||
+        (cameFromAFile && fileSession == null)
+
+/**
+ * A training log's rows less the sessions [here] already: kept first-hand, by the player or the form, or read from the
+ * log of another app the history was moved to, which keeps the minute each began at.
+ */
+internal fun List<JournalEntry>.withoutSessionsKeptHere(
+    here: List<JournalEntry>,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<JournalEntry> {
+    val own = here.filter { it.healthConnectRecordKey == null }
+    val logged = here.filter { it.fileSession != null }.groupBy { it.fileSession }.values.map { it.asOneSession() }
+    val told = filter { it.fileSession != null }.groupBy { it.fileSession }.filterValues { rows ->
+        val whole = rows.asOneSession()
+        logged.any { it.isAnotherLogsOf(whole, zone) } || own.tellAgain(rows, now, zone)
+    }.keys
+    return filterNot { it.fileSession != null && it.fileSession in told }
+}
+
+/** Whether an exported file brought this row, a training log's or a health service's. */
+internal val JournalEntry.cameFromAFile: Boolean
+    get() = healthConnectRecordKey?.startsWith(FILE_IMPORT_MARKER_PREFIX) == true
+
+/**
+ * The energy the file stated for this session over [minutes], should its length have been put right; null where it
+ * stated none and the row holds an estimate. A stated figure is a row without a MET.
+ */
+internal fun JournalEntry.statedEnergy(minutes: Double): Double? {
+    if (!cameFromAFile || kind != KIND_ACTIVITY || met != null) return null
+    val was = durationMinutes?.takeIf { it > 0.0 && it.asTypedInput().number() != minutes } ?: return calories
+    return calories * minutes / was
+}
+
+/**
+ * The minutes of a file's session its sets do not account for: most exports time the whole and no set of it. Less than
+ * nought where the sets, each timed by hand, add up to more than the whole.
+ */
+internal fun JournalEntry.untimedMinutes(): Double {
+    if (!cameFromAFile) return 0.0
+    val timed = decodeSetsFromJson(measurementPayloadJson).aggregate().durationMinutes
+    return (durationMinutes ?: timed) - timed
+}
 
 /**
  * How many seconds of the session this one exercise is credited with.
@@ -1336,6 +1504,7 @@ suspend fun StepsDb.importWorkoutExport(
                         entry.legacyGapImportMarker(zone)?.let { it in held } == true
                 }
                 .distinctBy { it.healthConnectRecordKey }
+                .let { it.withoutSessionsKeptHere(dao.workoutsAround(it), zone = zone) }
             if (fresh.isNotEmpty()) dao.insertJournalEntries(fresh)
             // The session Health Connect brought from the logger's own app is the same training without
             // its sets, and gives way to them ([sessionsTheSetsReplace]). It leaves its tombstone, as a
@@ -1343,14 +1512,11 @@ suspend fun StepsDb.importWorkoutExport(
             // read it back.
             val brought = healthConnectMarkerOf(file.app.label)?.let { dao.rowsMarked(it) }.orEmpty()
             val replacedAt = System.currentTimeMillis()
-            fresh.sessionsTheSetsReplace(brought).forEach { session ->
+            (fresh.sessionsTheSetsReplace(brought) + dao.workoutsAround(fresh).toldWholeOf(fresh)).distinctBy {
+                it.id
+            }.forEach { session ->
                 dao.deleteJournalEntry(session.id)
-                // And by what it was, should its app write it again under another id.
-                (
-                    journalTombstoneKeys(session.id, session.healthConnectRecordKey) +
-                        listOfNotNull(session.foreignFactTombstoneKey(), session.foreignSessionTombstoneKey())
-                    )
-                    .forEach { dao.saveTombstone(JournalTombstone(it, replacedAt)) }
+                session.sessionTombstoneKeys().forEach { dao.saveTombstone(JournalTombstone(it, replacedAt)) }
             }
             // Inside the transaction: otherwise rows written at nought kilocalories by a process ended
             // before the pass that prices them would stay at nought, and a second run, finding them all

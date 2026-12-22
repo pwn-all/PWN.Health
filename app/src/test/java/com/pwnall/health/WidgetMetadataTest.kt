@@ -88,7 +88,7 @@ class WidgetMetadataTest {
     }
 
     private companion object {
-        const val FERTILE_AS_ORDINARY = "is CyclePhase.Fertile, is CyclePhase.Ordinary -> summary.nextExpected?.let {"
+        const val FERTILE_AS_ORDINARY = "is CyclePhase.Fertile, is CyclePhase.Ordinary ->"
         val PERIOD = Regex("""android:updatePeriodMillis="(\d+)"""")
         val INITIAL = Regex("""android:initialLayout="@layout/([a-z0-9_]+)"""")
         val STRING_REF = Regex("""@string/([a-z0-9_]+)""")

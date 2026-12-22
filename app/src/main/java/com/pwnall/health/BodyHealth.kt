@@ -128,8 +128,6 @@ internal suspend fun importBodyRecords(context: Context, imports: HealthImport):
         record.mass.inKilograms.takeIf { it in 1.0..200.0 }?.let { kilograms ->
             measurementEntry(context, record.time, R.string.direct_bluetooth_body_water, marker, record.zoneOffset)
                 .copy(
-                    title = context.getString(R.string.direct_bluetooth_body_water) +
-                        " ${kilograms.pretty()} ${context.getString(R.string.unit_kg)}",
                     measurementPayloadJson = JSONObject()
                         .put("schema", 1).put("bodyWaterMassKg", kilograms).toString(),
                 )

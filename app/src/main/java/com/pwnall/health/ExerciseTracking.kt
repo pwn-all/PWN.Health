@@ -39,13 +39,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.RetainedEffect
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +65,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -167,8 +172,8 @@ internal data class TrackedCount(val count: Int, val floors: Int)
  * signal: a set whose samples stopped ([signalLost]) is [interrupted], says so on its tile, and ends
  * on no count rather than on the part of one it happened to catch.
  *
- * Limitation: the samples live as long as the page. Leaving it mid-set and coming back counts from the
- * return; the question at Stop is there for that, and for every other miscount.
+ * Limitation: the samples live as long as the page, turned or not ([SetTrackers]). A set come back to after the
+ * page was left, or the process ended, is [interrupted]: what was done before the return went uncounted.
  */
 @Stable
 internal class SetTracker(private val code: String, context: Context) {
@@ -221,10 +226,16 @@ internal class SetTracker(private val code: String, context: Context) {
     private var lastSampleAt = 0L
 
     private fun watchSignal() {
-        if (lastSampleAt != 0L && signalLost(lastSampleAt, SystemClock.elapsedRealtime())) {
-            interrupted = true
-            blind = true
-        }
+        if (lastSampleAt != 0L && signalLost(lastSampleAt, SystemClock.elapsedRealtime())) interrupt()
+    }
+
+    /** The count is lost, so nothing is listened to or kept awake for it any longer. */
+    private fun interrupt() {
+        interrupted = true
+        blind = true
+        lastSampleAt = 0L
+        sensors?.unregisterListener(listener)
+        if (wake?.isHeld == true) wake.release()
     }
 
     private val listener = object : SensorEventListener {
@@ -251,13 +262,13 @@ internal class SetTracker(private val code: String, context: Context) {
                 else -> {
                     // Read before the mark moves: a gap nothing was running to see is seen as it closes.
                     watchSignal()
+                    if (interrupted) return
                     lastSampleAt = SystemClock.elapsedRealtime()
                     if (samples.size < MAX_SET_SAMPLES) {
                         samples += Accel(event.timestamp, event.values[0], event.values[1], event.values[2])
                     } else {
                         // Full: a count that stopped growing here would be offered as the whole set's.
-                        interrupted = true
-                        blind = true
+                        interrupt()
                     }
                 }
             }
@@ -266,15 +277,19 @@ internal class SetTracker(private val code: String, context: Context) {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
-    /** A set begins: everything from nought, and the sensors on. */
-    fun start() {
+    /**
+     * A set begins: everything from nought, and the sensors on. One that has [ran] already, on a page come back
+     * to, is past counting whole.
+     */
+    fun start(ran: Long = 0L) {
         samples.clear()
         cuts.clear()
         climbedM = 0.0
         count = 0
         floors = 0
         interrupted = false
-        listen()
+        blind = motion == null && barometer == null
+        if (ran > SIGNAL_LOST_MILLIS) interrupt() else listen()
     }
 
     /**
@@ -287,12 +302,13 @@ internal class SetTracker(private val code: String, context: Context) {
     }
 
     private fun listen() {
+        if (interrupted) return
         firstSteps = -1f
         // A fresh nought for the barometer: the climb of a pause is not the set's, the climb before it is.
         floorTracker = FloorTracker()
         val rate = if (profile != null) REP_RATE_US else SensorManager.SENSOR_DELAY_NORMAL
         val listening = listOfNotNull(motion, barometer).map { sensors?.registerListener(listener, it, rate) == true }
-        blind = interrupted || listening.none { it }
+        blind = listening.none { it }
         lastSampleAt = if (profile != null && !blind) SystemClock.elapsedRealtime() else 0L
         if (!blind) wake?.acquire(MAX_SET_MILLIS)
     }
@@ -359,35 +375,75 @@ internal fun signalLost(lastSampleAt: Long, now: Long): Boolean = now - lastSamp
 private const val SIGNAL_LOST_MILLIS = 5_000L
 
 /**
- * The [SetTracker] for [code], counting while [running] and not [paused]; null for an exercise the
- * phone cannot follow. A pause lets the sensors and the wake lock go and keeps what was counted, and
- * Continue goes on from there; a set that stops running and runs again is a new set, from nought.
+ * The tracker of the set under way, kept apart from the page that shows it: a turn of the phone rebuilds the page
+ * and does not start the count again, and behind a dark screen, where nothing recomposes, the session's clock
+ * hands it from set to set itself ([follow]).
  */
+@Stable
+internal class SetTrackers(private val context: Context) {
+    private var followed by mutableStateOf<Pair<Int, String>?>(null)
+    private var tracker by mutableStateOf<SetTracker?>(null)
+    private var begun = false
+    private var listening = false
+
+    /** The tracker of the set at [place], null while another is followed or the phone cannot follow its exercise. */
+    fun of(place: Int): SetTracker? = tracker.takeIf { followed?.first == place }
+
+    /**
+     * Counts the set of [code] at [place] while it is [running] and not [paused]. A pause lets the sensors and
+     * the wake lock go and keeps what was counted; a set that stops running and runs again is a new one. [ran] is
+     * how long the set has run already, in milliseconds, asked as its count begins ([SetTracker.start]).
+     */
+    fun follow(place: Int, code: String, running: Boolean, paused: Boolean = false, ran: () -> Long = { 0L }) {
+        if (followed != place to code) {
+            stop()
+            tracker = SetTracker(code, context).takeIf { phonePlacementRes(code) != null }
+            followed = place to code
+            begun = false
+        }
+        if (!running || paused) {
+            stop()
+        } else if (!listening) {
+            if (begun) tracker?.resume() else tracker?.start(ran())
+            listening = true
+        }
+        begun = running && (begun || listening)
+    }
+
+    fun stop() {
+        if (listening) tracker?.stop()
+        listening = false
+    }
+}
+
+/** The [SetTrackers] of a page that may be rebuilt, following the set at [place] ([SetTrackers.follow]). */
 @Composable
-internal fun rememberSetTracker(code: String, running: Boolean, paused: Boolean = false): SetTracker? {
-    val context = LocalContext.current
-    val tracker = remember(code) {
-        SetTracker(code, context.applicationContext).takeIf { phonePlacementRes(code) != null }
-    }
-    val listening = running && !paused
-    // Whether this run of the set has listened yet: the first listen starts it, one after a pause resumes it.
-    val begun = remember(tracker, running) { BooleanArray(1) }
-    DisposableEffect(tracker, listening) {
-        if (listening) {
-            if (begun[0]) tracker?.resume() else tracker?.start()
-            begun[0] = true
-        }
-        onDispose { tracker?.stop() }
-    }
+internal fun rememberSetTrackers(
+    code: String,
+    running: Boolean,
+    paused: Boolean = false,
+    place: Int = 0,
+    ran: () -> Long,
+): SetTrackers {
+    val context = LocalContext.current.applicationContext
+    val trackers = retain { SetTrackers(context) }
+    RetainedEffect(trackers) { onRetire { trackers.stop() } }
+    SideEffect { trackers.follow(place, code, running, paused, ran) }
+    val tracker = trackers.of(place)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     // The whole set recounted twice a second rather than incrementally, so the figure on the screen is
-    // the one the trace analysis would give.
-    LaunchedEffect(tracker, listening) {
-        while (listening && tracker != null) {
-            delay(RECOUNT_MILLIS)
-            tracker.recount()
+    // the one the trace analysis would give — and only while it is on the screen: the set is counted once
+    // more as it ends ([SetTracker.final]).
+    LaunchedEffect(tracker, running, paused) {
+        if (tracker == null || !running || paused) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(RECOUNT_MILLIS)
+                tracker.recount()
+            }
         }
     }
-    return tracker
+    return trackers
 }
 
 /** Where the phone goes for the exercise to be counted: a phone in its disc, and the place beside it. */
@@ -446,8 +502,9 @@ internal fun BurnedTile(kcal: Double) {
 
 /**
  * A tracked set just stopped: what the phone counted and whether that is right, as a template's set
- * asks whether it was done. Yes takes the count; No opens the figures — the count, a climb's floors,
- * a loaded lift's weight — for Done at the foot to take as corrected. Nothing counted opens on them.
+ * asks whether it was done. Yes takes the count; No opens the figures — the count, a climb's floors — for
+ * Done at the foot to take as corrected. Nothing counted opens on them. A loaded lift's weight, which no
+ * phone counts, stands under the question whichever it is: right about the reps says nothing of it.
  */
 @Composable
 internal fun CountQuestion(
@@ -462,6 +519,7 @@ internal fun CountQuestion(
 ) {
     val resources = LocalResources.current
     var fixing by rememberSaveable { mutableStateOf(count.intNumber() == 0 && floors.intNumber() == 0) }
+    val loaded = spec.input == ActivityInput.WEIGHTED_SETS
     RoutineCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(16.dp),
@@ -504,18 +562,10 @@ internal fun CountQuestion(
                             onValue = { onFigures(count, it.filter(Char::isDigit).take(3), load) },
                         )
                     }
-                    if (spec.input == ActivityInput.WEIGHTED_SETS) {
-                        ValueBox(
-                            value = load,
-                            unit = loadUnit,
-                            label = stringResource(R.string.editor_working_weight),
-                            modifier = Modifier.width(compactBoxWidth(load)),
-                            keyboard = KeyboardType.Decimal,
-                            onValue = { onFigures(count, floors, it.decimalInput()) },
-                        )
-                    }
+                    if (loaded) LoadBox(load, loadUnit) { onFigures(count, floors, it) }
                 }
             } else {
+                if (loaded) LoadBox(load, loadUnit) { onFigures(count, floors, it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = { fixing = true }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.common_no))
@@ -527,6 +577,18 @@ internal fun CountQuestion(
             }
         }
     }
+}
+
+@Composable
+private fun LoadBox(load: String, unit: String, onLoad: (String) -> Unit) {
+    ValueBox(
+        value = load,
+        unit = unit,
+        label = stringResource(R.string.editor_working_weight),
+        modifier = Modifier.width(compactBoxWidth(load)),
+        keyboard = KeyboardType.Decimal,
+        onValue = { onLoad(it.decimalInput()) },
+    )
 }
 
 /**

@@ -16,6 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -193,6 +194,31 @@ class RoutineStoreTest {
         val costed = recalculatedActivityTimeline(done, baselineWeightKg = profile.weightKg, profile = profile)
         assertTrue(done.all { it.calories > 0.0 })
         assertEquals(costed.map { it.calories }, done.map { it.calories })
+    }
+
+    /** One that ran out behind a dark screen is logged where it ended, and takes the place of the watch's account. */
+    @Test
+    fun aSessionStandsWhereItEndedAndTheWatchsCopyOfItGoes() = runBlocking {
+        val endedAt = Instant.parse("2026-11-14T18:00:00Z").toEpochMilli()
+        fun watched(id: String, until: Long) = JournalEntry(
+            day = "2026-11-14",
+            occurredAt = until - 9 * 60_000L,
+            kind = KIND_ACTIVITY,
+            title = "Strength",
+            calories = 80.0,
+            activityCode = "HEALTH_CONNECT",
+            durationMinutes = 9.0,
+            healthConnectRecordKey = "Health Connect:com.watch:$id",
+        )
+        db.dao().insertJournalEntries(listOf(watched("same", endedAt), watched("morning", endedAt - 8 * 3_600_000L)))
+
+        val day = LocalDate.of(2026, 11, 14)
+        val _ = logSession(context, db, profile, listOf(plannedOutcome(press)), day, finishedAt = endedAt)
+
+        val rows = db.dao().journalOnNow(day.toString())
+        assertEquals(endedAt, rows.single { it.healthConnectRecordKey == null }.occurredAt)
+        assertEquals("Health Connect:com.watch:morning", rows.mapNotNull { it.healthConnectRecordKey }.single())
+        assertTrue(db.dao().isTombstoned("Health Connect:com.watch:same"))
     }
 
     /**

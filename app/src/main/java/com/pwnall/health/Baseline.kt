@@ -1,9 +1,7 @@
 package com.pwnall.health
 
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * What is normal *for this person*, measured from their own record.
@@ -38,14 +36,12 @@ private const val MIN_DAYS_FOR_INTAKE = 5
 private const val MIN_MOOD_ENTRIES = 5
 private const val MIN_CYCLES_FOR_MEAN = 3
 
-/** Three intervals of 15+ days cannot fit inside the 30-day window, so cycles get their own. */
-private const val CYCLE_WINDOW_MONTHS = 6L
-
 fun personalBaseline(
     days: List<DaySteps>,
     journal: List<JournalEntry>,
     today: LocalDate,
     windowDays: Long = 30,
+    body: CycleBody = CycleBody(),
 ): Baseline {
     fun ClosedRange<LocalDate>.holds(day: String) = day.toLocalDateOrNull()?.let { it in this } == true
 
@@ -68,19 +64,11 @@ fun personalBaseline(
         .filterValues { it.any(JournalEntry::countsAsMeal) }
     val moods = entries.mapNotNull { it.moodScore }.filter { it in 1..5 }
 
-    val cycleFrom = today.minusMonths(CYCLE_WINDOW_MONTHS)
-    val cycleStarts = journal
-        .filter { it.kind == KIND_CYCLE }
-        .mapNotNull { it.day.toLocalDateOrNull() }
-        .filter { it in cycleFrom..today }
-        .distinct()
-        .sorted()
-    // The profile card is a third reader of these dates, after the cycle screen and the advice, so
-    // it drops the same implausible gaps they do: a range of its own would print "usual cycle 38
-    // days" for a person the screen calls 28. See [PLAUSIBLE_CYCLE_DAYS].
-    val intervals = cycleStarts.zipWithNext { a, b -> ChronoUnit.DAYS.between(a, b).toInt() }
-        .takeLastWhile { it < CYCLE_BREAK_DAYS }
-        .filter { it in PLAUSIBLE_CYCLE_DAYS }
+    // The cycle page's own figures, by its own function: this card describes the same person from the same
+    // rows, and one that counted for itself would print another "usual cycle".
+    val until = today.toString()
+    val cycles = cycleSummary(journal.filter { it.day <= until }, today, body)
+    val measured = cycles.recordedCycles >= MIN_CYCLES_FOR_MEAN
 
     return Baseline(
         meanStepsPerDay = stepDays.takeIf { it.size >= MIN_DAYS_FOR_STEPS }
@@ -94,12 +82,9 @@ fun personalBaseline(
         meanFatG = foodDays.takeIf { it.size >= MIN_DAYS_FOR_INTAKE }
             ?.let { byDay -> byDay.values.sumOf { day -> day.sumOf { it.fatG } } / byDay.size },
         meanMoodScore = moods.takeIf { it.size >= MIN_MOOD_ENTRIES }?.average(),
-        // The cycle screen's own figure, by the cycle screen's own function, and rounded as it is
-        // there, not truncated: this card describes the same person from the same rows.
-        usualCycleDays = intervals.takeIf { it.size >= MIN_CYCLES_FOR_MEAN }?.let(::usualCycleDays)?.roundToInt(),
-        cycleSpreadDays = intervals.takeIf { it.size >= MIN_CYCLES_FOR_MEAN }
-            ?.let { (it.max() - it.min()) },
-        recordedCycles = intervals.size,
+        usualCycleDays = cycles.averageLengthDays.takeIf { measured },
+        cycleSpreadDays = cycles.takeIf { measured }?.run { longestDays?.minus(shortestDays ?: longestDays) },
+        recordedCycles = cycles.recordedCycles,
         daysObserved = stepDays.size,
     )
 }

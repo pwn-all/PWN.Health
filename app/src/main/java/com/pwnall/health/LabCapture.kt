@@ -33,9 +33,10 @@ internal fun outgrowsLabSheet(width: Int, height: Int): Boolean = maxOf(width, h
  * Brings a sheet the camera has just written down to [LAB_SHEET_SIDE], under the name it already
  * has; anything that is not a capture of ours, and a sheet already that small, is left alone, so
  * asking twice costs a look at the file's header. Written beside the file and renamed over it: a
- * write that breaks off leaves the camera's own picture standing. Blocking — call it off the main
- * thread.
+ * write that breaks off leaves the camera's own picture standing. One at a time: a turn of the phone
+ * asks again while the first is still writing. Blocking — call it off the main thread.
  */
+@Synchronized
 internal fun shrinkLabCapture(context: Context, uri: Uri) {
     if (uri.authority != "${context.packageName}.photos") return
     val file = File(labCaptureDir(context), labCaptureFileName(uri.toString()) ?: return)

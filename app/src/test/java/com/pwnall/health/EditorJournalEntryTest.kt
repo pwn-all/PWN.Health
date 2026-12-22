@@ -41,6 +41,7 @@ class EditorJournalEntryTest {
         load = "",
         loadUnitFactor = 1.0,
         workoutCalories = 0.0,
+        restingKcalPerHour = 0.0,
         workoutSetsJson = "",
         machineKcal = null,
         machinePayload = "",
@@ -112,7 +113,8 @@ class EditorJournalEntryTest {
             val said = "$kind/$mode"
 
             assertEquals(said, before.id, after.id)
-            KEPT.forEach { column ->
+            // A meal's caffeine is a box of its form, so an empty box is none.
+            (KEPT - setOfNotNull("caffeineMg".takeIf { kind == "EAT" })).forEach { column ->
                 assertNotNull("the fixture leaves $column empty", before.column(column))
                 assertEquals("$said keeps $column", before.column(column), after.column(column))
             }
@@ -286,7 +288,8 @@ class EditorJournalEntryTest {
         assertEquals("HEALTH_CONNECT", after.activityCode)
         assertEquals("Morning Run", after.title)
         assertEquals("before", after.subtitle)
-        assertEquals(310.0, after.calories, 0.0)
+        // Its app's figure for half an hour, over the two minutes more.
+        assertEquals(310.0 * 32 / 30, after.calories, 1e-9)
         assertEquals(9.8, after.met!!, 0.0)
         assertNull(after.sets)
         assertEquals(4_200, after.reps)

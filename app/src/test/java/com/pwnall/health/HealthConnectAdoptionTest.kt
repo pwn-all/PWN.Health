@@ -165,6 +165,15 @@ class HealthConnectAdoptionTest {
         assertEquals(moved.occurredAt, refreshed.occurredAt)
     }
 
+    /** With no offset in the record its day was read on the phone's clock, which has been to another zone since. */
+    @Test
+    fun aRecordWithNoOffsetStaysOnItsDayAbroad() {
+        val local = importedWater(200.0).copy(id = 42, zoneOffsetSeconds = null)
+        val abroad = importedWater(200.0).copy(day = "2026-07-31", zoneOffsetSeconds = null)
+        assertNull(local.refreshedFromImport(abroad))
+        assertEquals("2026-07-31", local.refreshedFromImport(abroad.copy(zoneOffsetSeconds = -18_000))!!.day)
+    }
+
     @Test
     fun aRecordNobodyTouchedIsNotWrittenAgain() {
         val local = importedWater(200.0).copy(id = 42)
@@ -206,7 +215,8 @@ class HealthConnectAdoptionTest {
         // A session the source app has since corrected still comes through.
         val corrected = importedSession.refreshedFromImport(reread.copy(durationMinutes = 50.0))!!
         assertEquals(50.0, corrected.durationMinutes!!, 0.001)
-        assertEquals(268.0, corrected.calories, 0.001)
+        // Its energy with it, by the minute, until the source is asked for its own again.
+        assertEquals(268.0 * 50 / 45, corrected.calories, 0.001)
     }
 
     // One imported heart rate per day, whoever wrote the sample that won the day.
@@ -252,6 +262,13 @@ class HealthConnectAdoptionTest {
 
         assertEquals(KIND_CAFFEINE, imported.kind)
         assertEquals(95.0, imported.caffeineMg, 0.001)
+    }
+
+    /** A record without its energy is counted at what its macros come to; one that states nought is nought. */
+    @Test
+    fun aMealImportedWithoutItsEnergyIsCountedByItsMacros() {
+        assertEquals(20.0 * 4 + 10.0 * 9 + 30.0 * 4, importedNutrition(null, null, 20.0, 10.0, 30.0).calories, 1e-9)
+        assertEquals(0.0, importedNutrition(null, 0.0, 0.0, 0.0, 0.2).calories, 0.0)
     }
 
     @Test

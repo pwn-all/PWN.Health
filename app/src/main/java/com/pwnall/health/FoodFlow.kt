@@ -56,6 +56,7 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -267,7 +268,8 @@ internal fun rememberFoodPhotography(
         shot = null
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) shot = capture.toString()
+        // A camera can write the file and then report the shot as refused; nobody is left to read it.
+        if (taken) shot = capture.toString() else clearFoodPhoto(context, capture)
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
         if (picked != null) shot = picked.toString()
@@ -526,8 +528,7 @@ internal fun SelectedFoodCard(selected: FoodState, onClick: () -> Unit, onClear:
  * bread — and the category's plate only where nothing was drawn for that food: [TopFood.art] and
  * [foodArt] hold that rule between them, so a chip and a catalogue row still agree.
  *
- * The id side is a map lookup; the name side still walks the catalogue, so the answer is
- * remembered — a rail of chips would otherwise walk five thousand rows on every recomposition.
+ * Both sides are map lookups, the name folded first, so the answer is remembered.
  * Both read a catalogue the app's window loaded as it opened ([warmFoodCatalog]): asked for here
  * first, it would be a megabyte parsed and every row's phrases folded inside the hub's first frame.
  */
@@ -649,6 +650,8 @@ internal fun FoodSearchPage(
     onBack: () -> Unit,
     onPhoto: (FoodKind) -> Unit,
     onBuildDish: () -> Unit,
+    /** A food the catalogue has no row for, under the name that was searched. */
+    onManual: (String) -> Unit,
     onPick: (TopFood) -> Unit,
     onFavorite: (FavoriteFood) -> Unit,
     onRecent: (JournalEntry) -> Unit,
@@ -864,6 +867,12 @@ internal fun FoodSearchPage(
                     }
                 }
             }
+            // Under the matches too, not only where there are none: the search forgives typos, so a dish
+            // of one's own nearly always finds something it is not.
+            if (!building && query.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { onManual(query.trim()) }) { Text(stringResource(R.string.food_enter_manually)) }
+            }
             Spacer(Modifier.height(16.dp))
         }
         if (building) {
@@ -947,6 +956,7 @@ private fun DishPickRow(food: TopFood, checked: Boolean, onToggle: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            FoodAllergenLine(food.allergens)
         }
         // The row owns the toggle, so the box itself must not be a second stop for a screen
         // reader — but a Checkbox handed no callback also drops Material's own 48dp floor and
@@ -1363,8 +1373,8 @@ private fun FoodSummaryLine(label: String, value: String) {
 
 /** The heart on the edit page: filled when this food is already kept, outlined when it is not. */
 @Composable
-internal fun FavoriteToggle(marked: Boolean, onToggle: () -> Unit) {
-    IconButton(onClick = onToggle) {
+internal fun FavoriteToggle(marked: Boolean, enabled: Boolean = true, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle, enabled = enabled) {
         Icon(
             if (marked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
             contentDescription = stringResource(
@@ -1388,10 +1398,29 @@ internal fun FavoriteToggle(marked: Boolean, onToggle: () -> Unit) {
 internal fun favoriteKey(catalogId: String?, title: String): String =
     catalogId ?: (FAVORITE_NAME_PREFIX + title.trim().lowercase())
 
+/**
+ * The favourite [food], as it would be kept, already stands under: its own key's, or one of its name where one of the
+ * two is a catalogue row and the other has the figures it was kept with — a packet named "Kefir" and logged from is
+ * read as the catalogue's kefir once it is opened again, and so is a banana the camera named. A packet with figures of
+ * its own is neither the catalogue's kefir nor its heart.
+ */
+internal fun List<FavoriteFood>.favoriteOf(food: FavoriteFood): FavoriteFood? = firstOrNull { it.key == food.key }
+    ?: firstOrNull { it.title.trim().equals(food.title.trim(), ignoreCase = true) && isOneFood(it, food) }
+
+private fun isOneFood(one: FavoriteFood, other: FavoriteFood): Boolean {
+    val (named, kept) = listOf(one, other).partition { it.key.startsWith(FAVORITE_NAME_PREFIX) }
+    val row = kept.singleOrNull()?.takeIf { it.key in TOP_FOODS_BY_ID } ?: return false
+    return named.single().hasFiguresOf(row)
+}
+
 /** Marks a favourite's key as a name. A catalogue id is lowercase letters, digits and underscores. */
 internal const val FAVORITE_NAME_PREFIX = "name:"
 
-internal fun FoodState.toFavorite(catalogId: String?, now: Long): FavoriteFood = FavoriteFood(
+/** [this] food as a favourite; one typed per 100 g with no portion weighed yet is kept as 100 g of it. */
+internal fun FoodState.toFavorite(catalogId: String?, source: String?, now: Long): FavoriteFood =
+    (if (basis.per100 && servingG <= 0.0) copy(serving = "100") else this).asFavorite(catalogId, source, now)
+
+private fun FoodState.asFavorite(catalogId: String?, source: String?, now: Long): FavoriteFood = FavoriteFood(
     key = favoriteKey(catalogId, title),
     title = title.trim(),
     subtitle = subtitle.trim(),
@@ -1405,6 +1434,8 @@ internal fun FoodState.toFavorite(catalogId: String?, now: Long): FavoriteFood =
     saturatedFatG = portionExtra(ExtraNutrient.SATURATED_FAT),
     sodiumMg = portionExtra(ExtraNutrient.SODIUM),
     cholesterolMg = portionExtra(ExtraNutrient.CHOLESTEROL),
+    caffeineMg = portionExtra(ExtraNutrient.CAFFEINE),
+    foodSource = savedFoodSource(source, servingG),
     createdAt = now,
 )
 
@@ -1415,8 +1446,9 @@ internal fun FoodState.toFavorite(catalogId: String?, now: Long): FavoriteFood =
 internal fun FoodState.cleared(): FoodState = FoodState(dailyBudgetKcal = dailyBudgetKcal)
 
 /**
- * The catalogue row a kept food is, as a meal's pointer, at the portion it was kept at — or null
- * where its figures are not that row's.
+ * What a kept food is made of, as a meal's pointer at the portion it was kept at: the rows it was
+ * kept with, or, for one kept before those were stored, the catalogue row it is — null where its
+ * figures are not that row's.
  *
  * A key that is a catalogue id says where the food was picked, not what was kept. The form's
  * figures can be typed over after the pick and the heart tapped then, and that favourite is the
@@ -1426,28 +1458,75 @@ internal fun FoodState.cleared(): FoodState = FoodState(dailyBudgetKcal = dailyB
  * food kept without a row does not land on an id by its name — [favoriteKey] files names where no
  * id can stand — and the same check refuses a dish kept under a bare name such as "orange".
  */
-internal fun FavoriteFood.foodSource(): String? = TOP_FOODS_BY_ID[key]
+internal fun FavoriteFood.foodSource(): String? = foodSource ?: TOP_FOODS_BY_ID[key]
     ?.let { food -> catalogVariant(food, servingG, calories, proteinG, fatG, carbsG) }
     ?.let { listOf(it).encodeDish() }
 
-/** A kept food back in the form, on the portion basis its figures were stored for. */
-internal fun FoodState.withFavorite(favorite: FavoriteFood): FoodState = copy(
-    title = favorite.title,
-    subtitle = favorite.subtitle,
-    serving = favorite.servingG.asWeightText(),
-    protein = favorite.proteinG.asWeightText(),
-    fat = favorite.fatG.asWeightText(),
-    carbs = favorite.carbsG.asWeightText(),
-    reportedEnergy = favorite.calories.asWeightText(),
-    basis = MealBasis.PER_PORTION,
-    extra = buildMap {
-        favorite.fiberG?.let { put(ExtraNutrient.FIBER, it.asWeightText()) }
-        favorite.sugarG?.let { put(ExtraNutrient.SUGAR, it.asWeightText()) }
-        favorite.saturatedFatG?.let { put(ExtraNutrient.SATURATED_FAT, it.asWeightText()) }
-        favorite.sodiumMg?.let { put(ExtraNutrient.SODIUM, it.asWeightText()) }
-        favorite.cholesterolMg?.let { put(ExtraNutrient.CHOLESTEROL, it.asWeightText()) }
-    },
-)
+/**
+ * What a whole portion of [servingG] grams holds, in the form.
+ *
+ * Written per 100 g where the portion has a weight: on the portion basis the figures would stand
+ * still while the weight above them was changed, and half a plate would be logged with the energy of
+ * a whole one. A stated nought is written "0", or a repeated glass of water could not be saved.
+ */
+internal fun FoodState.withPortion(
+    servingG: Double,
+    calories: Double?,
+    proteinG: Double?,
+    fatG: Double?,
+    carbsG: Double?,
+    extra: Map<ExtraNutrient, Double?>,
+): FoodState {
+    fun typed(portion: Double): String = when {
+        portion == 0.0 -> "0"
+        servingG > 0.0 -> per100FromPortion(portion, servingG).asTypedInput()
+        else -> portion.asTypedInput()
+    }
+    return copy(
+        serving = servingG.asTypedInput(),
+        basis = if (servingG > 0.0) MealBasis.PER_100G else MealBasis.PER_PORTION,
+        protein = proteinG?.let(::typed).orEmpty(),
+        fat = fatG?.let(::typed).orEmpty(),
+        carbs = carbsG?.let(::typed).orEmpty(),
+        reportedEnergy = calories?.let(::typed).orEmpty(),
+        extra = buildMap { extra.forEach { (nutrient, value) -> value?.let { put(nutrient, typed(it)) } } },
+    )
+}
+
+/** A kept food back in the form, at the portion it was kept at. */
+internal fun FoodState.withFavorite(favorite: FavoriteFood): FoodState = withPortion(
+    servingG = favorite.servingG,
+    calories = favorite.calories,
+    proteinG = favorite.proteinG,
+    fatG = favorite.fatG,
+    carbsG = favorite.carbsG,
+    extra = mapOf(
+        ExtraNutrient.FIBER to favorite.fiberG,
+        ExtraNutrient.SUGAR to favorite.sugarG,
+        ExtraNutrient.SATURATED_FAT to favorite.saturatedFatG,
+        ExtraNutrient.SODIUM to favorite.sodiumMg,
+        ExtraNutrient.CHOLESTEROL to favorite.cholesterolMg,
+        ExtraNutrient.CAFFEINE to favorite.caffeineMg,
+    ),
+).copy(title = favorite.title, subtitle = favorite.subtitle)
+
+/** A past meal in the form, at the portion it was eaten at. */
+internal fun FoodState.withMeal(meal: JournalEntry): FoodState = withPortion(
+    servingG = meal.servingG,
+    calories = meal.calories,
+    // A row cannot say whether a macro was nought or never typed, so its box is left empty.
+    proteinG = meal.proteinG.takeIf { it > 0.0 },
+    fatG = meal.fatG.takeIf { it > 0.0 },
+    carbsG = meal.carbsG.takeIf { it > 0.0 },
+    extra = mapOf(
+        ExtraNutrient.FIBER to meal.fiberG,
+        ExtraNutrient.SUGAR to meal.sugarG,
+        ExtraNutrient.SATURATED_FAT to meal.saturatedFatG,
+        ExtraNutrient.SODIUM to meal.sodiumMg,
+        ExtraNutrient.CHOLESTEROL to meal.cholesterolMg,
+        ExtraNutrient.CAFFEINE to meal.caffeineMg,
+    ),
+).copy(title = meal.title, subtitle = meal.subtitle)
 
 /**
  * The second half of building a dish: what was picked, and how much of each.
@@ -1471,9 +1550,12 @@ internal fun FoodState.withFavorite(favorite: FavoriteFood): FoodState = copy(
 internal fun DishBuilderPage(
     modifier: Modifier,
     foods: List<TopFood>,
+    /** What the dish is kept under, and empty until it is kept. */
+    name: String,
     grams: Map<String, Double>,
     fats: Map<String, Double>,
     calories: Double,
+    saveable: Boolean,
     note: String,
     onNote: (String) -> Unit,
     onGrams: (TopFood, Double) -> Unit,
@@ -1482,7 +1564,8 @@ internal fun DishBuilderPage(
     onBack: () -> Unit,
     onAdd: () -> Unit,
     alreadySaved: Boolean,
-    onSaveDish: (String) -> Unit,
+    /** Keeps the dish under the name typed and answers with the one it got. */
+    onSaveDish: (String) -> String,
 ) {
     val locale = LocalLocale.current.platformLocale
     var open by rememberSaveable { mutableStateOf(foods.firstOrNull()?.id.orEmpty()) }
@@ -1532,6 +1615,8 @@ internal fun DishBuilderPage(
             }
         }
         Spacer(Modifier.height(12.dp))
+        // The name may say what no product in it does: "chicken with peanut sauce", built of chicken and rice.
+        FoodAllergenLine(remember(name) { FoodAllergens.typed(name) })
         if (!alreadySaved) {
             SaveDishField(onSaveDish)
             Spacer(Modifier.height(12.dp))
@@ -1540,7 +1625,7 @@ internal fun DishBuilderPage(
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = onAdd,
-            enabled = foods.isNotEmpty(),
+            enabled = saveable,
             modifier = Modifier.fillMaxWidth().heightIn(min = NOTE_BUTTON_HEIGHT),
             shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
         ) {
@@ -1559,7 +1644,7 @@ internal fun DishBuilderPage(
  * has decided to keep is a question asked too early.
  */
 @Composable
-private fun SaveDishField(onSave: (String) -> Unit) {
+private fun SaveDishField(onSave: (String) -> String) {
     var open by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var saved by rememberSaveable { mutableStateOf(false) }
@@ -1577,25 +1662,28 @@ private fun SaveDishField(onSave: (String) -> Unit) {
             Text(stringResource(R.string.dish_kept, name), color = PwnMuted, fontWeight = FontWeight.SemiBold)
         }
 
-        open -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(FOOD_NAME_MAX) },
-                modifier = Modifier.weight(1f),
-                label = { Text(stringResource(R.string.dish_name_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
-            Spacer(Modifier.width(10.dp))
-            Button(
-                onClick = {
-                    onSave(name.trim())
-                    saved = true
-                },
-                enabled = name.isNotBlank(),
-                modifier = Modifier.heightIn(min = NOTE_BUTTON_HEIGHT),
-                shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-            ) { Text(stringResource(R.string.common_save)) }
+        open -> Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(FOOD_NAME_MAX) },
+                    modifier = Modifier.weight(1f),
+                    label = { Text(stringResource(R.string.dish_name_hint)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                Spacer(Modifier.width(10.dp))
+                Button(
+                    onClick = {
+                        name = onSave(name.trim())
+                        saved = true
+                    },
+                    enabled = name.isNotBlank(),
+                    modifier = Modifier.heightIn(min = NOTE_BUTTON_HEIGHT),
+                    shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
+                ) { Text(stringResource(R.string.common_save)) }
+            }
+            FoodAllergenLine(remember(name) { FoodAllergens.typed(name) })
         }
 
         else -> OutlinedButton(
@@ -1625,6 +1713,19 @@ private fun SaveDishField(onSave: (String) -> Unit) {
 @Composable
 private fun SavedDishRow(dish: SavedDish, onClick: () -> Unit, onDelete: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
+    var deleting by rememberSaveable(dish.key) { mutableStateOf(false) }
+    if (deleting) {
+        // A recipe put together by hand, and the cross stands beside the row that opens it.
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.delete_record_title)) },
+            text = { Text(dish.name) },
+            confirmButton = { TextButton(onClick = onDelete) { Text(stringResource(R.string.common_delete)) } },
+            dismissButton = {
+                TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
     val items = remember(dish.items) { dish.items.decodeDish() }
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
@@ -1643,7 +1744,10 @@ private fun SavedDishRow(dish: SavedDish, onClick: () -> Unit, onDelete: () -> U
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onDelete, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
+        IconButton(
+            onClick = { deleting = true },
+            colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
+        ) {
             Icon(
                 Icons.Outlined.Close,
                 contentDescription = stringResource(R.string.common_delete),
@@ -1711,6 +1815,8 @@ private fun DishIngredientCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = PwnMuted,
                     )
+                    // Named on the product it is in, so that the dish can be saved without it.
+                    if (grams > 0.0) FoodAllergenLine(food.allergens)
                 }
                 Icon(
                     if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
@@ -1912,7 +2018,8 @@ internal fun ProductLabelPage(
     val found = corrected?.takeIf { it.found }?.onChosenBasis(perHundred)
     val named = name.trim()
     // Kept just now, or kept some other day under this same name: either way, not offered again.
-    val kept = justKept || (named.isNotEmpty() && favorites.any { it.key == favoriteKey(null, named) })
+    val kept = justKept ||
+        (named.isNotEmpty() && found != null && favorites.favoriteOf(found.toFavorite(named, "", 0L)) != null)
 
     Column(modifier.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1965,6 +2072,7 @@ internal fun ProductLabelPage(
             }
         }
         if (read != null) {
+            FoodAllergenLine(remember(named) { FoodAllergens.typed(named) })
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = name,
@@ -2214,7 +2322,11 @@ internal fun NutritionLabel.figuresShown(): List<LabelFigure> =
 
 /** What those fields open on: each figure the reader found, as its field writes it. */
 internal fun NutritionLabel.figuresRead(): Map<LabelFigure, String> =
-    LabelFigure.entries.mapNotNull { figure -> figure.of(this)?.let { figure to it.asWeightText() } }.toMap()
+    LabelFigure.entries.mapNotNull { figure -> figure.of(this)?.let { figure to figure.written(it) } }.toMap()
+
+/** As printed, to the two decimals the field takes: 1.25 g is not 1.3. Energy, often converted from kJ, keeps one. */
+private fun LabelFigure.written(value: Double): String =
+    if (this == LabelFigure.ENERGY) value.asWeightText() else value.asTypedInput().ifEmpty { "0" }
 
 /**
  * The reading with the label page's fields in place of its figures: a field emptied is a figure the
@@ -2284,7 +2396,7 @@ private const val ON_FILL_MID_MIX = 0.35f
 /**
  * The catalogue's answer to [query], found off the main thread and a beat after the last keystroke.
  *
- * Walking the 4 995 rows in composition at every letter typed, scoring each with a Levenshtein
+ * Walking the 5 000 rows in composition at every letter typed, scoring each with a Levenshtein
  * distance, would make a visibly janky list on a mid-range phone. The previous answer stays on screen
  * until the next one is ready, and an empty query — the page as it opens — is answered in
  * composition: the popular-first list costs nothing to take once the catalogue is loaded, which

@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * What the morning check-ins add up to. "Didn't notice" and a morning without a check-in are never
@@ -151,5 +152,18 @@ class MorningStatsTest {
         assertEquals(mapOf(day to 450), nightEndingOn(broken))
         val twice = listOf(sleep(at(eve, 23), at(day, 7)), sleep(at(eve, 23, 10), at(day, 6, 50)))
         assertEquals(mapOf(day to 480), nightEndingOn(twice))
+    }
+
+    /** Seven in the morning in Tokyo is seven o'clock back home too. */
+    @Test
+    fun aWakingAbroadKeepsItsClock() {
+        val tokyo = ZoneOffset.ofHours(9)
+        val rows = listOf(1, 2).map { day ->
+            check(d(3, day), MorningErection.FIRM, wokeAt = d(3, day).atTime(7, 0).toInstant(tokyo).toEpochMilli())
+                .copy(zoneOffsetSeconds = tokyo.totalSeconds)
+        }
+
+        assertEquals(7 * 60, morningWakings(rows, march, zone).medianMinute)
+        assertEquals(7 * 60, usualWakeMinute(morningChecksByDay(rows).values, zone))
     }
 }

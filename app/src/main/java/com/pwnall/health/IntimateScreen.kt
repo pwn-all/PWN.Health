@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.flowOf
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -102,7 +103,7 @@ import java.time.format.DateTimeFormatter
  * whose arrow brings the page back, as the Work page's history does.
  */
 @Composable
-fun IntimateScreen(modifier: Modifier, onBack: () -> Unit) {
+fun IntimateScreen(modifier: Modifier, onBack: () -> Unit, day: String? = null) {
     val context = LocalContext.current
     val db = remember { StepsDb.get(context) }
     val profile by remember { db.dao().profile() }.collectAsStateWithLifecycle(null)
@@ -124,6 +125,7 @@ fun IntimateScreen(modifier: Modifier, onBack: () -> Unit) {
             modifier = modifier,
             db = db,
             sex = profile?.sex,
+            day = day,
             scroll = mainScroll,
             onBack = onBack,
             onCharts = { page = IntimatePage.CHARTS },
@@ -174,6 +176,7 @@ private fun IntimateMainPage(
     modifier: Modifier,
     db: StepsDb,
     sex: String?,
+    day: String?,
     scroll: ScrollState,
     onBack: () -> Unit,
     onCharts: () -> Unit,
@@ -195,18 +198,19 @@ private fun IntimateMainPage(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Spacer(Modifier.height(8.dp))
+                OtherDayNote(day)
                 // First, above the acts: it is the one question here asked every day, and it is
                 // answered on waking, when the acts below have nothing to say. Air under it, more
                 // than the page's own spacing, so the two sections read as two.
                 if (morningCheckOffered(sex)) {
-                    MorningCheckIn(db, quickLog)
+                    MorningCheckIn(db, quickLog, day)
                     Spacer(Modifier.height(SECTION_AIR))
                 }
 
                 // No age check here, and no sentence explaining one. Below [SEX_LOG_MIN_AGE]
                 // this screen has no door on the add sheet and no route into it: naming the age it
                 // opens at is how an age screen teaches a child what to type next time.
-                ActsSection(db, quickLog, sex, onHistory)
+                ActsSection(db, quickLog, sex, day, onHistory)
 
                 DataNoteLink(R.string.sexual_note)
                 Spacer(Modifier.height(12.dp))
@@ -224,7 +228,13 @@ private fun IntimateMainPage(
  * section's corner.
  */
 @Composable
-private fun ActsSection(db: StepsDb, quickLog: QuickLogState, sex: String?, onHistory: () -> Unit) {
+private fun ActsSection(
+    db: StepsDb,
+    quickLog: QuickLogState,
+    sex: String?,
+    chosenDay: String?,
+    onHistory: () -> Unit,
+) {
     val resources = LocalResources.current
     // The act may be taken as the page leaves, after this section's own scope is gone.
     val scope = rememberAutoTakeScope()
@@ -289,12 +299,15 @@ private fun ActsSection(db: StepsDb, quickLog: QuickLogState, sex: String?, onHi
                     quickLog.log(scope, act.key, confirmations.getValue(act)) {
                         // The day is the last change's, not the composition's: a screen left open
                         // across midnight would file this entry under yesterday.
-                        val day = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+                        val moment = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+                        val day = chosenDay.toLocalDateOrNull() ?: moment.toLocalDate()
                         // Through the guarded write, not the bare one: the tile's own lock is
                         // `remember`, so a rotation inside the three seconds hands it back and a
                         // second row would be a second act in every count the body advice draws
                         // its bands from.
-                        val entry = actEntry(resources, act, day, ticked).copy(occurredAt = at)
+                        val entry = actEntry(resources, act, day, ticked)
+                            // An earlier day's keeps its midday stamp, which is printed as no time at all.
+                            .let { if (day == moment.toLocalDate()) it.copy(occurredAt = at) else it }
                         val filed = db.logIntimacy(entry, act.log, LocalDate.now())
                         // The ticks come back on a swallowed act, so it can be filed again with them.
                         if (!filed) notes = notes + ticked
@@ -357,7 +370,7 @@ private fun SectionHeading(title: String, content: @Composable () -> Unit) {
  * the body counted every day is exactly the kind of record that turns into something to worry about.
  */
 @Composable
-private fun MorningCheckIn(db: StepsDb, quickLog: QuickLogState) {
+private fun MorningCheckIn(db: StepsDb, quickLog: QuickLogState, chosenDay: String?) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val locale = LocalLocale.current.platformLocale
@@ -366,14 +379,22 @@ private fun MorningCheckIn(db: StepsDb, quickLog: QuickLogState) {
     val today = rememberToday()
     val zone = ZoneId.systemDefault()
     val from = today.minusDays(MORNING_STRIP_DAYS - 1L)
-    val recent by remember(from, today) { db.dao().journalBetween(from.toString(), today.toString()) }
+    // A day chosen in the calendar may be older than the strip: its answer is read, and kept, all the same.
+    val chosen = remember(chosenDay) { chosenDay?.toLocalDateOrNull() }
+    val strip by remember(from, today) { db.dao().journalBetween(from.toString(), today.toString()) }
         .collectAsStateWithLifecycle(emptyList())
+    // With the day before it and nothing between it and the strip: that may be years of rows.
+    val older by remember(chosen, from) {
+        chosen?.takeIf { it <= from }?.let { db.dao().journalBetween(it.minusDays(1).toString(), it.toString()) }
+            ?: flowOf(emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
+    val recent = remember(strip, older) { (older + strip).distinctBy { it.id } }
     val checks = remember(recent) { morningChecksByDay(recent) }
     // A past morning picked on the strip; null is today, and so is a pick that midnight has since
     // turned into today or pushed off the strip.
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var picked by rememberSaveable { mutableStateOf(chosenDay) }
     val day = picked?.let { it.toLocalDateOrNull() }
-        ?.takeIf { it.isBefore(today) && !it.isBefore(from) }
+        ?.takeIf { it.isBefore(today) && (!it.isBefore(from) || it == chosen) }
         ?: today
     // When the phone was first picked up after that night, read the way the sleep estimate reads
     // it; null without usage access or with no night to find. Held with the day it was read for:
@@ -427,9 +448,9 @@ private fun MorningCheckIn(db: StepsDb, quickLog: QuickLogState) {
                     // inside the window would only be the first one bouncing.
                     quickLog.log(scope, MORNING_LOG_KEY, saved) {
                         db.logMorningCheck(morningCheckEntry(resources, day, check))
-                        // Back to today once a past morning is answered — unless another morning
+                        // Back to the page's own day once another morning is answered — unless one more
                         // has been picked since, which is what took this one off the screen.
-                        if (picked == day.toString()) picked = null
+                        if (picked == day.toString()) picked = chosenDay
                     }
                 }
             }
@@ -487,7 +508,7 @@ private fun ColumnScope.MorningQuestion(
                 R.string.sexual_morning_answered,
                 if (day == today) stringResource(R.string.sexual_morning_today) else day.format(dayFormat),
                 stringResource(stored.answer.titleRes).lowercase(locale),
-                wakeClock(stored.wokeAt, zone),
+                wakeClock(stored.wokeAt, stored.clock(zone)),
             ),
             container = MaterialTheme.colorScheme.surface,
         ) {

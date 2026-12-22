@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -415,14 +416,27 @@ private fun LabDietNote(marker: LabMarker, readings: List<LabReading>, journal: 
             color = PwnMuted,
             style = MaterialTheme.typography.bodySmall,
         )
+        if (found.readings.isEmpty()) {
+            Text(
+                stringResource(R.string.report_lab_context_food_no_columns),
+                color = PwnMuted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         found.readings.forEach { reading ->
+            val counted = pluralStringResource(R.plurals.count_days, reading.days, reading.days)
             val line = stringResource(
                 R.string.labs_diet_line,
-                stringResource(reading.labelRes),
-                reading.meanPerDay.shown(),
+                stringResource(reading.labelRes) + " ($counted)".takeIf { reading.days < found.daysLogged }.orEmpty(),
+                stringResource(R.string.dish_build_grams, reading.meanPerDay.shown()),
             )
-            val usual = reading.usualPerDay?.let { stringResource(R.string.labs_diet_usual, it.shown()) }
-            val reference = reading.referenceG?.let { stringResource(R.string.labs_diet_reference, it.shown()) }
+            val usual = reading.usualPerDay
+                ?.let {
+                    stringResource(R.string.labs_diet_usual, stringResource(R.string.dish_build_grams, it.shown()))
+                }
+            val reference = reading.referenceG?.let {
+                stringResource(R.string.labs_diet_reference, stringResource(R.string.dish_build_grams, it.shown()))
+            }
             Text(
                 listOfNotNull(line, usual, reference).joinToString(" "),
                 color = PwnMuted,
@@ -613,6 +627,11 @@ private fun LabNoticeRow(reading: LabReading, sex: String, imperial: Boolean) {
     }
 }
 
+private fun chartWindowSaver(bounds: LabChartBounds) = listSaver<LabChartWindow, Long>(
+    save = { listOf(it.startMs, it.endMs) },
+    restore = { (start, end) -> labChartWindow(bounds, end - start, (start + end) / 2L) },
+)
+
 /**
  * One marker's whole record, filling the screen.
  *
@@ -637,7 +656,10 @@ private fun LabChartPage(
     val band = marker.bandFor(sex, newest.ageYears, newest.fasting)
     val places = remember(readings, sex, imperial) { marker.printPlaces(readings, sex, imperial) }
     val bounds = remember(readings) { labChartBounds(readings.map(LabReading::occurredAt)) }
-    var window by remember(bounds) { mutableStateOf(labChartOpening(bounds)) }
+    // Kept past the turn this page itself offers, held inside the record as it stands now.
+    var window by rememberSaveable(bounds, stateSaver = chartWindowSaver(bounds)) {
+        mutableStateOf(labChartOpening(bounds))
+    }
     var width by remember { mutableIntStateOf(1) }
     var sideways by rememberSaveable { mutableStateOf(false) }
     val turns = labChartTurns(Build.VERSION.SDK_INT, LocalConfiguration.current.smallestScreenWidthDp)
@@ -837,7 +859,7 @@ private fun bandText(marker: LabMarker, band: LabBand?, imperial: Boolean, place
 
 /** The laboratory's printed range as one phrase, on the same scale and never coarser than it was typed. */
 @Composable
-private fun reportedText(marker: LabMarker, reported: ReportedRange, imperial: Boolean, places: Int): String {
+internal fun reportedText(marker: LabMarker, reported: ReportedRange, imperial: Boolean, places: Int): String {
     val low = reported.low?.let { shownFigure(marker.printed(it, imperial, places)) }
     val high = reported.high?.let { shownFigure(marker.printed(it, imperial, places)) }
     return when {

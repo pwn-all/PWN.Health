@@ -211,6 +211,26 @@ class SleepScoreTest {
         assertTrue("${scattered.score} vs ${steady.score}", scattered.score < steady.score)
     }
 
+    /** In bed at eleven in New York and at eleven in Dubai is one bedtime, wherever the phone is now. */
+    @Test
+    fun aFlightDoesNotMoveTheBedtimesBeforeIt() {
+        fun slept(day: String, offset: ZoneOffset): JournalEntry {
+            val start = LocalDate.parse(day).atTime(23, 0).toInstant(offset).toEpochMilli()
+            return night(day, 23, 480).copy(
+                occurredAt = start,
+                sleepStartAt = start,
+                sleepEndAt = start + 480 * 60_000L,
+                zoneOffsetSeconds = offset.totalSeconds,
+            )
+        }
+        val summary = sleepSummary(
+            listOf(slept("2026-07-28", ZoneOffset.ofHours(-4)), slept("2026-07-30", ZoneOffset.ofHours(4))),
+            ZoneOffset.ofHours(4),
+        )
+
+        assertEquals(0, summary.bedtimeSpreadMinutes)
+    }
+
     /** 23:00 to 04:00 and 03:00 to 07:00 are eight hours asleep, whatever two records add up to. */
     @Test
     fun hoursRecordedTwiceAreSleptOnce() {

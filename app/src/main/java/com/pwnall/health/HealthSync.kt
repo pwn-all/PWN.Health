@@ -88,10 +88,12 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.Period
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -1038,8 +1040,9 @@ private suspend fun syncHealthConnectLocked(
         val titleRes = R.string.direct_bluetooth_blood_pressure_title
         measurementEntry(context, record.time, titleRes, marker, record.zoneOffset)
             .copy(
+                // As the vitals card prints it: a rounded-up 130 would stand beside a verdict on 129.6.
                 title = context.getString(titleRes) +
-                    " ${systolic.roundToInt()}/${diastolic.roundToInt()}",
+                    " ${readingText(Vital.BLOOD_PRESSURE, systolic, diastolic, imperial = false)}",
                 measurementPayloadJson = JSONObject()
                     .put("schema", 1)
                     .put("systolicMmhg", systolic)
@@ -1053,7 +1056,7 @@ private suspend fun syncHealthConnectLocked(
         measurementEntry(context, record.time, titleRes, marker, record.zoneOffset)
             .copy(
                 title = context.getString(titleRes) +
-                    " ${percent.roundToInt()}%",
+                    " ${readingText(Vital.OXYGEN_SATURATION, percent, null, imperial = false)}%",
                 measurementPayloadJson = JSONObject()
                     .put("schema", 1).put("spo2Percent", percent).toString(),
             )
@@ -1063,8 +1066,7 @@ private suspend fun syncHealthConnectLocked(
         val titleRes = R.string.direct_bluetooth_temperature_title
         measurementEntry(context, record.time, titleRes, marker, record.zoneOffset)
             .copy(
-                title = context.getString(titleRes) +
-                    " ${celsius.pretty()}",
+                // No figure in the title: it would stay in Celsius for a reader of Fahrenheit.
                 measurementPayloadJson = JSONObject()
                     .put("schema", 1)
                     .put("temperatureCelsius", celsius)
@@ -1075,15 +1077,20 @@ private suspend fun syncHealthConnectLocked(
     importedHealthRecords += imports.read(BloodGlucoseRecord::class) { record, marker ->
         val mmol = record.level.inMillimolesPerLiter
         // The record's relation to a meal decides which band the labs screen reads the figure
-        // against; dropped, a fasting 7.5 mmol/L would be judged as a value after lunch.
-        val fasting = record.relationToMeal == BloodGlucoseRecord.RELATION_TO_MEAL_FASTING
+        // against; dropped, a fasting 7.5 mmol/L would be judged as a value after lunch. One that
+        // says nothing leaves the flag out, and the meals on file are asked instead.
+        val fasting = when (record.relationToMeal) {
+            BloodGlucoseRecord.RELATION_TO_MEAL_FASTING -> true
+            BloodGlucoseRecord.RELATION_TO_MEAL_AFTER_MEAL -> false
+            else -> null
+        }
         val titleRes = R.string.direct_bluetooth_glucose_title
         measurementEntry(context, record.time, titleRes, marker, record.zoneOffset).copy(
             title = context.getString(titleRes) + " ${mmol.pretty()}",
             measurementPayloadJson = JSONObject()
                 .put("schema", 1)
                 .put("concentrationMmolL", mmol)
-                .apply { if (fasting) put(FASTING_KEY, true) }
+                .putOpt(FASTING_KEY, fasting)
                 .toString(),
         )
     }
@@ -1105,7 +1112,7 @@ private suspend fun syncHealthConnectLocked(
             null
         } else {
             val minutes = Duration.between(session.startTime, session.endTime)
-                .toMillis().coerceAtLeast(60_000) / 60_000.0
+                .toMillis().coerceAtLeast(1_000) / 60_000.0
             val ownRecord = session.metadata.dataOrigin.packageName == context.packageName
             val loggedAt = importedSessionInstant(session.startTime, session.endTime, ownRecord)
             // The offset of the end the row is filed at, so the day is the one that end was lived on.
@@ -1664,7 +1671,7 @@ internal class HealthImport(
         if (db.dao().isTombstoned(marker)) return false
         val alreadyImported = db.dao().hasImportedEntry(marker)
         if (origin != ownPackageName) {
-            if (alreadyImported) return refreshImported(entry, marker, record as? NutritionRecord)
+            if (alreadyImported) return refreshImported(entry, origin, record as? NutritionRecord)
             return placeAnotherAppsRecord(origin, entry)
         }
         if (alreadyImported) return false
@@ -1686,6 +1693,10 @@ internal class HealthImport(
         if (db.dao().deviceReadingDeleted(entry.adopted())) return false
         if (!adoptablePublishedRecord(record.metadata.lastModifiedTime, adoptedAt)) return false
         db.dao().saveJournalEntry(entry.adopted())
+        // The watch's own account of it may have come home first; the exercises of a session come one by one.
+        if (entry.kind == KIND_ACTIVITY) {
+            db.dropCopiesOf(db.dao().workoutsAround(listOf(entry)).filter { it.healthConnectRecordKey == null })
+        }
         return true
     }
 
@@ -1702,7 +1713,7 @@ internal class HealthImport(
         return true
     }
 
-    /** Whether another app's imported workout covers most of [entry]'s span, or [entry] most of its. */
+    /** Whether a workout already here covers most of [entry]'s span: another app's, or this journal's own rows. */
     private suspend fun anotherAppsCopy(entry: JournalEntry, origin: String): Boolean {
         val span = entry.sessionInterval(now) ?: return false
         // Nor one deleted here: its tombstones name only the app whose copy was filed, and the other
@@ -1714,14 +1725,19 @@ internal class HealthImport(
             return true
         }
         val own = "$HEALTH_IMPORT_MARKER_PREFIX$origin:"
-        return db.dao().journalAround(
+        val around = db.dao().journalAround(
             KIND_ACTIVITY,
             entry.occurredAt - SESSION_REACH_MS,
             entry.occurredAt + SESSION_REACH_MS,
         )
+        val published = around
             .filter { it.healthConnectRecordKey?.startsWith(HEALTH_IMPORT_MARKER_PREFIX) == true }
             .filterNot { it.healthConnectRecordKey?.startsWith(own) == true }
             .any { other -> other.sessionInterval(now)?.let { mostlyOverlap(span, it) } == true }
+        // Or one kept here first-hand, by the player, a machine or a file: its exercises stand one after another.
+        return published ||
+            around.filterNot { it.healthConnectRecordKey?.startsWith(HEALTH_IMPORT_MARKER_PREFIX) == true }
+                .coverSession(entry, now)
     }
 
     /** A row of this install's own, of the record's title and length, whose span holds the record's moment. */
@@ -1792,7 +1808,9 @@ internal class HealthImport(
             val panels = entry.glucoseMmolL()?.let {
                 db.dao().journalAt(KIND_LABS, entry.occurredAt).filter { it.sameGlucose(entry) }
             }
-            db.dao().journalAt(entry.kind, entry.occurredAt) + panels.orEmpty()
+            // And a cup of caffeine as the unsweetened tea it was logged as.
+            val teas = db.dao().journalAt(KIND_EAT, entry.occurredAt).filter { it.isTheTeaOf(entry) }
+            db.dao().journalAt(entry.kind, entry.occurredAt) + panels.orEmpty() + teas
         }
         // This install's own rows: another app's weighing of the same second is that app's, and the
         // body value of ours that came back would be merged into nothing and lost.
@@ -1820,12 +1838,18 @@ internal class HealthImport(
      */
     private suspend fun refreshImported(
         imported: JournalEntry,
-        marker: String,
+        origin: String,
         nutrition: NutritionRecord? = null,
     ): Boolean {
-        val local = db.dao().importedEntry(marker)
+        val local = imported.healthConnectRecordKey?.let { db.dao().importedEntry(it) }
         val refreshed = local?.refreshedFromImport(imported, nutrition) ?: return false
-        db.dao().saveJournalEntry(refreshed)
+        // A workout grown since it was first read, five minutes then and the hour now, may be one already here.
+        val moved = refreshed.kind == KIND_ACTIVITY && refreshed.sessionInterval(now) != local.sessionInterval(now)
+        if (moved && anotherAppsCopy(refreshed, origin)) {
+            db.deleteJournalEvent(refreshed.id)
+        } else {
+            db.dao().saveJournalEntry(refreshed)
+        }
         return true
     }
 
@@ -2185,6 +2209,69 @@ internal fun mostlyOverlap(a: Pair<Instant, Instant>, b: Pair<Instant, Instant>)
     return !shared.isNegative && shared.toMillis() * 2 > longer.toMillis()
 }
 
+/**
+ * Whether these rows are [session] told exercise by exercise: together they share more than half of the longer of
+ * the two — by the moment, or, between a file's and any other, by the clock each was written on, which is all a
+ * file of before a move states: two walks at eight, an hour apart across a border, are two. Rows of
+ * one moment follow one another, as a file stamps a whole workout's. A row typed for a past day stands at its midday
+ * and says nothing of when it was. Yoga is no account of a run: one of them at least moved on foot as [session] did, or
+ * did not as it did not.
+ */
+internal fun List<JournalEntry>.coverSession(
+    session: JournalEntry,
+    now: Instant,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Boolean {
+    // Nor does a file's that states the day alone.
+    if (session.cameFromAFile && session.standsAtMidday(zone)) return false
+    val timed = filterNot { it.standsAtMidday(zone) }
+    val byClock = if (session.knownByClock) timed else timed.filter { it.knownByClock }
+    return timed.fill(session) { it.sessionInterval(now) } || byClock.fill(session) { it.clockSpan(now, zone) }
+}
+
+/** Rows of one moment, one after another. */
+private class Told(val start: Instant, val end: Instant, val rows: List<JournalEntry>)
+
+private fun List<JournalEntry>.fill(
+    session: JournalEntry,
+    spanOf: (JournalEntry) -> Pair<Instant, Instant>?,
+): Boolean {
+    val (from, to) = spanOf(session) ?: return false
+    val told = mapNotNull { row -> spanOf(row)?.let { row to it } }
+        .groupBy { (_, span) -> span.first }
+        .map { (start, rows) ->
+            val length = rows.sumOf { (_, span) -> Duration.between(span.first, span.second).toMillis() }
+            Told(start, start.plusMillis(length), rows.map { (row, _) -> row })
+        }
+        .filter { it.start < to && from < it.end }
+    val alike = session.fileSession != null ||
+        told.any { block -> block.rows.any { it.stepCounted() == session.stepCounted() } }
+    if (!alike) return false
+    val shared = told.sumOf { Duration.between(maxOf(it.start, from), minOf(it.end, to)).toMillis() }
+    val longer = maxOf(
+        Duration.between(from, to).toMillis(),
+        told.sumOf { Duration.between(it.start, it.end).toMillis() },
+    )
+    return shared * 2 > longer
+}
+
+/** Whether the file this row came in says its moment by the clock alone, and not by the instant ([importStamp]). */
+private val JournalEntry.knownByClock: Boolean
+    get() = cameFromAFile && !INSTANT_STAMP.containsMatchIn(healthConnectRecordKey.orEmpty())
+
+private val INSTANT_STAMP = Regex(":[0-9]{12,}(:|$)")
+
+/** A session's span on the clock it was kept by, told on the phone's: seven in New York is seven, in Berlin too. */
+internal fun JournalEntry.clockSpan(now: Instant, zone: ZoneId): Pair<Instant, Instant>? {
+    val at = Instant.ofEpochMilli(occurredAt)
+    val shift = (offsetAt(at, zone).totalSeconds - zone.rules.getOffset(at).totalSeconds).toLong()
+    return sessionInterval(now)?.let { (start, end) -> start.plusSeconds(shift) to end.plusSeconds(shift) }
+}
+
+internal fun JournalEntry.standsAtMidday(zone: ZoneId): Boolean = Instant.ofEpochMilli(occurredAt).let { at ->
+    at.atOffset(offsetAt(at, zone)).toLocalTime() == LocalTime.NOON
+}
+
 /** Whether more than half of [session] lies inside [whole]: another account of that sleep, or a piece of it. */
 internal fun mostlyWithin(whole: Pair<Instant, Instant>, session: Pair<Instant, Instant>): Boolean {
     val shared = Duration.between(maxOf(whole.first, session.first), minOf(whole.second, session.second))
@@ -2192,7 +2279,7 @@ internal fun mostlyWithin(whole: Pair<Instant, Instant>, session: Pair<Instant, 
 }
 
 /** How far either side of a record's moment a workout row standing for it is looked for: a day. */
-private const val SESSION_REACH_MS = 24L * 60 * 60 * 1000
+internal const val SESSION_REACH_MS = 24L * 60 * 60 * 1000
 
 /**
  * Whether [imported] reads like [local]'s own Health Connect copy rather than an id collision.
@@ -2270,7 +2357,8 @@ internal fun vitalEntry(
     value: Double,
     offset: ZoneOffset? = null,
 ) = measurementEntry(context, time, vital.titleRes, marker, offset).copy(
-    title = context.getString(vital.titleRes) + " ${value.roundToInt()} " + context.getString(vital.unitRes),
+    title = context.getString(vital.titleRes) +
+        " ${readingText(vital, value, null, imperial = false)} " + context.getString(vital.unitRes),
     measurementPayloadJson = JSONObject().put("schema", 1).put(vital.key, value).toString(),
 )
 
@@ -2447,10 +2535,11 @@ internal fun importedNutrition(
     fatG: Double?,
     carbsG: Double?,
 ): ImportedNutrition {
-    val energy = calories ?: 0.0
     val protein = proteinG ?: 0.0
     val fat = fatG ?: 0.0
     val carbs = carbsG ?: 0.0
+    // Energy left out is not a meal of none: what its macros come to, as a meal typed without it is counted.
+    val energy = calories ?: macroCalories(protein, fat, carbs)
     val caffeineOnly = (caffeineGrams ?: 0.0) > 0.0 &&
         energy == 0.0 && protein == 0.0 && fat == 0.0 && carbs == 0.0
     val milligrams = (caffeineGrams ?: 0.0) * 1_000.0
@@ -2677,6 +2766,13 @@ private fun mergedPayload(local: String?, imported: String?): String? {
 }
 
 /**
+ * The day the row stands on once [imported] is read again. A record that states no offset was filed by the clock the
+ * phone had then, and stays on that day when the phone has gone abroad.
+ */
+private fun JournalEntry.dayKeptFrom(imported: JournalEntry): String =
+    if (imported.zoneOffsetSeconds == null && imported.occurredAt == occurredAt) day else imported.day
+
+/**
  * The imported record again, under the id the row that holds it already has; null when nothing
  * about it has changed and the write can be skipped.
  *
@@ -2706,20 +2802,34 @@ internal fun JournalEntry.refreshedFromImport(
         // whatever its row was filed as. Without this the row stays EAT for ever and the milligrams
         // land in the portion-weight column, which is grams.
         kind = imported.kind,
-        day = imported.day,
+        day = dayKeptFrom(imported),
         occurredAt = imported.occurredAt,
+        zoneOffsetSeconds = imported.zoneOffsetSeconds ?: zoneOffsetSeconds,
         title = imported.title.ifEmpty { title },
         subtitle = imported.subtitle.ifEmpty { subtitle },
         calories = when {
-            kind == KIND_ACTIVITY -> calories
+            // An estimate for the old length, or the source's own for it until that is asked again.
+            kind == KIND_ACTIVITY -> calories * lengthened(imported)
+
             switchedFoodKind -> imported.calories
+
+            // Worked out from the macros where the record leaves the energy out: never over a figure standing,
+            // unless that one was worked out as well ([withEnergyOfMacros]).
+            nutrition != null && nutrition.energy == null && calories > 0.0 -> calories
+
             else -> stated(imported.calories, calories, nutrition?.energy != null)
         },
     )
         .withNutritionFrom(imported, nutrition, switchedFoodKind)
+        .withEnergyOfMacros(this, energyStated = nutrition == null || nutrition.energy != null)
         .withSessionFrom(imported)
         .withMeasurementsFrom(imported)
         .takeIf { it != this }
+}
+
+internal fun JournalEntry.lengthened(imported: JournalEntry): Double {
+    val was = durationMinutes?.takeIf { it > 0.0 } ?: return 1.0
+    return (imported.durationMinutes ?: was) / was
 }
 
 /** Zero is how a record that does not measure food arrives, so it means "unsaid", not "none". */
@@ -2756,6 +2866,16 @@ private fun JournalEntry.withNutritionFrom(
         sodiumMg = imported.sodiumMg ?: sodiumMg,
         cholesterolMg = imported.cholesterolMg ?: cholesterolMg,
     )
+}
+
+/**
+ * This refreshed meal with its energy worked out again, where the record states none and what [before] had was
+ * itself what its macros came to: a corrected macro moves it, a figure somebody stated stands.
+ */
+private fun JournalEntry.withEnergyOfMacros(before: JournalEntry, energyStated: Boolean): JournalEntry {
+    val workedOut = before.kind == KIND_EAT && kind == KIND_EAT && !energyStated &&
+        abs(before.calories - macroCalories(before.proteinG, before.fatG, before.carbsG)) < 0.5
+    return if (workedOut) copy(calories = macroCalories(proteinG, fatG, carbsG)) else this
 }
 
 private fun JournalEntry.withSessionFrom(imported: JournalEntry) = copy(
@@ -2837,7 +2957,7 @@ private class RecordFamily<T : Record>(
  * it. Judged on the two provenance fields alone, an imported session whose activity was re-picked
  * would pass and come back as a second copy of somebody else's workout.
  */
-private fun locallyOwnedJournalRow(entry: JournalEntry): Boolean =
+internal fun locallyOwnedJournalRow(entry: JournalEntry): Boolean =
     entry.healthConnectRecordKey == null &&
         entry.measurementSource != "HEALTH_CONNECT" &&
         entry.activityCode?.startsWith("HEALTH_CONNECT") != true
@@ -3238,7 +3358,8 @@ private suspend fun exportLocalHealth(
     // Read before the journal is, so that an edit made while this runs stays pending rather than
     // being forgotten by a pass that never saw it.
     val pending = editedJournalRows()
-    val localEvents = db.dao().allJournal().filter(::locallyOwnedJournalRow)
+    val journal = db.dao().allJournal()
+    val localEvents = journal.filter(::locallyOwnedJournalRow)
     val version = publishVersion(context, now)
     val families = wellnessRecords(context, localEvents, now, version)
     val prefs = syncPrefs(context)
@@ -3260,7 +3381,8 @@ private suspend fun exportLocalHealth(
     written.forEach { family -> steps.attempt { if (family.publish(client)) accepted += family.records.size } }
     val profile = db.dao().profileNow()
     val zone = ZoneId.systemDefault()
-    steps.attempt { exportCycleRecords(context, client, now, localEvents, zone, version) }
+    val acts = sexLogOffered(profile?.birthDate, LocalDate.now(zone))
+    steps.attempt { exportCycleRecords(context, client, now, journal, zone, version, acts) }
     steps.attempt { exportBodyRecords(context, client, now, localEvents, profile, zone, version) }
     steps.attempt {
         exportActivityRecords(context, db, client, now, localEvents, db.dao().profileInEffect(), zone, version)
@@ -3390,7 +3512,8 @@ private fun JournalEntry.temperatureSiteName(): String? {
 
 /** Clinical Bluetooth profiles keep their native fields in JSON; export reads the ones HC knows. */
 internal fun JournalEntry.payloadValue(key: String): Double? {
-    val json = measurementPayloadJson ?: return null
+    // Asked of every key at every exchange, and most payloads are a list of sets that holds none of them.
+    val json = measurementPayloadJson?.takeIf { "\"$key\"" in it } ?: return null
     return runCatching { JSONObject(json).optDouble(key) }.getOrNull()?.takeIf { !it.isNaN() }
 }
 
@@ -3403,12 +3526,28 @@ internal fun JournalEntry.healthConnectExerciseType(): Int = when {
         ExerciseSessionRecord.EXERCISE_TYPE_WALKING
     }
 
-    activityCode in setOf("BLUETOOTH_FTMS", "BLUETOOTH_CONCEPT2_PM5") &&
-        measurementPayloadJson?.contains("\"machineType\":\"TREADMILL\"") == true ->
-        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
+    // A machine's row names it in its frame, whichever page it was saved from; a walk on a treadmill stays a walk,
+    // told by the effort it was costed at where the row has no exercise of its own.
+    isFromMachine(FitnessMachineType.TREADMILL) ->
+        if (activityCode == "WALK" || (activityCode == "BLUETOOTH_FTMS" && (met ?: POD_RUN_MET) < POD_RUN_MET)) {
+            ExerciseSessionRecord.EXERCISE_TYPE_WALKING
+        } else {
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
+        }
+
+    isFromMachine(FitnessMachineType.INDOOR_BIKE) -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY
+
+    // Concept2's monitor on a machine it does not name: most of them sit on a rower.
+    isFromMachine(FitnessMachineType.ROWER) || activityCode == "BLUETOOTH_CONCEPT2_PM5" ->
+        ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE
+
+    activityCode == "BLUETOOTH_FTMS" -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
 
     else -> healthConnectExerciseType(activityCode)
 }
+
+internal fun JournalEntry.isFromMachine(type: FitnessMachineType): Boolean =
+    measurementPayloadJson?.contains("\"machineType\":\"${type.name}\"") == true
 
 /** Between a pod's walking MET and its running one: which of the two its row was saved as. */
 private const val POD_RUN_MET = 6.0
@@ -3458,13 +3597,12 @@ internal fun healthConnectExerciseType(activityCode: String?): Int = when (activ
     "STRETCHING" -> ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING
 
     "STRENGTH", "TRICEPS_DUMBBELL", "BENCH_PRESS", "OVERHEAD_PRESS", "BARBELL_ROW", "DEADLIFT",
-    "BICEPS_CURL",
+    "BICEPS_CURL", "LAT_PULLDOWN", "LAT_PULLDOWN_CLOSE", "SEATED_ROW", "TRICEPS_PUSHDOWN", "CHEST_PRESS", "PEC_DECK",
+    "REVERSE_FLY", "CABLE_CROSSOVER", "SHOULDER_PRESS_MACHINE", "LATERAL_RAISE", "LEG_PRESS", "LEG_EXTENSION",
+    "LEG_CURL", "CALF_RAISE", "HIP_THRUST", "HIP_ABDUCTION", "HIP_ADDUCTION", "BACK_EXTENSION",
     -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
 
     "BLUETOOTH_CSC_CPS" -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
-
-    "BLUETOOTH_FTMS", "BLUETOOTH_CONCEPT2_PM5", "BLUETOOTH_RSCS" ->
-        ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
 
     else -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
 }
@@ -3486,6 +3624,8 @@ internal fun catalogueActivityCode(exerciseType: Int): String? = when (exerciseT
     ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "RUN"
 
     ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> "CYCLING"
+
+    ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "CYCLING"
 
     ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "YOGA"
 
@@ -3530,21 +3670,22 @@ internal data class ImportedSessionKind(val activityCode: String, val met: Doubl
 /** The MET a session is costed at when nothing says what it was: a moderate hour, whatever it was. */
 private const val IMPORTED_SESSION_MET = 5.0
 
+/** A stair-treadmill ergometer in the 2024 Adult Compendium, code 02065: the catalogue has the stairs of a house. */
+internal const val STAIR_MACHINE_MET = 9.3
+
 /**
  * The row and the MET an imported session comes in under.
  *
  * One of ours goes back to the catalogue row it was published from, at that row's MET. Brought home
  * as HEALTH_CONNECT at 5 MET whatever it had been, it would lose even that label to [adopted], and
  * the next export would upsert the same client record id as OTHER_WORKOUT — the only copy left of a
- * run would become a workout of no kind, one reinstall at a time. Another app's session is not ours
- * to re-cost and keeps the import's own label; a step-typed one says so, because the pedometer
+ * run would become a workout of no kind, one reinstall at a time. Another app's session is estimated by
+ * the kind it states and keeps the import's own label; a step-typed one says so, because the pedometer
  * counted those very steps and movedCalories must let the two claims compete rather than add them.
  */
 internal fun importedSessionKind(exerciseType: Int, ownRecord: Boolean): ImportedSessionKind {
-    if (ownRecord) {
-        val spec = catalogueActivityCode(exerciseType)?.let { code -> ACTIVITY_CATALOG.firstOrNull { it.code == code } }
-        if (spec != null) return ImportedSessionKind(spec.code, spec.met)
-    }
+    val spec = catalogueActivityCode(exerciseType)?.let { code -> ACTIVITY_CATALOG.firstOrNull { it.code == code } }
+    if (ownRecord && spec != null) return ImportedSessionKind(spec.code, spec.met)
     val code = when (exerciseType) {
         ExerciseSessionRecord.EXERCISE_TYPE_WALKING,
         ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
@@ -3556,7 +3697,15 @@ internal fun importedSessionKind(exerciseType: Int, ownRecord: Boolean): Importe
 
         else -> "HEALTH_CONNECT"
     }
-    return ImportedSessionKind(code, IMPORTED_SESSION_MET)
+    val stated = when (exerciseType) {
+        // Ours alone says a skipping rope as a class; anybody else's is a class.
+        ExerciseSessionRecord.EXERCISE_TYPE_EXERCISE_CLASS -> null
+
+        ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE -> STAIR_MACHINE_MET
+
+        else -> spec?.met
+    }
+    return ImportedSessionKind(code, stated ?: IMPORTED_SESSION_MET)
 }
 
 internal val DIRECT_LIVE_ACTIVITY_CODES = setOf(

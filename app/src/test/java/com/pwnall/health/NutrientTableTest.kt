@@ -91,7 +91,7 @@ class NutrientTableTest {
         val iron = table(days(14, "orange=100.0") + typedMeals(14)).row(Nutrient.IRON)
 
         assertNull(iron.food!!.meanPerDay)
-        assertEquals(2 * per100("orange", FoodMicro.IRON), iron.foodFloor!!, 1e-9)
+        assertEquals(2 * per100("orange", FoodMicro.IRON), iron.foodLowerBound!!, 1e-9)
         assertEquals(NutrientVerdict.CANNOT_SAY, iron.verdict)
     }
 
@@ -107,7 +107,6 @@ class NutrientTableTest {
         val oranges = 2 * per100("orange", FoodMicro.VITAMIN_C)
 
         assertTrue("two oranges hold $oranges mg", oranges >= vitaminC.reference!!.amount)
-        assertEquals(oranges, vitaminC.foodFloor!!, 1e-9)
         assertEquals(oranges * 14 / 30, vitaminC.foodLowerBound!!, 1e-9)
         assertTrue(vitaminC.foodLowerBound!! < vitaminC.reference.amount)
         assertEquals(NutrientVerdict.CANNOT_SAY, vitaminC.verdict)
@@ -174,7 +173,7 @@ class NutrientTableTest {
         val salmon = table(days(14, "salmon=100.0")).row(Nutrient.VITAMIN_D)
         val oranges = table(days(14, "orange=100.0")).row(Nutrient.VITAMIN_D)
 
-        assertTrue(salmon.foodFloor!! > salmon.reference!!.amount)
+        assertTrue(salmon.foodLowerBound!! > salmon.reference!!.amount)
         assertNull(salmon.verdict)
         assertNull(oranges.verdict)
 
@@ -235,8 +234,25 @@ class NutrientTableTest {
 
         val lower = course("MAGNESIUM=300")
         val oats = table(days(14, "oats_dry=200.0") + marks(lower, 30), listOf(lower)).row(Nutrient.MAGNESIUM)
-        assertTrue("the oats alone hold ${oats.foodFloor}", oats.foodFloor!! > 350.0)
+        assertTrue("the oats alone hold ${oats.foodLowerBound}", oats.foodLowerBound!! > 350.0)
         assertEquals(listOf(false, true), oats.upperLevels.map(UpperLevelCheck::above))
+    }
+
+    /** A course over before the salmon was bought: no day held both, and the limit is on a day's intake. */
+    @Test
+    fun anUpperLevelAddsOnlyTheFoodOfTheDaysTheCourseAsked() {
+        val d3 = course("VITAMIN_D=90").copy(endDay = today.minusDays(20).toString())
+        val taken = (20 until 30).map { back ->
+            val day = today.minusDays(back.toLong())
+            medTakenEntry(plannedDoses(listOf(d3), emptyList(), day).first(), day, at(day))
+        }
+        val row = table(days(14, "salmon=100.0") + taken, listOf(d3)).row(Nutrient.VITAMIN_D)
+
+        assertTrue("the salmon alone holds ${row.foodLowerBound}", row.foodLowerBound!! > 10.0)
+        row.upperLevels.forEach {
+            assertEquals(90.0, it.counted, 1e-9)
+            assertFalse(it.above)
+        }
     }
 
     /** Carrots are a great deal of vitamin A and none of it retinol, which is what the limit counts. */
@@ -245,7 +261,7 @@ class NutrientTableTest {
         val carrots = table(days(14, "carrot=200.0")).row(Nutrient.VITAMIN_A)
         val liver = table(days(14, "beef_liver=100.0")).row(Nutrient.VITAMIN_A)
 
-        assertTrue("carrots hold ${carrots.foodFloor} µg RAE", carrots.foodFloor!! > 3000.0)
+        assertTrue("carrots hold ${carrots.foodLowerBound} µg RAE", carrots.foodLowerBound!! > 3000.0)
         assertEquals(UpperLevelScope.PREFORMED, carrots.upperLevels.single().level.scope)
         assertEquals(0.0, carrots.upperLevels.single().counted, 0.0)
         assertFalse(carrots.upperLevels.single().above)

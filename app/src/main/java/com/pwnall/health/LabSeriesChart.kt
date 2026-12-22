@@ -32,6 +32,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.IdentityHashMap
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -88,7 +89,7 @@ internal fun LabSeriesChart(
         color = MaterialTheme.colorScheme.onSurface,
         fontWeight = FontWeight.SemiBold,
     )
-    val outside = readings.any(LabReading::outside)
+    val outside = remember(readings) { readings.any(LabReading::outside) }
     val edge = if (outside) PwnWarn else PwnGreen
     // The strip outside the band is a whisper of the warning ink its edge is drawn in, so the two
     // verdicts differ in their fill as well as their line; inside, see [IN_BAND_TINT].
@@ -111,6 +112,11 @@ internal fun LabSeriesChart(
     }
     val latestInk = MaterialTheme.colorScheme.background
     val bandCaption = stringResource(R.string.labs_typical_range)
+    // One band is drawn where every reading was read against it. A fed glucose of 8.0 beside a fasting
+    // ceiling would stand outside a strip it was never held to; the dots keep each its own verdict.
+    val shared = remember(readings, band, sex) {
+        band?.takeIf { drawn -> readings.all { marker.bandFor(sex, it.ageYears, it.fasting) == drawn } }
+    }
     // The sentence [labTrendSummaryRes] chooses, over the last few dates: a drawing of numbers
     // publishes none of them, and this is the only form the series takes for a screen reader. The
     // dates in the reader's own form, since a stored day is read out as digits and dashes.
@@ -122,32 +128,31 @@ internal fun LabSeriesChart(
         }
     }
     val spoken = stringResource(
-        labTrendSummaryRes(readings, band),
+        remember(readings, band) { labTrendSummaryRes(readings, band) },
         stringResource(marker.titleRes),
         figures,
         // Nothing to say after a pH: the dash that stands in for a unit is read out as "em dash".
         if (marker.unitless) "" else stringResource(marker.unitLabelRes(imperial)),
     )
 
-    val low = (band?.low ?: band?.veryLow)?.let { marker.display(it, imperial) }
-    val high = (band?.high ?: band?.veryHigh)?.let { marker.display(it, imperial) }
+    val low = (shared?.low ?: shared?.veryLow)?.let { marker.onScale(it, imperial) }
+    val high = (shared?.high ?: shared?.veryHigh)?.let { marker.onScale(it, imperial) }
     // One reading either side of the window as well as the ones inside it: a curve that stopped at
     // the frame would hang in mid-air the moment the chart was zoomed in on the middle of a record.
     // Everything after this clamps its drawing to the plot, so the two extras only lend it a slope.
+    // A finger on the chart moves the window on every frame, and a sensor's year is a hundred thousand
+    // readings: the figures are written once each, and the window's ends found by halves.
+    val written = remember(readings, sex, imperial, places, locale) { IdentityHashMap<LabReading, LabChartDot>() }
     val points = remember(readings, window, sex, imperial, places, locale) {
         // Taken as "the last one before the window, through to the first one after it", which also
         // covers the window that falls between two panels: there the slice is exactly those two,
         // and the line is drawn across the gap instead of the chart coming up empty.
-        val before = readings.indexOfLast { it.occurredAt < window.startMs }
-        val after = readings.indexOfFirst { it.occurredAt > window.endMs }
-        val from = before.coerceAtLeast(0)
-        val to = if (after < 0) readings.lastIndex else after
-        if (readings.isEmpty()) {
-            emptyList()
-        } else {
-            readings.subList(from, (to + 1).coerceAtMost(readings.size)).map {
+        val from = readings.firstIndexWhere { it.occurredAt >= window.startMs } - 1
+        val to = readings.firstIndexWhere { it.occurredAt > window.endMs }.coerceAtMost(readings.lastIndex)
+        labChartDrawn(readings.subList(from.coerceAtLeast(0), to + 1)).map {
+            written.getOrPut(it) {
                 val figure = shownFigure(marker.printed(it, sex, imperial, places), locale)
-                LabChartDot(it.occurredAt, marker.display(it.value, imperial), figure, it.outside)
+                LabChartDot(it.occurredAt, marker.onScale(it.value, imperial), figure, it.outside)
             }
         }
     }
@@ -167,7 +172,7 @@ internal fun LabSeriesChart(
                 }
             } else {
                 // Drawn where the edge is, and labelled as the card's range names it.
-                val (bottom, top) = band?.let { marker.printedEdges(it, imperial, places) } ?: (null to null)
+                val (bottom, top) = shared?.let { marker.printedEdges(it, imperial, places) } ?: (null to null)
                 listOfNotNull(
                     high?.let { at -> top?.let { at to measurer.measure(shownFigure(it, locale), labelStyle) } },
                     low?.let { at -> bottom?.let { at to measurer.measure(shownFigure(it, locale), labelStyle) } },
@@ -253,9 +258,8 @@ internal fun LabSeriesChart(
             clipRect(plot.left, plot.top, plot.right, plot.bottom) {
                 drawPath(curve, line, style = Stroke(width = 2.5.dp.toPx() / 2f, cap = StrokeCap.Round))
             }
-            // Each dot in its own verdict's ink: the band drawn is the newest reading's, and an older
-            // one read against another — after food, at another age — can sit inside it and be outside
-            // its own, or the other way round.
+            // Each dot in its own verdict's ink: where the readings were held to different bands — after
+            // food, at another age — none is drawn, and the dot is all that says which was outside.
             points.forEach { point ->
                 val px = x(point.at)
                 val ink = if (point.outside) outsideDot else dot
@@ -269,7 +273,12 @@ internal fun LabSeriesChart(
             // Drawn from the newest backwards, so the one figure that is always printed is the one
             // that gets the room: two panels drawn a day apart put their dots within a few pixels
             // of each other, and a chip for the older of them would be printed through the newer.
-            val chips = points.map { (at, _, figure) -> at to measurer.measure(figure, valueStyle) }
+            // Each figure is laid out once: years of a meter's readings are thousands of dots and a
+            // hundred figures.
+            val laidOut = HashMap<String, TextLayoutResult>()
+            val chips = points.map { (at, _, figure) ->
+                at to laidOut.getOrPut(figure) { measurer.measure(figure, valueStyle) }
+            }
             var taken = plot.right + gap
             chips.indices.reversed().forEach { index ->
                 val (at, text) = chips[index]
@@ -315,6 +324,31 @@ private fun DrawScope.drawValueChip(
     )
 }
 
+/**
+ * The [readings] a chart draws: all of them, or of more than [DRAWN_MAX] — a glucose sensor writes one every
+ * five minutes — the lowest and the highest of each stretch, and the first and last of all. A phone has no
+ * more columns than that to draw them in, and nothing that left its band is lost from sight: a fasting 6.5
+ * between a fed 5.2 and a fed 8.0 is neither extreme, and is the one that was outside.
+ */
+internal fun labChartDrawn(readings: List<LabReading>): List<LabReading> {
+    if (readings.size <= DRAWN_MAX) return readings
+    val stretch = readings.size / (DRAWN_MAX / 2) + 1
+    val extremes = readings.chunked(stretch).flatMap { part ->
+        val ends = listOf(part.minBy { it.value }, part.maxBy { it.value })
+        val outside = if (ends.any { it.outside }) null else part.firstOrNull { it.outside }
+        // In the order they came: two of one moment are told apart by nothing else ([labHistory]).
+        val kept = ends + listOfNotNull(outside)
+        part.filter { reading -> kept.any { it === reading } }
+    }
+    return (listOf(readings.first()) + extremes + readings.last()).distinct()
+}
+
+/** Where the readings that are [past] a moment begin, in a list in time's order; its size where none is. */
+private inline fun List<LabReading>.firstIndexWhere(crossinline past: (LabReading) -> Boolean): Int =
+    -binarySearch { if (past(it)) 1 else -1 } - 1
+
+private const val DRAWN_MAX = 1_000
+
 /** A reading where the chart draws it: when, on the profile's scale, as printed, and its own verdict. */
 private data class LabChartDot(val at: Long, val value: Double, val figure: String, val outside: Boolean)
 
@@ -324,7 +358,9 @@ internal fun labValueScale(values: List<Double>, low: Double?, high: Double?): P
     if (all.isEmpty()) return 0.0 to 1.0
     val floor = all.min()
     val ceiling = all.max()
-    val span = (ceiling - floor).takeIf { it > 0.0 } ?: (ceiling.takeIf { it > 0.0 } ?: 1.0)
+    // A spread of a floating-point residue is none: 4.8 − 1.5 and 4.4 − 1.1 are one figure, and a
+    // ladder of steps that fine would never climb out of it.
+    val span = (ceiling - floor).takeIf { it > ceiling * 1e-6 } ?: (ceiling.takeIf { it > 0.0 } ?: 1.0)
     return floor - span * SCALE_AIR to ceiling + span * SCALE_AIR
 }
 

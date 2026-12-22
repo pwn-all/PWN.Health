@@ -57,9 +57,8 @@ fun CycleFacts.calendarMonth(
 
     val bleeding = recordedBleedingDays(entries)
     val predicted = predictedPeriodDays(summary, today, days.last())
-    val windows = views.mapNotNull { it.fertile } +
-        listOfNotNull(freshFertileWindow(summary, today))
-    val ovulations = views.mapNotNull { it.ovulation }.toSet()
+    val windows = fertileWindows()
+    val ovulations = ovulations(days.last()).toSet()
     val intimate = entries
         .filter { it.isSexualAct() }
         .mapNotNull { it.day.toLocalDateOrNull() }

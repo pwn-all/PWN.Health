@@ -117,7 +117,18 @@ class BackupEndToEndTest {
         val track = dao.insertTrack(TrackEntity(startedAt = AT, endedAt = AT + 3 * MINUTE, points = 3))
         dao.insertPoints((0..2).map { fix(track, AT + it * MINUTE) })
         dao.saveChats(listOf(ChatRow(key = "chat-1", day = DAY, startedAt = AT, updatedAt = AT, payload = "[]")))
-        dao.saveFavoriteFoods(listOf(FavoriteFood(key = "oats", title = "Oats", calories = 370.0, createdAt = AT)))
+        dao.saveFavoriteFoods(
+            listOf(
+                FavoriteFood(key = "oats", title = "Oats", calories = 370.0, createdAt = AT),
+                FavoriteFood(
+                    key = "flat",
+                    title = "Flat white",
+                    caffeineMg = 130.0,
+                    foodSource = "a=1|b=2",
+                    createdAt = AT,
+                ),
+            ),
+        )
         dao.saveTombstones(listOf(JournalTombstone(routeTombstoneKey(AT - DAY_MS), deletedAt = AT)))
     }
 
@@ -372,6 +383,13 @@ class BackupEndToEndTest {
             target.dao().allProgressPhotos().map { it.file }.sorted(),
         )
         assertEquals(3, dir.listFiles().orEmpty().size)
+        // Another picture of a moment that has a row here is kept beside it.
+        val burst = """{"schema":11,"progressPhotos":[""" +
+            """{"day":"$DAY","takenAt":${AT + DAY_MS},"file":"x","jpeg":"${encode("next")}"}]}"""
+        repeat(2) { LocalBackup.import(target, burst.toByteArray().inputStream(), dir, null, null, TARGET) }
+        assertEquals("same", File(dir, progressPhotoName(AT + DAY_MS)).readText())
+        assertEquals("next", File(dir, progressPhotoName(AT + DAY_MS + 1)).readText())
+        assertEquals(3, target.dao().allProgressPhotos().size)
         val _ = dir.deleteRecursively()
     }
 

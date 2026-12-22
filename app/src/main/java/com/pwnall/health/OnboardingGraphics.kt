@@ -86,9 +86,6 @@ internal fun RollingFigure(text: String, value: Double, style: TextStyle, modifi
 private const val BMI_SCALE_MIN = 15.0
 private const val BMI_SCALE_MAX = 35.0
 
-/** WHO's adult cut-points, the same three [bmiLabelRes] grades against. */
-private val BMI_CUTS = listOf(18.5, 25.0, 30.0)
-
 /**
  * Where the height and weight just given put the person among WHO's adult bands, drawn as the bands
  * themselves with a marker that springs along them as the weight ruler turns.
@@ -115,7 +112,7 @@ internal fun BmiScale(bmi: Double, labelRes: Int, graded: Boolean, modifier: Mod
     val measurer = rememberTextMeasurer()
     val tickStyle = MaterialTheme.typography.labelSmall.copy(color = muted, fontFeatureSettings = "tnum")
     val locale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
-    val figure = String.format(locale, "%.1f", bmi)
+    val figure = String.format(locale, "%.1f", shownBmi(bmi))
     val verdict = stringResource(labelRes)
     val source = stringResource(R.string.onboarding_bmi_source)
     Column(

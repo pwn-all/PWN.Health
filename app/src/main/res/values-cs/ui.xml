@@ -196,6 +196,7 @@
     <string name="food_catalog_title">Katalog potravin</string>
     <string name="food_catalog_search">Hledat potravinu nebo pokrm</string>
     <string name="food_catalog_empty">Žádná shoda. Potravinu můžete zadat i ručně.</string>
+    <string name="food_enter_manually">Zadat ručně</string>
     <string name="food_catalog_suggestions">Shody z offline katalogu</string>
     <string name="food_catalog_per_100">na 100 g</string>
     <string name="food_catalog_portion">Standardní porce</string>
@@ -249,7 +250,7 @@
     <string name="editor_count_support">počet</string>
     <string name="editor_working_weight">Pracovní zátěž</string>
     <string name="editor_save_changes">Uložit změny</string>
-    <string name="editor_met_calculation">%1$.1f MET × klidová energie za hodinu (hmotnost, výška, věk) × doba trvání. Série a hmotnost náčiní se ukládají, ale nenahrazují měření MET.</string>
+    <string name="editor_met_calculation">(%1$.1f − 1) MET × klidová energie za hodinu (hmotnost, výška, věk) × doba trvání. Série a hmotnost náčiní se ukládají, ale nenahrazují měření MET.</string>
     <string name="measurement_log_title">Tělesné míry</string>
     <string name="add_measurement">Zapsat údaje</string>
     <string name="add_measurement_body">Váha, výška, tep, obvody nebo spánek</string>
@@ -401,9 +402,9 @@
     <string name="report_months_6">6 měsíců</string>
     <string name="report_months_12">1 rok</string>
     <string name="report_contents">Co bude ve zprávě</string>
-    <string name="report_preview_empty">V tomto období zatím není nic zapsáno. PDF by obsahovalo jen profil.</string>
-    <string name="report_nothing_chosen">Nic není zaškrtnuto. PDF by obsahovalo jen profil.</string>
-    <string name="report_ticked_empty">Nic, co jste zaškrtli, není v tomto období zapsáno. PDF by obsahovalo jen profil; delší období nebo jiné oddíly ho mohou naplnit.</string>
+    <string name="report_preview_empty">V tomto období zatím není nic zapsáno. PDF by obsahovalo jen profil a alergie.</string>
+    <string name="report_nothing_chosen">Nic není zaškrtnuto. PDF by obsahovalo jen profil a alergie.</string>
+    <string name="report_ticked_empty">Nic, co jste zaškrtli, není v tomto období zapsáno. PDF by obsahovalo jen profil a alergie; delší období nebo jiné oddíly ho mohou naplnit.</string>
     <string name="report_save">Uložit PDF</string>
     <string name="report_share_pdf">Sdílet PDF</string>
     <string name="report_save_zip">Uložit ZIP</string>
@@ -524,7 +525,7 @@
     <string name="report_changes_blood">Výsledky krevních testů mezi dvěma odběry</string>
     <string name="report_changes_blood_window">%1$s za %2$s před každým výsledkem</string>
     <string name="report_changes_blood_value">%1$s; \u2068%2$s\u2069 %3$s (\u2068%4$s\u2069 → \u2068%5$s\u2069)</string>
-    <string name="report_changes_blood_not_recorded">Před výsledkem z %1$s: nezapsáno</string>
+    <string name="report_changes_blood_not_recorded">Před výsledkem z %1$s: zapsáno málo</string>
     <string name="report_changes_background">Kontext (publikovaný výzkum, netýká se tohoto člověka): %1$s Zdroj: %2$s.</string>
     <string name="report_changes_background_weight_steps">Hmotnost a pohybová aktivita mohou posouvat jedna druhou. Během 20 let přibrali mladí dospělí, kteří zůstávali vysoce aktivní, méně než ti, kteří zůstávali méně aktivní; u dětí genetická analýza zařadila vyšší index tělesné hmotnosti před nižší aktivitu.</string>
     <string name="report_changes_background_wound_up_partnered">Ve 14denní studii lidí v párech, kteří se hodnotili šestkrát denně, byly ve chvílích hodnocených jako napjatější sexuální zájem i vzrušení v tutéž chvíli nižší a po sexu byla hladina kortizolu nižší. Studie měřila chvíle, ne měsíce.</string>
@@ -803,6 +804,7 @@
     <string name="report_sexual_detailed_body">Počty a jednotlivé dny</string>
     <string name="report_sensitive_title">Zahrnout sexuální aktivitu?</string>
     <string name="report_sensitive_body">Tato část nese počet styků zapsaných za dané období a zda byla použita ochrana. Neobsahuje nic o nikom dalším. Do zprávy se nedostane jinak než vaší volbou zde a žádná předvolba ji přidat nemůže.</string>
+    <string name="report_sensitive_desire">Část o cyklu pak uvádí i to, v kolika dnech byla zapsána každá úroveň touhy.</string>
     <string name="report_sensitive_detail_note">Souhrn odpoví na většinu klinických otázek. Jednotlivé dny má smysl posílat jen tehdy, pokud si o ně lékař řekl.</string>
     <string name="report_sensitive_summary">Zahrnout souhrn</string>
     <string name="report_sensitive_detailed">Zahrnout i jednotlivé dny</string>
@@ -922,6 +924,7 @@
     <string name="backup_held_back">Záznamy zde smazané a neobnovené: %1$d</string>
     <string name="backup_undated">Záznamy s nečitelným datem, neobnovené: %1$d</string>
     <string name="backup_overlapping_work">Pracovní záznamy překrývající se se záznamem zde, neobnovené: %1$d</string>
+    <string name="backup_clashing_periods">Menstruace překrývající se se zdejší, neobnovené: %1$d</string>
     <string name="backup_auto_folder_gone">složka už není dostupná – zvolte ji znovu</string>
     <string name="about_title">O aplikaci</string>
     <string name="about_version">Verze %1$s (%2$d)</string>
@@ -1220,6 +1223,10 @@
     <string name="labs_empty">Zatím nic zapsáno</string>
     <string name="labs_save">Uložit výsledky</string>
     <string name="labs_saved">Výsledky uloženy</string>
+    <string name="labs_held_title">Tento den už má jiné výsledky</string>
+    <string name="labs_held_line">%1$s: %2$s → %3$s %4$s</string>
+    <string name="labs_held_replace">Nahradit</string>
+    <string name="labs_held_second">Ponechat oba</string>
     <string name="labs_note_value">%1$s %2$s %3$s</string>
     <string name="labs_marker_glucose">Glukóza</string>
     <string name="labs_marker_hba1c">HbA1c</string>
@@ -1784,7 +1791,7 @@
     <string name="body_fat_value">%1$s %% · %2$s kg</string>
     <string name="body_fat_note">Odhad z měření impedance na váze. Mění se s hydratací a denní dobou – čtěte trend, ne jedno číslo.</string>
     <string name="cycle_nudge_open">Zaznamenaná menstruace je stále otevřená</string>
-    <string name="cycle_nudge_late">Nic zaznamenáno od %1$s</string>
+    <string name="cycle_nudge_late">Žádná nová menstruace zaznamenána od %1$s</string>
     <string name="cycle_nudge_never">Zatím nebyla zaznamenána žádná menstruace</string>
     <string name="cycle_title">Cyklus</string>
     <string name="cycle_add">Zapsat začátek menstruace</string>
@@ -1881,8 +1888,8 @@
         <item quantity="other">Ano, %1$d dní</item>
     </plurals>
     <string name="cycle_quick_accident">Omyl – smazat</string>
-    <string name="cycle_insight_mood_follicular">Z nálady zaznamenané za %1$s vychází první polovina cyklu lépe než druhá.</string>
-    <string name="cycle_insight_mood_luteal">Z nálady zaznamenané za %1$s vychází druhá polovina cyklu lépe než první.</string>
+    <string name="cycle_insight_mood_follicular">Z nálady zaznamenané za %1$s vychází doba před odhadovanou ovulací lépe než doba po ní.</string>
+    <string name="cycle_insight_mood_luteal">Z nálady zaznamenané za %1$s vychází doba po odhadované ovulaci lépe než doba před ní.</string>
     <string name="cycle_insight_sleep_shorter">Ve dnech, kdy jste zaznamenali krvácení, jste spali asi o %1$d minut méně za noc. Porovnáno z %2$s.</string>
     <string name="cycle_insight_sleep_longer">Ve dnech, kdy jste zaznamenali krvácení, jste spali asi o %1$d minut více za noc. Porovnáno z %2$s.</string>
     <string name="cycle_legend_predicted">Předpovězená menstruace</string>
@@ -2012,20 +2019,20 @@
     <string name="advice_source_labs">Referenční pásma WHO, ADA a ESC/EAS</string>
     <string name="advice_topic_insights">Vzorce ve vašich dnech</string>
     <string name="insight_steps_title">Chůze a jak jste se cítili</string>
-    <string name="insight_steps_body">Ve dnech, kdy jste nachodili víc než obvykle (%1$s), jste svou náladu ohodnotili %2$s z 5. Ve dnech, kdy jste nachodili míň (%3$s), %4$s. Rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
+    <string name="insight_steps_body">Ve dnech, kdy jste nachodili víc než obvykle (%1$s), jste svou náladu ohodnotili %2$s z 5. Ve dnech, kdy jste nachodili míň (%3$s), %4$s. Po očištění o den v týdnu a pozvolné změny rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
     <string name="insight_alcohol_title">Alkohol a další den</string>
-    <string name="insight_alcohol_body">Ve dnech po zapsaném dni s větším množstvím alkoholu (%1$s) jste svou náladu ohodnotili %2$s z 5. Ve dnech po dni s menším množstvím nebo bez alkoholu (%3$s), %4$s. Rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
+    <string name="insight_alcohol_body">Ve dnech po zapsaném dni s větším množstvím alkoholu (%1$s) jste svou náladu ohodnotili %2$s z 5. Ve dnech po dni s menším množstvím nebo bez alkoholu (%3$s), %4$s. Po očištění o den v týdnu a pozvolné změny rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
     <string name="insight_direction_followed">V deníkové studii se objevilo stejné pořadí, a to až nad mírným množstvím – u nízkorizikového pití se nenašlo nic.</string>
     <string name="insight_direction_either_way">Když je lidem líp, dělají toho také víc, takže to může platit v obou směrech.</string>
     <string name="insight_direction_early">Zatím je to raný vzorec ve vašich dnech a může platit v obou směrech.</string>
     <string name="insight_source_steps">Deníkové studie aktivity a nálady</string>
     <string name="insight_source_alcohol">Deníkové studie alkoholu a nálady následujícího dne</string>
     <string name="insight_sleep_title">Spánek a další den</string>
-    <string name="insight_sleep_body">Ve dnech po noci, kdy jste spali déle než obvykle (%1$s), jste svou náladu ohodnotili %2$s z 5. Ve dnech po kratší noci (%3$s), %4$s. Rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
+    <string name="insight_sleep_body">Ve dnech po noci, kdy jste spali déle než obvykle (%1$s), jste svou náladu ohodnotili %2$s z 5. Ve dnech po kratší noci (%3$s), %4$s. Po očištění o den v týdnu a pozvolné změny rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
     <string name="insight_intimacy_title">Intimita a další den</string>
-    <string name="insight_intimacy_body">Ve dnech po zapsané intimitě (%1$s) jste svou náladu ohodnotili %2$s z 5. Ve dnech po dni bez ní (%3$s), %4$s. Rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
+    <string name="insight_intimacy_body">Ve dnech po zapsané intimitě (%1$s) jste svou náladu ohodnotili %2$s z 5. Ve dnech po dni bez ní (%3$s), %4$s. Po očištění o den v týdnu a pozvolné změny rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
     <string name="insight_sugar_title">Sladké jídlo a jak jste se cítili</string>
-    <string name="insight_sugar_body">Ve dnech, kdy jste snědli víc cukru než obvykle (%1$s), jste svou náladu ohodnotili %2$s z 5. Ve dnech, kdy jste ho snědli míň (%3$s), %4$s. Rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
+    <string name="insight_sugar_body">Ve dnech, kdy jste snědli víc cukru než obvykle (%1$s), jste svou náladu ohodnotili %2$s z 5. Ve dnech, kdy jste ho snědli míň (%3$s), %4$s. Po očištění o den v týdnu a pozvolné změny rozdíl %5$s – někde mezi %6$s a %7$s. Porovnáno za %8$s, kdy je zapsané obojí. %9$s</string>
     <string name="insight_direction_followed_sleep">V deníkových studiích se objevilo stejné pořadí, a to silněji než opačné.</string>
     <string name="insight_direction_followed_intimacy">V 21denní deníkové studii 152 dospělých se objevilo stejné pořadí, opačné ne. Za zmínku stojí: kde je cyklus, pohybuje se s ním touha i nálada, a některé léky ovlivňují obojí.</string>
     <string name="insight_source_sleep">Deníkové studie spánku a nálady následujícího dne</string>
@@ -2036,7 +2043,7 @@
     <string name="lab_library_intro">Referenční text, pro všechny stejný, o tom, co tyto panely obsahují a jak se obvykle čtou. Není to o vašich vlastních výsledcích a nic z toho není rada – co vaše hodnoty znamenají, vám může říct jen lékař, který vidí celý obraz.</string>
     <string name="lab_library_glycemia">Krevní cukr se čte z více hodnot, protože každá odpovídá na jinou otázku. Odběr nalačno je okamžitý snímek; HbA1c odráží zhruba předchozích osm až dvanáct týdnů a nejvíc se opírá o ty poslední z nich. Praxe obvykle nic neuzavírá podle jediného výsledku – diagnóza zpravidla žádá dva, buď dva různé testy z jednoho odběru, nebo tentýž test zopakovaný. Blízko hranic bývá obvyklým dalším krokem opakování za několik měsíců, spíš než cokoli dalšího.\n\nHbA1c přestává být spolehlivým obrazem krevního cukru tam, kde se červené krvinky nechovají obvyklým způsobem: anémie, stav zásob železa, varianty hemoglobinu, nedávná krevní ztráta nebo transfuze, pozdní těhotenství, pokročilé onemocnění ledvin. V takových situacích nesou více z obrazu hodnoty glukózy než procento.\n\nInzulin a výpočet HOMA-IR, který z něj vychází, se tu zobrazují jen jako hodnoty. Rozmezí vytištěné u inzulinu je referenční interval laboratoře a doporučení k využívání laboratorních testů vyhrazují tento výpočet výzkumu, nikoli čtení něčího výsledku.</string>
     <string name="lab_library_lipids">Cholesterol je jedno měření složené z několika. Celkový cholesterol, LDL cholesterol, HDL cholesterol a non-HDL cholesterol z nich odvozený popisují různé frakce a debata o riziku se přesunula k non-HDL cholesterolu a apolipoproteinu B, spíš než k jedinému číslu.\n\nNež se zvažuje cokoli dalšího, praxe se dívá, co jiného může hodnoty zvedat: funkce štítné žlázy, krevní cukr, alkohol, jaterní a ledvinné výsledky. O zvýšeném TSH a zvýšeném LDL cholesterolu na jednom výsledkovém listu je známo, že chodí spolu, a léčba prvního podle měření pohne druhým.\n\nLipoprotein(a) je z velké části dědičný a obvykle se měří jednou za život, místo aby se sledoval. Dvě jednotky, ve kterých se vykazuje, se mezi metodami spolehlivě nepřepočítávají, takže se hodnota čte proti rozmezí vytištěnému vedle ní.\n\nPokud jde o stravu, kontrolované studie jsou o záměně, ne o ubírání: nahrazení nasycených tuků nenasycenými hodnotami pohne, nahrazení sacharidy ne. Právě rozpustnou vlákninu – ne vlákninu celkovou – tyto studie měřily.\n\nHDL cholesterol během aktivního hubnutí klesá a po ustálení hmotnosti opět stoupá; to je dobré vědět, než se výsledek z průběhu diety přečte jako krok zpět.</string>
-    <string name="lab_library_kidney">Kreatinin sám o sobě říká málo bez odhadované glomerulární filtrace, která se z něj počítá, a tento odhad má ve své rovnici věk a pohlaví. Zde použitá verze vychází jen z kreatininu a neobsahuje člen pro rasu.\n\nNejdůležitější na nízkém odhadu filtrace je, že jediné měření nerozliší přechodné postižení od trvalé změny. Doporučení pro ledviny výslovně uvádějí, že chronicita se z jednoho výsledku nepředpokládá: obě otázky odděluje nejméně tři měsíce, takže obvyklým dalším krokem je opakování po tomto odstupu. Albumin v moči je druhá polovina obrazu a zapisuje se u vzorku moči jako poměr albuminu ke kreatininu.\n\nKyselina močová nad referenčním rozmezím bez příznaků se často ponechává bez zásahu. Revmatologická doporučení podmíněně doporučují ji neléčit, pokud nejsou ataky, a to i tehdy, když je vedle toho přítomné onemocnění ledvin nebo srdce a cév.</string>
+    <string name="lab_library_kidney">Kreatinin sám o sobě říká málo bez odhadované glomerulární filtrace, která se z něj počítá, a tento odhad má ve své rovnici věk a pohlaví. Zde použitá verze vychází jen z kreatininu a neobsahuje člen pro rasu.\n\nNejdůležitější na nízkém odhadu filtrace je, že jediné měření nerozliší přechodné postižení od trvalé změny. Doporučení pro ledviny výslovně uvádějí, že chronicita se z jednoho výsledku nepředpokládá: obě otázky odděluje nejméně tři měsíce, takže obvyklým dalším krokem je opakování po tomto odstupu. Nově nízká hodnota se opakuje i dříve, do dvou týdnů, aby se vyloučil náhlý pokles (NICE NG203). Albumin v moči je druhá polovina obrazu a zapisuje se u vzorku moči jako poměr albuminu ke kreatininu.\n\nKyselina močová nad referenčním rozmezím bez příznaků se často ponechává bez zásahu. Revmatologická doporučení podmíněně doporučují ji neléčit, pokud nejsou ataky, a to i tehdy, když je vedle toho přítomné onemocnění ledvin nebo srdce a cév.</string>
     <string name="lab_library_liver">ALT a AST jsou enzymy, ne měření toho, jak játra pracují, a jediný zvýšený výsledek se obvykle zopakuje, než z něj cokoli plyne. Tam, kde se v tom pokračuje, bývají prvními kroky upřesňující test – GGT ukazuje, jestli zvýšená ALP vůbec pochází z jater – a anamnéza.\n\nReferenční rozmezí, která většina laboratoří tiskne, jsou širší než hodnoty, jež gastroenterologická doporučení popisují jako skutečnou zdravou normu; proto se táž hodnota na listu z jedné laboratoře vejde do rozmezí a na listu z jiné je označená. Rozmezí vytištěné vedle vašeho vlastního výsledku je to, které použila daná laboratoř.\n\nObraz, kdy AST leží nad ALT a k tomu jde o výrazný týdenní příjem alkoholu, doporučení výslovně zmiňují. Známý poměr dva ku jedné se objevuje v jejich textu, ne jako číslované doporučení, takže jde spíš o orientační pravidlo než o hranici.\n\nJedním z indexů počítaných z hodnot na těchto listech je FIB-4, který spojuje věk, AST, ALT a počet trombocytů: age × AST ÷ (platelets × √ALT). Publikované dělicí body jsou 1,3 a 2,67, přičemž nad 65 let se místo toho nižšího používá 2,0, a popisuje se jako málo přesný pod 35 let. Je tu uveden proto, aby se o něm dalo číst, a tato aplikace ho z ničích hodnot nepočítá.\n\nZvýšený celkový bilirubin nelze vyložit bez rozdělení na přímý a nepřímý, které se žádá zvlášť.</string>
     <string name="lab_library_blood">Krevní obraz se obvykle čte od prahů WHO pro hemoglobin – 130 g/l u mužů a 120 g/l u netěhotných žen, hodnoty vymezené pro věk 15 až 65 let. WHO uvádí, že se nemá dělat žádná úprava podle rasy ani etnicity. Nad 65 let je důkazů pro práh málo, takže hranice pro dospělé je spíš hrubé vodítko než mez.\n\nKterým směrem vyšetřování půjde, závisí na velikosti krvinek, kterou uvádí sám krevní obraz: malé krvinky ukazují na železo, velké na B12, folát, štítnou žlázu, játra nebo alkohol, normálně velké zase někam jinam.\n\nNejvíc potíží se skrývá ve feritinu. Stoupá se zánětem stejně jako se zásobami železa, takže hodnota odebraná během infekce může působit uklidňujícím dojmem, aniž by k tomu byl důvod – WHO při přítomném zánětu doporučuje číst ji proti vyšší hodnotě a žádá dva ukazatele zánětu tam, kde tato aplikace drží jeden. Gastroenterologická doporučení navíc u člověka s anémií čtou feritin proti podstatně vyšší hodnotě než u člověka bez ní.\n\nZásoby železa a hemoglobin se upravují jiným tempem: hemoglobin se pohne zhruba do čtyř týdnů, feritin v průběhu tří až šesti měsíců. Nemá smysl kontrolovat je znovu společně.\n\nMenstruační ztráta je u každého, kdo menstruuje, největší jednotlivý ovlivnitelný činitel zásob železa – a je to činitel, který tato aplikace vidí z vašich vlastních záznamů o cyklu.</string>
     <string name="lab_library_inflammation">CRP odpovídá na dvě docela různé otázky podle toho, jak je vysoké. Dolní konec, měřený vysoce citlivou metodou, se používá v úvahách o kardiovaskulárním riziku. Zhruba nad 10 mg/l ho doporučení už vůbec neberou jako hodnotu rizika a hledají místo toho infekci nebo zánět – a obvyklým krokem je opakování, protože jediná vysoká hodnota během nemoci neříká nic o ničí výchozí úrovni.\n\nCRP se navíc samo od sebe pohybuje v obrovském rozsahu. Jeho vnitroosobní variabilita byla naměřena přes čtyřicet procent, což znamená, že dvě hodnoty se musí lišit zhruba dvojnásobně, než je rozdíl něčím víc než šumem. Infekce dýchacích cest v týdnu odběru vysvětlí víc než jakákoli strava, a proto se nic v této aplikaci nepokouší dávat CRP do vztahu k tomu, co jste jedli.</string>
@@ -2122,7 +2129,7 @@
     <string name="advice_labs_alcohol_title">Alkohol je tu první na řadě</string>
     <string name="advice_labs_alcohol_body">%1$s je nad svým pásmem a posledních sedm dní obsahuje asi %2$s standardních dávek proti %3$s, kde se populační čísla začínají lámat. Tento ukazatel je jedním z prvních, kterými alkohol hýbe; pár týdnů bez alkoholu před opakovaným odběrem je nejlevnější způsob, jak zjistit, jestli to bylo ono.</string>
     <string name="advice_labs_context_title">Dny kolem odběru</string>
-    <string name="advice_labs_context_body">%1$s je mimo své pásmo a %2$s. Už to samo tento ukazatel zvedá, takže než z hodnoty něco vyvozovat, vyplatí se zopakovat odběr za běžných podmínek.</string>
+    <string name="advice_labs_context_body">%1$s je mimo své pásmo a %2$s. Už to samo může tento ukazatel posunout, takže než z hodnoty něco vyvozovat, vyplatí se zopakovat odběr za běžných podmínek.</string>
     <string name="advice_labs_context_exertion">dva dny před ním proběhl náročný trénink</string>
     <string name="advice_labs_context_protein">dny před ním měly v průměru přes 2 g bílkovin na kg tělesné hmotnosti</string>
     <string name="advice_labs_context_water">tři dny před ním zaznamenaly výrazně méně, než je denní cíl pro vodu</string>

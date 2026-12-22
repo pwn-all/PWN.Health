@@ -1,5 +1,6 @@
 package com.pwnall.health
 
+import androidx.compose.runtime.saveable.SaverScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -217,5 +218,14 @@ class DoctorReportScreenTest {
         // The chart's axis drops the year from the same pattern, and still reads as a date.
         assertEquals("M月d日", shortDayPattern(InternationalProfile.datePatternIn(Locale.JAPANESE)))
         assertEquals("M월 d일", shortDayPattern(InternationalProfile.datePatternIn(Locale.KOREAN)))
+    }
+
+    /** Every tick taken off is still every tick taken off after a rotation. */
+    @Test
+    fun theTicksComeBackAsTheyWereLeft() {
+        listOf(emptySet(), setOf(ReportPart.LABS, ReportPart.VISITS), ReportPart.entries.toSet()).forEach { parts ->
+            val saved = with(PARTS_SAVER) { SaverScope { true }.save(parts) }
+            assertEquals(parts, PARTS_SAVER.restore(requireNotNull(saved)))
+        }
     }
 }

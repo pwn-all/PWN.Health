@@ -62,6 +62,18 @@ class AllergyPanelTest {
         assertTrue(readAllergyPanel(boxes(row("f13 peanut", "2"))).isEmpty())
     }
 
+    /** A sign read into a box of its own is still the figure's, and a result past the ceiling keeps its own. */
+    @Test
+    fun aSignInABoxOfItsOwnBelongsToTheFigure() {
+        val rows = readAllergyPanel(
+            boxes(row("f13 Peanut", "<", "0.35"), row("f14 Soy <", "0.35"), row("f2 Milk", ">100")),
+        )
+        assertEquals(listOf("<0.35", "<0.35", ">100"), rows.map { it.figureText() })
+        assertEquals(listOf(0, 0, 6), rows.map { it.igeClass })
+        assertEquals(listOf("Peanut", "Soy", "Milk"), rows.map { it.name })
+        assertEquals(rows, decodeAllergenRows(encodeAllergenRows(rows)))
+    }
+
     /**
      * A panel's file can carry the other tests of the same visit, and "T4" or "С3" reads as an allergen
      * code. Their reference ranges run well past the 0.35 an allergen's stops at, and that turns them
@@ -102,7 +114,6 @@ class AllergyPanelTest {
 
     @Test
     fun theDoctorsSheetPrintsThePanelBesideWhatThePersonSaid() {
-        val today = LocalDate.of(2026, 10, 17)
         val panel = allergyPanelEntry(
             "Allergy panel",
             "content://doc/1",
@@ -114,14 +125,7 @@ class AllergyPanelTest {
                 AllergenResult("f2", "молоко", 0.15, below = true, igeClass = 0),
             ),
         )
-        val profile =
-            UserProfile(sex = "FEMALE", weightKg = 60.0, heightCm = 165, birthDate = "1990-01-01", allergies = "NONE")
-        val section = doctorReport(
-            sources = ReportSources(profile, listOf(panel), emptyList()),
-            request = ReportRequest(from = today.minusMonths(3), to = today),
-            today = today,
-            zone = java.time.ZoneOffset.UTC,
-        ).sections.first { it.part == ReportPart.ALLERGIES }
+        val section = printedAllergies(panel)
         assertEquals(SectionPresence.PRESENT, section.presence)
         assertEquals(R.string.report_caveat_allergy_panel, section.caveatRes)
         // "None that I know of", the panel's count, and its two positives — the negative stays out.
@@ -129,6 +133,43 @@ class AllergyPanelTest {
         assertEquals(ReportText.Res(R.string.allergy_none_known), section.rows[0].label)
         assertEquals(ReportText.Plain("f13 арахіс"), section.rows[2].label)
         assertEquals(ReportText.Plain("d2 кліщ D. farinae"), section.rows[3].label)
+    }
+
+    /** Foods and pollens come as two files of one visit, and neither may keep the other off the sheet. */
+    @Test
+    fun everyPanelOnFileIsPrintedAndAnAllergenTestedAgainOnce() {
+        val visit = LocalDate.of(2026, 10, 1)
+        val before = visit.minusMonths(7)
+        val nut = AllergenResult("f13", "peanut", 5.0, below = false, igeClass = 3)
+        val mite = AllergenResult("d2", "mite", 0.74, below = false, igeClass = 2)
+        val birch = AllergenResult("t3", "birch", 1.0, below = false, igeClass = 2)
+        fun panel(day: LocalDate, vararg rows: AllergenResult) = allergyPanelEntry("", "f", day, "", rows.toList())
+
+        val section = printedAllergies(
+            panel(before, nut.copy(kuL = 0.4, igeClass = 1), birch),
+            panel(visit, nut),
+            panel(visit, mite),
+        )
+
+        fun names(vararg rows: AllergenResult) = rows.map { "${it.code} ${it.name}" }.toSet()
+        fun heading(day: LocalDate) = section.rows.indexOfFirst {
+            it.label == ReportText.Res(R.string.report_allergy_panel, listOf(ReportText.Day(day)))
+        }
+        fun printed(from: Int, to: Int) = section.rows.subList(from + 1, to).map { (it.label as ReportText.Plain).text }
+        assertEquals(names(nut, mite), printed(heading(visit), heading(before)).toSet())
+        assertEquals(names(birch), printed(heading(before), section.rows.size).toSet())
+    }
+
+    private fun printedAllergies(vararg panels: JournalEntry): ReportSection {
+        val today = LocalDate.of(2026, 10, 17)
+        val profile =
+            UserProfile(sex = "FEMALE", weightKg = 60.0, heightCm = 165, birthDate = "1990-01-01", allergies = "NONE")
+        return doctorReport(
+            sources = ReportSources(profile, panels.toList(), emptyList()),
+            request = ReportRequest(from = today.minusMonths(3), to = today),
+            today = today,
+            zone = java.time.ZoneOffset.UTC,
+        ).sections.first { it.part == ReportPart.ALLERGIES }
     }
 
     @Test
@@ -161,5 +202,35 @@ class AllergyPanelTest {
             val start = if (x == 0) 0 else 400 + (x - 1) * 120
             TextBox(Box(start, y * 40, start + if (x == 0) 360 else 90, y * 40 + 18), text)
         }
+    }
+
+    /** The unit in the figure's own box, and a reference after a figure that would not read. */
+    @Test
+    fun theReferenceIsNotTheResult() {
+        listOf("f13 Peanut 2.40 kU/L", "f13 Peanut 2,40").forEach { box ->
+            val joined = readAllergyPanel(boxes(row(box, "<0.35 kU/L"))).single()
+            assertEquals("Peanut" to 2.4, joined.name to joined.kuL)
+        }
+        // A result that would not read leaves the row out rather than taking the reference for it.
+        listOf(">100*", ">10O", "2.4O").forEach { box ->
+            assertTrue(readAllergyPanel(boxes(row("f13 Peanut", box, "<0.35"))).isEmpty())
+        }
+        assertEquals(2.0, readAllergyPanel(boxes(row("f13 Peanut", "2 kU/L", "<0.35"))).single().kuL, 0.0)
+        // A component's number is its name's: Ara h 2.
+        assertEquals("Ara h 2", readAllergyPanel(boxes(row("f423 Ara h 2", "0.50"))).single().name)
+        val row = readAllergyPanel(boxes(row("f13 Peanut", "2.40 kU/L", "<0.35"))).single()
+        assertEquals(2.4, row.kuL, 1e-9)
+        assertFalse(row.below)
+        assertEquals(2, row.igeClass)
+        assertEquals(0.74, readAllergyPanel(boxes(row("d2 mite", "0,74 кЕ/л"))).single().kuL, 1e-9)
+        assertTrue(readAllergyPanel(boxes(row("f13 Peanut", "2.4O*", "<0.35"))).isEmpty())
+        // The same with the code in a box of its own, and with the unread figure in the name's.
+        val apart = readAllergyPanel(boxes(row("f13", "Peanut 2.40 kU/L", "<0.35 kU/L"))).single()
+        assertEquals("Peanut" to 2.4, apart.name to apart.kuL)
+        listOf("f13 Peanut 2.40*", "f13 Peanut 2.4O kU/L", "f13 Peanut >100*", "f13 Peanut 0.50 2.4O").forEach { box ->
+            assertTrue(box, readAllergyPanel(boxes(row(box, "<0.35 kU/L"))).isEmpty())
+        }
+        assertTrue(readAllergyPanel(boxes(row("f13", "Peanut", "O.86", "<0.35"))).isEmpty())
+        assertEquals("rAra h 2.0201", readAllergyPanel(boxes(row("f423 rAra h 2.0201", "0.50"))).single().name)
     }
 }

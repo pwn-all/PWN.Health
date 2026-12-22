@@ -3,6 +3,7 @@ package com.pwnall.health
 import androidx.room.Room
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -50,7 +51,17 @@ class DayEnergyExportTest {
 
             val byDay = dailyTotalEnergyRecords(
                 db,
-                emptyList(),
+                // A workout of a day the counter kept nothing of: its row is the day's own reason to be exported.
+                listOf(
+                    JournalEntry(
+                        day = "2026-08-02",
+                        occurredAt = Instant.parse("2026-08-02T18:00:00Z").toEpochMilli(),
+                        kind = KIND_ACTIVITY,
+                        title = "Row",
+                        calories = 500.0,
+                        durationMinutes = 60.0,
+                    ),
+                ),
                 inEffect,
                 Instant.parse("2026-08-04T12:00:00Z"),
                 zone,
@@ -59,6 +70,7 @@ class DayEnergyExportTest {
 
             assertEquals(restingCaloriesPerDay(stored, 2026), byDay.getValue("2026-08-01"), 0.001)
             assertEquals(restingCaloriesPerDay(inEffect, 2026), byDay.getValue("2026-08-03"), 0.001)
+            assertTrue(byDay.getValue("2026-08-02") > restingCaloriesPerDay(inEffect, 2026))
         } finally {
             db.close()
         }

@@ -322,8 +322,9 @@ fun movingBlockRange(
     val starts = pairs.size - block + 1
     val blocksPerRound = (pairs.size + block - 1) / block
     val values = ArrayList<Double>(rounds)
+    val sample = ArrayList<Pair<Double, Double>>(blocksPerRound * block)
     repeat(rounds) {
-        val sample = ArrayList<Pair<Double, Double>>(blocksPerRound * block)
+        sample.clear()
         repeat(blocksPerRound) {
             val from = random.nextInt(starts)
             for (offset in 0 until block) sample.add(pairs[from + offset])

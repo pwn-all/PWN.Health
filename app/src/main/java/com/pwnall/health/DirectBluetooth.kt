@@ -3376,9 +3376,15 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                             ?: workoutStartedAt
                             ?: now
                         val minutes = seconds / 60.0
+                        // The effort of what the machine is for, as the workouts page files it.
+                        val kph = measurement.totalDistanceMeters?.takeIf { it > 0 }?.let { it * 3.6 / seconds }
+                            ?: measurement.speedKph
+                        val exercise = measurement.type.activityCode(kph)
+                        val met = ACTIVITY_CATALOG.first { it.code == exercise }.met
                         // A console that counts no energy may send nought rather than "not available".
-                        val calories = measurement.totalEnergyKcal?.takeIf { it > 0 }?.toDouble()
-                            ?: netActivityCalories(5.0, profile.restingKcalPerHour(), minutes)
+                        val calories = measurement.totalEnergyKcal?.takeIf { it > 0 }
+                            ?.let { netConsoleCalories(it, profile.restingKcalPerHour(), minutes) }
+                            ?: netActivityCalories(met, profile.restingKcalPerHour(), minutes)
                         val concept2 = connectionKind == DirectDeviceKind.CONCEPT2_PM5
                         val source = if (concept2) "BLUETOOTH_CONCEPT2_PM5" else "BLUETOOTH_FTMS"
                         val protocol = if (concept2) "Concept2 PM5" else "Bluetooth SIG FTMS"
@@ -3395,7 +3401,7 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                                     title = workoutTitle,
                                     calories = calories,
                                     activityCode = source,
-                                    met = 5.0,
+                                    met = met,
                                     durationMinutes = minutes,
                                     measurementPayloadJson = fitnessPayload(measurement, protocol),
                                     note = "$protocol · ${connectionName.orEmpty()}",

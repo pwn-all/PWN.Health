@@ -405,7 +405,9 @@ internal fun List<ChatFoodDraft>.combinedFood(): FoodState {
         basis = MealBasis.PER_PORTION,
         extra = ExtraNutrient.entries.mapNotNull { nutrient ->
             val values = mapNotNull { it.state.portionExtra(nutrient) }
-            if (values.size == size) nutrient to values.sum().asWeightText() else null
+            // Caffeine is in the drinks alone, so a plate beside a coffee is no gap in the sum.
+            val known = values.size == size || (nutrient == ExtraNutrient.CAFFEINE && values.isNotEmpty())
+            if (known) nutrient to values.sum().asWeightText() else null
         }.toMap(),
     )
 }

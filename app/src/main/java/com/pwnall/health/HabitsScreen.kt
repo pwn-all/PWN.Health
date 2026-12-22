@@ -33,11 +33,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -67,7 +69,7 @@ import kotlin.math.roundToInt
  * Nothing here goes to Health Connect: it has no record type for alcohol.
  */
 @Composable
-fun AlcoholScreen(modifier: Modifier, onBack: () -> Unit) {
+fun AlcoholScreen(modifier: Modifier, onBack: () -> Unit, day: String? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val db = remember { StepsDb.get(context) }
@@ -75,12 +77,16 @@ fun AlcoholScreen(modifier: Modifier, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val today = rememberToday()
     val journal by remember(today) {
-        dao.journalBetween(today.minusDays(HABIT_WINDOW_DAYS - 1L).toString(), today.toString())
+        dao.journalOfKindBetween(
+            KIND_ALCOHOL,
+            today.minusDays(HABIT_WINDOW_DAYS - 1L).toString(),
+            today.toString(),
+        )
     }.collectAsStateWithLifecycle(emptyList())
     val week = remember(journal, today) { habitWeek(journal, today) }
-    val day = remember(journal, today) { habitDay(journal, today) }
+    val todays = remember(journal, today) { habitDay(journal, today) }
     val quickLog = rememberQuickLog()
-    var chooser by remember { mutableStateOf<AlcoholDrink?>(null) }
+    var chooser by rememberSaveable { mutableStateOf<AlcoholDrink?>(null) }
 
     Column(modifier.fillMaxSize()) {
         val title = stringResource(R.string.alcohol_title)
@@ -99,7 +105,8 @@ fun AlcoholScreen(modifier: Modifier, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Spacer(Modifier.height(8.dp))
-                HabitHeader(today = stringResource(R.string.alcohol_today, day.standardDrinks.shown()))
+                HabitHeader(today = stringResource(R.string.alcohol_today, todays.standardDrinks.shown()))
+                OtherDayNote(day)
                 val drinks = AlcoholDrink.entries
                 PwnTileGrid(drinks.size) { index ->
                     val drink = drinks[index]
@@ -117,11 +124,11 @@ fun AlcoholScreen(modifier: Modifier, onBack: () -> Unit) {
                 chooser?.let { drink ->
                     AlcoholChooser(drink, quickLog) { ml, abvTenths, confirmation ->
                         quickLog.log(scope, drink.name, confirmation) {
-                            // The day is read at the tap, not at composition: a screen left open across
+                            // Today is read at the tap, not at composition: a screen left open across
                             // midnight would file this drink under yesterday. The guarded write rather
                             // than a bare save: a tap that arrives twice answers false and the tick
                             // comes straight back down, instead of claiming a drink nobody had.
-                            db.logAlcohol(alcoholEntry(resources, drink, LocalDate.now(), ml, abvTenths))
+                            db.logAlcohol(alcoholEntry(resources, drink, day.orToday(), ml, abvTenths))
                         }
                         chooser = null
                     }
@@ -167,8 +174,8 @@ private fun AlcoholChooser(
     quickLog: QuickLogState,
     onAdd: (ml: Int, abvTenths: Int, confirmation: String) -> Unit,
 ) {
-    var typed by remember(drink) { mutableStateOf(drink.ml.toString()) }
-    var abvTenths by remember(drink) { mutableIntStateOf(drink.abvTenths) }
+    var typed by rememberSaveable(drink) { mutableStateOf(drink.ml.toString()) }
+    var abvTenths by rememberSaveable(drink) { mutableIntStateOf(drink.abvTenths) }
     val ml = typed.toIntOrNull()?.takeIf { it in 1..MAX_POUR_ML }
     val size = drink.sizeOf(ml ?: drink.ml)
     val artSize by animateDpAsState(
@@ -240,6 +247,8 @@ private fun AlcoholChooser(
                     color = PwnMuted,
                 )
             }
+            // Read off the catalogue's own words for it: beer is barley, wine carries sulphites.
+            FoodAllergenLine(remember(drink) { FoodAllergens.named(drink.name) })
             Button(
                 onClick = { ml?.let { onAdd(it, abvTenths, confirmation) } },
                 // An empty box or a slip past a bottle and a half files nothing, and says so by greying.
@@ -265,7 +274,7 @@ private const val ABV_STEP_TENTHS = 5
  * sentence that explains the choice — opens under the grid, where it is read once and closed.
  */
 @Composable
-fun SmokingScreen(modifier: Modifier, onBack: () -> Unit) {
+fun SmokingScreen(modifier: Modifier, onBack: () -> Unit, day: String? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val db = remember { StepsDb.get(context) }
@@ -273,12 +282,16 @@ fun SmokingScreen(modifier: Modifier, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val today = rememberToday()
     val journal by remember(today) {
-        dao.journalBetween(today.minusDays(HABIT_WINDOW_DAYS - 1L).toString(), today.toString())
+        dao.journalOfKindBetween(
+            KIND_SMOKING,
+            today.minusDays(HABIT_WINDOW_DAYS - 1L).toString(),
+            today.toString(),
+        )
     }.collectAsStateWithLifecycle(emptyList())
     val week = remember(journal, today) { habitWeek(journal, today) }
-    val day = remember(journal, today) { habitDay(journal, today) }
+    val todays = remember(journal, today) { habitDay(journal, today) }
     val quickLog = rememberQuickLog()
-    var chooser by remember { mutableStateOf<TobaccoGroup?>(null) }
+    var chooser by rememberSaveable { mutableStateOf<TobaccoGroup?>(null) }
 
     Column(modifier.fillMaxSize()) {
         val title = stringResource(R.string.smoking_title)
@@ -289,7 +302,8 @@ fun SmokingScreen(modifier: Modifier, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Spacer(Modifier.height(8.dp))
-                HabitHeader(today = stringResource(R.string.smoking_today, day.tobaccoG.shown()))
+                HabitHeader(today = stringResource(R.string.smoking_today, todays.tobaccoG.shown()))
+                OtherDayNote(day)
                 // The two that are one tap, and after them the two that are a tap and a question.
                 val groups = TobaccoGroup.entries
                 PwnTileGrid(SINGLE_TOBACCO.size + groups.size) { index ->
@@ -307,7 +321,7 @@ fun SmokingScreen(modifier: Modifier, onBack: () -> Unit) {
                                 // Guarded by portion, as a drink is: the same product twice inside the
                                 // window is the tap that bounced, and the stick beside the cigarette is
                                 // another entry — its tile was never shut, so its tap has to land.
-                                db.logSmoking(smokingEntry(resources, product, LocalDate.now()))
+                                db.logSmoking(smokingEntry(resources, product, day.orToday()))
                             }
                         }
                     } else {
@@ -332,7 +346,7 @@ fun SmokingScreen(modifier: Modifier, onBack: () -> Unit) {
                 chooser?.let { group ->
                     TobaccoChooser(group, quickLog) { product, confirmation ->
                         quickLog.log(scope, product.name, confirmation) {
-                            db.logSmoking(smokingEntry(resources, product, LocalDate.now()))
+                            db.logSmoking(smokingEntry(resources, product, day.orToday()))
                         }
                         chooser = null
                     }
@@ -382,7 +396,7 @@ private fun TobaccoChooser(
 ) {
     // The middle one to start: the ordinary bowl and the ordinary tin, with either neighbour one
     // arrow away. Keyed to the group so that opening the other tile does not inherit this arrow.
-    var index by remember(group) { mutableIntStateOf(group.members.size / 2) }
+    var index by rememberSaveable(group) { mutableIntStateOf(group.members.size / 2) }
     val member = group.members[index]
     val art = group.art()
     val artSize by animateDpAsState(
@@ -472,6 +486,20 @@ private val BOWL_SIZES = listOf(48.dp, 68.dp, 88.dp)
 
 /** One size for every pouch, the middle of the three: nothing about a tin's strength is bigger. */
 private val POUCH_SIZE = 68.dp
+
+/** The day a tap files under: the one the calendar was opened on, or today as it is at the tap. */
+internal fun String?.orToday(): LocalDate = toLocalDateOrNull() ?: LocalDate.now()
+
+/** Which day a tap goes under, said only where it is not today. */
+@Composable
+internal fun OtherDayNote(day: String?) {
+    val date = day.toLocalDateOrNull()?.takeIf { it != rememberToday() } ?: return
+    Text(
+        stringResource(R.string.symptom_chat_for_day, painDayText("dMMMM", LocalLocale.current.platformLocale, date)),
+        style = MaterialTheme.typography.bodyMedium,
+        color = PwnMuted,
+    )
+}
 
 /**
  * The card's title, where it has one, and today's figure.

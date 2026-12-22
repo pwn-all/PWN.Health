@@ -408,6 +408,7 @@ class MigrationTest {
             StepsDb.MIGRATION_45_46,
             StepsDb.MIGRATION_47_48,
             StepsDb.MIGRATION_48_49,
+            StepsDb.MIGRATION_49_50,
         )
         adding.forEach { step ->
             // createDatabase deletes the file of the step before, which is closed by then.

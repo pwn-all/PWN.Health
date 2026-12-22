@@ -477,7 +477,8 @@ class DoctorReportPersonVitalsMoodTest {
     /**
      * Under the age gate the cycle page does not ask about desire, and an answer a restored backup
      * brought is not printed under this section either, nor counted in its days: the sheet of a
-     * thirteen-year-old is the sheet she would have had without it.
+     * thirteen-year-old is the sheet she would have had without it. Of age it is printed where the
+     * sexual section is asked for: a sheet with "Cycle" ticked alone does not hand it over.
      */
     @Test
     fun desireIsOffTheCycleSectionUnderTheAgeGate() {
@@ -486,7 +487,10 @@ class DoctorReportPersonVitalsMoodTest {
         val woman = profile(sex = "FEMALE")
         val girl = woman.copy(birthDate = "2013-04-10")
 
-        val ofAge = report(cycle + desire, profile = woman).section(ReportPart.CYCLE)!!
+        val asked = setOf(ReportPart.CYCLE, ReportPart.SEXUAL_HEALTH)
+        val ofAge = report(cycle + desire, profile = woman, parts = asked).section(ReportPart.CYCLE)!!
+        val cycleAlone = report(cycle + desire, profile = woman, parts = setOf(ReportPart.CYCLE))
+        assertNull(cycleAlone.section(ReportPart.CYCLE)!!.row(R.string.cycle_desire_high))
         val onOneDay = ReportText.Quantity(R.plurals.report_logged_on_days, 1)
         assertEquals(onOneDay, ofAge.row(R.string.cycle_desire_high)!!.value)
         assertEquals(

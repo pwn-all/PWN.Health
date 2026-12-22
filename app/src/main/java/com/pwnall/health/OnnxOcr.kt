@@ -3,6 +3,8 @@ package com.pwnall.health
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
 /**
@@ -39,20 +41,28 @@ internal class OnnxOcr(
         return componentsOf(probabilities, nw, nh).mapNotNull { component -> component.region(sx, sy) }
     }
 
-    /** The given regions read in one script, in reading order (top, left). */
-    fun read(raster: Raster, regions: List<Region>, script: OcrScript): List<TextBox> {
+    /**
+     * The given regions read in one script, in reading order (top, left), each at its place in [boxes]:
+     * the region's own bounds, or a lab sheet's with its tilt taken out ([levelBounds]).
+     */
+    fun read(
+        raster: Raster,
+        regions: List<Region>,
+        script: OcrScript,
+        boxes: List<Box> = regions.map { it.bounds },
+    ): List<TextBox> {
         val (session, charset) = recognizers.getValue(script)
-        return regions
-            .mapNotNull { region ->
+        return regions.zip(boxes)
+            .mapNotNull { (region, box) ->
                 raster.sampled(region, REC_HEIGHT, REC_MIN_WIDTH, REC_MAX_WIDTH)
-                    ?.let { crop -> TextBox(region.bounds, recognize(crop, session, charset)) }
+                    ?.let { crop -> TextBox(box, recognize(crop, session, charset)) }
             }
             .filter { it.text.isNotBlank() }
             .sortedWith(compareBy({ (it.box.y0 + it.box.y1) / 2 }, { it.box.x0 }))
     }
 
     private fun detect(resized: Raster): FloatArray {
-        val input = FloatBuffer.allocate(3 * resized.height * resized.width)
+        val input = directFloats(3 * resized.height * resized.width)
         for (channel in BGR_CHANNELS) {
             val mean = DET_MEAN[channel]
             val std = DET_STD[channel]
@@ -77,10 +87,14 @@ internal class OnnxOcr(
         recognizers.values.forEach { (session, _) -> session.close() }
     }
 
+    /** Off the heap: a heap buffer is copied whole into one like this before the model sees it. */
+    private fun directFloats(count: Int): FloatBuffer =
+        ByteBuffer.allocateDirect(count * Float.SIZE_BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer()
+
     /** One sampled line, already 48 pixels tall, through the recognizer and its CTC decode. */
     private fun recognize(crop: Raster, session: OrtSession, charset: List<String>): String {
         val width = crop.width
-        val input = FloatBuffer.allocate(3 * crop.height * width)
+        val input = directFloats(3 * crop.height * width)
         for (channel in BGR_CHANNELS) {
             for (pixel in crop.argb) {
                 val value = (pixel shr (channel * BITS_PER_CHANNEL) and CHANNEL_MASK) / MAX_CHANNEL
@@ -326,7 +340,7 @@ internal class Raster(val width: Int, val height: Int, val argb: IntArray) {
 
     private fun blend(tl: Int, tr: Int, bl: Int, br: Int, fx: Double, fy: Double): Int {
         var result = 0
-        for (shift in intArrayOf(0, 8, 16, 24)) {
+        for (shift in 0..24 step 8) {
             val top = (tl shr shift and 0xFF) * (1 - fx) + (tr shr shift and 0xFF) * fx
             val bottom = (bl shr shift and 0xFF) * (1 - fx) + (br shr shift and 0xFF) * fx
             val value = (top * (1 - fy) + bottom * fy).let { Math.round(it) }.toInt().coerceIn(0, 0xFF)

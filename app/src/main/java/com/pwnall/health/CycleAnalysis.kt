@@ -189,7 +189,8 @@ class CycleFacts(
      */
     internal val comparable: List<CycleView> = views
         .dropLast(1)
-        .filter { !it.start.isBefore(today.minusMonths(CYCLE_REFERENCE_MONTHS)) }
+        // Nor those of a pill since stopped: they tell nothing of the cycles after it.
+        .filter { !it.start.isBefore(today.minusMonths(CYCLE_REFERENCE_MONTHS)) && summary.body.counts(it.start) }
         .takeLast(CYCLE_REFERENCE_INTERVALS)
         .reversed()
 
@@ -360,7 +361,8 @@ internal fun CycleFacts.questionsOn(date: LocalDate, acts: Boolean): List<CycleS
  * A recorded cycle where the record reaches, and the average's continuation of it where it does not.
  * Without the second half the comparison line could only ever be drawn over the fortnight since the
  * last start: every earlier day of the window would fail to place itself, and the chart would answer
- * "nothing to compare" over months of entries it actually holds.
+ * "nothing to compare" over months of entries it actually holds. A start expected and long gone by
+ * ([predictionStands]) begins no cycle.
  */
 // Each answer is a guard that has already decided: detekt does not count `?: return` as one.
 @Suppress("ReturnCount")
@@ -371,7 +373,9 @@ internal fun CycleFacts.cycleSpanOf(date: LocalDate): ClosedRange<LocalDate>? {
             ?: view.start.plusDays(summary.averageLengthDays.toLong())
         if (date.isBefore(next)) return view.start..next
     }
-    val expected = summary.nextExpected?.takeIf { !date.isBefore(it) } ?: return null
+    val expected = summary.nextExpected
+        ?.takeIf { !date.isBefore(it) && predictionStands(summary, today) }
+        ?: return null
     val length = summary.averageLengthDays.toLong()
     if (length <= 0) return null
     var start = expected
@@ -593,7 +597,8 @@ fun cycleFlags(
     phase: CyclePhase,
     ageYears: Int?,
 ): List<CycleFlag> = buildList {
-    if (phase is CyclePhase.Menstruation) {
+    // Bleeding in a pregnancy is no period, and has no usual length to be longer than.
+    if (phase is CyclePhase.Menstruation && !summary.body.pregnant) {
         val threshold = prolongedPeriodThreshold(ageYears)
         // Capped at a length a period can have. A start forgotten for a year would otherwise print
         // "400 days, which is longer than usual" — a true sentence about a record nobody kept, and
@@ -607,9 +612,8 @@ fun cycleFlags(
         // [CycleSummary.dayOfCycle] gives up, the page says nothing has been logged since the last
         // start, and "your period is 231 days late" beside that is the same true sentence about a
         // record nobody kept that the cap above is there for.
-        if (phase !is CyclePhase.Menstruation && late >= CYCLE_LATE_DAYS && summary.dayOfCycle != null) {
-            add(CycleFlag.Late(expected, late))
-        }
+        val counted = !summary.body.held && summary.dayOfCycle != null
+        if (phase !is CyclePhase.Menstruation && late >= CYCLE_LATE_DAYS && counted) add(CycleFlag.Late(expected, late))
     }
 }
 
@@ -653,6 +657,8 @@ data class Fertility(
  * fertility is the half of the mistake somebody could act on.
  */
 fun CycleFacts.fertility(): Fertility? {
+    // A test for ovulation reads positive in a pregnancy too, and a hormonal method makes both signs its own.
+    if (summary.body.held) return null
     val window = freshFertileWindow(summary, today)
     val fromDates = fertilityFromDates(window, today)
     val fromSigns = fertilityFromSigns(logsOn(today), logsOn(today.minusDays(1)))
@@ -674,6 +680,13 @@ internal fun predictionStands(summary: CycleSummary, today: LocalDate): Boolean 
     return summary.dayOfCycle != null && expected != null &&
         ChronoUnit.DAYS.between(expected, today) < CYCLE_LATE_DAYS
 }
+
+/**
+ * The start the cycles after this one are counted on from, null once it has gone by with no period: how late the next
+ * one comes nobody knows, and so neither when the fertile days after it are.
+ */
+internal fun CycleFacts.comingStart(): LocalDate? =
+    summary.nextExpected?.takeIf { predictionStands(summary, today) && !it.isBefore(today) }
 
 /**
  * The estimated window, but only while the prediction it was counted back from still stands.

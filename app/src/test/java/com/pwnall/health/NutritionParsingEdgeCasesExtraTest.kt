@@ -259,7 +259,7 @@ class NutritionParsingEdgeCasesExtraTest {
         val empty = FoodState().withPhotoDish("Ужин", "Оценка по фото", emptyList())
         val typed = listOf(empty.protein, empty.fat, empty.carbs, empty.reportedEnergy)
 
-        assertEquals("0", empty.serving)
+        assertEquals(0.0, empty.servingG, 0.0)
         assertEquals(listOf("0", "0", "0", "0"), typed)
         assertEquals(MealBasis.PER_PORTION, empty.basis)
         assertTrue("was ${empty.extra}", empty.extra.isEmpty())

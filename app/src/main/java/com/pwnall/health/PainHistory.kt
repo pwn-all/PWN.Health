@@ -2,14 +2,15 @@ package com.pwnall.health
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -102,20 +103,24 @@ internal fun PainHistoryPage(modifier: Modifier, onBack: () -> Unit, onOpen: (Lo
             .map(::painHistory)
             .flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle<List<PainRow>?>(null)
+    val shown = entries
+    // Only the rows in view are drawn, as on the acts' history page.
+    val listState = rememberLazyListState()
+    RegisterPanelScroll(listState)
     Column(modifier.fillMaxSize()) {
         PwnTopBar(stringResource(R.string.pain_history_title), onBack)
-        Column(
-            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState()).padding(20.dp),
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            state = listState,
+            contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 38.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val shown = entries
             if (shown != null && shown.isEmpty()) {
-                Text(stringResource(R.string.pain_history_empty), color = PwnMuted)
+                item { Text(stringResource(R.string.pain_history_empty), color = PwnMuted) }
             }
-            shown.orEmpty().forEach { row ->
-                key(row.entry.id) { PainHistoryRow(row, dayFormat, zone) { onOpen(row.entry.id) } }
+            items(shown.orEmpty(), key = { it.entry.id }) { row ->
+                PainHistoryRow(row, dayFormat, zone) { onOpen(row.entry.id) }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }

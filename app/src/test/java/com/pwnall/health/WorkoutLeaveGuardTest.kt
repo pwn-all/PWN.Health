@@ -83,6 +83,20 @@ class WorkoutLeaveGuardTest {
         listOf(WidgetRoute.WATER, WidgetRoute.CAFFEINE, WidgetRoute.EXERCISE, null).forEach {
             assertFalse(it ?: "no route", routeLeavesWorkout(AppScreen.ADD, workoutAtStake = true, route = it))
         }
+        // Asked for another day of the calendar, that form is drawn anew.
+        assertTrue(
+            routeLeavesWorkout(AppScreen.ADD, workoutAtStake = true, route = WidgetRoute.EXERCISE, renewed = true),
+        )
+    }
+
+    /** A template's session is on a page of its own: a widget's tap would end it unwritten, the exercise one too. */
+    @Test
+    fun aRouteOffARunningTemplateAsksFirst() {
+        listOf(WidgetRoute.FOOD, WidgetRoute.MOOD, WidgetRoute.EXERCISE).forEach {
+            assertTrue(it, routeLeavesWorkout(AppScreen.ROUTINES, workoutAtStake = true, route = it))
+            assertFalse(it, routeLeavesWorkout(AppScreen.ROUTINES, workoutAtStake = false, route = it))
+        }
+        assertFalse(routeLeavesWorkout(AppScreen.ROUTINES, workoutAtStake = true, route = WidgetRoute.WATER))
     }
 
     /**

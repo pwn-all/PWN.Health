@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * What a vitals card says beside its figure, where that is decided outside the composable: the
@@ -95,5 +96,32 @@ class VitalsCardTest {
         assertEquals("36,6", Vital.BODY_TEMPERATURE.printed(36.6, null, imperial = false, locale = russian))
         assertEquals("36.6", readingText(Vital.BODY_TEMPERATURE, 36.6, null, imperial = false))
         assertEquals("128/84", readingText(Vital.BLOOD_PRESSURE, 128.0, 84.0, imperial = false, locale = russian))
+    }
+
+    /** A tape set to whole inches reads back whole, a centimetre between them keeps its tenth, a band likewise. */
+    @Test
+    fun anInchTapeReadsBackAsItWasSet() {
+        fun inches(cm: Double) = readingText(Vital.WAIST, cm, null, imperial = true)
+
+        (20..60).forEach { assertEquals("$it", inches((it * 2.54).roundToInt().toDouble())) }
+        assertEquals("31.5", inches(80.0))
+        // 102 cm, where the far band begins, and the 40 inches that are 102 cm.
+        assertEquals("40", Vital.WAIST.printed(102.0, null, imperial = true))
+    }
+
+    /** An average goes to the nearest figure, a reading down to the one it was graded at. */
+    @Test
+    fun anAverageIsRoundedAndAReadingIsNot() {
+        assertEquals("71", averageText(Vital.HEART_RATE, 70.5, null, imperial = false))
+        assertEquals("70", readingText(Vital.HEART_RATE, 70.5, null, imperial = false))
+        // Rounded once, in the unit read: 36.65 °C is 97.97 °F, and by way of 36.7 °C it would be 98.1.
+        assertEquals("98", averageText(Vital.BODY_TEMPERATURE, 36.65, null, imperial = true))
+        assertEquals("120/80", averageText(Vital.BLOOD_PRESSURE, 119.5, 79.5, imperial = false))
+        assertEquals("120/80", averageText(Vital.BLOOD_PRESSURE, 119.6, 79.5, imperial = false))
+        // A girth in inches is read off the tape, alone and in a mean alike.
+        listOf(Vital.WAIST to 80.0, Vital.HIP to 102.0).forEach { (vital, cm) ->
+            val reading = readingText(vital, cm, null, imperial = true)
+            assertEquals(reading, averageText(vital, cm, null, imperial = true))
+        }
     }
 }
