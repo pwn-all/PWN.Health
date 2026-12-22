@@ -121,14 +121,11 @@ class SecurityPathsEdgeCasesTest {
     }
 
     /**
-     * `moveDatabaseFiles` promises exactly what its own line says — every piece that existed moved —
-     * and not atomicity: a piece that will not move is left where it is, with the pieces before it
-     * already at the new name. What the callers stand on is the false answer plus the record still
-     * being under one of the two names. `lockAside` writes the failure under the switch and the file
-     * keeps the `.locked` name nothing deletes; `convert` throws on the false answer into its own
-     * recovery, which finds the half-moved file sitting at exactly the `.bak` name it looks for. A
-     * rollback here would be worse, not better: it would put the kept original of a quarantined copy
-     * back under the name the next successful open sweeps.
+     * `moveDatabaseFiles` moves every piece or none: a piece that will not move sends the ones before
+     * it back. A database apart from its log has lost the writes the log holds. Every caller stands on
+     * the false answer: `lockAside` writes the failure under the switch, `convert` throws into its own
+     * recovery, and the quarantine fails the start, so that nothing opens over the record — and no
+     * open sweeps a kept original that went back under its `.bak` name.
      */
     @Test
     fun aMoveThatFailsHalfwayReportsFailureAndKeepsTheRecord() {
@@ -139,9 +136,9 @@ class SecurityPathsEdgeCasesTest {
         val moved = moveDatabaseFiles(db.path, "${db.path}.locked")
 
         assertFalse("the log could not move, so the move did not succeed", moved)
-        val record = listOf(db, folder.root.resolve("steps.db.locked")).filter { it.exists() }
-        assertEquals("the record is under neither name", 1, record.size)
-        assertEquals("rows", record.single().readText())
+        assertEquals("rows", db.readText())
+        assertEquals("writes not yet merged", folder.root.resolve("steps.db-wal").readText())
+        assertFalse(folder.root.resolve("steps.db.locked").exists())
     }
 
     /**

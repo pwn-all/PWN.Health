@@ -316,6 +316,14 @@ class HealthExchangeDecisionsTest {
         assertTrue(stepDaysToWithdraw(covered, emptySet(), today).isEmpty())
     }
 
+    /** The app put back at noon has the morning again, once, whether or not a backup brought it first. */
+    @Test
+    fun aDayIsBroughtUpToWhatTheInstallBeforePublished() {
+        assertEquals(6_000L, restoredSteps(held = null, published = 6_000))
+        assertEquals(6_000L, restoredSteps(held = 200, published = 6_000))
+        assertNull(restoredSteps(held = 6_100, published = 6_000))
+    }
+
     @Test
     fun sessionDetailsAreReadOnlyWhenASessionMayBeStandingWithoutThem() {
         assertFalse(owesSessionDetails(sessionsReadWhole = false, importedSessions = 0, owedBefore = false))
@@ -351,6 +359,13 @@ class HealthExchangeDecisionsTest {
         assertEquals(LocalDate.parse("2026-01-05"), importedDay(dinner, eaten.offsetAt(dinner, moscow), moscow))
         // A row that holds none — a file's, a meter's — has only the phone's zone to go by.
         assertEquals(ZoneOffset.ofHours(3), eaten.copy(zoneOffsetSeconds = null).offsetAt(dinner, moscow))
+        // To bed at eleven in winter time, up at seven in summer time: each end has the hour it was.
+        val woke = Instant.parse("2024-03-10T11:00:00Z")
+        val night = eaten.copy(occurredAt = woke.toEpochMilli(), zoneOffsetSeconds = -4 * 3_600)
+        val ends = listOf(Instant.parse("2024-03-10T04:00:00Z"), woke).map {
+            night.offsetAt(it, ZoneId.of("America/New_York"))
+        }
+        assertEquals(listOf(ZoneOffset.ofHours(-5), ZoneOffset.ofHours(-4)), ends)
     }
 
     /**

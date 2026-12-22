@@ -265,7 +265,7 @@ class ReReviewFixesRegressionTest {
             addDuplicateSleep(base.plusDays(i.toLong()), 480L)
         }
 
-        val minutesByDay = cycleSleepMinutesByDay(entries)
+        val minutesByDay = nightMinutesByDay(entries)
         assertEquals(360, minutesByDay[base])
         assertEquals(480, minutesByDay[base.plusDays(10)])
         val insight = sleepPattern(entries, base.plusDays(25))

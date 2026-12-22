@@ -1,7 +1,6 @@
 package com.pwnall.health
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.ByteBuffer
@@ -60,63 +59,6 @@ class OnnxOpsConfigTest {
     fun theReadmeNamesEveryModel() {
         val readme = tools.resolve("README.md").readText()
         assertEquals(emptyList<String>(), models.map { it.name }.filterNot { it in readme })
-    }
-
-    /**
-     * The AAR is built from ONNX Runtime 1.30.0, which by the release notes of 1.30.1 has two faults
-     * in memory: a heap overflow where the storage of a packed tensor of elements narrower than a
-     * byte is reused for a larger tensor, and a read out of bounds where an input of a Loop or Scan
-     * body is also an initializer. So the models are held to having nothing either fault needs: no
-     * such tensor, and no Loop or Scan, whose kernels this build leaves out besides. A model that
-     * fails here needs an AAR built from 1.30.1 or later; the README beside ops.config says what a
-     * rebuild takes.
-     */
-    @Test
-    fun noModelHasWhatTheRuntimeOfTheAarMishandles() {
-        assertEquals(emptyList<String>(), built.values.flatten().filter { it == "Loop" || it == "Scan" })
-        models.forEach { model ->
-            val types = mutableSetOf<Long>()
-            ByteBuffer.wrap(model.readBytes()).fields { number, _, bytes ->
-                if (number == MODEL_GRAPH) bytes.elementTypes(types)
-            }
-            assertTrue("${model.name}: its tensors are read", TENSOR_FLOAT in types)
-            assertEquals(model.name, emptySet<Long>(), types intersect NARROWER_THAN_A_BYTE)
-        }
-    }
-
-    /**
-     * The element type of every tensor a GraphProto states: of its initializers, of the tensors its
-     * nodes carry as attributes, and the one a Cast or a QuantizeLinear is told to make.
-     */
-    private fun ByteBuffer.elementTypes(into: MutableSet<Long>) {
-        fields { number, _, bytes ->
-            when (number) {
-                GRAPH_INITIALIZER -> bytes.tensorType(into)
-
-                GRAPH_NODE -> bytes.fields { field, _, attribute ->
-                    if (field == NODE_ATTRIBUTE) attribute.attributeTypes(into)
-                }
-            }
-        }
-    }
-
-    private fun ByteBuffer.attributeTypes(into: MutableSet<Long>) {
-        var name = ""
-        var number: Long? = null
-        fields { field, value, bytes ->
-            when (field) {
-                ATTRIBUTE_NAME -> name = bytes.text()
-                ATTRIBUTE_INT -> number = value
-                ATTRIBUTE_TENSOR -> bytes.tensorType(into)
-                ATTRIBUTE_GRAPH, ATTRIBUTE_GRAPHS -> bytes.elementTypes(into)
-            }
-        }
-        if (name in TYPE_ATTRIBUTES) number?.let { into += it }
-    }
-
-    /** A TensorProto's data_type. */
-    private fun ByteBuffer.tensorType(into: MutableSet<Long>) {
-        fields { field, value, _ -> if (field == TENSOR_DATA_TYPE) into += value }
     }
 
     /** An OperatorSetIdProto. */
@@ -201,23 +143,11 @@ class OnnxOpsConfigTest {
         const val OPSET_DOMAIN = 1
         const val OPSET_VERSION = 2
         const val GRAPH_NODE = 1
-        const val GRAPH_INITIALIZER = 5
         const val NODE_OP_TYPE = 4
         const val NODE_ATTRIBUTE = 5
         const val NODE_DOMAIN = 7
-        const val ATTRIBUTE_NAME = 1
-        const val ATTRIBUTE_INT = 3
-        const val ATTRIBUTE_TENSOR = 5
         const val ATTRIBUTE_GRAPH = 6
         const val ATTRIBUTE_GRAPHS = 11
-        const val TENSOR_DATA_TYPE = 2
-
-        /** TensorProto.DataType: FLOAT, and UINT4, INT4, FLOAT4E2M1, UINT2 and INT2. */
-        const val TENSOR_FLOAT = 1L
-        val NARROWER_THAN_A_BYTE = setOf(21L, 22L, 23L, 25L, 26L)
-
-        /** The attributes that name an element type: Cast's, QuantizeLinear's, a generator's. */
-        val TYPE_ATTRIBUTES = setOf("to", "output_dtype", "dtype")
         const val TAG_TYPE_BITS = 3
         const val TAG_TYPE_MASK = 7L
         const val WIRE_VARINT = 0

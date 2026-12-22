@@ -170,6 +170,9 @@ class HealthImportOverlapTest {
 
         // The file read after the exchange: the session of a day the file states goes, the other stays.
         assertEquals(listOf(session), sets.sessionsTheSetsReplace(listOf(session, later)))
+        // So does the evening's session of that very day, which a file cut off after the morning never saw.
+        val evening = published("com.hevy", "2026-03-20T23:00:00Z") { copy(kind = "ACTIVITY") }
+        assertEquals(listOf(session), sets.sessionsTheSetsReplace(listOf(session, evening)))
         assertEquals(emptyList<JournalEntry>(), sets.sessionsTheSetsReplace(emptyList()))
         // A session corrected by hand is the person's own row and is not taken away.
         assertEquals(emptyList<JournalEntry>(), sets.sessionsTheSetsReplace(listOf(session.copy(editedAt = 1))))
@@ -177,5 +180,109 @@ class HealthImportOverlapTest {
         assertTrue(FiledFacts(sets).cover(session))
         assertFalse(FiledFacts(sets).cover(later))
         assertEquals("Health Connect:com.hevy:", healthConnectMarkerOf(WorkoutExportApp.HEVY.label))
+    }
+
+    /** One workout two apps both published overlaps itself by most of its span; a ride after a run does not. */
+    @Test
+    fun aWorkoutTwoAppsPublishedOverlapsItself() {
+        fun span(from: String, to: String) = Instant.parse(from) to Instant.parse(to)
+        val run = span("2026-03-20T07:00:00Z", "2026-03-20T08:00:00Z")
+        assertTrue(mostlyOverlap(run, span("2026-03-20T07:01:00Z", "2026-03-20T07:58:00Z")))
+        // A short session inside a long one is another workout: half of the longer is what counts.
+        assertFalse(mostlyOverlap(span("2026-03-20T07:10:00Z", "2026-03-20T07:40:00Z"), run))
+        assertFalse(mostlyOverlap(run, span("2026-03-20T07:50:00Z", "2026-03-20T09:00:00Z")))
+        assertFalse(mostlyOverlap(run, span("2026-03-20T09:00:00Z", "2026-03-20T10:00:00Z")))
+    }
+
+    /** Two sessions an hour apart: a set inside the second is the second's alone. */
+    @Test
+    fun aSetBelongsToTheOneSessionItStandsIn() {
+        fun session(from: String, minutes: Double) =
+            published("com.hevy", from) { copy(kind = "ACTIVITY", durationMinutes = minutes) }
+        val morning = session("2026-03-20T09:00:00Z", 60.0)
+        val late = session("2026-03-20T11:00:00Z", 60.0)
+        val set = JournalEntry(
+            day = "2026-03-20",
+            occurredAt = at("2026-03-20T10:00:00Z"),
+            kind = "ACTIVITY",
+            title = "Squat",
+            calories = 0.0,
+        )
+        assertEquals(listOf(late), listOf(set).sessionsTheSetsReplace(listOf(morning, late)))
+    }
+
+    /** Back to back, the set at the hour belongs to the session that starts then, and only to it. */
+    @Test
+    fun aSetAtTheHourBelongsToTheSessionStartingThen() {
+        fun session(from: String) = published("com.hevy", from) { copy(kind = "ACTIVITY", durationMinutes = 60.0) }
+        val nine = session("2026-03-20T10:00:00Z")
+        val ten = session("2026-03-20T11:00:00Z")
+        val set = JournalEntry(
+            day = "2026-03-20",
+            occurredAt = at("2026-03-20T10:00:00Z"),
+            kind = "ACTIVITY",
+            title = "Squat",
+            calories = 0.0,
+        )
+        assertEquals(listOf(ten), listOf(set).sessionsTheSetsReplace(listOf(nine, ten)))
+    }
+
+    /** A file stamps a set to the minute: 11:37 is the start of the session that began at 11:37:24. */
+    @Test
+    fun aSetStampedToTheMinuteBelongsToTheSessionStartingInIt() {
+        val session = published("com.hevy", "2026-03-20T12:37:24Z") { copy(kind = "ACTIVITY", durationMinutes = 60.0) }
+        val set = JournalEntry(
+            day = "2026-03-20",
+            occurredAt = at("2026-03-20T11:37:00Z"),
+            kind = "ACTIVITY",
+            title = "Squat",
+            calories = 0.0,
+        )
+        assertEquals(listOf(session), listOf(set).sessionsTheSetsReplace(listOf(session)))
+        // A minute before that is before the session.
+        val early = set.copy(occurredAt = at("2026-03-20T11:36:00Z"))
+        assertEquals(emptyList<JournalEntry>(), listOf(early).sessionsTheSetsReplace(listOf(session)))
+    }
+
+    /** Two dishes of one breakfast that weigh alike in calories are two facts, told by what else they hold. */
+    @Test
+    fun twoDishesOfOneCalorieCountAreTwoFacts() {
+        val apple =
+            published("com.food", "2026-03-20T08:00:00Z") { copy(kind = KIND_EAT, calories = 95.0, carbsG = 25.0) }
+        val egg = apple.copy(healthConnectRecordKey = "Health Connect:com.food:egg", carbsG = 1.0, proteinG = 6.0)
+        assertFalse(apple.foreignFactTombstoneKey() == egg.foreignFactTombstoneKey())
+    }
+
+    /** What a deleted foreign record's fact tombstone names is not to be read out of it. */
+    @Test
+    fun aFactTombstoneHoldsNoReadableFact() {
+        val act = JournalEntry(
+            day = "2026-03-20",
+            occurredAt = at("2026-03-20T22:00:00Z"),
+            kind = KIND_CYCLE_LOG,
+            title = "Sex",
+            calories = 0.0,
+            healthConnectRecordKey = "Health Connect:com.tracker:abc",
+            measurementPayloadJson = "{\"cycle\":\"SEX_UNPROTECTED\"}",
+        )
+        val key = act.foreignFactTombstoneKey().orEmpty()
+        assertTrue(key, key.startsWith("Health Connect:com.tracker@"))
+        assertFalse(key, "SEX" in key || "CYCLE" in key || act.occurredAt.toString() in key)
+    }
+
+    /** The session a set belongs to, changed here by a person, keeps its place, and no other is taken for it. */
+    @Test
+    fun aChangedSessionIsNotReplacedByAnother() {
+        fun session(from: String) = published("com.hevy", from) { copy(kind = "ACTIVITY", durationMinutes = 60.0) }
+        val morning = session("2026-03-20T10:00:00Z").copy(editedAt = 1)
+        val late = session("2026-03-20T12:00:00Z")
+        val set = JournalEntry(
+            day = "2026-03-20",
+            occurredAt = at("2026-03-20T09:00:00Z"),
+            kind = "ACTIVITY",
+            title = "Squat",
+            calories = 0.0,
+        )
+        assertEquals(emptyList<JournalEntry>(), listOf(set).sessionsTheSetsReplace(listOf(morning, late)))
     }
 }

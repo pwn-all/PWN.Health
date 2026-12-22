@@ -351,6 +351,20 @@ class RouteRecordingTest {
         assertTrue(restartBreaksLine(paused, lastFixAgeMs = 120_000, resumedMeanwhile = false))
     }
 
+    /** The phone off since last night's walk brings it back paused; one restarted during it goes on recording. */
+    @Test
+    fun aRouteLeftOverARestartOfThePhoneComesBackPaused() {
+        val walk = TrackEntity(startedAt = start)
+        val hour = 3_600_000L
+        fun left(track: TrackEntity, seenAgo: Long, upFor: Long) =
+            routeLeftBehind(track, lastSeenAt = now - seenAgo, now = now, bootedAt = now - upFor)
+
+        assertTrue(left(walk, seenAgo = 13 * hour, upFor = 60_000))
+        assertFalse("restarted during the walk", left(walk, seenAgo = hour / 2, upFor = 60_000))
+        assertFalse("hours under a roof", left(walk, seenAgo = 3 * hour, upFor = 20 * hour))
+        assertFalse("paused already", left(walk.copy(pausedAt = now - 13 * hour), seenAgo = 13 * hour, upFor = 60_000))
+    }
+
     /**
      * A resume that came while the route was read back has a pause behind it even when the read found
      * the row going again — the pause already closed into pausedMillis — and the last fix fresh.
@@ -541,7 +555,10 @@ class RouteRecordingTest {
         assertTrue("routeWrite = durable.launch" in stop)
         assertTrue(restore, restore.startsWith("stop: Job? = routeWrite)"))
         assertTrue("stop?.join()" in restore)
-        assertTrue(restore.indexOf("stop?.join()") < restore.indexOf("activeTrackNow()"))
+        assertTrue(restore.indexOf("stop?.join()") < restore.indexOf("openTrackNow()"))
+        // Nor may a stop still waiting its turn find the route a new start has opened, and close it.
+        val start = source.substringAfter("private fun startTrack() {").substringBefore("\n    }\n")
+        assertTrue(start.indexOf("stop?.join()") in 0..<start.indexOf("insertTrack("))
     }
 
     /**

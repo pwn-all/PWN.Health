@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d mnt</string>
     <string name="steps_unit">langkah</string>
     <string name="delete_record_title">Hapus catatan?</string>
+    <string name="history_delete_body">Baris ini hilang dari riwayat medis dan dari laporan untuk dokter.</string>
     <string name="entry_energy">%1$.0f kkal</string>
     <string name="entry_energy_burned">−%1$.0f kkal</string>
     <string name="entry_food_details">P %1$s · L %2$s · K %3$s g</string>
@@ -1541,6 +1542,7 @@
     <string name="db_encrypt_restart">Tutup aplikasi</string>
     <string name="db_encrypt_error">Perubahan terakhir tidak dapat diterapkan: %1$s.</string>
     <string name="db_failure_keystore">penyimpanan kunci ponsel ini tidak menjawab</string>
+    <string name="db_open_failed">Catatan Anda tidak dapat dibuka saat ini. Coba lagi dalam satu menit.</string>
     <string name="db_failure_no_key">tidak ada kunci di ponsel ini yang dapat membuka basis data yang disisihkan</string>
     <string name="db_failure_storage">penyimpanan ponsel penuh</string>
     <string name="db_failure_files">berkas basis data tidak dapat dibaca, disalin, atau dipindahkan</string>

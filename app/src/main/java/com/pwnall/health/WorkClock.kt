@@ -719,7 +719,7 @@ internal object WorkClock {
     suspend fun reopen(context: Context, sessionStart: Long, now: Long = System.currentTimeMillis()): Boolean {
         val app = context.applicationContext
         writePending(app)
-        val db = StepsDb.get(app)
+        val db = StepsDb.getOffMain(app)
         val day = Instant.ofEpochMilli(sessionStart).atZone(ZoneId.systemDefault()).toLocalDate().toString()
         val row = workRowAt(db.dao().journalOnNow(day), sessionStart)
         val open = reopenedSession(row?.let(::workSegmentsOf).orEmpty(), now)
@@ -770,7 +770,7 @@ internal object WorkClock {
     private suspend fun writePending(context: Context, into: StepsDb? = null) = writing.withLock {
         val payloads = decodePending(prefs(context).getString(PENDING, null))
         if (payloads.isEmpty()) return@withLock
-        val db = into ?: StepsDb.get(context)
+        val db = into ?: StepsDb.getOffMain(context)
         writePendingRows(
             payloads,
             context.getString(R.string.work_title),

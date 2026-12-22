@@ -356,8 +356,35 @@ internal fun String.withWallClockStampLast(zone: ZoneId): String? {
     val stamp = substringAfterLast(':')
     val filedUnderAnInstant = startsWith(FILE_IMPORT_MARKER_PREFIX) && stamp.isNotEmpty() && stamp.all(Char::isDigit)
     if (!filedUnderAnInstant) return null
-    return substringBeforeLast(':') + ":" + wallClockStamp(stamp.toLong(), zone)
+    // Digits are not always an instant: an exercise can be named by a number too long for one.
+    val instantMs = stamp.toLongOrNull()?.takeIf { it in 0..MAX_MARKER_INSTANT_MS } ?: return null
+    return substringBeforeLast(':') + ":" + wallClockStamp(instantMs, zone)
 }
+
+/**
+ * Every spelling a record's marker has had, the current one among them: the instant a file's row was
+ * filed under before its wall clock was, a Fitbit day's UTC midnight, an Apple drink's moment before
+ * its day, a workout's instant, and the day's heart rate named with or without the app it came from.
+ * The importers each translate their own; a backup and the tombstones it carries meet all of them.
+ */
+internal fun markerAliases(key: String, zone: ZoneId): Set<String> = setOfNotNull(
+    key,
+    key.withWallClockStampLast(zone),
+    key.withFitbitDayStamp(),
+    key.withAppleDrinkDayStamp(zone),
+    key.withWallClockStamp(zone),
+    key.dailyHeartRateWithoutApp(),
+)
+
+/** `Health Connect:<package>:heart:<day>`, as the day's heart rate was once named, under today's name. */
+private fun String.dailyHeartRateWithoutApp(): String? {
+    if (!startsWith(HEALTH_IMPORT_MARKER_PREFIX)) return null
+    val day = substringAfterLast(":heart:", "").toLocalDateOrNull() ?: return null
+    return dailyHeartRateMarker(day).takeIf { it != this }
+}
+
+/** The year 9999's end: beyond it a stamp is no instant any file wrote, and no clock could show it. */
+private const val MAX_MARKER_INSTANT_MS = 253_402_300_799_999L
 
 /**
  * A Fitbit day's figure filed under the UTC midnight its file stamps the day with, under the name
@@ -440,7 +467,8 @@ private fun Long.dayIn(zone: ZoneId): String =
  * marker carrying both would import the same night a second time.
  *
  * A night that is not shorter than a day is not one: its start is a damaged cell, and the sleep
- * summary would pass the row over for the same reason.
+ * summary would pass the row over for the same reason ([sleepSpan]). Nor is one under a minute, and
+ * left in it would take the marker of the night a file states at the same start.
  */
 private fun SleepRecord.sleepEntry(app: HealthExportApp, zone: ZoneId, titles: HealthImportTitles) =
     JournalEntry(
@@ -453,7 +481,7 @@ private fun SleepRecord.sleepEntry(app: HealthExportApp, zone: ZoneId, titles: H
         sleepEndAt = endMs,
         measurementSource = app.label,
         healthConnectRecordKey = healthImportMarker(app, "sleep", importStamp(startMs, wallClock, zone)),
-    ).takeIf { endMs - startMs in 1 until MS_IN_A_DAY }
+    ).takeIf { it.sleepSpan() != null }
 
 /**
  * A weighing. One outside [PLAUSIBLE_KG] is not stored: most readers refuse it already, and the
@@ -822,8 +850,8 @@ private fun ByteArray.looksLikeAnArchive(): Boolean =
  * the journal holds on the days in question, whatever wrote it, and the two rules are the ones the
  * Health Connect import keeps:
  *
- *   - A waking day that already holds a measured night is left alone, and one that holds only a
- *     guess gives the guess up to the measurement ([sleepGuessesToReplace]). The nights of one file
+ *   - Hours already measured are left alone, whatever day they are filed under, and hours that hold
+ *     only a guess give the guess up to the measurement ([sleepGuessesToReplace]). The nights of one file
  *     do not rule each other out: a night and the nap after lunch end on one day and both land.
  *   - A day holds one period start and one period end — the cycle screen's own rule, which
  *     [importCycleRecords] applies too. The first one stated wins, within the file as well.
@@ -834,11 +862,11 @@ private fun ByteArray.looksLikeAnArchive(): Boolean =
 internal fun List<JournalEntry>.withoutWhatIsRecorded(
     recorded: List<JournalEntry>,
 ): Pair<List<JournalEntry>, List<JournalEntry>> {
-    val nights = recorded.filter { it.sleepStartAt != null }.groupBy(JournalEntry::day)
+    val nights = recorded.filter { it.sleepStartAt != null }.groupBy(JournalEntry::localDay)
     val boundaries = recorded.filter { it.isPeriodBoundary() }.mapTo(mutableSetOf()) { it.kind to it.day }
     val fresh = filter { row ->
         when {
-            row.sleepStartAt != null -> sleepGuessesToReplace(nights[row.day].orEmpty()) != null
+            row.sleepStartAt != null -> row.guessesReplacedIn(nights) != null
 
             // Adding is the question and the answer at once: a day keeps the first boundary it is given.
             row.isPeriodBoundary() -> boundaries.add(row.kind to row.day)
@@ -846,13 +874,198 @@ internal fun List<JournalEntry>.withoutWhatIsRecorded(
             else -> true
         }
     }
-    // A night that was kept stands on a day that held nothing but guesses, so what the day held goes.
-    val guesses = fresh.filter { it.sleepStartAt != null }.map(JournalEntry::day).distinct()
-        .flatMap { nights[it].orEmpty() }
-    return fresh to guesses
+    val guesses = fresh.filter { it.sleepStartAt != null }.flatMap { it.guessesReplacedIn(nights).orEmpty() }
+    return fresh to guesses.distinct()
+}
+
+/**
+ * The guesses among the recorded [nights] this file's sleep replaces, null where its hours are measured
+ * already or it is no sleep to any reader ([sleepSpan]): half a minute of it would take a night's place.
+ */
+private fun JournalEntry.guessesReplacedIn(nights: Map<LocalDate?, List<JournalEntry>>): List<JournalEntry>? {
+    val (start, end) = sleepSpan() ?: return null
+    val day = localDay() ?: return null
+    return sleepGuessesToReplace((-1L..1L).flatMap { nights[day.plusDays(it)].orEmpty() }, start, end)
 }
 
 private fun JournalEntry.isPeriodBoundary(): Boolean = kind == KIND_CYCLE || kind == KIND_CYCLE_END
+
+/**
+ * What of a file's [unfiled] rows is new, and the guesses it replaces. A marker knows only what a
+ * file filed; what anything else put on the same days is asked of the days themselves
+ * ([withoutWhatIsRecorded]), and a period of the file has to fit beside the ones on record
+ * ([withPeriodsThatFit]).
+ */
+private suspend fun StepsDao.newOf(
+    unfiled: List<JournalEntry>,
+    files: List<HealthImportFile>,
+    zone: ZoneId,
+): Pair<List<JournalEntry>, List<JournalEntry>> {
+    val wakingDays = unfiled.filter { it.sleepStartAt != null }.mapNotNull(JournalEntry::localDay)
+    val marks = cycleMarksNow()
+    // The days either side as well: a night brought from where it was slept may be filed a day apart.
+    val nights = if (wakingDays.isEmpty()) {
+        emptyList()
+    } else {
+        sleepBetween(wakingDays.min().minusDays(1).toString(), wakingDays.max().plusDays(1).toString())
+    }
+    val recorded = nights + marks
+    val (dayFree, guesses) = unfiled
+        .withoutWhatHealthConnectBrought(broughtByHealthConnect(files))
+        .withoutWhatIsRecorded(recorded)
+    return dayFree.withPeriodsThatFit(marks, java.time.LocalDate.now(zone)) to guesses
+}
+
+/**
+ * The file's periods that can stand beside the ones on record, whole or not at all — the rule a
+ * period remembered afterwards is filed by ([pastPeriodFits]), as Health Connect's are
+ * ([importedPeriodFits]). A free day is not enough: 4 to 8 November beside 3 to 7 would leave the 3rd
+ * running, give its end to the 4th and leave the 8th ending nothing. A start is paired with the end
+ * that follows it in the file; an end alone is let in only where it closes the period running here,
+ * on or after its start: against a closed one it would shorten it and leave its own end stray.
+ */
+internal fun List<JournalEntry>.withPeriodsThatFit(
+    marks: List<JournalEntry>,
+    today: java.time.LocalDate,
+): List<JournalEntry> {
+    if (none { it.isPeriodBoundary() }) return this
+    val refused = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<JournalEntry, Boolean>())
+    val standing = marks.toMutableList()
+    // Paired within each app's export: two trackers in one archive state the same days, and their
+    // boundaries side by side would pair one's start with the other's end.
+    filter { it.isPeriodBoundary() }.groupBy { it.measurementSource }.values.forEach { own ->
+        fitPeriods(
+            own.sortedWith(
+                compareBy({ it.day }, {
+                    if (it.kind ==
+                        KIND_CYCLE
+                    ) {
+                        0
+                    } else {
+                        1
+                    }
+                }),
+            ),
+            standing,
+            refused,
+            today,
+        )
+    }
+    return filterNot { it in refused }
+}
+
+/** One export's period boundaries, in day order, fitted against [standing], what does not fit into [refused]. */
+private fun fitPeriods(
+    boundaries: List<JournalEntry>,
+    standing: MutableList<JournalEntry>,
+    refused: MutableSet<JournalEntry>,
+    today: java.time.LocalDate,
+) {
+    var i = 0
+    while (i < boundaries.size) {
+        val start = boundaries[i]
+        val end = boundaries.getOrNull(i + 1)?.takeIf { start.kind == KIND_CYCLE && it.kind == KIND_CYCLE_END }
+        if (start.kind == KIND_CYCLE) {
+            val from = start.day.toLocalDateOrNull()
+            val until = end?.day?.toLocalDateOrNull() ?: openStartEnds(boundaries, i, from, today)
+            if (from != null && pastPeriodFits(standing, from, until, today)) {
+                standing +=
+                    listOfNotNull(start, end ?: until?.let { start.copy(kind = KIND_CYCLE_END, day = it.toString()) })
+            } else {
+                refused += start
+                end?.let(refused::add)
+            }
+        } else if (closesTheRunningPeriod(standing, start, today)) {
+            standing += start
+        } else {
+            refused += start
+        }
+        i += if (end != null) 2 else 1
+    }
+}
+
+/**
+ * Where a start the file gives no end is taken to stop, for the fitting alone, when another start
+ * follows it in the file or it began too long ago to be running: on its own day, the one day it is
+ * known for. Read as running to today, it would shut out every later period of the file, or be shut
+ * out by those on record. Null for the file's last start, which may be running.
+ */
+private fun openStartEnds(
+    boundaries: List<JournalEntry>,
+    index: Int,
+    from: java.time.LocalDate?,
+    today: java.time.LocalDate,
+): java.time.LocalDate? = from?.takeIf {
+    periodHeldUntil(it, today) < today || boundaries.drop(index + 1).any { row -> row.kind == KIND_CYCLE }
+}
+
+/** Whether [end], a file's end with no start of its own, closes the period running in [marks]. */
+private fun closesTheRunningPeriod(marks: List<JournalEntry>, end: JournalEntry, today: java.time.LocalDate): Boolean {
+    val day = end.day.toLocalDateOrNull() ?: return false
+    val running = (cycleAction(marks, today) as? CycleAction.Finish)?.start ?: return false
+    return !day.isBefore(running) && !day.isAfter(today)
+}
+
+/**
+ * A file's period boundaries less the days deleted here ([periodTombstoneKey]), whichever road the
+ * deleted mark came by — a tap, Health Connect, another app's file — and less an end whose start was
+ * one of them: alone it would end nothing, or end another period. The file's own marker is no help
+ * there, being another app's name for a day this journal has already refused.
+ */
+internal fun List<JournalEntry>.withoutDeletedPeriodDays(
+    tombstoned: Set<String>,
+    perSource: Boolean = true,
+): List<JournalEntry> {
+    val heldBack = HashSet<Int>()
+    // Each app's export on its own: two trackers' periods side by side would hand one's start to the
+    // other's deleted end. Not a journal's rows, though, where a start tapped here closes on an end a
+    // file brought.
+    val boundaries = indices.filter { this[it].isPeriodBoundary() }
+    boundaries.groupBy { if (perSource) this[it].measurementSource else null }.values.forEach { own ->
+        heldBack +=
+            deletedPeriodRows(
+                own.sortedWith(
+                    compareBy({ this[it].day }, {
+                        if (this[it].kind ==
+                            KIND_CYCLE
+                        ) {
+                            0
+                        } else {
+                            1
+                        }
+                    }),
+                ),
+                tombstoned,
+            )
+    }
+    return if (heldBack.isEmpty()) this else filterIndexed { i, _ -> i !in heldBack }
+}
+
+/** Of one export's boundaries, in day order by index, those a deletion here holds back. */
+private fun List<JournalEntry>.deletedPeriodRows(order: List<Int>, tombstoned: Set<String>): Set<Int> {
+    val heldBack = HashSet<Int>()
+    var startHeldBack = false
+    // The start just before: within one export a start is stated once, and an earlier one with no end
+    // of its own is another period's.
+    var lastStart: Int? = null
+    order.forEach { i ->
+        val row = this[i]
+        val deleted = periodTombstoneKey(row.kind, row.day) in tombstoned
+        if (row.kind == KIND_CYCLE) {
+            startHeldBack = deleted
+            lastStart = i
+        }
+        if (deleted || (row.kind == KIND_CYCLE_END && startHeldBack)) heldBack += i
+        // A start whose end was deleted goes with it: alone it would run to today and shut out every
+        // later period. An end pairs with the start just before it, and only once.
+        if (row.kind == KIND_CYCLE_END) {
+            if (deleted) lastStart?.let(heldBack::add)
+            lastStart = null
+            startHeldBack = false
+        }
+    }
+    return heldBack
+}
 
 /**
  * What the marker of a row Health Connect brought from each service's own app begins with, by the
@@ -897,7 +1110,7 @@ internal fun JournalEntry.publishingService(): String? = healthConnectRecordKey?
  * a night and a period day, which the day itself answers for ([withoutWhatIsRecorded]), and for a
  * measurement that carries no figure of the kinds below.
  */
-private fun JournalEntry.sharedFact(): String? = when {
+internal fun JournalEntry.sharedFact(): String? = when {
     sleepStartAt != null || isPeriodBoundary() -> null
 
     kind != KIND_MEASUREMENT -> kind
@@ -986,7 +1199,9 @@ private const val FILE_CLOCK_STEP_MS = 60_000L
 
 /**
  * The sessions Health Connect brought from a training logger's own app that [this], the rows its
- * file has just added, state set by set: every such session on a day the file added an exercise to.
+ * file has just added, state set by set: every such session whose span the file added an exercise
+ * near ([SESSION_SLACK_MS]) — not every session of that day, for a file cut off after the morning
+ * would otherwise take the evening's session with it, and its tombstone would keep it out for good.
  *
  * The logger publishes a workout as one session with a length and nothing else; its file states the
  * same hour as exercises, sets and loads. Both standing, the day's training would be counted and
@@ -994,10 +1209,49 @@ private const val FILE_CLOCK_STEP_MS = 60_000L
  * guessed night does to a measured one ([withoutWhatIsRecorded]). A session a person has changed
  * here is theirs and stays, as the exchange leaves it alone ([JournalEntry.editedAt]).
  */
-internal fun List<JournalEntry>.sessionsTheSetsReplace(brought: List<JournalEntry>): List<JournalEntry> {
-    val days = filter { it.kind == KIND_ACTIVITY }.mapTo(HashSet(), JournalEntry::day)
-    return brought.filter { it.kind == KIND_ACTIVITY && it.editedAt == null && it.day in days }
+internal fun List<JournalEntry>.sessionsTheSetsReplace(
+    brought: List<JournalEntry>,
+    now: Instant = Instant.now(),
+): List<JournalEntry> {
+    // Every session is a candidate, an edited one too: skipped, it would hand its set to another
+    // session the slack reaches, which would then be taken away in its place.
+    val spans = brought.filter { it.kind == KIND_ACTIVITY }.map { session ->
+        val span = session.sessionInterval(now)
+        Triple(
+            session,
+            span?.first?.toEpochMilli() ?: session.occurredAt,
+            span?.second?.toEpochMilli() ?: session.occurredAt,
+        )
+    }
+    val chosen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<JournalEntry, Boolean>())
+    filter { it.kind == KIND_ACTIVITY }.map(JournalEntry::occurredAt).distinct().forEach { at ->
+        // The one session the set stands inside — the span half open, so a set at ten belongs to the
+        // session that starts at ten and not to the one that ends then — the latest start winning;
+        // failing that, the one nearest within the slack. Never two: they are not both the set's.
+        // A file stamps its sets to the minute, the session its start to the second: 11:37 is the start
+        // of the session that began at 11:37:24.
+        val inside = spans.filter { (_, from, to) ->
+            val opens = from - FILE_CLOCK_STEP_MS
+            if (from < to) at in opens until to else at == from
+        }
+            .maxByOrNull { it.second }
+        // The slack is for a session with no length to hold the set in: one with a span that does not
+        // hold it is another session, and a nearness is no evidence to delete it on.
+        val match = inside ?: spans.filter { it.second == it.third }.map { it to maxOf(it.second - at, at - it.third) }
+            .filter { (_, away) -> away <= SESSION_SLACK_MS }
+            .minByOrNull { it.second }?.first
+        // A session a person has changed here is theirs, and stays: the set replaces nothing then.
+        match?.takeIf { it.first.editedAt == null }?.let { chosen += it.first }
+    }
+    return brought.filter { it in chosen }
 }
+
+/**
+ * How far from a published session's span a set of the file may stand and still be that session's:
+ * a logger stamps its sets by the minute, its session at its start or its end, and either may have
+ * no length. Two sessions of one day stand further apart than this.
+ */
+private const val SESSION_SLACK_MS = 2L * 60 * 60 * 1000
 
 /**
  * The journal for [withoutWhatHealthConnectBrought] to look through, or nothing where the exchange
@@ -1036,59 +1290,59 @@ suspend fun StepsDb.importHealthExport(
     }
     val read = files.map { it.rows(zone, titles) }
     val rows = HealthImportRows(read.flatMap { it.entries }, read.flatMap { it.stepDays }, read.sumOf { it.undated })
-    val outcome = withTransaction {
-        val dao = dao()
-        // Under the names they were filed under and under the names the import gives them
-        // ([withWallClockStampLast], [withFitbitDayStamp]): a row whose marker names the instant
-        // rather than the wall clock, or a day's figure by its UTC midnight rather than its day, is
-        // still the same history.
-        val tombstones = dao.allTombstones().map(JournalTombstone::recordKey)
-        val tombstoned = tombstones.toSet() + tombstones.mapNotNull { it.withWallClockStampLast(zone) } +
-            tombstones.mapNotNull(String::withFitbitDayStamp) +
-            tombstones.mapNotNull { it.withAppleDrinkDayStamp(zone) }
-        val filed = dao.fileImportMarkers(FILE_IMPORT_MARKER_PREFIX) + tombstones
-        val held = filed.toSet() + filed.mapNotNull { it.withWallClockStampLast(zone) } +
-            filed.mapNotNull(String::withFitbitDayStamp) +
-            filed.mapNotNull { it.withAppleDrinkDayStamp(zone) }
-        val updated = refreshAppleDailyDrinks(dao, rows.entries, tombstoned, zone)
-        // One marker, one row — also within the file: two sources recording one instant would
-        // otherwise both land, and the second import would then rightly skip both. The rows a file
-        // gave no instant for are not folded here: [rows] has already named them apart.
-        val unfiled = rows.entries
-            .filterNot { it.healthConnectRecordKey in held }
-            .distinctBy { it.healthConnectRecordKey }
-        // A marker knows only what a file filed; what anything else put on the same days is asked
-        // of the days themselves ([withoutWhatIsRecorded]).
-        val wakingDays = unfiled.filter { it.sleepStartAt != null }.map(JournalEntry::day).distinct()
-        val recorded = wakingDays.flatMap { dao.sleepOn(it) } + dao.cycleMarksNow()
-        val (fresh, guesses) = unfiled
-            .withoutWhatHealthConnectBrought(dao.broughtByHealthConnect(files))
-            .withoutWhatIsRecorded(recorded)
-        if (fresh.isNotEmpty()) dao.insertJournalEntries(fresh)
-        // A replaced guess leaves its tombstone, as one deleted through [deleteJournalEvent] does:
-        // its published copy is still in Health Connect, and a sync would read it back as history.
-        val replacedAt = System.currentTimeMillis()
-        guesses.forEach { guess ->
-            dao.deleteJournalEntry(guess.id)
-            journalTombstoneKeys(guess.id, guess.healthConnectRecordKey)
-                .forEach { dao.saveTombstone(JournalTombstone(it, replacedAt)) }
+    val outcome = withHealthSyncLock {
+        withTransaction {
+            val dao = dao()
+            // Under the names they were filed under and under the names the import gives them
+            // ([markerAliases]): a row whose marker names the instant rather than the wall clock, or a
+            // day's figure by its UTC midnight rather than its day, is still the same history.
+            val tombstoned = dao.allTombstones().flatMapTo(HashSet()) { markerAliases(it.recordKey, zone) }
+            val held = dao.fileImportMarkers(FILE_IMPORT_MARKER_PREFIX).flatMapTo(HashSet(tombstoned)) {
+                markerAliases(it, zone)
+            }
+            // A file cut short, or one an entry of which was left unread, holds a part of each day's
+            // total, never the whole: it adds what is new, and corrects no total already here downward.
+            val partial = exports.cutShort || exports.skipped > 0
+            val updated = if (partial) 0 else refreshAppleDailyDrinks(dao, rows.entries, tombstoned, zone)
+            // One marker, one row — also within the file: two sources recording one instant would
+            // otherwise both land, and the second import would then rightly skip both. The rows a file
+            // gave no instant for are not folded here: [rows] has already named them apart.
+            // Deleted days first, over the whole file: an end held back by its own marker would
+            // otherwise vanish before its start could be told it goes with it.
+            val unfiled = rows.entries
+                .distinctBy { it.healthConnectRecordKey }
+                .withoutDeletedPeriodDays(tombstoned)
+                .filterNot { it.healthConnectRecordKey in held }
+            val (fresh, guesses) = dao.newOf(unfiled, files, zone)
+            if (fresh.isNotEmpty()) dao.insertJournalEntries(fresh)
+            // A replaced guess leaves its tombstone, as one deleted through [deleteJournalEvent] does:
+            // its published copy is still in Health Connect, and a sync would read it back as history.
+            val replacedAt = System.currentTimeMillis()
+            guesses.forEach { guess ->
+                dao.deleteJournalEntry(guess.id)
+                journalTombstoneKeys(guess.id, guess.healthConnectRecordKey)
+                    .forEach { dao.saveTombstone(JournalTombstone(it, replacedAt)) }
+            }
+            // Step days are replaced rather than skipped: unlike a journal row, a day's total is a
+            // figure the exporting service revises — a Fitbit day re-syncs when the watch catches up —
+            // and the table's own primary key is the source and the day, so a later export corrects it.
+            if (rows.stepDays.isNotEmpty()) {
+                val days = if (partial) rows.stepDays.noLowerThan(dao.allDirectBleDays()) else rows.stepDays
+                dao.putDirectBleDays(days)
+            }
+            // Priced in the same transaction as the rows, as [importWorkoutExport] does and for its
+            // reason: a session left at nought by a process that ended in between is never priced later.
+            if (fresh.isNotEmpty()) recalculateJournal()
+            HealthImportOutcome(
+                label = files.joinToString(" + ") { it.app.label },
+                added = fresh.size + updated,
+                alreadyHeld = rows.entries.size - fresh.size - updated,
+                stepDays = rows.stepDays.size,
+                skipped = exports.skipped,
+                cutShort = exports.cutShort,
+                undated = exports.undated + rows.undated,
+            )
         }
-        // Step days are replaced rather than skipped: unlike a journal row, a day's total is a
-        // figure the exporting service revises — a Fitbit day re-syncs when the watch catches up —
-        // and the table's own primary key is the source and the day, so a later export corrects it.
-        if (rows.stepDays.isNotEmpty()) dao.putDirectBleDays(rows.stepDays)
-        // Priced in the same transaction as the rows, as [importWorkoutExport] does and for its
-        // reason: a session left at nought by a process that ended in between is never priced later.
-        if (fresh.isNotEmpty()) recalculateJournal()
-        HealthImportOutcome(
-            label = files.joinToString(" + ") { it.app.label },
-            added = fresh.size + updated,
-            alreadyHeld = rows.entries.size - fresh.size - updated,
-            stepDays = rows.stepDays.size,
-            skipped = exports.skipped,
-            cutShort = exports.cutShort,
-            undated = exports.undated + rows.undated,
-        )
     }
     // What the recalculation does after a commit, now that there has been one: the alarms worked
     // out again and every widget redrawn. A file that brought days of steps and no row has nothing
@@ -1103,6 +1357,12 @@ suspend fun StepsDb.importHealthExport(
         outcome.redrawsStepsAlone() -> refreshWidgetsAfterWrite(WIDGETS_OF_STEPS)
     }
     return outcome
+}
+
+/** Each day's count, or the one already here for its source and day where that is higher. */
+internal fun List<DirectBleDaySteps>.noLowerThan(here: List<DirectBleDaySteps>): List<DirectBleDaySteps> {
+    val held = here.associate { (it.sourceId to it.day) to it.steps }
+    return map { row -> held[row.sourceId to row.day]?.takeIf { it > row.steps }?.let { row.copy(steps = it) } ?: row }
 }
 
 private suspend fun refreshAppleDailyDrinks(

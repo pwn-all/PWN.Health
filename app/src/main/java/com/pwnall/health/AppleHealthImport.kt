@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Locale
 
 /*
@@ -30,7 +31,7 @@ import java.util.Locale
 
 /** How Apple writes an instant: local time, a space, and the offset it was recorded at. */
 private val APPLE_STAMP: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss Z", Locale.ROOT)
+    DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss Z", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 
 /**
  * One `<Record/>` or `<Workout/>`, as its attributes.
@@ -80,7 +81,9 @@ internal fun scanXml(
     while (true) {
         val tag = scanner.nextTag() ?: return scanner.closed
         if (tag in wanted) {
-            val attributes = scanner.attributes()
+            // A tag the file ends inside is no element: its last attribute — a unit, a duration's
+            // unit — may be the one that gives the rest their meaning.
+            val attributes = scanner.attributes() ?: return scanner.closed
             if (!visit(tag, attributes, scanner.text())) return scanner.closed
         } else {
             scanner.skipTag()
@@ -137,8 +140,11 @@ private class AppleScanner(private val reader: Reader) {
                     skipTag()
                 }
 
-                // A comment, a doctype or a processing instruction carries nothing at all: skip it,
-                // and go round for the next one.
+                // A comment ends at its own `-->`, whatever quote marks it holds.
+                opener == '!'.code -> skipBang()
+
+                // A doctype or a processing instruction carries nothing at all: skip it, and go round
+                // for the next one.
                 opener in NOT_A_START_TAG -> skipTag()
 
                 else -> name = readName(opener)
@@ -155,12 +161,28 @@ private class AppleScanner(private val reader: Reader) {
      * the attributes with it.
      */
     fun skipTag() {
-        var quoted = false
+        // Either quote opens a value, and only its own closes it: `'5" watch'` is one value.
+        var quote = 0
         while (true) {
             val c = read()
             if (c == -1) return
-            if (c == '"'.code) quoted = !quoted
-            if (c == '>'.code && !quoted) return
+            when {
+                quote == 0 && (c == '"'.code || c == '\''.code) -> quote = c
+                c == quote -> quote = 0
+                c == '>'.code && quote == 0 -> return
+            }
+        }
+    }
+
+    /** Past a `<!`: a comment to its `-->`, a doctype or a section as a tag. */
+    private fun skipBang() {
+        if (read() != '-'.code || read() != '-'.code) return skipTag()
+        var dashes = 0
+        while (true) {
+            val c = read()
+            if (c == -1) return
+            if (c == '>'.code && dashes >= 2) return
+            dashes = if (c == '-'.code) dashes + 1 else 0
         }
     }
 
@@ -209,20 +231,24 @@ private class AppleScanner(private val reader: Reader) {
      * their characters — an exercise called `Wife &amp; kids walk` is a real row, and so is a
      * `sourceName` whose space is written as `&#160;`.
      */
-    fun attributes(): AppleElement {
+    fun attributes(): AppleElement? {
         val found = HashMap<String, String>()
         while (true) {
-            val name = readAttributeName() ?: return found
-            val value = readAttributeValue() ?: return found
+            val name = readAttributeName() ?: return found.takeUnless { cutInsideTag }
+            val value = readAttributeValue() ?: return null
             if (found.size < SCANNED_ATTRIBUTE_LIMIT) found[name] = value
         }
     }
+
+    /** True once the file ended where a tag had not: inside a name, a value or before the `>`. */
+    private var cutInsideTag = false
 
     /** The next attribute's name, or null where the tag ended instead. */
     private fun readAttributeName(): String? {
         val name = StringBuilder()
         while (true) {
             val c = read()
+            if (c == -1) cutInsideTag = true
             if (c == -1 || c == '>'.code) return null
             if (c == '='.code) return name.toString().takeIf(String::isNotEmpty)
             // Whitespace and the `/` of a self-closing tag separate one attribute from the next.
@@ -239,7 +265,10 @@ private class AppleScanner(private val reader: Reader) {
         val value = StringBuilder()
         while (true) {
             c = read()
-            if (c == -1 || c == quote) return value.toString().unescapeXml()
+            // A value the file ends inside is no value: cut off at `72` it would file 72 kg for a 72.8,
+            // under the marker the whole export will later name it by.
+            if (c == -1) return null
+            if (c == quote) return value.toString().unescapeXml()
             value.keep(c)
         }
     }
@@ -336,7 +365,13 @@ internal const val APPLE_MENSTRUAL = "HKCategoryTypeIdentifierMenstrualFlow"
 /** An Apple stamp as milliseconds; the offset is in the string, so nothing is assumed about zones. */
 internal fun appleInstantMs(text: String?): Long? = text
     ?.takeIf { it.isNotBlank() }
-    ?.let { runCatching { OffsetDateTime.parse(it, APPLE_STAMP).toInstant().toEpochMilli() }.getOrNull() }
+    ?.let { text ->
+        // Four-digit years only: a year past them parses, and its noon is past what milliseconds hold.
+        runCatching {
+            OffsetDateTime.parse(text, APPLE_STAMP).takeIf { it.year in 1..MAX_STAMP_YEAR }?.toInstant()?.toEpochMilli()
+        }
+            .getOrNull()
+    }
 
 /**
  * Reads one `export.xml` into the handful of facts this app can hold.
@@ -358,52 +393,62 @@ internal fun readAppleHealthXml(reader: Reader, zone: ZoneId): AppleHealthXml {
     val workouts = AppleWorkouts()
     // The latest moment any record of the file states, which is as far as the export knows anything.
     var latest: Long? = null
-    val closed = scanAppleHealth(reader, setOf("Record", "Workout", "WorkoutStatistics")) { tag, element ->
-        if (tag == "Workout" || tag == "WorkoutStatistics") {
-            workouts.add(tag, element)
-        } else {
-            val at = appleInstantMs(element["startDate"]) ?: return@scanAppleHealth true
-            latest = maxOf(latest ?: at, at)
-            val value = element["value"]
-            val unit = element["unit"].orEmpty()
-            when (element["type"]) {
-                APPLE_STEPS -> steps.add(element, at, zone)
+    var rooted = false
+    val closed =
+        scanAppleHealth(reader, setOf(APPLE_ROOT_ELEMENT, "Record", "Workout", "WorkoutStatistics")) { tag, element ->
+            if (tag == APPLE_ROOT_ELEMENT) {
+                rooted = true
+            } else if (tag == "Workout" || tag == "WorkoutStatistics") {
+                workouts.add(tag, element)
+            } else {
+                // A record never stands inside a workout: the one open is over, whatever the file does after.
+                workouts.closeOpen()
+                val at = appleInstantMs(element["startDate"]) ?: return@scanAppleHealth true
+                latest = maxOf(latest ?: at, at)
+                val value = element["value"]
+                val unit = element["unit"].orEmpty()
+                when (element["type"]) {
+                    APPLE_STEPS -> steps.add(element, at, zone)
 
-                APPLE_SLEEP -> sleep.add(element)
+                    APPLE_SLEEP -> sleep.add(element)
 
-                APPLE_MENSTRUAL -> element.menstrualDay(at, zone)?.let(periods::add)
+                    APPLE_MENSTRUAL -> element.menstrualDay(at, zone)?.let(periods::add)
 
-                APPLE_WATER -> drinks.add(KIND_WATER, element, at, value.millilitres(unit))
+                    APPLE_WATER -> drinks.add(KIND_WATER, element, at, value.millilitres(unit))
 
-                APPLE_CAFFEINE -> drinks.add(KIND_CAFFEINE, element, at, value.milligrams(unit))
+                    APPLE_CAFFEINE -> drinks.add(KIND_CAFFEINE, element, at, value.milligrams(unit))
 
-                APPLE_SYSTOLIC -> pressures.systolic(element, at)
+                    APPLE_SYSTOLIC -> pressures.systolic(element, at)
 
-                APPLE_DIASTOLIC -> pressures.diastolic(element, at)
+                    APPLE_DIASTOLIC -> pressures.diastolic(element, at)
 
-                APPLE_BODY_MASS -> element.appleWeight(at)?.let(records::add)
+                    APPLE_BODY_MASS -> element.appleWeight(at)?.let(records::add)
 
-                APPLE_RESTING_HEART_RATE ->
-                    value?.toDoubleOrNull()?.let { records += VitalRecord(at, Vital.RESTING_HEART_RATE, it) }
+                    APPLE_RESTING_HEART_RATE ->
+                        value?.toDoubleOrNull()?.let { records += VitalRecord(at, Vital.RESTING_HEART_RATE, it) }
 
-                APPLE_OXYGEN -> saturation.add(at, value.asPercent())
+                    APPLE_OXYGEN -> saturation.add(at, value.asPercent())
 
-                APPLE_TEMPERATURE -> value?.toDoubleOrNull()?.asCelsius(unit)
-                    ?.let { records += VitalRecord(at, Vital.BODY_TEMPERATURE, it) }
+                    APPLE_TEMPERATURE -> value?.toDoubleOrNull()?.asCelsius(unit)
+                        ?.let { records += VitalRecord(at, Vital.BODY_TEMPERATURE, it) }
 
-                APPLE_BODY_FAT ->
-                    value.asPercent()?.let { records += VitalRecord(at, Vital.BODY_FAT, it) }
+                    APPLE_BODY_FAT ->
+                        value.asPercent()?.let { records += VitalRecord(at, Vital.BODY_FAT, it) }
 
-                APPLE_LEAN_MASS -> Unit
+                    APPLE_LEAN_MASS -> Unit
 
-                else -> Unit
+                    else -> Unit
+                }
             }
+            true
         }
-        true
-    }
+    // A document that opened its root and never closed it was cut off, inside its last workout or night perhaps.
+    val finished = !rooted || closed == APPLE_ROOT_ELEMENT
     return AppleHealthXml(
-        records = records + workouts.records() + steps.records() + sleep.records() + drinks.records() +
-            pressures.records() + saturation.records() + periodRecords(periods, latest?.localDate(zone)),
+        records = records + workouts.records(whole = finished) + steps.records() + sleep.records(whole = finished) +
+            drinks.records() +
+            pressures.records() + saturation.records(whole = finished) +
+            periodRecords(if (finished) periods else periods.withoutLastRun(), latest?.localDate(zone)),
         whole = closed == APPLE_ROOT_ELEMENT,
     )
 }
@@ -478,10 +523,15 @@ private class AppleNights {
         }
     }
 
-    fun records(): List<HealthRecord> {
+    /**
+     * The nights, less the last one of a file cut off ([whole] false): its fragments may stop where the
+     * file did, and a night filed short under the marker its start names would stay short for good.
+     */
+    fun records(whole: Boolean = true): List<HealthRecord> {
         val slept = joined(asleep)
         val bedOnly = joined(inBed).filterNot { bed -> slept.any { it.first <= bed.last && bed.first <= it.last } }
-        return (slept + bedOnly).sortedBy(LongRange::first).map { SleepRecord(it.first, it.last) }
+        val nights = (slept + bedOnly).sortedBy(LongRange::first)
+        return (if (whole) nights else nights.dropLast(1)).map { SleepRecord(it.first, it.last) }
     }
 
     private fun joined(fragments: List<LongRange>): List<LongRange> {
@@ -586,6 +636,20 @@ private class AppleDrinkDays(private val zone: ZoneId) {
 private val DRINK_IDENTITY = listOf("type", "sourceName", "creationDate", "startDate", "endDate", "value", "unit")
 
 /**
+ * The flow days less the last run of them: in a file cut off, that period may stop where the file did,
+ * and filed so it would stay short — its start held, its true end no longer able to close it.
+ */
+internal fun Set<LocalDate>.withoutLastRun(): Set<LocalDate> {
+    var day = maxOrNull() ?: return this
+    val run = mutableSetOf<LocalDate>()
+    while (day in this) {
+        run += day
+        day = day.minusDays(1)
+    }
+    return this - run
+}
+
+/**
  * The period days Apple recorded, as the starts and ends the cycle screen pairs.
  *
  * Apple writes one record per day of flow and marks the first with `HKMenstrualCycleStart`, but that
@@ -601,6 +665,7 @@ private val DRINK_IDENTITY = listOf("type", "sourceName", "creationDate", "start
  * after it with nothing logged — [lastDay] is the day of the file's latest record, and a run that
  * reaches it or the day before is still open as far as this file can say.
  */
+
 internal fun periodRecords(days: Set<LocalDate>, lastDay: LocalDate?): List<HealthRecord> = days.flatMap { day ->
     val over = lastDay == null || day.plusDays(1) < lastDay
     listOfNotNull(
@@ -629,9 +694,13 @@ private class AppleSaturationDays(private val zone: ZoneId) {
         samples[day] = (samples[day] ?: 0) + 1
     }
 
-    fun records(): List<HealthRecord> = totals.map { (day, total) ->
-        val noon = day.atTime(NOON_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
-        VitalRecord(noon, Vital.OXYGEN_SATURATION, total / samples.getValue(day), wallClock = true)
+    /** The days' averages, less the last day of a file cut off ([whole] false): it may hold a part of its samples. */
+    fun records(whole: Boolean = true): List<HealthRecord> {
+        val last = totals.keys.maxOrNull()
+        return totals.filterKeys { whole || it != last }.map { (day, total) ->
+            val noon = day.atTime(NOON_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
+            VitalRecord(noon, Vital.OXYGEN_SATURATION, total / samples.getValue(day), wallClock = true)
+        }
     }
 }
 
@@ -668,8 +737,13 @@ private class AppleWorkouts {
         }
     }
 
-    fun records(): List<HealthRecord> {
-        close()
+    /**
+     * The sessions, with the one still open at the end only when the file was closed after it: an
+     * export cut off inside a workout has not reached its statistics, and filed under the marker the
+     * whole export will later name it by, the session would keep its nought kilometres for good.
+     */
+    fun records(whole: Boolean = true): List<HealthRecord> {
+        if (whole) close() else open = null
         return finished
     }
 
@@ -677,6 +751,9 @@ private class AppleWorkouts {
         open?.let(finished::add)
         open = null
     }
+
+    /** The open workout is over: something other than its statistics came after it. */
+    fun closeOpen() = close()
 }
 
 /**

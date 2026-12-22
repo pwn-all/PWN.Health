@@ -38,6 +38,13 @@ class ActivityHealthTest {
         assertEquals(loggedAt.plusSeconds(1_800), end)
     }
 
+    /** A file states when a session started, and its row is stamped with that. */
+    @Test
+    fun aFilesSessionStartsWhenItIsStamped() {
+        val ride = session("CYCLING", 30.0).copy(healthConnectRecordKey = "${FILE_IMPORT_MARKER_PREFIX}strava:ride")
+        assertEquals(loggedAt to loggedAt.plusSeconds(1_800), ride.sessionInterval(now))
+    }
+
     /** A live session cannot claim time that has not happened yet. */
     @Test
     fun aLiveSessionNeverRunsPastNow() {

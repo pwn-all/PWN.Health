@@ -18,6 +18,8 @@ internal data class DeviceReading(
     val heartRateBpm: Int? = null,
     val bodyFatPercent: Double? = null,
     val source: String,
+    /** When the device dated the reading, where it did: one out of its memory says its day on the card. */
+    val takenAt: Long? = null,
 )
 
 data class StandardScaleMeasurement(
@@ -109,11 +111,13 @@ object BluetoothWeightScale : BluetoothMeasurementAdapter {
             bmi = payload.u16(offset) * 0.1
             val rawHeight = payload.u16(offset + 2)
             // Nearest centimetre, not the one below: truncation would turn 66.9 in into 169 cm.
+            // The height the scale was told for its user, not one it measured: a slot left at nought,
+            // or a broken packet, is no height to file beside the weight.
             heightCm = if (imperial) {
                 (rawHeight * 0.1 * CENTIMETRES_IN_AN_INCH).roundToInt()
             } else {
                 (rawHeight * 0.1).roundToInt()
-            }
+            }.takeIf { it in PLAUSIBLE_HEIGHT_CM }
             offset += 4
         }
 
@@ -148,6 +152,9 @@ private val SCALE_READING_KG = 2.0..MAX_PLAUSIBLE_KG
 
 /** GSS User Index: 0xFF is "unknown user". */
 private const val UNKNOWN_USER_ID = 0xFF
+
+/** The heights a person can be told to a scale as; outside them the field is not one. */
+private val PLAUSIBLE_HEIGHT_CM = 50..250
 
 /** GSS Date Time: year 0 means "not known" and only 1582..9999 is a date at all. */
 private val VALID_GATT_YEARS = 1582..9999

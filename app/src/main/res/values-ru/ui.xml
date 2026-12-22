@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d мин</string>
     <string name="steps_unit">шагов</string>
     <string name="delete_record_title">Удалить запись?</string>
+    <string name="history_delete_body">Запись исчезнет из истории болезни и из отчёта для врача.</string>
     <string name="entry_energy">%1$.0f ккал</string>
     <string name="entry_energy_burned">−%1$.0f ккал</string>
     <string name="entry_food_details">Б %1$s · Ж %2$s · У %3$s г</string>
@@ -1647,6 +1648,7 @@
     <string name="db_encrypt_restart">Закрыть приложение</string>
     <string name="db_encrypt_error">Последнее изменение не удалось применить: %1$s.</string>
     <string name="db_failure_keystore">хранилище ключей этого телефона не ответило</string>
+    <string name="db_open_failed">Сейчас не удалось открыть ваши записи. Попробуйте снова через минуту.</string>
     <string name="db_failure_no_key">ни один ключ на этом телефоне не открывает отложенную базу</string>
     <string name="db_failure_storage">память телефона заполнена</string>
     <string name="db_failure_files">файлы базы не удалось прочитать, скопировать или переместить</string>

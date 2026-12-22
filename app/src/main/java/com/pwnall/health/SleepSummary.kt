@@ -3,7 +3,12 @@ package com.pwnall.health
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 data class SleepSummary(
@@ -50,48 +55,38 @@ const val SLEEP_TARGET_MINUTES = 480
  * is the part people can act on tonight.
  */
 fun sleepSummary(entries: List<JournalEntry>, zone: ZoneId = ZoneId.systemDefault()): SleepSummary {
-    val sessions = entries.mapNotNull { entry ->
-        val start = entry.sleepStartAt ?: return@mapNotNull null
-        val end = entry.sleepEndAt ?: return@mapNotNull null
-        val minutes = ((end - start) / 60_000L).toInt()
-        if (minutes in 1..1_439) entry to Triple(start, end, minutes) else null
-    }
     // A day is a night, not a row. The app writes a row per session — the editor files a nap the
     // same way as a night, and the home screen sums a day's rows — so grouping by day is what keeps
     // an hour on the sofa from halving the average and charging a second night's worth of debt. The
-    // day's bedtime and waking are the session that ended first, the rule wakeMinuteOf already
-    // follows, so the nap cannot become the bedtime of the night it was taken after nor its waking;
-    // the total is held to the same 23:59 ceiling one row is, since a day that adds up to more than
-    // that is a bad import.
-    val nights = sessions.groupBy({ it.first.day }, { it.second }).values.map { ofDay ->
-        ofDay.minBy { (_, end) -> end } to ofDay.sumOf { it.third }.coerceAtMost(1_439)
-    }
+    // day's bedtime and waking are its night's ([nightSpan]), so the nap cannot become the bedtime of
+    // the night it was taken after nor its waking.
+    val nights = entries.sleepSpansByDay().values.map { nightSpan(it) to minutesAsleep(it) }
     if (nights.isEmpty()) return SleepSummary(0, 0, 0, 0, 0)
 
     val averageMinutes = nights.sumOf { it.second } / nights.size
     val debt = nights.sumOf { (SLEEP_TARGET_MINUTES - it.second).coerceAtLeast(0) }
 
-    // Bedtimes are circular: 23:50 and 00:10 are twenty minutes apart, not twenty-three hours. The
-    // day is rotated to start at noon rather than measured on a true circle, which moves the seam
-    // instead of removing it: 11:50 and 12:10 still read as a day apart. That is the hour nobody
-    // starts a night at — the detector only looks between 19:00 and 04:00 — so the seam was put
-    // where the data is not.
+    // Bedtimes are circular: 23:50 and 00:10 are twenty minutes apart, not twenty-three hours, and so
+    // are 11:50 and 12:10 for somebody who works nights. So each is read as the minutes before or
+    // after their middle on the clock, which puts the seam across from where the bedtimes are.
     //
-    // A waking is not rotated on its own but read off its night's bedtime, by the wall-clock minutes
-    // from one to the other, so it inherits the bedtime's seam: up at 11:50 and at 12:10 after a
-    // 04:00 bedtime is twenty minutes apart, not a day. The recorded end on the wall clock rather
+    // A waking is not placed on its own but read off its night's bedtime, by the wall-clock minutes
+    // from one to the other, so it needs no seam. The recorded end on the wall clock rather
     // than the start plus the whole minutes slept, so on the night the clocks change a waking at
     // seven still reads as seven, and 23:14:37 to 07:02:11 wakes at 07:02, as wakeMinuteOf reads it,
     // not at 07:01.
-    val times = nights.map { (night, _) ->
-        val (start, end) = night
-        val bed = Instant.ofEpochMilli(start).atZone(zone)
-        val wake = Instant.ofEpochMilli(end).atZone(zone)
+    val clocks = nights.map { (night, _) ->
+        val bed = Instant.ofEpochMilli(night.first).atZone(zone)
+        val wake = Instant.ofEpochMilli(night.second).atZone(zone)
         val bedClock = bed.hour * 60 + bed.minute
         val wakeClock = wake.hour * 60 + wake.minute
-        val rotation = if (bedClock < 12 * 60) 24 * 60 else 0
         val dayOffset = ChronoUnit.DAYS.between(bed.toLocalDate(), wake.toLocalDate()).toInt()
-        (bedClock + rotation) to (wakeClock + rotation + dayOffset * 24 * 60)
+        bedClock to wakeClock - bedClock + dayOffset * 24 * 60
+    }
+    val middle = middleOfClock(clocks.map { it.first })
+    val times = clocks.map { (bedClock, untilWaking) ->
+        val fromMiddle = Math.floorMod(bedClock - middle + 12 * 60, 24 * 60) - 12 * 60
+        fromMiddle to fromMiddle + untilWaking
     }
     val spread = standardDeviation(times.map { it.first })
 
@@ -105,9 +100,53 @@ fun sleepSummary(entries: List<JournalEntry>, zone: ZoneId = ZoneId.systemDefaul
         bedtimeSpreadMinutes = spread.toInt(),
         debtMinutes = debt,
         score = score,
-        sources = sessions.map { it.first.measurementSource },
+        sources = entries.filter { it.sleepSpan() != null }.map { it.measurementSource },
         wakeSpreadMinutes = standardDeviation(times.map { it.second }).toInt(),
     )
+}
+
+/**
+ * The night among the sleep [spans] of one day, from going to bed to getting up. Sleeps that overlap
+ * or go on within [NIGHT_BREAK_MS] are one, and the night is the first of a day, since a nap is filed
+ * under the same day as the night before it: the first past any nap ([NAP_LONGEST_MS]) where there is
+ * one, or an hour dozed on the sofa before bed would be the night. Not one begun more than
+ * [UP_FOR_THE_DAY_MS] after the first ended: a long sleep in the afternoon follows a short night, it
+ * does not replace it. Never of an empty day.
+ */
+internal fun nightSpan(spans: List<Pair<Long, Long>>): Pair<Long, Long> {
+    val sleeps = mutableListOf<Pair<Long, Long>>()
+    for ((start, end) in spans.sortedBy { it.first }) {
+        val last = sleeps.lastOrNull()
+        if (last != null && start <= last.second + NIGHT_BREAK_MS) {
+            sleeps[sleeps.lastIndex] = last.first to maxOf(last.second, end)
+        } else {
+            sleeps += start to end
+        }
+    }
+    val first = sleeps.first()
+    return sleeps.firstOrNull { (start, end) ->
+        end - start >= NAP_LONGEST_MS && start - first.second <= UP_FOR_THE_DAY_MS
+    } ?: first
+}
+
+/** Awake this long after a sleep, a person was up for the day, and what comes next is no part of the night. */
+private const val UP_FOR_THE_DAY_MS = 6 * 60 * 60_000L
+
+/** The minutes covered by a day's sleep [spans]: a night recorded twice is slept once. At most 23:59, as one row is. */
+internal fun minutesAsleep(spans: List<Pair<Long, Long>>): Int {
+    var covered = Long.MIN_VALUE
+    var asleep = 0L
+    for ((start, end) in spans.sortedBy { it.first }) {
+        asleep += (end - maxOf(start, covered)).coerceAtLeast(0L)
+        covered = maxOf(covered, end)
+    }
+    return (asleep / 60_000L).toInt().coerceAtMost(24 * 60 - 1)
+}
+
+/** The middle of [minutes] on a clock face, where 23:50 and 00:10 meet at midnight. */
+private fun middleOfClock(minutes: List<Int>): Int {
+    val angles = minutes.map { it * 2 * PI / (24 * 60) }
+    return (atan2(angles.sumOf(::sin), angles.sumOf(::cos)) * (24 * 60) / (2 * PI)).roundToInt()
 }
 
 /** Divided by the count, not one less: the figure describes the nights logged, not a wider run of them. */

@@ -100,15 +100,20 @@ cannot update an installed copy. What changed in each version is in [CHANGELOG.m
 
 ## Building from source
 
-You need JDK 21 and an Android SDK with `platforms;android-37.1` and `build-tools;37.0.0`, found
-through `ANDROID_HOME` or `sdk.dir` in `local.properties`. Everything else — Gradle, the libraries,
-ONNX Runtime, the models and the map — comes with the repository or through the wrapper.
+You need JDK 21 and an Android SDK with `platforms;android-37.1`, `build-tools;37.0.0` and
+`ndk;28.2.13676358`, found through `ANDROID_HOME` or `sdk.dir` in `local.properties`. ONNX Runtime
+is built from source, once per clone, by `tools/onnxruntime-android/build.sh` on Linux x86_64 or a
+Mac with Apple silicon: it needs git, curl and Python 3, fetches its own JDK 17, cmake and ninja,
+and takes about half an hour to an hour. The app's build stops with a message naming the script
+until it has run. Everything else — Gradle, the libraries, the models and the map — comes with the
+repository or through the wrapper.
 
 ```sh
 git clone https://github.com/pwn-all/PWN.Health.git
 cd PWN.Health
-./gradlew assembleSideloadDebug   # installable debug APKs, one per ABI
-./gradlew check                   # Android Lint, detekt, ktlint and the unit tests
+tools/onnxruntime-android/build.sh   # ONNX Runtime from source, once per clone
+./gradlew assembleSideloadDebug      # installable debug APKs, one per ABI
+./gradlew check                      # Android Lint, detekt, ktlint and the unit tests
 ```
 
 Release builds, dependency verification, signing and how a release is published are in
@@ -147,3 +152,4 @@ What the app ships besides its own code keeps its own licence:
 | Lab units: UCUM | UCUM licence |
 | Places of care: official registers and open data | As named in `Facilities.kt` |
 | Food photo model: PE-Core-S16 | Apache-2.0; trained on public food photo datasets under their own terms |
+| Ruler tick sound (`app/src/main/res/raw/ruler_tick.wav`) | GPL-3.0-or-later: made for this project |

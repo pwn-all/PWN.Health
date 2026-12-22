@@ -63,12 +63,43 @@ class DayStepsMotionTest {
         assertTrue(result.estimated)
     }
 
+    /** The walk a file brought is the one the pedometer counted, in the hour it was taken. */
+    @Test
+    fun aWalkFromAFileIsNotWalkedTwice() {
+        val walk = JournalEntry(
+            day = day.toString(),
+            occurredAt = hour(10),
+            kind = KIND_ACTIVITY,
+            title = "Walk",
+            calories = 0.0,
+            activityCode = "WALK",
+            durationMinutes = 30.0,
+            healthConnectRecordKey = "${FILE_IMPORT_MARKER_PREFIX}strava:walk",
+        )
+        val result = motion(3000, listOf(bucket(10, 3000)), journal = listOf(walk))
+        assertEquals(1800L, result.seconds)
+        assertEquals(3000 * stride, result.meters, 0.001)
+    }
+
     @Test
     fun aPauseInARecordingIsNotWalkingTime() {
         val paused = route(8, 30, 3000).copy(pausedMillis = 10 * 60_000L)
         val result = motion(3000, listOf(bucket(8, 3000)), listOf(paused))
         assertEquals(1200L, result.seconds)
         assertFalse(result.estimated)
+    }
+
+    /** The hour of the pause holds no steps, and its share of the route is not walked a second time. */
+    @Test
+    fun aPauseOverAnHourDoesNotLengthenTheWalk() {
+        val lunch = route(8, 180, 12_000).copy(pausedMillis = 60 * 60_000L)
+        val result = motion(12_000, listOf(bucket(8, 6000), bucket(10, 6000)), listOf(lunch))
+        assertEquals(12_000 * stride, result.meters, 0.001)
+        assertEquals(7200L, result.seconds)
+        assertFalse(result.estimated)
+        // What was walked beside the route in one of its hours still counts, and so does a later hour.
+        val more = motion(14_000, listOf(bucket(8, 7000), bucket(10, 6000), bucket(11, 1000)), listOf(lunch))
+        assertEquals(14_000 * stride, more.meters, 0.001)
     }
 
     @Test

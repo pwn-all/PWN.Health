@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 /**
- * The chat reader's runtime on the desktop ONNX Runtime — the same 1.30.0 the phone runs — over
+ * The chat reader's runtime on the desktop ONNX Runtime — the same 1.32.0 the phone runs — over
  * the reader's tiny fixture: a two-layer encoder with random weights and the real inputs,
  * outputs and vocabulary. Its golden is what the Python reference read from the same file,
  * so everything between a typed message and a [ChatReading] is held to it: the ids, every window's

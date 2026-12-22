@@ -20,6 +20,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -34,7 +35,9 @@ import kotlinx.coroutines.withTimeout
  * muting the alarm leaves alone. Muted, the dose is that card, as it is with the switch off.
  */
 internal fun doseRings(switchOn: Boolean, channelImportance: Int?): Boolean =
-    switchOn && channelImportance != NotificationManager.IMPORTANCE_NONE
+    // A channel turned down below the default makes no sound: a ring there would be silence posing as
+    // an alarm, and the dose is the card instead.
+    switchOn && (channelImportance == null || channelImportance >= NotificationManager.IMPORTANCE_DEFAULT)
 
 /**
  * Whether a dose can be announced at all, as a ring or as the card: what [MedicineAlarmNotification.post]
@@ -50,6 +53,9 @@ internal fun doseShows(permitted: Boolean, rings: Boolean, cardImportance: Int?)
 internal object MedicineAlarmNotification {
     private const val CHANNEL = "medicine_alarm"
     private const val ID = NotificationIds.MEDICINE_DOSE
+
+    /** Withdrawals kept for a page not yet listening; there are never more than a few doses at once. */
+    private const val WITHDRAWN_BUFFER = 8
     const val RING_MS = 60_000L
     const val EXTRA_KEY = "dose_key"
     const val EXTRA_BODY = "dose_body"
@@ -106,15 +112,39 @@ internal object MedicineAlarmNotification {
     fun fullScreenAllowed(context: Context): Boolean = Build.VERSION.SDK_INT < 34 ||
         context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
+    /**
+     * The keys whose notification was just taken down, for the full-screen page of the same dose: a
+     * "Later" or a Taken answered in the shade leaves nothing for that page to ask, and a Taken still
+     * on it would write a dose the person had just put off.
+     */
+    val withdrawn = MutableSharedFlow<String>(extraBufferCapacity = WITHDRAWN_BUFFER)
+
+    /**
+     * When each key was last taken down, for a page that opens — or is made again — after its dose was
+     * answered: the flow has no one to tell then, and the page would still offer Taken.
+     */
+    private val withdrawnAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Whether [key] was taken down at or after [sinceMs], the moment its ring began. */
+    fun withdrawnSince(key: String, sinceMs: Long): Boolean = (withdrawnAt[key] ?: Long.MIN_VALUE) >= sinceMs
+
     fun cancel(context: Context, key: String) {
         context.getSystemService(NotificationManager::class.java).cancel(key, ID)
+        withdrawnAt[key] = System.currentTimeMillis()
+        val _ = withdrawn.tryEmit(key)
     }
 
     fun cancelExcept(context: Context, keys: Set<String>) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.activeNotifications.filter { it.id == ID && it.tag?.startsWith("dose:") == true }
             .filter { it.tag !in keys }
-            .forEach { manager.cancel(it.tag, ID) }
+            .forEach {
+                manager.cancel(it.tag, ID)
+                it.tag?.let { tag ->
+                    withdrawnAt[tag] = System.currentTimeMillis()
+                    val _ = withdrawn.tryEmit(tag)
+                }
+            }
         // Every dose posts under a tag; a notification under the bare id is a leftover, and goes too.
         manager.cancel(ID)
     }
@@ -133,7 +163,14 @@ internal object MedicineAlarmNotification {
      * [offerLater] is whether "Later" is on it: not in the dose's last quarter of an hour, where it
      * could not be kept ([MedicineAlarms.snoozable]) and the tap would do nothing.
      */
-    fun post(context: Context, dose: DatedMedNudge, loud: Boolean, several: Boolean, offerLater: Boolean): Boolean {
+    fun post(
+        context: Context,
+        dose: DatedMedNudge,
+        loud: Boolean,
+        several: Boolean,
+        offerLater: Boolean,
+        silent: Boolean = false,
+    ): Boolean {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             return false
         }
@@ -183,8 +220,12 @@ internal object MedicineAlarmNotification {
             builder.setTimeoutAfter(RING_MS)
             if (fullScreenAllowed(context)) builder.setFullScreenIntent(screen, true)
         } else {
-            // The replacement card must not chime every time the hour's check re-posts it.
-            builder.setOnlyAlertOnce(true).setOngoing(false)
+            // A card speaks when it is the dose's word — the first where the dose does not ring, and
+            // the hourly repeat — and is silent when it takes a ring's place or answers a tap: only
+            // asked to alert once, the repeat over a card still in the shade would never be heard, and
+            // the replacement over one the system had already taken down would chime a second time.
+            builder.setOngoing(false)
+            if (silent) builder.setSilent(true)
         }
         val notification = builder.build()
         if (alarm) notification.flags = notification.flags or Notification.FLAG_INSISTENT

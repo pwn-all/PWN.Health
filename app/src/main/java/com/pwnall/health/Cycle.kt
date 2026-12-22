@@ -499,8 +499,9 @@ fun cycleAction(entries: List<JournalEntry>, today: LocalDate): CycleAction {
  * the first end before the next start, so a start or an end dropped inside another period's days,
  * or days laid over another period's marks, re-pairs both. So the days have to be clear of every
  * mark and every period on file — a start still waiting for its end holds everything from itself
- * to today — with [PERIOD_RESUME_DAYS] to spare on either side, since a period that ends the day
- * before another begins is that same period ([resumedPeriodEnd]).
+ * to today, for as long as one period can last ([PERIOD_HOLD_DAYS]) — with [PERIOD_RESUME_DAYS] to
+ * spare on either side, since a period that ends the day before another begins is that same period
+ * ([resumedPeriodEnd]).
  */
 internal fun pastPeriodFits(
     entries: List<JournalEntry>,
@@ -508,9 +509,17 @@ internal fun pastPeriodFits(
     end: LocalDate?,
     today: LocalDate,
 ): Boolean {
-    val running = (cycleAction(entries, today) as? CycleAction.Finish)?.let { it.start..today }
+    val running = (cycleAction(entries, today) as? CycleAction.Finish)
+        ?.let { it.start..periodHeldUntil(it.start, today) }
     return periodClear(entries, start, end ?: today, today, listOfNotNull(running))
 }
+
+/**
+ * The last day a period begun on [start] and never closed is taken to run to. Read as running to today
+ * however long ago it began, one end never marked would shut out every period since.
+ */
+internal fun periodHeldUntil(start: LocalDate, today: LocalDate): LocalDate =
+    minOf(today, start.plusDays(PERIOD_HOLD_DAYS))
 
 /**
  * Whether the period running since [open] can be closed as [from] to [to]: the same rule, over the
@@ -581,6 +590,9 @@ data class CycleNudge(val kind: CycleNudgeKind, val since: LocalDate?)
 
 /** Longer than this and a period that was never closed is a record somebody forgot to finish. */
 internal const val PERIOD_OPEN_DAYS = 8
+
+/** Shorter than the shortest ordinary cycle, 21 days: a start further on is the next period's. */
+private const val PERIOD_HOLD_DAYS = 19L
 
 /** How far past the expected start the app waits before saying anything. */
 internal const val CYCLE_LATE_DAYS = 7
@@ -872,7 +884,7 @@ internal fun sleepPattern(entries: List<JournalEntry>, today: LocalDate): CycleI
 
     val onPeriod = mutableListOf<Int>()
     val otherwise = mutableListOf<Int>()
-    cycleSleepMinutesByDay(entries).forEach { (date, minutes) ->
+    nightMinutesByDay(entries).forEach { (date, minutes) ->
         if (date.isAfter(today)) return@forEach
         if (minutes !in PLAUSIBLE_SLEEP_MINUTES) return@forEach
         if (date in bleeding) onPeriod += minutes else otherwise += minutes
@@ -883,42 +895,6 @@ internal fun sleepPattern(entries: List<JournalEntry>, today: LocalDate): CycleI
     val other = otherwise.average().roundToInt()
     if (kotlin.math.abs(period - other) < SLEEP_PATTERN_MIN_MINUTES) return null
     return CycleInsight.SleepPattern(period, other, onPeriod.size + otherwise.size)
-}
-
-/**
- * Total sleep minutes per day for cycle comparison, merging overlapping intervals (e.g. a phone
- * estimate alongside a watch recording) so duplicate rows for one night are not double-counted
- * past [PLAUSIBLE_SLEEP_MINUTES], while non-overlapping naps still add to the day.
- */
-internal fun cycleSleepMinutesByDay(entries: List<JournalEntry>): Map<LocalDate, Int> = entries
-    .mapNotNull { entry ->
-        val start = entry.sleepStartAt ?: return@mapNotNull null
-        val end = entry.sleepEndAt ?: return@mapNotNull null
-        val minutes = ((end - start) / 60_000L).toInt()
-        if (minutes !in 1..1_439) return@mapNotNull null
-        val day = entry.day.toLocalDateOrNull() ?: return@mapNotNull null
-        day to (start to end)
-    }
-    .groupBy({ it.first }, { it.second })
-    .mapValues { (_, intervals) -> mergedSleepIntervalsMinutes(intervals).coerceAtMost(1_439) }
-
-private fun mergedSleepIntervalsMinutes(intervals: List<Pair<Long, Long>>): Int {
-    val sorted = intervals.sortedBy { it.first }
-    var totalMs = 0L
-    var currentStart = sorted.first().first
-    var currentEnd = sorted.first().second
-    for (index in 1 until sorted.size) {
-        val (start, end) = sorted[index]
-        if (start <= currentEnd) {
-            if (end > currentEnd) currentEnd = end
-        } else {
-            totalMs += currentEnd - currentStart
-            currentStart = start
-            currentEnd = end
-        }
-    }
-    totalMs += currentEnd - currentStart
-    return (totalMs / 60_000L).toInt()
 }
 
 /** A night this app is willing to average: anything outside is a sensor fault or a forgotten stop. */

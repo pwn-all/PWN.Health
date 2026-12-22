@@ -627,4 +627,94 @@ class WorkoutImportTest {
         // Energy itself is left for the pass over the measurement timeline after the file lands.
         assertEquals(0.0, bench.calories, 0.001)
     }
+
+    /** FitNotes and Strong spell the pound singular as well: `lb` is pounds, never kilograms. */
+    @Test
+    fun aPoundSpelledSingularIsAPound() {
+        val file = read(
+            """
+            Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time
+            2024-03-18,Barbell Squat,Legs,100.0,lb,5,,,
+            """.trimIndent(),
+        )!!
+        assertEquals(45.36, file.sets.single().loadKg!!, 0.01)
+    }
+
+    /** A date that does not exist is unread, not filed on the day a lenient reading rounds it to. */
+    @Test
+    fun anImpossibleDateIsUnread() {
+        val instants = ExportInstants(zone)
+        assertNull(instants.of("2026-02-30"))
+        assertNotNull(instants.of("2026-02-28"))
+        assertNull(instants.of("+900000000-01-01T00:00:00+00:00"))
+    }
+
+    /** Two columns of a date and a figure are not wger's weights when the heading names something else. */
+    @Test
+    fun aPulseWithTwoDecimalsIsNotAWeight() {
+        assertNull(read("Date,Resting heart rate\n2026-01-02,62.00\n2026-01-03,61.00\n"))
+        assertNotNull(read("Date,Weight\n2026-01-02,62.00\n2026-01-03,61.50\n"))
+    }
+
+    /** Blank lines are dropped as they are read, and are never records. */
+    @Test
+    fun blankLinesAreNoRecords() {
+        assertEquals(listOf(listOf("a", "b"), listOf("1", "2")), csvRecords("a,b\n\n\n\r\n1,2\n\n", ','))
+    }
+
+    /** A two-digit year is read strictly too: `02.04.24` is the 2nd of April 2024. */
+    @Test
+    fun aTwoDigitYearIsStillRead() {
+        assertEquals("dd.MM.uu, HH:mm:ss", "dd.MM.yy, HH:mm:ss".strictYears())
+        assertNotNull(ExportInstants(zone).of("02.04.24, 14:05:15"))
+    }
+
+    /** wger's heading has to name a weight; one in pounds is read in pounds. */
+    @Test
+    fun wgerNeedsAWeightHeadingAndHonoursPounds() {
+        assertNull(read("Date,HRV\n2026-01-02,62.00\n2026-01-03,65.00\n"))
+        val pounds = read("Date,Weight (lb)\n2026-01-02,180.00\n")!!
+        assertEquals(81.65, pounds.weights.single().kg, 0.01)
+    }
+
+    /** FitNotes' singular pound heading is a pound too. */
+    @Test
+    fun fitNotesReadsASingularPoundHeading() {
+        val file = read(
+            """
+            Date,Exercise,Category,Weight (kg),Weight (lb),Reps,Distance,Distance Unit,Time,Notes,Kind
+            2024-03-18,Barbell Squat,Legs,,225,5,,,,,
+            """.trimIndent(),
+        )!!
+        assertEquals(102.06, file.sets.single().loadKg!!, 0.01)
+    }
+
+    /** A heading is a weight's name as a whole: kilocalories are none; kilograms stay so on an imperial profile. */
+    @Test
+    fun wgerReadsTheWholeHeading() {
+        assertNull(read("Date,Kilocalories\n2026-01-02,85.00\n"))
+        val kilos = read("Date,Weight (kg)\n2026-01-02,80.00\n", imperial = true)!!
+        assertEquals(80.0, kilos.weights.single().kg, 0.001)
+    }
+
+    /** A file wider than wger's two columns is not wger's; one cut off inside a quote reads as nothing. */
+    @Test
+    fun aWiderOrCutFileIsNotRead() {
+        assertNull(read("Date,Resting heart rate,Device\n2026-01-02,62.00\n"))
+        assertEquals(emptyList<List<String>>(), csvRecords("a,b\n1,\"unfinished", ','))
+    }
+
+    /** Cells are capped as well as records: one line of a million commas is not held whole. */
+    @Test
+    fun aTablePastTheCellCapReadsAsNothing() {
+        assertEquals(emptyList<List<String>>(), csvRecords("a,b,c,d\n", ',', maxCells = 3))
+        assertEquals(1, csvRecords("a,b,c,d\n", ',', maxCells = 4).size)
+    }
+
+    /** The cap holds for the last record too, which ends the file rather than the loop. */
+    @Test
+    fun aFilePastTheCapReadsAsNothingToItsLastRecord() {
+        assertEquals(emptyList<List<String>>(), csvRecords("a\nb\nc\n", ',', maxRecords = 2))
+        assertEquals(2, csvRecords("a\nb\n", ',', maxRecords = 2).size)
+    }
 }

@@ -11,7 +11,9 @@ import android.os.Process
 import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.content.edit
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -25,6 +27,8 @@ private const val PROCESSED_DAYS = "processed_days"
 
 /** How many night windows, this morning's among them, each reading of the nights looks back over. */
 private const val LOOKBACK_NIGHTS = 7
+
+private const val LATE_EVENTS_MS = 60 * 60 * 1_000L
 
 // Events that mean the phone was touched, i.e. the person was awake.
 private val INTERACTION_EVENT_TYPES = setOf(
@@ -49,6 +53,12 @@ private const val GLANCE_MS = 60L * 1_000
 
 /** The longest waking in the night that a night too late to survive it whole is still read across. */
 private const val BRIEF_WAKE_MS = 20L * 60 * 1_000
+
+/** How long before the latest bedtime a waking is one in the middle of the night: from one o'clock on. */
+private const val DEEP_NIGHT_MS = 3L * 60 * 60 * 1_000
+
+/** The least sleep before such a waking for it to be the first part of the night. */
+private const val FIRST_PART_MS = 2L * 60 * 60 * 1_000
 
 /** One event as the platform reports it, kept with its type so a restart can be told from a hand. */
 internal data class UsageEventRecord(val type: Int, val at: Long)
@@ -99,6 +109,11 @@ internal data class EstimatedSleep(
  * on their own, too short and too late. Only then, because the first answer is the better one when
  * there is one: the phone checked at seven by somebody who then gets up would stretch the night.
  *
+ * A night found either way still begins before such a waking when that one came deep in the night, with a
+ * part of it slept already: the phone looked at for a minute at half past two breaks a night, and its
+ * second half alone is no account of it. The evening has neither, an hour of a film and a glance
+ * at the phone before bed.
+ *
  * This is deliberately only an estimate of phone inactivity. It cannot distinguish sleep from a
  * powered-off phone, reading, a movie, travel, or simply leaving the device in another room.
  */
@@ -115,16 +130,33 @@ internal fun estimateNightSleep(
 ): EstimatedSleep? {
     val gaps = interactions.filter { it in startEarliest..wakeLatest }.distinct().sorted()
         .zipWithNext { start, end -> EstimatedSleep(start, end) }
+
+    // One part after another: a night can be woken from twice.
+    fun EstimatedSleep.withItsFirstParts() = generateSequence(this) { later ->
+        gaps.lastOrNull {
+            it.endAt in startLatest - DEEP_NIGHT_MS..later.startAt &&
+                later.startAt - it.endAt <= BRIEF_WAKE_MS &&
+                it.endAt - it.startAt >= FIRST_PART_MS &&
+                endAt - it.startAt <= maxGapMs
+        }?.let { later.copy(startAt = it.startAt) }
+    }.last()
+
+    // The parts first and the longest after: two later parts may be the shorter of the pairs.
     fun Sequence<EstimatedSleep>.longestNight() = filter { it.startAt in startEarliest..startLatest }
         .filter { it.endAt in wakeEarliest..wakeLatest }
         .filter { (it.endAt - it.startAt) in minGapMs..maxGapMs }
+        .map { it.withItsFirstParts() }
         .maxByOrNull { it.endAt - it.startAt }
     val acrossBriefWakes = gaps.indices.asSequence().flatMap { first ->
         (first + 1 until gaps.size).asSequence()
             .takeWhile { gaps[it].startAt - gaps[first].endAt <= BRIEF_WAKE_MS }
             .map { EstimatedSleep(gaps[first].startAt, gaps[it].endAt) }
     }
-    return gaps.asSequence().longestNight() ?: acrossBriefWakes.longestNight()
+    return gaps.asSequence().longestNight()
+        // The end is asked first, being the one the first parts never move: the search for them walks every gap.
+        ?: acrossBriefWakes.filter { it.startAt <= startLatest && it.endAt in wakeEarliest..wakeLatest }
+            .map { it.withItsFirstParts() }
+            .longestNight()
 }
 
 internal fun hasUsageStatsAccess(context: Context): Boolean {
@@ -217,13 +249,8 @@ private suspend fun estimateNights(appContext: Context, db: StepsDb): Int {
         val dayKey = wakeDay.toString()
         val existing = db.dao().estimatedSleepOn(dayKey)
         if (dayKey in processed && existing == null) return@repeat
-        // A measured night beats a guess from screen use, and two records of one night are worse
-        // than either of them alone.
-        if (db.dao().sleepOn(dayKey).any { it.measurementSource != PHONE_ESTIMATE }) {
-            return@repeat
-        }
-
         val window = nightWindow(wakeDay, zone, now) ?: return@repeat
+        if (window.readWhole(nightsReadAt)) return@repeat
         val interactions = awakeMoments(usage.eventsBetween(window.startEarliest, window.wakeLatest)) +
             window.openedNow(now)
         val estimate = window.estimate(interactions) ?: return@repeat
@@ -245,13 +272,48 @@ private suspend fun estimateNights(appContext: Context, db: StepsDb): Int {
             measurementSource = PHONE_ESTIMATE,
             note = appContext.getString(R.string.auto_sleep_event_note),
         )
-        db.saveJournalEvent(entry)
+        if (!db.saveEstimatedNight(entry)) return@repeat
         processed += dayKey
         saved++
     }
 
+    nightsReadAt = now
     if (saved > 0) prefs.edit { putStringSet(PROCESSED_DAYS, processed) }
     return saved
+}
+
+/** When this process last read the nights; under [sleepDetection], as the reading is. */
+private var nightsReadAt = 0L
+
+/**
+ * Whether a reading at [readAt] had the whole of this night before it, the hour the platform may be
+ * late with an event included. What is past does not change, and the week's six closed nights read out
+ * of the system again at every opening of the app would find what they found before.
+ */
+internal fun NightWindow.readWhole(readAt: Long): Boolean = wakeLatest + LATE_EVENTS_MS < readAt
+
+/**
+ * Files the estimate of a night nothing else accounts for. A measured night beats a guess from screen
+ * use, and two records of one night are worse than either of them alone; a nap is no record of the
+ * night. The days either side are asked too: after a flight the same hours may end on another date.
+ *
+ * Asked inside the write, not before the phone's events are read: an import or a night typed in
+ * meanwhile would end up beside the estimate, and an estimate deleted or corrected by hand meanwhile
+ * would come back as [entry] has it.
+ */
+internal suspend fun StepsDb.saveEstimatedNight(entry: JournalEntry): Boolean = withContext(NonCancellable) {
+    val from = entry.sleepStartAt ?: return@withContext false
+    val to = entry.sleepEndAt ?: return@withContext false
+    val saved = withTransaction {
+        val day = LocalDate.parse(entry.day)
+        val around = dao().sleepAround(day)
+        val standing = entry.id == 0L || around.any { it.id == entry.id && it.measurementSource == PHONE_ESTIMATE }
+        val files = standing && around.none { it.id != entry.id && it.sleepOverlaps(from, to) }
+        if (files) saveJournalEvent(entry)
+        files
+    }
+    if (saved) refreshAfterRecalculation()
+    saved
 }
 
 /**

@@ -1,0 +1,26 @@
+PWN.Health counts steps, records walks, keeps a journal of food, body, sleep, mood and medicines, runs workouts and reads lab results — and does all of it on the phone. It is built on Android's own platform APIs, so it runs on phones without Google Play Services, and it declares no INTERNET permission: nothing you log leaves the device unless you export it, back it up or sync it to Health Connect yourself.
+
+It is free software under the GPL, free of charge, with no ads and no analytics.
+
+Features:
+
+* Steps and activity — reboot-safe step counting from the hardware counter, a motion gate that refuses "steps" felt in a car or a bus, and floors climbed from the barometer.
+* Walks and routes — GPS tracks without Google's location services, drawn over an offline map of relief, rivers, forests and towns; export to GPX, GeoJSON or CSV.
+* Food — a meal journal, offline recognition of dishes and foods from a photo, nutrition labels read off a packet, and daily feedback on what was eaten.
+* Body and health journal — weight, heart rate, blood pressure, sleep, water, mood, cycle, pain on a body map, medical history, and evidence-based advice.
+* Medicines — courses with dose reminders, an adherence chart, appointments and routine check-ups.
+* Workouts — templates, a catalogue of exercises with the muscles they work, live set-by-set sessions with rest timers, supersets and RIR / RPE.
+* Lab results — typed in or read off photographs and PDFs, with reference ranges, charts and a PDF report for a doctor.
+* Health chat — questions about symptoms, answered by rules and an ONNX model that runs on the device.
+* Imports — training history from Hevy, Strong, FitNotes and Lyfta, and health exports from Apple Health, Fitbit / Google Takeout, Samsung Health, Garmin, Withings, Oura, Strava, Nike Run Club, Flo, MyFitnessPal, Cronometer and Google Fit.
+* Health Connect — optional two-way sync, written so that nothing is counted twice.
+* Bluetooth — standard Bluetooth LE health devices, Xiaomi and COLMI devices, the Concept2 PM5 and a Bangle.js 2 watch running the PWN.Health watch app.
+* Everything else — home-screen widgets, reminders, levels and achievements, and sixteen languages, each translated whole.
+
+Privacy:
+
+* No network. The manifest declares no INTERNET permission. The ONNX Runtime the app ships is built without Microsoft's telemetry.
+* No Google Play Services, no account, no ads, no analytics.
+* Your data stays yours. An optional encrypted database (SQLCipher) and app lock; backups as a file sealed under a password, or a daily copy into a folder you choose.
+
+Android 13 or newer is required; there is no x86 build.

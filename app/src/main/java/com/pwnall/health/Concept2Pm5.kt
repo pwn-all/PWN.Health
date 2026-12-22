@@ -181,6 +181,8 @@ internal class Concept2Pm5Accumulator {
     }
 
     private fun clearWorkoutTotals() {
+        // The last workout's pulse is not the new one's: until a strap says otherwise, there is none.
+        heartRateBpm = null
         distanceMeters = null
         speedMps = null
         strokeRateSpm = null

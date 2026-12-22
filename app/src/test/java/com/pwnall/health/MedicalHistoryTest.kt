@@ -135,6 +135,33 @@ class MedicalHistoryTest {
     private fun List<MedicalHistoryRow>.titlesOf(kind: HistoryKind) = ofHistoryKind(kind).map { it.title }
 
     /**
+     * Two answers of one day, the later current; a note added a week on to the earlier one does not
+     * make it current again: the answer's own moment decides, not the edit's.
+     */
+    @Test
+    fun aNoteOnAnEarlierAnswerDoesNotMakeItCurrentAgain() {
+        val day = LocalDate.of(2026, 11, 15)
+        val morning = day.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val afternoon = morning + 5 * 3_600_000L
+        val pregnant = MedicalHistoryRow(
+            key = "a",
+            kind = HistoryKind.PREGNANCY.name,
+            title = "PREGNANT",
+            updatedAt = morning + 7 * 86_400_000L,
+            answeredAt = morning,
+        )
+        val not = MedicalHistoryRow(
+            key = "b",
+            kind = HistoryKind.PREGNANCY.name,
+            title = "NOT_PREGNANT",
+            updatedAt = afternoon,
+            answeredAt = afternoon,
+        )
+
+        assertEquals("NOT_PREGNANT", listOf(pregnant, not).ofHistoryKind(HistoryKind.PREGNANCY).first().title)
+    }
+
+    /**
      * The form opens a new answer on its first option with no date, so the commonest record is saved
      * undated. Sorted by an empty day under every dated row, it would leave "pregnant since January" the
      * current answer on the card, the page and the doctor's sheet after "not pregnant" was saved.

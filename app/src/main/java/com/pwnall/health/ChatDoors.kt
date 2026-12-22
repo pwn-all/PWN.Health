@@ -169,7 +169,14 @@ internal class ChatDoors(val port: ChatDbPort) {
         if (sameDay.any { it.id == row.id && medSlotOf(it) == key }) return null
         val course = port.medication(key.first) ?: return null
         val day = row.day.toLocalDateOrNull() ?: return null
-        val dose = plannedDoses(listOf(course), sameDay.filter { it.id != row.id }, day)
+        val others = sameDay.filter { it.id != row.id }
+        // At the day's waking, as the tab places a dose on waking and pairs a mark left by an edit with it.
+        val dose = plannedDoses(
+            listOf(course),
+            others,
+            day,
+            wakeMinuteOf(others, day, java.time.ZoneId.systemDefault()),
+        )
             .firstOrNull { it.slot == key.second }
         return when {
             dose == null -> DoorResult.Refused(null, null)

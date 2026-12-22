@@ -56,7 +56,10 @@ class ImportWizardTest {
     fun importWaitsForAccessAndForTheRunningExchange() {
         val some = ImportAccess(allowed = 1, requested = 3, history = HistoryGrant.MISSING)
         assertFalse(importReady(null, running = false))
-        assertFalse(importReady(some.copy(allowed = 0), running = false))
+        assertFalse(importReady(some.copy(allowed = 0, readable = 0), running = false))
+        // Writing and the history alone read nothing: the exchange would publish and import nothing.
+        assertFalse(importReady(importAccess(setOf(writeSteps, history), requested), running = false))
+        assertTrue(importReady(importAccess(setOf(readSteps), requested), running = false))
         assertFalse(importReady(some, running = true))
         assertTrue(importReady(some, running = false))
     }

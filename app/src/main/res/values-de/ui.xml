@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d Min.</string>
     <string name="steps_unit">Schritte</string>
     <string name="delete_record_title">Eintrag löschen?</string>
+    <string name="history_delete_body">Der Eintrag verschwindet aus der Krankengeschichte und aus dem Arztbericht.</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">E %1$s · F %2$s · KH %3$s g</string>
@@ -1609,6 +1610,7 @@
     <string name="db_encrypt_restart">App schließen</string>
     <string name="db_encrypt_error">Die letzte Änderung konnte nicht übernommen werden: %1$s.</string>
     <string name="db_failure_keystore">Der Schlüsselspeicher dieses Telefons hat nicht geantwortet</string>
+    <string name="db_open_failed">Ihre Aufzeichnungen konnten gerade nicht geöffnet werden. Versuchen Sie es in einer Minute erneut.</string>
     <string name="db_failure_no_key">Kein Schlüssel auf diesem Telefon öffnet die beiseitegelegte Datenbank</string>
     <string name="db_failure_storage">Der Speicher des Telefons ist voll</string>
     <string name="db_failure_files">Die Dateien der Datenbank konnten nicht gelesen, kopiert oder verschoben werden</string>

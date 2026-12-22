@@ -18,10 +18,58 @@ permissions:
 # Every action is pinned to a full commit SHA. A tag is mutable and can be repointed by whoever
 # owns the action, and on a version tag these steps share a job with the release signing key. The
 # trailing comment is the version the SHA stood for when it was pinned. CiWorkflowTest holds this
-# file to that, and to what the steps below say about the key and the release. The steps both
-# builds take are written once, in `build`, and named again by their anchors in `signed`.
+# file to that, and to what the steps below say about the key and the release. A step several jobs
+# take is written once, where it first appears, and named again by its anchor after that.
 
 jobs:
+  onnxruntime:
+    # ONNX Runtime for the two jobs that build the app, made from source by
+    # tools/onnxruntime-android/build.sh and kept in GitHub's cache under the hash of every file the
+    # script reads: build.sh itself, which pins the release and its commit, ops.config, settings.json
+    # and neutral_paths.py. A run that finds its key cached is done here in seconds. On a miss the
+    # build takes about forty minutes, in a job of its own so that neither it nor the app's build
+    # outruns its timeout. It runs for everything `build` and `signed` run for.
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) &&
+      !(github.event_name == 'push' && github.actor == 'dependabot[bot]' &&
+        startsWith(github.ref, 'refs/heads/dependabot/gradle/'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      # The token stays out of .git/config: the build scripts, plugins and tests run below could
+      # read it there, and nothing in this workflow's building jobs pushes.
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Looked up and not downloaded: the jobs that build the app restore it themselves. On a miss the
+      # AAR the steps below write is saved under the key when the job ends.
+      - name: Look up the ONNX Runtime AAR
+        id: onnxruntime
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &onnxruntime-path app/libs/onnxruntime-android-*-pwnall.aar
+          key: &onnxruntime-key onnxruntime-android-${{ hashFiles('tools/onnxruntime-android/build.sh', 'tools/onnxruntime-android/ops.config', 'tools/onnxruntime-android/settings.json', 'tools/onnxruntime-android/neutral_paths.py') }}
+          lookup-only: true
+
+      # The Python the script runs ONNX Runtime's build scripts with, and the NDK it compiles with.
+      - name: Set up Python for ONNX Runtime
+        if: steps.onnxruntime.outputs.cache-hit != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Set up the NDK for ONNX Runtime
+        if: steps.onnxruntime.outputs.cache-hit != 'true'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'ndk;28.2.13676358'
+
+      - name: Build the ONNX Runtime AAR
+        if: steps.onnxruntime.outputs.cache-hit != 'true'
+        run: WORK="$RUNNER_TEMP/onnxruntime" tools/onnxruntime-android/build.sh
+
   build:
     # Not a version tag: `signed` below builds that one, with the key. A pull request from a branch
     # of this repository is built by the branch's push, in the push's concurrency group; built as a
@@ -36,28 +84,34 @@ jobs:
         startsWith(github.ref, 'refs/heads/dependabot/gradle/'))
     # The image by its release rather than ubuntu-latest, which GitHub moves to the next one when
     # it chooses; a new image is a change made here, with the run that shows what it changed.
+    needs: onnxruntime
     runs-on: ubuntu-24.04
     # A run that hangs is stopped at an hour and a half rather than at the six GitHub allows a job;
     # the build takes 46 to 57 minutes on this runner.
     timeout-minutes: 90
     steps:
-      # The token stays out of .git/config: the build scripts, plugins and tests run below could
-      # read it there, and nothing in this job pushes.
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *checkout
+
+      # The AAR the onnxruntime job found in the cache or put there, by the same key. Gradle stops
+      # without it (checkOnnxRuntimeAar), so a miss here fails at once rather than at preBuild.
+      - &onnxruntime-restore
+        name: Restore the ONNX Runtime AAR
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          persist-credentials: false
+          path: *onnxruntime-path
+          key: *onnxruntime-key
+          fail-on-cache-miss: true
 
       # Models and map data are ordinary blobs on purpose (.gitattributes), and every version of one
       # stays in the history for good. A large file anywhere else is a mistake to catch before it is
-      # in a commit everybody has pulled.
+      # in a commit everybody has pulled, the ONNX Runtime AAR among them: it is built, not committed.
       - &large-files
         name: No large file outside the folders the build reads
         run: |
-          large=$(git ls-files -z | xargs -0 du -b | awk -F'\t' '$1 > 5000000 && $2 !~ /^(app\/src\/main\/assets\/|app\/libs\/)/')
+          large=$(git ls-files -z | xargs -0 du -b | awk -F'\t' '$1 > 5000000 && $2 !~ /^app\/src\/main\/assets\//')
           if [ -n "$large" ]; then
             echo "$large"
-            echo "A tracked file over 5 MB outside app/src/main/assets and app/libs: see .gitattributes."
+            echo "A tracked file over 5 MB outside app/src/main/assets: see .gitattributes."
             exit 1
           fi
 
@@ -112,10 +166,12 @@ jobs:
   # Dependabot's branches versions no person has read.
   signed:
     if: startsWith(github.ref, 'refs/tags/v')
+    needs: onnxruntime
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - *checkout
+      - *onnxruntime-restore
       - *large-files
       - *wrapper
       - *java

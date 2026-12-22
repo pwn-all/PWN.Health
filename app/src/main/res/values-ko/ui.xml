@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d분</string>
     <string name="steps_unit">걸음</string>
     <string name="delete_record_title">기록을 삭제할까요?</string>
+    <string name="history_delete_body">이 항목은 병력과 의사용 보고서에서 사라집니다.</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">단백질 %1$s · 지방 %2$s · 탄수화물 %3$s g</string>
@@ -1559,6 +1560,7 @@
     <string name="db_encrypt_restart">앱 닫기</string>
     <string name="db_encrypt_error">마지막 변경을 적용하지 못했습니다: %1$s</string>
     <string name="db_failure_keystore">이 휴대폰의 키 저장소가 응답하지 않았습니다</string>
+    <string name="db_open_failed">지금은 기록을 열 수 없습니다. 1분 후에 다시 시도하세요.</string>
     <string name="db_failure_no_key">따로 보관된 데이터베이스를 여는 키가 이 휴대폰에 없습니다</string>
     <string name="db_failure_storage">휴대폰 저장 공간이 가득 찼습니다</string>
     <string name="db_failure_files">데이터베이스 파일을 읽거나 복사하거나 옮기지 못했습니다</string>

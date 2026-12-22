@@ -57,6 +57,7 @@ import androidx.glance.layout.RowScope
 import androidx.glance.layout.height
 import androidx.glance.layout.width
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -77,7 +78,7 @@ import androidx.glance.text.TextStyle as GlanceTextStyle
 class MultiWidget : GlanceAppWidget() {
     override val sizeMode = androidx.glance.appwidget.SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         val widgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         provideReading(
             read = { WidgetSlots.slots(context, widgetId, offeredWidgetSlots(dao.profileNow(), LocalDate.now())) },
@@ -177,7 +178,7 @@ class MultiWidgetReceiver : GlanceAppWidgetReceiver() {
  */
 class SmokingWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         provideReading(
             read = { cigarettesIn(dao.journalOnNow(LocalDate.now().toString())) },
         ) { cigarettes ->
@@ -267,8 +268,16 @@ class MultiWidgetConfigActivity : ComponentActivity() {
             // Asked for off the main thread, as MainActivity asks: opening an encrypted record is the
             // Keystore, the file's header and a preferences write, and on the start after the
             // encryption switch was moved it rewrites the whole file first.
-            val db = withContext(Dispatchers.IO) { StepsDb.get(applicationContext) }
-            val profile = db.dao().profileNow()
+            // A record that will not open yet — a Keystore still waking — closes the picker unchosen
+            // rather than the app.
+            val profile = runCatching {
+                withContext(Dispatchers.IO) { StepsDb.get(applicationContext).dao().profileNow() }
+            }.getOrElse {
+                if (it is CancellationException) throw it
+                setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+                finish()
+                return@launch
+            }
             val offered = offeredWidgetSlots(profile, LocalDate.now())
             val initial = WidgetSlots.slots(this@MultiWidgetConfigActivity, widgetId, offered)
             setContent {

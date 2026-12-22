@@ -8,6 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.UUID
 
 /**
  * The two properties a restore has to hold at once, and which pull in opposite directions.
@@ -18,6 +19,44 @@ import java.io.File
  * it already put there, which is what the content key below is for.
  */
 class BackupMergeTest {
+    /**
+     * Two identical visits of this install's own in the file, only the second still here: the first
+     * comes back. Taken by content first, it would take the second's row, and both would be answered
+     * by one.
+     */
+    @Test
+    fun `a row named by its own id is not taken by another of the same content first`() {
+        data class Visit(val id: Long, val what: String)
+        val here = listOf(Visit(2, "dentist"))
+
+        val merge =
+            backupMerge(
+                here,
+                listOf(Visit(1, "dentist"), Visit(2, "dentist")),
+                Visit::id,
+                byId = true,
+                key = Visit::what,
+            )
+
+        assertEquals(listOf(Visit(1, "dentist")), merge.inserts)
+        assertEquals(mapOf(2L to 2L), merge.matched)
+    }
+
+    /** A deleted period start and end are named by their days, which every phone shares: they travel. */
+    @Test
+    fun aDeletedPeriodStaysDeletedOnAnotherPhone() {
+        val start = JournalTombstone("${PERIOD_TOMBSTONE_PREFIX}2026-08-10", deletedAt = 1)
+        val end = JournalTombstone("${PERIOD_END_TOMBSTONE_PREFIX}2026-08-15", deletedAt = 1)
+        assertEquals(listOf(start, end), importableTombstones(listOf(start, end), "install-b", "install-a"))
+
+        val filed = listOf(
+            JournalEntry(day = "2026-08-10", occurredAt = 1, kind = KIND_CYCLE, title = "", calories = 0.0),
+            JournalEntry(day = "2026-08-11", occurredAt = 2, kind = KIND_CYCLE, title = "", calories = 0.0),
+        )
+        val kept = withoutTombstoned(filed, setOf(start.recordKey, end.recordKey), sameInstall = false)
+        assertEquals(listOf("2026-08-11"), kept.map { it.day })
+    }
+
     @get:Rule
     val folder = TemporaryFolder()
 
@@ -168,6 +207,17 @@ class BackupMergeTest {
         assertTrue("File(context.noBackupFilesDir, INSTALL_ID_FILE).delete()" in source)
     }
 
+    /** Half a name, cut off as it was written, is no name: a whole one takes its place and stays. */
+    @Test
+    fun `a name cut off halfway is replaced by a whole one`() {
+        val phone = File(folder.newFolder("torn"), "install-id").apply { writeText("0f8c2c1e-12") }
+
+        val name = installIdIn(phone)
+
+        assertEquals(name, UUID.fromString(name).toString())
+        assertEquals(name, installIdIn(phone))
+    }
+
     /** Why the name may not be shared: under it two phones' unrelated rows of one id are one row. */
     @Test
     fun `under one name an unrelated row of the same id is dropped as already here`() {
@@ -215,14 +265,20 @@ class BackupMergeTest {
         )
     }
 
+    /**
+     * A device's day only grows: the larger count is the day, whichever installation synced it later,
+     * and the later sync breaks a tie. A short history saved later on another phone lowers nothing.
+     */
     @Test
-    fun directBleMergePrefersFreshnessThenTheGreaterCumulativeTotal() {
+    fun directBleMergeKeepsTheGreaterCumulativeTotalThenTheFresher() {
         val local = DirectBleDaySteps("ring", "2026-08-10", 8_000, updatedAt = 20)
-        val stale = local.copy(steps = 10_000, updatedAt = 10)
-        val tied = local.copy(steps = 9_000)
+        val older = local.copy(steps = 10_000, updatedAt = 10)
+        val shortLater = local.copy(steps = 300, updatedAt = 30)
+        val tiedLater = local.copy(updatedAt = 30)
 
-        assertEquals(listOf(local), mergeDirectBleDays(listOf(local), listOf(stale)))
-        assertEquals(listOf(tied), mergeDirectBleDays(listOf(local), listOf(tied)))
+        assertEquals(listOf(older), mergeDirectBleDays(listOf(local), listOf(older)))
+        assertEquals(listOf(local), mergeDirectBleDays(listOf(local), listOf(shortLater)))
+        assertEquals(listOf(tiedLater), mergeDirectBleDays(listOf(local), listOf(tiedLater)))
     }
 
     @Test
@@ -375,6 +431,8 @@ class BackupMergeTest {
         val rows = listOf(
             JournalTombstone(journalRecordKey(15), tapped),
             JournalTombstone("${HEALTH_IMPORT_MARKER_PREFIX}com.x:uuid", tapped),
+            // A device reading is named by what the device sent, the same on the next phone.
+            JournalTombstone("${DEVICE_READING_TOMBSTONE_PREFIX}0123abcd", tapped),
         )
         val markers = rows.drop(1)
 
@@ -555,6 +613,8 @@ private val NOT_WRITTEN_AS_ROWS = setOf("LegacyStepDay")
 /**
  * Columns a writer leaves out on purpose: the profile's fixed id, which names the one row there is,
  * and a photograph's autoincrement id — a progress picture's or a walk's — which the file replaces
- * with the picture itself.
+ * with the picture itself. When a route was last taken up again is asked only of one still open, and
+ * a file holds none.
  */
-private val NOT_A_COLUMN_OF_THE_FILE = setOf("UserProfile.id", "ProgressPhoto.id", "TrackPhotoEntity.id")
+private val NOT_A_COLUMN_OF_THE_FILE =
+    setOf("UserProfile.id", "ProgressPhoto.id", "TrackPhotoEntity.id", "TrackEntity.resumedAt")

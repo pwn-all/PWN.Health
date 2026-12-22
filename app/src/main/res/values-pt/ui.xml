@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d min</string>
     <string name="steps_unit">passos</string>
     <string name="delete_record_title">Apagar registro?</string>
+    <string name="history_delete_body">A entrada sai do histórico médico e do relatório para o médico.</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">P %1$s · G %2$s · C %3$s g</string>
@@ -1611,6 +1612,7 @@
     <string name="db_encrypt_restart">Fechar o aplicativo</string>
     <string name="db_encrypt_error">A última alteração não pôde ser aplicada: %1$s.</string>
     <string name="db_failure_keystore">o repositório de chaves deste telefone não respondeu</string>
+    <string name="db_open_failed">Não foi possível abrir o seu registro agora. Tente novamente em um minuto.</string>
     <string name="db_failure_no_key">nenhuma chave deste telefone abre a base de dados guardada à parte</string>
     <string name="db_failure_storage">o armazenamento do telefone está cheio</string>
     <string name="db_failure_files">não foi possível ler, copiar nem mover os arquivos da base de dados</string>

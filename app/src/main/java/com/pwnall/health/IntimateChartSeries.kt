@@ -129,8 +129,10 @@ internal fun weeklyNightHours(
 ): List<Double?> {
     // Only rows nightEndingOn reads at all: a broken one would stand in for the day's own sleep and let
     // the nap beside it through.
-    val sleeps = journal.filter(JournalEntry::isNightSpan).map { entry ->
-        entry.copy(day = Instant.ofEpochMilli(entry.sleepEndAt!!).atZone(zone).toLocalDate().toString())
+    val sleeps = journal.mapNotNull { entry ->
+        entry.sleepSpan()?.let { (_, end) ->
+            entry.copy(day = Instant.ofEpochMilli(end).atZone(zone).toLocalDate().toString())
+        }
     }
     val kept = sleeps.groupBy { it.day }.values.flatMap { day ->
         val (naps, own) = day.partition { it.isNap(zone) }
@@ -163,7 +165,7 @@ private fun JournalEntry.isNap(zone: ZoneId): Boolean {
 }
 
 /** Past any nap, and short of a night anybody would sleep by choice. */
-private const val NAP_LONGEST_MS = 3L * 60 * 60 * 1_000
+internal const val NAP_LONGEST_MS = 3L * 60 * 60 * 1_000
 
 /** A sleep begun before this on the morning it ends in is the end of a night, however short. */
 private val NAP_EARLIEST: LocalTime = LocalTime.of(6, 0)

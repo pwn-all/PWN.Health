@@ -94,6 +94,138 @@ class DirectBluetoothClassificationTest {
         assertEquals(180.0, folded.heightCm!!, 0.0001)
     }
 
+    /** A scale's memory comes a service at a time: another user's or moment's composition is another weighing. */
+    @Test
+    fun aCompositionOfAnotherUserOrMomentIsAnotherWeighing() {
+        val at = LocalDateTime.of(2026, 9, 4, 8, 0)
+        val millis = at.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val scale = StandardScaleMeasurement(80.0, null, null, userId = 1, occurredAt = millis, deviceClockSet = true)
+        val composition = BodyCompositionMeasurement(bodyFatPercent = 20.0, timestamp = at, userId = 1)
+
+        assertEquals(80.0, foldWeighingIntoComposition(scale, composition)!!.weightKg!!, 0.0001)
+        assertNull(foldWeighingIntoComposition(scale, composition.copy(userId = 2)))
+        assertNull(foldWeighingIntoComposition(scale, composition.copy(timestamp = at.plusDays(1))))
+    }
+
+    /** What the weighing knows and the composition left out — the user, the scale's date — rides along. */
+    @Test
+    fun aFoldKeepsTheWeighingsUserAndMoment() {
+        val at = LocalDateTime.of(2026, 9, 4, 8, 0)
+        val millis = at.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val scale = StandardScaleMeasurement(80.0, null, null, userId = 2, occurredAt = millis, deviceClockSet = true)
+
+        val folded = foldWeighingIntoComposition(scale, BodyCompositionMeasurement(bodyFatPercent = 20.0))!!
+
+        assertEquals(2, folded.userId)
+        assertEquals(at, folded.timestamp)
+    }
+
+    /** Of two weighings a minute apart, a composition is the one the scale dated nearest it. */
+    @Test
+    fun aCompositionIsTheWeighingDatedNearestIt() {
+        val at = LocalDateTime.of(2026, 9, 4, 8, 0)
+        fun weighing(kg: Double, seconds: Long) = StandardScaleMeasurement(
+            kg,
+            null,
+            null,
+            null,
+            at.plusSeconds(seconds).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            deviceClockSet = true,
+        )
+        val first = weighing(70.0, 0)
+        val second = weighing(71.0, 30)
+        val body = BodyCompositionMeasurement(bodyFatPercent = 20.0, timestamp = at)
+
+        assertEquals(first, listOf(first, second).closestWeighing { it to body })
+        assertEquals(second, listOf(first, second).closestWeighing { it to body.copy(timestamp = at.plusSeconds(30)) })
+    }
+
+    /**
+     * The form keeps the newest weighing by the scale's own clock, however wrong that clock is: a
+     * scale an hour slow still fills it, and only a reading dated before the one held is passed over.
+     */
+    @Test
+    fun theFormKeepsTheNewestWeighingByTheScalesClock() {
+        val now = 1_788_000_000_000L
+        val hourSlow = now - 3_600_000L
+        assertFalse(datedBeforeHeld(hourSlow, emptyList()))
+        assertTrue(datedBeforeHeld(hourSlow - 86_400_000L, listOf(hourSlow)))
+        // A composition the scale dated half a minute before its weighing is the same weighing.
+        assertFalse(datedBeforeHeld(hourSlow - 30_000L, listOf(hourSlow)))
+        assertFalse(datedBeforeHeld(null, listOf(hourSlow)))
+    }
+
+    /**
+     * The form's card never goes back within a service, and passes over the other service's half only
+     * when it is more than a minute older: a memory sent newest first cannot walk it back.
+     */
+    @Test
+    fun theFormsCardNeverGoesBackWithinAService() {
+        val at = 1_788_000_000_000L
+        assertTrue(passedOverByTheCard(at - 30_000L, own = at, other = null))
+        assertFalse(passedOverByTheCard(at - 30_000L, own = null, other = at))
+        assertTrue(passedOverByTheCard(at - 90_000L, own = null, other = at))
+        assertFalse(passedOverByTheCard(at + 1L, own = at, other = at))
+    }
+
+    /** A foot pod's run and walk, and a treadmill's session, go to Health Connect as what they were. */
+    @Test
+    fun aPodsAndATreadmillsSessionsArePublishedAsWhatTheyWere() {
+        val run = JournalEntry(
+            day = "2026-09-04",
+            occurredAt = 1L,
+            kind = KIND_ACTIVITY,
+            title = "Run",
+            calories = 300.0,
+            activityCode = "BLUETOOTH_RSCS",
+            met = 8.3,
+        )
+        assertEquals(
+            androidx.health.connect.client.records.ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+            run.healthConnectExerciseType(),
+        )
+        assertEquals(
+            androidx.health.connect.client.records.ExerciseSessionRecord.EXERCISE_TYPE_WALKING,
+            run.copy(met = 3.5).healthConnectExerciseType(),
+        )
+        val treadmill = run.copy(
+            activityCode = "BLUETOOTH_FTMS",
+            measurementPayloadJson = """{"schema":1,"profile":"Bluetooth SIG FTMS","machineType":"TREADMILL"}""",
+        )
+        assertEquals(
+            androidx.health.connect.client.records.ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL,
+            treadmill.healthConnectExerciseType(),
+        )
+        // And comes home as the run it was, whose steps the pedometer counted too.
+        assertEquals(
+            "RUN",
+            catalogueActivityCode(
+                androidx.health.connect.client.records.ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL,
+            ),
+        )
+    }
+
+    /** A pod's session is a run when most of its moving packets said so, whatever the last one said. */
+    @Test
+    fun aPodsSessionIsARunByMostOfItsMovingPackets() {
+        val run = podRunMet(moving = 1_800, running = 1_700, lastRunning = false)
+        val walk = podRunMet(moving = 1_800, running = 100, lastRunning = true)
+        assertTrue(run > walk)
+        assertEquals(run, podRunMet(moving = 0, running = 0, lastRunning = true), 0.0)
+        assertEquals(walk, podRunMet(moving = 0, running = 0, lastRunning = false), 0.0)
+    }
+
+    /** A form is offered only a reading that holds what it asks for. */
+    @Test
+    fun aReadingIsOfferedOnlyToTheFormItAnswers() {
+        val weighing = DeviceReading(weightKg = 80.0, source = "BLUETOOTH_SCALE")
+        assertTrue(weighing.answers("WEIGHT"))
+        assertTrue(weighing.answers("BOTH"))
+        assertFalse(weighing.answers("HEIGHT"))
+        assertFalse(weighing.answers("HEART_RATE"))
+        assertTrue(DeviceReading(heartRateBpm = 61, source = "BLUETOOTH_HEART_RATE").answers("HEART_RATE"))
+    }
+
     /** Two weights that disagree are two people, and each keeps its own card. */
     @Test
     fun aDifferentWeightIsADifferentWeighing() {

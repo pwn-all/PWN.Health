@@ -104,19 +104,24 @@ SHA-256 его сертификата:
 
 ## Сборка из исходного кода
 
-Понадобятся JDK 21 и Android SDK с `platforms;android-37.1` и `build-tools;37.0.0`, путь к которому
-задаётся через `ANDROID_HOME` или `sdk.dir` в `local.properties`. Всё остальное — Gradle, библиотеки,
-ONNX Runtime, модели и карта — уже есть в репозитории или загружается через Gradle Wrapper.
+Понадобятся JDK 21 и Android SDK с `platforms;android-37.1`, `build-tools;37.0.0` и
+`ndk;28.2.13676358`, путь к которому задаётся через `ANDROID_HOME` или `sdk.dir` в `local.properties`.
+ONNX Runtime собирается из исходного кода один раз на каждый клон скриптом
+`tools/onnxruntime-android/build.sh` на Linux x86_64 или на Mac с Apple silicon: ему нужны git, curl и
+Python 3, JDK 17, cmake и ninja он загружает сам, а работает от получаса до часа. Пока скрипт не
+выполнен, сборка приложения останавливается с сообщением, которое его называет. Всё остальное —
+Gradle, библиотеки, модели и карта — уже есть в репозитории или загружается через Gradle Wrapper.
 
 ```sh
 git clone https://github.com/pwn-all/PWN.Health.git
 cd PWN.Health
-./gradlew assembleSideloadDebug   # installable debug APKs, one per ABI
-./gradlew check                   # Android Lint, detekt, ktlint and the unit tests
+tools/onnxruntime-android/build.sh   # ONNX Runtime from source, once per clone
+./gradlew assembleSideloadDebug      # installable debug APKs, one per ABI
+./gradlew check                      # Android Lint, detekt, ktlint and the unit tests
 ```
 
-Первая команда собирает отладочные APK для установки, по одному на каждый ABI; вторая запускает Android
-Lint, detekt, ktlint и модульные тесты. Сборка выпусков, проверка зависимостей, подпись и публикация
+Первая команда собирает ONNX Runtime из исходного кода (один раз на клон), вторая — отладочные APK для
+установки, по одному на каждый ABI, третья запускает Android Lint, detekt, ktlint и модульные тесты. Сборка выпусков, проверка зависимостей, подпись и публикация
 выпуска описаны в [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Документация
@@ -153,5 +158,6 @@ Public License версии 3 или (по вашему выбору) любой
 | Единицы измерения в анализах: UCUM | UCUM licence |
 | Клиники и больницы: официальные реестры и открытые данные | Указаны в `Facilities.kt` |
 | Модель для фотографий еды: PE-Core-S16 | Apache-2.0; обучена на открытых наборах фотографий еды, у каждого из которых свои условия |
+| Звук щелчка линейки (`app/src/main/res/raw/ruler_tick.wav`) | GPL-3.0-or-later: создан для этого проекта |
 
 Этот раздел — перевод. Имеющим силу считается раздел [Licence](README.md#licence) английского README.

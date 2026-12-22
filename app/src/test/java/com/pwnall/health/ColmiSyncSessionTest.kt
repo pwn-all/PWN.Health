@@ -1,5 +1,6 @@
 package com.pwnall.health
 
+import com.pwnall.health.ColmiSyncResult.RequestHistory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -21,18 +22,15 @@ class ColmiSyncSessionTest {
         val unset = ColmiSyncSession(ColmiRingModel.R02, "source", clock = { syncClock }, zoneId = ZoneOffset.UTC)
         unset.accept(frame(0x03, 84, 0))
         assertEquals(ColmiSyncResult.AwaitingMore, unset.accept(frame(0x43, 0xF0, 1, 1)))
-        assertEquals(
-            ColmiSyncResult.Rejected("history_clock_unset"),
-            unset.accept(frame(0x43, 0x00, 0x01, 0x01, 32, 0, 1, 17, 0, 65, 1, 211, 0)),
-        )
+        assertTrue(unset.accept(frame(0x43, 0x00, 0x01, 0x01, 32, 0, 1, 17, 0, 65, 1, 211, 0)) is RequestHistory)
+        assertEquals(ColmiSyncResult.Rejected("history_clock_unset"), unset.accept(noData))
 
         val mixed = ColmiSyncSession(ColmiRingModel.R02, "source", clock = { syncClock }, zoneId = ZoneOffset.UTC)
         mixed.accept(frame(0x03, 84, 0))
         mixed.accept(frame(0x43, 0xF0, 2, 1))
         mixed.accept(frame(0x43, 0x00, 0x01, 0x01, 32, 0, 2, 17, 0, 65, 1, 211, 0))
-        val complete = mixed.accept(
-            frame(0x43, 0x26, 0x07, 0x31, 33, 1, 2, 23, 0, 200, 1, 46, 1),
-        ) as ColmiSyncResult.Complete
+        mixed.accept(frame(0x43, 0x26, 0x07, 0x31, 33, 1, 2, 23, 0, 200, 1, 46, 1))
+        val complete = mixed.accept(noData) as ColmiSyncResult.Complete
         assertEquals(listOf(456), complete.snapshot.samples.map { it.steps })
     }
 
@@ -46,23 +44,11 @@ class ColmiSyncSessionTest {
         assertEquals(0x43, next.payload[0].toInt() and 0xFF)
 
         assertEquals(ColmiSyncResult.AwaitingMore, session.accept(frame(0x43, 0xF0, 1, 1)))
-        val complete = session.accept(
-            frame(
-                0x43,
-                0x26,
-                0x07,
-                0x31,
-                32,
-                0,
-                1,
-                17,
-                0,
-                65,
-                1,
-                211,
-                0,
-            ),
-        ) as ColmiSyncResult.Complete
+        val yesterday = session.accept(
+            frame(0x43, 0x26, 0x07, 0x31, 32, 0, 1, 17, 0, 65, 1, 211, 0),
+        ) as RequestHistory
+        assertEquals(listOf(0x43, 1), yesterday.payload.take(2).map { it.toInt() and 0xFF })
+        val complete = session.accept(noData) as ColmiSyncResult.Complete
 
         assertEquals(syncClock, complete.snapshot.syncedAt)
         assertEquals(321, complete.snapshot.samples.single().steps)
@@ -73,7 +59,8 @@ class ColmiSyncSessionTest {
     fun noDataIsAValidCompletedSyncButMalformedHandshakeIsNot() {
         val complete = ColmiSyncSession(ColmiRingModel.R10, "source")
         complete.accept(frame(0x03, 50, 1))
-        val result = complete.accept(frame(0x43, 0xFF)) as ColmiSyncResult.Complete
+        assertTrue(complete.accept(noData) is RequestHistory)
+        val result = complete.accept(noData) as ColmiSyncResult.Complete
         assertTrue(result.snapshot.samples.isEmpty())
 
         val rejected = ColmiSyncSession(ColmiRingModel.R06, "source")
@@ -93,9 +80,8 @@ class ColmiSyncSessionTest {
         assertEquals(ColmiSyncResult.AwaitingMore, session.accept(frame(0x43, 0xF0, 1, 1)))
         assertEquals(ColmiSyncResult.AwaitingMore, session.accept(frame(0x73, 0x12)))
         assertEquals(ColmiSyncResult.AwaitingMore, session.accept(frame(0x03, 84, 0)))
-        val complete = session.accept(
-            frame(0x43, 0x26, 0x07, 0x31, 32, 0, 1, 17, 0, 65, 1, 211, 0),
-        ) as ColmiSyncResult.Complete
+        session.accept(frame(0x43, 0x26, 0x07, 0x31, 32, 0, 1, 17, 0, 65, 1, 211, 0))
+        val complete = session.accept(noData) as ColmiSyncResult.Complete
         assertEquals(321, complete.snapshot.samples.single().steps)
 
         val broken = frame(0x73, 0x12).also { it[15] = (it[15] + 1).toByte() }
@@ -144,6 +130,58 @@ class ColmiSyncSessionTest {
         assertNotEquals(first, directSourceId("AA:BB:CC:DD:EE:FF", "9a8b7c6d"))
         assertTrue(!first.contains("AA:BB"))
     }
+
+    /**
+     * Today's history, then yesterday's, which a ring synced each morning has only given as far as the
+     * morning before. A ring that will not give yesterday's still gives today's.
+     */
+    @Test
+    fun yesterdaysHistoryJoinsTodaysAndARefusalOfItKeepsToday() {
+        val session = ColmiSyncSession(ColmiRingModel.R02, "source", clock = { syncClock }, zoneId = ZoneOffset.UTC)
+        session.accept(frame(0x03, 84, 0))
+        session.accept(frame(0x43, 0xF0, 1, 1))
+        session.accept(frame(0x43, 0x26, 0x07, 0x31, 32, 0, 1, 17, 0, 65, 1, 211, 0))
+        session.accept(frame(0x43, 0xF0, 1, 1))
+        val both = session.accept(
+            frame(0x43, 0x26, 0x07, 0x30, 80, 0, 1, 17, 0, 0xE8, 3, 211, 0),
+        ) as ColmiSyncResult.Complete
+        assertEquals(listOf(1_000, 321), both.snapshot.samples.map { it.steps })
+
+        val refusing = ColmiSyncSession(ColmiRingModel.R02, "source", clock = { syncClock }, zoneId = ZoneOffset.UTC)
+        refusing.accept(frame(0x03, 84, 0))
+        refusing.accept(frame(0x43, 0xF0, 1, 1))
+        refusing.accept(frame(0x43, 0x26, 0x07, 0x31, 32, 0, 1, 17, 0, 65, 1, 211, 0))
+        val today = refusing.accept(frame(0x43, 0x00)) as ColmiSyncResult.Complete
+        assertEquals(listOf(321), today.snapshot.samples.map { it.steps })
+    }
+
+    /**
+     * A ring that gave today and does not answer for yesterday has still given today; and asked
+     * across midnight, its two answers are one day, counted once.
+     */
+    @Test
+    fun todayStandsWhenYesterdayIsNotAnsweredAndADayIsCountedOnce() {
+        val waiting = ColmiSyncSession(ColmiRingModel.R02, "source", clock = { syncClock }, zoneId = ZoneOffset.UTC)
+        assertEquals(null, waiting.settle())
+        waiting.accept(frame(0x03, 84, 0))
+        waiting.accept(frame(0x43, 0xF0, 1, 1))
+        waiting.accept(frame(0x43, 0x26, 0x07, 0x31, 32, 0, 1, 17, 0, 65, 1, 211, 0))
+        assertEquals(listOf(321), waiting.settle()!!.samples.map { it.steps })
+
+        val twice = ColmiSyncSession(ColmiRingModel.R02, "source", clock = { syncClock }, zoneId = ZoneOffset.UTC)
+        twice.accept(frame(0x03, 84, 0))
+        repeat(2) { day ->
+            twice.accept(frame(0x43, 0xF0, 1, 1))
+            val last = twice.accept(frame(0x43, 0x26, 0x07, 0x31, 32, 0, 1, 17, 0, 65, 1, 211, 0))
+            if (day ==
+                1
+            ) {
+                assertEquals(listOf(321), (last as ColmiSyncResult.Complete).snapshot.samples.map { it.steps })
+            }
+        }
+    }
+
+    private val noData = frame(0x43, 0xFF)
 
     private fun frame(command: Int, vararg data: Int): ByteArray = ByteArray(16).also { packet ->
         packet[0] = command.toByte()

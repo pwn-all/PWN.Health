@@ -52,7 +52,7 @@ object Reminders {
         val work = WorkManager.getInstance(context.applicationContext)
         if (!enabled) {
             work.cancelUniqueWork(WORK_NAME)
-            MedicineAlarms.cancel(context)
+            MedicineAlarms.switchOff(context)
             return
         }
         work.enqueueUniquePeriodicWork(
@@ -237,7 +237,9 @@ internal class ReminderWorker(context: Context, params: WorkerParameters) :
                     it.occurredAt <= now.toInstant().toEpochMilli()
             }
                 .maxOfOrNull(JournalEntry::occurredAt)
-                ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() }
+                ?.let { Instant.ofEpochMilli(it).atZone(zone) }
+                // A meal filed under today in another zone that is yesterday here is not today's.
+                ?.takeIf { it.toLocalDate() == now.toLocalDate() }?.toLocalTime()
             val pushed = prefs().getLong(key, 0).takeIf { it > 0 }
                 ?.let { Instant.ofEpochMilli(it).atZone(zone) }
                 ?.takeIf { it.toLocalDate() == now.toLocalDate() }?.toLocalTime()
@@ -284,18 +286,20 @@ internal class ReminderWorker(context: Context, params: WorkerParameters) :
 
     private suspend fun remindAboutVisit(db: StepsDb): Boolean {
         val zone = ZoneId.systemDefault()
-        val visit = appointmentToRemind(db.dao().allAppointments(), System.currentTimeMillis(), zone)
-            ?: return false
-        // Only a reminder that was actually delivered consumes the appointment. Stamping it after a
-        // notification the missing permission dropped retires the visit for good: appointmentToRemind
-        // never looks at a row with remindedAt set, so granting the permission later brings it back.
-        if (!notifyVisit(visit, zone)) return false
-        // Stamped on the row as it stands by now, read and written in one transaction ([visitAnnounced]).
-        db.withTransaction {
-            visitAnnounced(db.dao().allAppointments(), visit, System.currentTimeMillis())
-                ?.let { db.dao().saveAppointment(it) }
+        var delivered = false
+        appointmentsToRemind(db.dao().allAppointments(), System.currentTimeMillis(), zone).forEach { visit ->
+            // Only a reminder that was actually delivered consumes the appointment. Stamping it after a
+            // notification the missing permission dropped retires the visit for good: appointmentToRemind
+            // never looks at a row with remindedAt set, so granting the permission later brings it back.
+            if (!notifyVisit(visit, zone)) return@forEach
+            delivered = true
+            // Stamped on the row as it stands by now, read and written in one transaction ([visitAnnounced]).
+            db.withTransaction {
+                visitAnnounced(db.dao().allAppointments(), visit, System.currentTimeMillis())
+                    ?.let { db.dao().saveAppointment(it) }
+            }
         }
-        return true
+        return delivered
     }
 
     /**
@@ -327,6 +331,9 @@ internal class ReminderWorker(context: Context, params: WorkerParameters) :
         val at = Instant.ofEpochMilli(visit.atMs).atZone(zone)
         return post(
             id = NotificationIds.VISIT,
+            // A tag of its own, so the second visit of a day stands beside the first and does not take
+            // its place in the shade.
+            tag = "visit:${visit.id}",
             title = applicationContext.getString(R.string.visit_reminder_title),
             body = applicationContext.getString(
                 R.string.visit_reminder_body,
@@ -376,6 +383,7 @@ internal class ReminderWorker(context: Context, params: WorkerParameters) :
         title: String,
         body: String,
         channel: String = Reminders.CHANNEL,
+        tag: String? = null,
     ): Boolean {
         val granted =
             applicationContext.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
@@ -400,6 +408,7 @@ internal class ReminderWorker(context: Context, params: WorkerParameters) :
         )
         if (manager.getNotificationChannel(channel).importance == NotificationManager.IMPORTANCE_NONE) return false
         NotificationManagerCompat.from(applicationContext).notify(
+            tag,
             id,
             NotificationCompat.Builder(applicationContext, channel)
                 .setSmallIcon(R.drawable.ic_steps)

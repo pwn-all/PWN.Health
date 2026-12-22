@@ -122,9 +122,10 @@ class MedicineAlarmsTest {
         val refresh = alarms.substringAfter("suspend fun refresh(").substringBefore("fun announcementFor(")
         assertTrue(refresh, "due.groupBy { it.key }.forEach { (key, doses) ->" in refresh)
         assertTrue(refresh, "val dose = doses.first()" in refresh)
-        assertTrue(refresh, "post(context, dose, loud, several = doses.size > 1," in refresh)
+        assertTrue(refresh, "MedicineAlarmNotification.post(" in refresh)
+        assertTrue(refresh, "several = doses.size > 1," in refresh)
         val taken = alarms.substringAfter("suspend fun markTaken(").substringBefore("suspend fun snooze(")
-        assertTrue(taken, "dueNow(db).filter { it.key == key }" in taken)
+        assertTrue(taken, "dueNow(db, snoozes).filter { it.key == key && shown(" in taken)
     }
 
     @Test
@@ -143,6 +144,78 @@ class MedicineAlarmsTest {
         assertEquals(DoseAnnouncement.NONE, MedicineAlarms.announcementFor("DUE", bare, at(785), false))
         assertEquals(DoseAnnouncement.QUIET, MedicineAlarms.announcementFor("DUE", bare, at(785), false, doses = 2))
         assertEquals(listOf(at(785) + 3_600_000), MedicineAlarms.followUpChecks(two))
+        // A record that names its courses is held to them, not to their number: one course gone and
+        // another come in its place since leaves the count as it was, and the newcomer still unsaid.
+        val named = "DUE|${at(785)}|false|2|1,2"
+        val same = setOf(1L, 2L)
+        assertEquals(DoseAnnouncement.NONE, MedicineAlarms.announcementFor("DUE", named, at(786), true, null, 2, same))
+        assertEquals(
+            DoseAnnouncement.NONE,
+            MedicineAlarms.announcementFor("DUE", named, at(786), true, null, 1, setOf(2L)),
+        )
+        val swapped = setOf(1L, 3L)
+        assertEquals(
+            DoseAnnouncement.LOUD,
+            MedicineAlarms.announcementFor("DUE", named, at(786), true, null, 2, swapped),
+        )
+    }
+
+    /**
+     * A "Later" stays only while it holds a dose back. Its course taken in the meantime, with another
+     * course of the same time written down and announced since, the "Later" kept would ring that other
+     * course again at its end, minutes after it rang.
+     */
+    @Test
+    fun `a Later whose dose was taken meanwhile is let go`() {
+        val key = "dose:$day:780:DUE"
+        val snoozes = mapOf(key to at(796))
+        val first = course(MedFood.ANY, id = 1)
+        val added = course(MedFood.ANY, id = 2).copy(createdAt = at(785))
+        val both = listOf(first, added)
+        val due = { journal: List<JournalEntry>, now: Long -> dueMedicine(both, journal, now, zone, snoozes) }
+        // Still holding the first course back: kept, and the added one is due beside it.
+        assertEquals(listOf(2L), due(emptyList(), at(787)).map { it.nudge.dose.medicationId })
+        assertEquals(
+            snoozes,
+            MedicineAlarms.heldSnoozes(both, emptyList(), at(787), zone, due(emptyList(), at(787)), snoozes),
+        )
+        // The first course taken: nothing is held back any longer.
+        val dose = plannedDoses(listOf(first), emptyList(), day).single()
+        val taken = listOf(medTakenEntry(dose, day, at(788)))
+        assertEquals(
+            emptyMap<String, Long>(),
+            MedicineAlarms.heldSnoozes(both, taken, at(789), zone, due(taken, at(789)), snoozes),
+        )
+        // Over, it holds nothing either.
+        assertEquals(
+            emptyMap<String, Long>(),
+            MedicineAlarms.heldSnoozes(both, emptyList(), at(796), zone, due(emptyList(), at(796)), snoozes),
+        )
+    }
+
+    /**
+     * A "Later" on one course of a shared time, and the other course's card said while it runs: that
+     * word is not said again at the next check a minute on, nor at each check after, until the hour is
+     * up or the "Later" is over and its own dose is owed its word.
+     */
+    @Test
+    fun `a word said while a Later runs is not said again at every check`() {
+        val until = at(795)
+        val said = "DUE|${at(781)}|false|1|2"
+        val members = setOf(2L)
+        listOf(at(782), at(790), at(794)).forEach { now ->
+            assertEquals(
+                "$now",
+                DoseAnnouncement.NONE,
+                MedicineAlarms.announcementFor("DUE", said, now, false, until, 1, members),
+            )
+        }
+        // Said before the "Later" began, the record is no word for the dose that comes back at its end.
+        val before = "DUE|${at(779)}|false|1|2"
+        assertEquals(
+            DoseAnnouncement.QUIET,
+            MedicineAlarms.announcementFor("DUE", before, until, false, until, 1, members),
+        )
     }
 
     /**
@@ -192,7 +265,8 @@ class MedicineAlarmsTest {
         assertNull(markedDoseOf(medTakenEntry(dose.copy(slot = "1200"), day, at(782)), listOf(first)))
         val door = source("MedicineAlarms.kt").substringAfter("fun StepsDb.markDosesTaken(")
         assertTrue(door, "withTransaction {" in door)
-        assertTrue(door, "markedDoseOf(entry, dao().journalOnNow(entry.day)) == null" in door)
+        assertTrue(door, "markedDoseOf(entry, dayJournal) == null" in door)
+        assertTrue(door, "val dayJournal = dao().journalOnNow(entry.day)" in door)
         listOf("MedicineAlarms.kt", "DoseWidgets.kt", "MedicineScreen.kt").forEach { file ->
             assertTrue(file, "markDosesTaken(" in source(file))
             assertFalse(file, "saveJournalEvent(medTakenEntry(" in source(file))
@@ -247,8 +321,9 @@ class MedicineAlarmsTest {
 
     /**
      * The next check is the soonest thing owed: a dose put off by hand comes back at its own moment,
-     * the day's end is a check of its own, a course not begun books nothing, and a course's last
-     * evening is still followed after midnight and nothing after that.
+     * the day's end is a check of its own unless a dose stands within the hour after it — a course not
+     * begun is checked for again at midnight, however many days off its first dose is — and a course's
+     * last evening is still followed after midnight and nothing after that.
      */
     @Test
     fun `the next check is the soonest of a dose put off, midnight and a course's last evening`() {
@@ -261,6 +336,11 @@ class MedicineAlarmsTest {
         assertEquals(at(1440), nextMedicineCheck(waking, emptyList(), at(1000), zone))
         val notYet = listOf(course(MedFood.ANY).copy(startDay = day.plusDays(1).toString()))
         assertEquals(at(1440), nextMedicineCheck(notYet, emptyList(), at(779), zone))
+        val farOff = listOf(course(MedFood.ANY).copy(startDay = day.plusDays(3).toString()))
+        assertEquals(at(1440), nextMedicineCheck(farOff, emptyList(), at(779), zone))
+        // A dose of its own a few minutes after midnight stands in for midnight's check.
+        val justAfter = waking + course(MedFood.ANY, minute = 5).copy(id = 2)
+        assertEquals(at(1440 + 5), nextMedicineCheck(justAfter, emptyList(), at(1000), zone))
         // Ended yesterday with a dose at 23:30: its 00:30 rung stands, and the night after, nothing.
         val ending = listOf(
             course(MedFood.ANY, minute = 1410).copy(
@@ -360,7 +440,7 @@ class MedicineAlarmsTest {
         // The card waits for the system to take the ring down, and goes up at the check made for it.
         assertTrue(card - rang > MedicineAlarmNotification.RING_MS)
         assertEquals(DoseAnnouncement.NONE, MedicineAlarms.announcementFor("AFTER_FOOD", ring, card - 1, true))
-        assertEquals(DoseAnnouncement.QUIET, MedicineAlarms.announcementFor("AFTER_FOOD", ring, card, true))
+        assertEquals(DoseAnnouncement.REPLACEMENT, MedicineAlarms.announcementFor("AFTER_FOOD", ring, card, true))
         // The card is then the last thing said and the ring returns an hour after it: the ladder's
         // 14:00 is too soon, and none of its rungs falls on the moment itself.
         val shown = "AFTER_FOOD|$card|false"
@@ -381,7 +461,7 @@ class MedicineAlarmsTest {
         val card = MedicineAlarms.followUpChecks(ring).first()
         assertEquals(DoseAnnouncement.NONE, MedicineAlarms.announcementFor("AFTER_FOOD", ring, at(781) + 50, true))
         assertEquals(card, nextMedicineCheck(listOf(course()), emptyList(), rang, zone, followUps = listOf(card)))
-        assertEquals(DoseAnnouncement.QUIET, MedicineAlarms.announcementFor("AFTER_FOOD", ring, card, true))
+        assertEquals(DoseAnnouncement.REPLACEMENT, MedicineAlarms.announcementFor("AFTER_FOOD", ring, card, true))
     }
 
     @Test
@@ -391,6 +471,9 @@ class MedicineAlarmsTest {
         assertFalse(doseRings(switchOn = false, channelImportance = NotificationManager.IMPORTANCE_HIGH))
         val muted = doseRings(switchOn = true, channelImportance = NotificationManager.IMPORTANCE_NONE)
         assertFalse(muted)
+        // Turned down to a channel that makes no sound is muted too: a ring there would be silence.
+        assertFalse(doseRings(switchOn = true, channelImportance = NotificationManager.IMPORTANCE_LOW))
+        assertTrue(doseRings(switchOn = true, channelImportance = NotificationManager.IMPORTANCE_DEFAULT))
         // Not ringing, the dose is announced as the card and written down as one: no ring is asked
         // of a channel that refuses it, and no second card follows a ring that never was.
         assertEquals(DoseAnnouncement.QUIET, MedicineAlarms.announcementFor("DUE", null, at(780), muted))

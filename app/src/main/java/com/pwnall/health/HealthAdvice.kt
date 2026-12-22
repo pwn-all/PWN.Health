@@ -322,15 +322,8 @@ fun shortNightRun(byDay: Map<LocalDate, Int>, today: LocalDate): Int {
 
 /** A day's sleep, summed the way [sleepSummary] sums it: a day is a night, whatever the row count. */
 internal fun nightMinutesByDay(entries: List<JournalEntry>): Map<LocalDate, Int> = entries
-    .mapNotNull { entry ->
-        val start = entry.sleepStartAt ?: return@mapNotNull null
-        val end = entry.sleepEndAt ?: return@mapNotNull null
-        val minutes = ((end - start) / 60_000L).toInt().takeIf { it in 1..1_439 } ?: return@mapNotNull null
-        val day = entry.day.toLocalDateOrNull() ?: return@mapNotNull null
-        day to minutes
-    }
-    .groupBy({ it.first }, { it.second })
-    .mapValues { (_, ofDay) -> ofDay.sum().coerceAtMost(1_439) }
+    .sleepSpansByDay()
+    .mapValues { (_, spans) -> minutesAsleep(spans) }
 
 /**
  * A run of short nights, which is a different finding from a fortnight that averages short.

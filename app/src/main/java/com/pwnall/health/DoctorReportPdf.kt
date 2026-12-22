@@ -43,6 +43,9 @@ private const val REPORT_CACHE_DIR = "reports"
 /** What [exportSpooled] and the import staging name their temporary files, so a sweep can find them. */
 private const val BACKUP_SPOOL_PREFIX = "backup"
 
+/** What a backup staged for import ends in ([stageDocument]). */
+internal const val STAGED_IMPORT_SUFFIX = ".bak"
+
 /** The right-to-left mark: zero width, and the strongest right-to-left character there is. */
 private const val RLM = "\u200F"
 
@@ -249,6 +252,23 @@ internal suspend fun shareDoctorReport(context: Context, report: DoctorReport): 
 }.onFailure { if (it is CancellationException) throw it }
 
 /**
+ * A backup staged for import, in plain text where the file was not sealed — with the database
+ * encrypted, the record in the clear beside it. Once per process, whatever the window coming back
+ * says it was: the page that held one waiting for its password went with the process before, so
+ * whatever age it is, it goes. An import still under way is the only other holder.
+ */
+internal fun sweepStagedImports(context: Context) {
+    if (backupImportRunning.value) return
+    val _ = runCatching {
+        context.cacheDir.listFiles()
+            ?.filter {
+                it.isFile && it.name.startsWith(BACKUP_SPOOL_PREFIX) && it.name.endsWith(STAGED_IMPORT_SUFFIX)
+            }
+            ?.forEach { it.delete() }
+    }
+}
+
+/**
  * Everything an export or an import left in the cache, removed at the next start.
  *
  * Three kinds of leftover. A shared report lives in `cache/reports`, and a shared walk or workout
@@ -265,6 +285,7 @@ internal suspend fun shareDoctorReport(context: Context, report: DoctorReport): 
  * Errors are swallowed on purpose: a cache the system has already cleared, or a file another
  * process still holds, is not a reason to fail a launch.
  */
+
 internal fun sweepExportLeftovers(context: Context) {
     val _ = runCatching { File(context.cacheDir, REPORT_CACHE_DIR).listFiles()?.forEach { it.delete() } }
     val _ = runCatching { File(context.cacheDir, ROUTE_SHARE_DIR).deleteRecursively() }

@@ -530,7 +530,7 @@ private fun PermissionGate() {
     // encrypted record opening slowly composes this page after the window has been left, and a
     // start from there would be refused with an exception nothing catches.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(missing.size, lifecycle) {
+    LaunchedEffect(missing.toList(), lifecycle) {
         val counter = context.getSystemService(SensorManager::class.java)
             ?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         if (counter != null && context.hasStepPermission()) {

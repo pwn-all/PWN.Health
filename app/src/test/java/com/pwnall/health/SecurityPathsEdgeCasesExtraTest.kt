@@ -159,20 +159,20 @@ class SecurityPathsEdgeCasesExtraTest {
     }
 
     /**
-     * The other extreme, which an import is equally able to produce. The age is clamped for the
-     * sake of what the profile prints, and the clamp must never take the answer below the gates or
-     * let an implausible year reach Period's Int arithmetic as an exception or a wrapped number.
+     * The other extreme, which an import or the legacy migration's `0000-12-31` is equally able to
+     * produce. Past any human age a birth date is a stand-in and reads as unreadable: both gates shut,
+     * and no implausible year reaches Period's Int arithmetic as an exception or a wrapped number.
      */
     @Test
-    fun anImplausiblyOldBirthDateOpensTheGatesRatherThanWrappingRound() {
+    fun anImplausiblyOldBirthDateShutsTheGatesWithoutWrappingRound() {
         val today = LocalDate.parse("2026-08-25")
 
-        listOf("1850-06-01", LocalDate.MIN.toString()).forEach { born ->
-            val age = ageOn(today.toString(), born)
-            assertTrue("$born was $age", age in HABITS_MIN_AGE..150)
-            assertTrue(born, habitsOffered(born, today))
-            assertTrue(born, sexLogOffered(born, today))
+        listOf("1850-06-01", "0000-12-31", LocalDate.MIN.toString()).forEach { born ->
+            assertEquals(born, 0, ageOn(today.toString(), born))
+            assertFalse(born, habitsOffered(born, today))
+            assertFalse(born, sexLogOffered(born, today))
         }
+        assertEquals(120, ageOn(today.toString(), "1906-08-25"))
     }
 
     /**

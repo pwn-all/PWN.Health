@@ -23,7 +23,7 @@ class StepLedgerTest {
         eventTimestampNanos = atNanos,
         gaitEvidence = gait,
         doubtful = false,
-        deliveredAtMs = delivered.toInstant(zone).toEpochMilli(),
+        takenAtMs = delivered.toInstant(zone).toEpochMilli(),
     )
 
     /** A walk with a refused stretch and a repeated value in it, an event every two seconds. */

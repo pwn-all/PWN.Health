@@ -182,6 +182,19 @@ class EditorJournalEntryTest {
         assertEquals("2026-11-03", night.day)
         assertEquals(night.sleepEndAt, night.occurredAt)
 
+        // Left as it was, it keeps its seconds and its day, which another zone would have moved.
+        val abroad = saved("MEASUREMENT").let { it.copy(day = "2026-10-31", sleepEndAt = it.sleepEndAt!! + 37_000) }
+        val noted = form("MEASUREMENT", "SLEEP").saves(abroad)
+        assertEquals(abroad.sleepEndAt to abroad.day, noted.sleepEndAt to noted.day)
+
+        // Half past two came twice that October night: the dial moved to the other one is a night moved.
+        val clocksBack = LocalDate.of(2026, 10, 25)
+        val first = clocksBack.atTime(2, 30).atZone(zone).toInstant().toEpochMilli()
+        val late = abroad.copy(sleepStartAt = first, sleepEndAt = at(clocksBack, 7))
+        val other = form("MEASUREMENT", "SLEEP")
+            .copy(sleepStartMinute = 150, sleepOffsets = SleepDialOffsets(startLater = true)).saves(late)
+        assertEquals(first + 3_600_000, other.sleepStartAt)
+
         val corrected = form("MEASUREMENT", "SLEEP").copy(sleepEndMinute = 8 * 60).saves(saved("MEASUREMENT"))
 
         assertEquals(at(LocalDate.of(2026, 10, 30), 8), corrected.sleepEndAt)

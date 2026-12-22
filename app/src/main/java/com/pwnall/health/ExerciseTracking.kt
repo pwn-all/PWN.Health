@@ -242,9 +242,9 @@ internal class SetTracker(private val code: String, context: Context) {
                         SensorManager.PRESSURE_STANDARD_ATMOSPHERE,
                         event.values[0],
                     )
-                    // Limitation: walking = true. A lift raises the phone as the stairs do, and the
+                    // Limitation: always walking. A lift raises the phone as the stairs do, and the
                     // person said stairs.
-                    climbedM += floorTracker.add(event.timestamp, altitude.toDouble(), walking = true)
+                    climbedM += floorTracker.add(event.timestamp, altitude.toDouble()) { true }
                     floors = floorsClimbed(climbedM)
                 }
 

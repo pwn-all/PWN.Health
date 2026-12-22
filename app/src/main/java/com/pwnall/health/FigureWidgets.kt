@@ -38,22 +38,22 @@ import kotlin.math.abs
 
 // --- last night ---------------------------------------------------------------------------------
 
-/** One night: when it began and ended, and whether a device measured it or the phone guessed it. */
-internal data class Night(val startAt: Long, val endAt: Long, val measured: Boolean) {
-    val minutes: Int get() = ((endAt - startAt).coerceAtLeast(0L) / 60_000L).toInt()
-}
+/** One night: when it began and ended, and how much of it was slept. */
+internal data class Night(val startAt: Long, val endAt: Long, val minutes: Int)
 
 /**
- * The night to show among the sleep rows of one waking day: a measured night over the phone's
- * estimate, and of two measured the longer — a strap's whole night rather than the nap it also saw.
+ * The night to show among the sleep rows of one waking day, joined over its wakings ([nightSpan]) and
+ * without the nap after it; the phone's estimate only where nothing measured the same hours.
  */
-internal fun lastNight(rows: List<JournalEntry>): Night? = rows
-    .mapNotNull { row ->
-        row.sleepStartAt?.let { start ->
-            row.sleepEndAt?.let { end -> Night(start, end, row.measurementSource != PHONE_ESTIMATE) }
-        }
-    }
-    .maxWithOrNull(compareBy<Night>({ it.measured }, { it.minutes }))
+internal fun lastNight(rows: List<JournalEntry>): Night? {
+    val (guessed, measured) = rows.partition { it.measurementSource == PHONE_ESTIMATE }
+    val spans = measured.mapNotNull(JournalEntry::sleepSpan)
+    val alone = guessed.mapNotNull(JournalEntry::sleepSpan)
+        .filterNot { (start, end) -> spans.any { it.first < end && start < it.second } }
+    val slept = (spans + alone).ifEmpty { return null }
+    val (startAt, endAt) = nightSpan(slept)
+    return Night(startAt, endAt, minutesAsleep(slept.filter { it.first in startAt..endAt }))
+}
 
 /** The wall-clock time of [epochMs] in the phone's zone, as the app prints every clock time. */
 internal fun clockAt(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
@@ -63,7 +63,7 @@ internal fun clockAt(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): Stri
 
 class SleepWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         provideReading(read = { lastNight(dao.sleepOn(LocalDate.now().toString())) }) { night ->
             WidgetFrame(onClick = openAppIntent(context)) {
                 if (night == null) {
@@ -127,7 +127,7 @@ private const val WEIGHT_STEADY_KG = 0.05
 
 class WeightWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         provideReading(
             read = {
                 val today = LocalDate.now()
@@ -185,7 +185,7 @@ internal fun energyCaption(resources: Resources, day: EnergyDay): String {
 
 class EnergyWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         provideReading(
             read = {
                 val today = LocalDate.now()
@@ -233,7 +233,7 @@ private val WEEK_BAR_WIDTH = 14.dp
 
 class WeekWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         provideReading(
             read = {
                 val today = LocalDate.now()
@@ -310,7 +310,7 @@ private suspend fun StepsDao.levelNow(today: LocalDate): Pair<LevelProgress, Int
 
 class LevelWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         val resources = context.resources
         provideReading(read = { dao.levelNow(LocalDate.now()) }) { (progress, streak) ->
             WidgetFrame(onClick = openAppIntent(context, WidgetRoute.LEVELS)) {

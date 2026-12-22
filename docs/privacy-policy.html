@@ -10,7 +10,7 @@
 <body>
 
 <h1>PWN.Health — Privacy Policy</h1>
-<p class="muted">Effective date: 26 November 2026 · App package: <code>com.pwnall.health</code> · App version 2.0.4</p>
+<p class="muted">Effective date: 22 December 2026 · App package: <code>com.pwnall.health</code> · App version 2.0.5</p>
 
 <div class="lead">
   <strong>The short version:</strong> PWN.Health does not have the Android <code>INTERNET</code>
@@ -568,7 +568,7 @@ That makes this section the only place you would learn of it.</p>
     and whether a workout is planned for the day. If you keep a medicine cabinet it <strong>also wakes at the minute each dose is due</strong>,
     and again at intervals across the four hours after it while the dose stays unmarked, after which it
     lets that dose go; and once at midnight, whether anything is due or not, to work out the next day's
-    times. Those wakes are exact where Android has granted the exact-alarm permission of §4, and
+    times — unless a dose of its own is due within the hour after midnight, whose wake does that work. Those wakes are exact where Android has granted the exact-alarm permission of §4, and
     otherwise fall at a moment Android picks. That clock is put back
     after a restart, after the app updates, and after the phone's time or time zone changes, and it is
     cleared when you switch reminders off. It can also offer a single
@@ -942,29 +942,49 @@ database, and both remove any quarantined copy of the database the app is holdin
 <ul>
   <li><strong>Deleting a chat removes its words and answers, not the entries it made.</strong> A pain, a
     mood, a dose or a course it saved stays until you delete it on its own page; while a chat is open,
-    Undo on a saved entry deletes that entry the way its own page would. A chat you deleted comes back
-    if you import a backup written before you deleted it.</li>
+    Undo on a saved entry deletes that entry the way its own page would.</li>
   <li><strong>A marker of the deletion stays.</strong> When you delete an entry of your journal, the
     app keeps a small record that an entry with that identity was deleted. For an entry made in this
     app the identity is only its number, with the day for a period entry; for one that came through
-    Health Connect, it names the app that wrote the record and the record's own identifier; for one
-    read out of an export file, it names the app the file came from, the kind of record and its date
-    and time, and, for a meal, which meal and the food's name, or, for a workout, the exercise's name.
-    It holds no measured value, and exists only so that something you deleted is not read straight
-    back in and restored: from a copy sitting in Health Connect, from an export file you hand the app
-    a second time, or from a backup. A backup written by this installation of the app brings back no
+    Health Connect, it names the app that wrote the record and the record's own identifier, the day
+    for a period entry, and a digest of what the record was — its kind, its moment and, for a meal,
+    its energy and nutrients, for a drink its amount, for a workout its length — so that the same
+    record written again under another identifier is known, and, for a workout, the time it started
+    and ended, so that the copy another app wrote of the same workout is known as well; for one read
+    out of an export file, it names the app the file came from, the kind of record and its date and
+    time, and, for a meal, which meal and the food's name, or, for a workout, the exercise's name;
+    for a reading a Bluetooth device sent, or a measurement Health Connect brought back after the app
+    was installed afresh, whoever took it, it is a digest of each thing it measured — a weight, a body
+    fat, a height, a pulse, a glucose level, a blood pressure, an oxygen level, a temperature — with the
+    second it was taken, and, for a glucose
+    meter's record, of the meter's own number, clock and figure for it, or, for a watch's pulse, of
+    the watch and the ten minutes the pulse is the average of. A digest does not show what it was made from, though someone holding the file who
+    guessed it could check the guess, and could find the kind of an entry and its moment by trying
+    them all. A marker holds no measured value otherwise, and exists only so that something you
+    deleted is not read straight back in and restored: from a copy sitting in Health Connect, from an
+    export file you hand the app a second time, from the device that sent it, which may send its whole
+    memory again at the next connection, or from a backup. A backup written by this installation of the app brings back no
     entry you deleted after writing it. A backup from any other installation — the phone you moved
     from by Android's transfer, and this phone's own from before the app was installed afresh or its
     database had to start over, among them — is held back only for entries that
-    came from Health Connect or an export file to begin with, and an entry logged by hand in it comes
-    back. A recorded route you delete leaves a marker too: the moment its recording started, and
+    came from Health Connect, an export file or a Bluetooth device to begin with, and an entry logged
+    by hand in it comes back. A recorded route you delete leaves a marker too: the moment its recording started, and
     nothing else about it. A backup written before the deletion does not bring that route back,
     whichever installation wrote it; and the marker goes into the backups you export afterwards, so
     an installation that has imported one of those keeps the route out as well.
-    Nothing else leaves a marker: a course of medicine, an appointment, your medical
-    history, a workout template or a chat comes back if you import a backup written before you
-    deleted it. These markers go with Clear data and with the app, and they are included in backup
-    files you export.</li>
+    A course of medicine, an appointment, a line of your medical history and a chat leave a marker
+    as well, and a backup written before the deletion, by whichever installation, does not bring
+    them back. A course's marker is the moment it was written down, with its first day and a digest
+    of its name — only these two for a course from before the app kept that moment; an appointment's
+    is a digest of its specialty, its time and the doctor's name, and an appointment changed — moved
+    to another time, or given another specialty or doctor — leaves one for what it was; a line of
+    the history and a chat are named by the random key they were given when they were made. A
+    digest does not show the name it was made from, though someone holding the file who guessed that
+    name could check the guess; an appointment saved without a doctor's name could be matched to its
+    specialty and time by trying them all. Every marker also records when the deletion was made.
+    Nothing else leaves a marker: a workout template comes back if you import a backup written before
+    you deleted it. These markers go with Clear data and with the app, and they are included in
+    backup files you export.</li>
   <li><strong>Health Connect has its own rules.</strong> Deleting a record the app itself published
     withdraws it there too, but only at the next exchange. The exception is what an earlier installation
     of the app published and a reinstall did not read back — anything dated more than 365 days ago, and

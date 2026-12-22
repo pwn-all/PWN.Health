@@ -87,7 +87,7 @@ class WorkWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext
         // The dao is a handle, not a value: what it is asked is asked inside the composition.
-        val dao = StepsDb.get(app).dao()
+        val dao = StepsDb.getOffMain(app).dao()
         provideContent {
             val initial = remember { WorkClock.snapshot(app) }
             val clock by remember { WorkClock.flow(app) }.collectAsState(initial)

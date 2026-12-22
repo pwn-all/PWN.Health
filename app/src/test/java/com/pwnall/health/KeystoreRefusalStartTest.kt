@@ -32,7 +32,6 @@ class KeystoreRefusalStartTest {
     /** A ciphered record with a wrapped key beside it and the switch on, as a phone that encrypted it has. */
     @Before
     fun anEncryptedRecord() {
-        aNewProcess()
         file.parentFile?.mkdirs()
         file.writeBytes(record)
         dbPrefs(context).edit(commit = true) {
@@ -40,11 +39,6 @@ class KeystoreRefusalStartTest {
             putString("wrappedKey", packWrapped(ByteArray(12), ByteArray(48)))
         }
     }
-
-    /** The flag a process keeps of the refusal it has counted starts out down in a process of its own. */
-    private fun aNewProcess() = DatabaseEncryption::class.java.getDeclaredField("refusalCounted")
-        .apply { isAccessible = true }
-        .setBoolean(null, false)
 
     private fun refusals(): Int = dbPrefs(context).getInt("keystoreRefusals", 0)
 
@@ -55,7 +49,7 @@ class KeystoreRefusalStartTest {
     @Test
     fun threeCallersInOneProcessAreOneRefusedStart() {
         repeat(3) {
-            assertThrows(KeystoreUnavailableException::class.java) { DatabaseEncryption.reconcile(context, file) }
+            assertThrows(KeystoreUnavailableException::class.java) { DatabaseEncryption.reconcile(context, file, true) }
         }
 
         assertEquals(1, refusals())
@@ -73,21 +67,35 @@ class KeystoreRefusalStartTest {
     @Test
     fun theThirdRefusedStartSetsTheRecordAsideAsThisPhonesOwn() {
         repeat(2) {
-            aNewProcess()
             dbPrefs(context).edit(commit = true) { putLong("keystoreRefusedAt", 0L) }
-            assertThrows(KeystoreUnavailableException::class.java) { DatabaseEncryption.reconcile(context, file) }
+            assertThrows(KeystoreUnavailableException::class.java) { DatabaseEncryption.reconcile(context, file, true) }
             assertArrayEquals(record, file.readBytes())
         }
         assertEquals(2, refusals())
 
-        aNewProcess()
         dbPrefs(context).edit(commit = true) { putLong("keystoreRefusedAt", 0L) }
-        assertNull(DatabaseEncryption.reconcile(context, file))
+        assertNull(DatabaseEncryption.reconcile(context, file, true))
 
         assertFalse(file.exists())
         assertArrayEquals(record, File(file.path + SetAside.OWN.suffix).readBytes())
         assertEquals(SetAside.OWN, DatabaseEncryption.setAside(context))
         assertTrue(DatabaseEncryption.lockedCopyPresent(context))
         assertEquals(0, refusals())
+    }
+
+    /**
+     * Starts nobody sees — the step service, a widget, a boot receiver — minutes apart, as many as
+     * like: each is refused, none is counted, and the record is never set aside with nobody there.
+     */
+    @Test
+    fun startsNobodySeesNeverSetTheRecordAside() {
+        repeat(5) {
+            dbPrefs(context).edit(commit = true) { putLong("keystoreRefusedAt", 0L) }
+            assertThrows(KeystoreUnavailableException::class.java) { DatabaseEncryption.reconcile(context, file) }
+        }
+
+        assertEquals(0, refusals())
+        assertArrayEquals(record, file.readBytes())
+        assertNull(DatabaseEncryption.setAside(context))
     }
 }

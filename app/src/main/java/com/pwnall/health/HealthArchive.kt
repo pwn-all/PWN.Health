@@ -69,14 +69,34 @@ private const val HEAP_SHARES_PER_ENTRY = 8
  * Decompressed bytes handed to the readers across the whole archive, past which the walk stops.
  *
  * Only what a reader was handed. An entry passed over by its name, and the rest of one refused for
- * its size, are skipped by the [ZipInputStream] itself and are not counted: they cost time and no
- * memory, and the per-sample files a Fitbit archive carries would spend the budget several times
- * over without one of them being read.
+ * its size, are not counted here: they cost time and no memory, and the per-sample files a Fitbit
+ * archive carries would spend the budget several times over without one of them being read. Their
+ * time has a bound of its own ([SKIPPED_BYTE_LIMIT]).
  */
 internal const val ARCHIVE_BYTE_LIMIT = 512L * 1024 * 1024
 
+/**
+ * Decompressed bytes the walk may inflate without handing them to anyone — entries passed over by
+ * their name, and the rest of one refused for its size — past which it stops and says it gave up.
+ *
+ * They cost no memory, which is why [ARCHIVE_BYTE_LIMIT] leaves them out, but they cost time: the
+ * next entry is found by inflating the one before to its end, and an entry that inflates without end
+ * would hold the import, which cannot be cancelled, for as long as the archive cared to go on. Far
+ * above the few gigabytes of per-sample files a long Fitbit or Garmin account carries.
+ */
+internal const val SKIPPED_BYTE_LIMIT = 16L * 1024 * 1024 * 1024
+
+/**
+ * Decompressed bytes one streamed entry may hand over, past which it ends where it stands and the
+ * walk says it gave up. Far above any real export — Apple's `export.xml` is routinely half a
+ * gigabyte, and a lifetime of heart rate has been measured past two — and only there for an entry
+ * that inflates without end, which a reader that stops the walk itself would otherwise read for as
+ * long as the archive cared to go on.
+ */
+internal const val STREAMED_ENTRY_LIMIT = 8L * 1024 * 1024 * 1024
+
 /** One entry, as its name and a stream of its bytes that is only valid inside the callback. */
-internal class ArchiveEntry(val name: String, stream: InputStream) {
+internal class ArchiveEntry(val name: String, private val stream: InputStream) {
     /**
      * The entry's bytes, unwrapped once.
      *
@@ -114,6 +134,11 @@ internal class ArchiveEntry(val name: String, stream: InputStream) {
     var refused: Boolean = false
         private set
 
+    /** The entry read and found broken — cut off inside a quote, or longer than any export: counted as refused. */
+    fun refuse() {
+        refused = true
+    }
+
     /** Reads at most [ENTRY_BYTE_LIMIT] bytes, and answers null rather than a truncated prefix. */
     private fun bounded(): ByteArray? {
         val out = java.io.ByteArrayOutputStream()
@@ -126,6 +151,11 @@ internal class ArchiveEntry(val name: String, stream: InputStream) {
                 return null
             }
             out.write(buffer, 0, read)
+        }
+        // An entry that stopped at the streamed limit rather than at its own end is not the whole of it.
+        if ((stream as? CountedEntry)?.cut == true) {
+            refused = true
+            return null
         }
         return out.toByteArray()
     }
@@ -151,13 +181,21 @@ private const val ZIP_SIGNATURE_BYTES = 4
  * is a part of the archive that reads exactly like the whole of one. A walk [visit] stopped, and one
  * that reached the end, answer true.
  */
-internal fun walkArchive(open: () -> InputStream, name: String, visit: (ArchiveEntry) -> Boolean): Boolean {
+internal fun walkArchive(
+    open: () -> InputStream,
+    name: String,
+    budget: Long = ARCHIVE_BYTE_LIMIT,
+    streamLimit: Long = STREAMED_ENTRY_LIMIT,
+    visit: (ArchiveEntry) -> Boolean,
+): Boolean {
     // Opened once to read the signature and again to walk: the file is streamed from wherever it
     // lives, never held whole — an Apple archive is hundreds of megabytes.
     val head = open().use { it.readNBytes(ZIP_SIGNATURE_BYTES) }
     if (!head.startsWithZipMagic()) {
-        val _ = open().use { visit(ArchiveEntry(name, it)) }
-        return true
+        // A file opened on its own is held to the same limit as an entry of an archive.
+        val counted = Counter(budget)
+        val _ = open().use { visit(ArchiveEntry(name, CountedEntry(it, counted, streamLimit))) }
+        return !counted.cut
     }
     // Names are read as ISO 8859-1 unless an entry flags its own as UTF-8, which the stream honours
     // whatever is passed here. The default reads every name as UTF-8 and throws "MALFORMED" on the
@@ -166,7 +204,8 @@ internal fun walkArchive(open: () -> InputStream, name: String, visit: (ArchiveE
     // A name is matched only by its ASCII extension and prefix, which any single-byte reading keeps.
     return ZipInputStream(open(), Charsets.ISO_8859_1).use { zip ->
         var entries = 0
-        val delivered = Counter()
+        val delivered = Counter(budget)
+        val skipped = SkipBudget()
         var gaveUp = false
         var carryOn = true
         while (carryOn) {
@@ -178,24 +217,60 @@ internal fun walkArchive(open: () -> InputStream, name: String, visit: (ArchiveE
             // writer produced, which is most of them, so a budget spent on the declared size would
             // never be spent at all. What is measured here is what the archive actually handed
             // over, which is the number a bomb lies about.
-            gaveUp = entry != null && (entries > ENTRY_LIMIT || delivered.bytes > ARCHIVE_BYTE_LIMIT)
+            gaveUp = entry != null && (entries > ENTRY_LIMIT || delivered.spent)
             carryOn = when {
                 entry == null || gaveUp -> false
 
-                entry.isDirectory -> true
+                // Nothing to read in a directory, but a malformed one can carry bytes all the same.
+                entry.isDirectory -> skipped.drainRest(zip, delivered)
 
                 // The stream is deliberately not closed: closing a ZipInputStream's entry stream
                 // closes the archive, and the walk has more entries to give.
-                else -> visit(ArchiveEntry(entry.name, CountedEntry(zip, delivered)))
+                // An entry cut at its limit ends the walk: the next entry would be found by inflating
+                // the rest of this one.
+                // What the reader left of the entry is inflated by [SkipBudget], where it is counted,
+                // rather than by the next entry's header read, where it would not be.
+                else -> visit(ArchiveEntry(entry.name, CountedEntry(zip, delivered, streamLimit))) &&
+                    skipped.drainRest(zip, delivered)
             }
         }
-        !gaveUp
+        !gaveUp && skipped.whole(delivered)
+    }
+}
+
+/** The bytes inflated for no reader so far, against [SKIPPED_BYTE_LIMIT]. */
+private class SkipBudget {
+    private var bytes = 0L
+    private val buffer = ByteArray(BUFFER_BYTES)
+
+    val over get() = bytes > SKIPPED_BYTE_LIMIT
+
+    /** Whether nothing was left out: no entry cut at its limit, and the budget not spent. */
+    fun whole(delivered: Counter): Boolean = !delivered.cut && !over
+
+    /**
+     * Reads what is left of the current entry, a byte past the budget at most; false once it is spent,
+     * and false at once for an entry cut at its limit, which ends the walk where it stands.
+     */
+    fun drainRest(entry: InputStream, delivered: Counter): Boolean {
+        if (delivered.cut) return false
+        while (!over) {
+            val read = entry.read(buffer, 0, minOf(buffer.size.toLong(), SKIPPED_BYTE_LIMIT - bytes + 1).toInt())
+            if (read <= 0) break
+            bytes += read
+        }
+        return !over
     }
 }
 
 /** How much the archive has actually handed its readers so far, across all of its entries. */
-private class Counter {
+private class Counter(private val budget: Long) {
     var bytes = 0L
+
+    /** Whether an entry was ended at its limit, a part of it never handed over. */
+    var cut = false
+
+    val spent get() = bytes > budget
 }
 
 /**
@@ -204,11 +279,40 @@ private class Counter {
  * Closing a [ZipInputStream]'s current entry closes the whole archive, and a reader that politely
  * closes what it was given would take the remaining entries with it.
  */
-private class CountedEntry(private val source: InputStream, private val counter: Counter) : InputStream() {
-    override fun read(): Int = source.read().also { if (it >= 0) counter.bytes += 1 }
+private class CountedEntry(
+    private val source: InputStream,
+    private val counter: Counter,
+    private val limit: Long,
+) : InputStream() {
+    private var own = 0L
 
-    override fun read(b: ByteArray, off: Int, len: Int): Int =
-        source.read(b, off, len).also { if (it > 0) counter.bytes += it }
+    /** True once the entry ended at [limit] rather than at its own end ([STREAMED_ENTRY_LIMIT]). */
+    var cut = false
+        private set
+
+    override fun read(): Int = if (atLimit()) -1 else source.read().also { if (it >= 0) handed(1) }
+
+    // Never past the limit: what is left of it at most, and at it, a look whether the entry ends there.
+    override fun read(b: ByteArray, off: Int, len: Int): Int = if (atLimit()) {
+        -1
+    } else {
+        source.read(b, off, minOf(len.toLong(), limit - own).toInt()).also { if (it > 0) handed(it) }
+    }
+
+    private fun atLimit(): Boolean {
+        if (cut) return true
+        if (own < limit) return false
+        if (source.read() >= 0) {
+            cut = true
+            counter.cut = true
+        }
+        return true
+    }
+
+    private fun handed(bytes: Int) {
+        counter.bytes += bytes
+        own += bytes
+    }
 
     override fun available(): Int = source.available()
 

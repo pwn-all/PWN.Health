@@ -208,7 +208,8 @@ class HealthChangesTest {
     fun aFeedsDeletionsAreForgottenTogetherOutOfOnePass() {
         val forgetting = body("fun forgetDeleted(", indent = "    ")
         assertTrue(forgetting, "db.dao().importedRowsOf(recordIds.toSet())" in forgetting)
-        val applying = body("fun <T : Record> applyChanges(", indent = "    ")
+        val applying = body("fun <T : Record> applyChanges(", indent = "    ") +
+            body("fun <T : Record> stepsOf(", indent = "    ")
         assertTrue(applying, "forgetDeleted(run)" in applying)
         assertTrue(applying, "deletions = null" in applying.substringAfter("is UpsertionChange ->"))
         assertFalse(applying, "forgetDeleted(change.recordId)" in applying)
@@ -221,7 +222,8 @@ class HealthChangesTest {
      */
     @Test
     fun aRecordOfOursComingBackThroughTheFeedIsNotPlacedAgain() {
-        val applying = body("fun <T : Record> applyChanges(", indent = "    ")
+        val applying = body("fun <T : Record> applyChanges(", indent = "    ") +
+            body("fun <T : Record> stepsOf(", indent = "    ")
 
         assertTrue(applying, "dataOrigin.packageName == ownPackageName" in applying)
         assertTrue(applying, "if (!ownExport) {\n" in applying)
@@ -235,7 +237,8 @@ class HealthChangesTest {
      */
     @Test
     fun aFeedIsMappedFirstAndPlacedInOneTransaction() {
-        val applying = body("fun <T : Record> applyChanges(", indent = "    ")
+        val applying = body("fun <T : Record> applyChanges(", indent = "    ") +
+            body("fun <T : Record> stepsOf(", indent = "    ")
         val placing = body("fun <T : Record> placeChanged(", indent = "    ")
 
         assertTrue(applying, "db.withTransaction { steps.sumOf { it() } }" in applying)
@@ -268,7 +271,7 @@ class HealthChangesTest {
     fun aRefusedStepReadClearsNothingAndIsNotTakenForAnAnswer() {
         val steps = body("fun syncStepDays(")
         val refused = steps.indexOf("?: return StepSyncResult(0, 0, 0, readable = false)")
-        assertTrue(steps, refused in 0 until steps.indexOf("db.withTransaction {"))
+        assertTrue(steps, refused in 0 until steps.indexOf("db.replaceExternalSteps("))
         val totals = body("fun externalStepTotals(")
         assertTrue(totals, totals.substringAfter("} catch (denied: SecurityException) {").trimEnd().endsWith("null"))
     }
@@ -279,7 +282,7 @@ class HealthChangesTest {
         val steps = body("fun syncStepDays(")
         assertTrue(
             steps,
-            steps.indexOf("requireEveryAppReadable()") in 0 until steps.indexOf("db.withTransaction {"),
+            steps.indexOf("requireEveryAppReadable()") in 0 until steps.indexOf("db.replaceExternalSteps("),
         )
         val reading = body("fun <T : Record> readWindow(", indent = "    ")
         assertTrue(

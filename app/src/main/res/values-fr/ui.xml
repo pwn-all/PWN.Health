@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d min</string>
     <string name="steps_unit">pas</string>
     <string name="delete_record_title">Supprimer l’enregistrement ?</string>
+    <string name="history_delete_body">La ligne disparaît des antécédents médicaux et du rapport pour le médecin.</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">P %1$s · L %2$s · G %3$s g</string>
@@ -1615,6 +1616,7 @@
     <string name="db_encrypt_restart">Fermer l’application</string>
     <string name="db_encrypt_error">La dernière modification n’a pas pu être appliquée : %1$s.</string>
     <string name="db_failure_keystore">le magasin de clés de ce téléphone n’a pas répondu</string>
+    <string name="db_open_failed">Votre dossier n’a pas pu être ouvert pour l’instant. Réessayez dans une minute.</string>
     <string name="db_failure_no_key">aucune clé de ce téléphone n’ouvre la base de données mise de côté</string>
     <string name="db_failure_storage">le stockage du téléphone est plein</string>
     <string name="db_failure_files">les fichiers de la base de données n’ont pu être ni lus, ni copiés, ni déplacés</string>

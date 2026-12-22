@@ -26,6 +26,10 @@ __pycache__/
 hs_err_pid*
 replay_pid*
 
+# ONNX Runtime, built from source by tools/onnxruntime-android/build.sh on every machine that builds
+# the app, CI and F-Droid included, and never committed.
+app/libs/*.aar
+
 # Release signing credentials and private keys (local only)
 keystore.properties
 *.jks

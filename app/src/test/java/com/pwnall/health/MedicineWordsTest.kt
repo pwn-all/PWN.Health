@@ -299,10 +299,42 @@ class MedicineWordsTest {
         assertEquals(listOf("1/2 tablet"), doseTextsIn("took 1/2 tablet of bisoprolol"))
         assertEquals(listOf("1/4 таблетки"), doseTextsIn("принимать по 1/4 таблетки"))
         assertEquals(listOf("1-2 таблетки"), doseTextsIn("по 1-2 таблетки"))
-        listOf("1 000 мг", "10 000 IU", "1 1/2 tablets", "0,5-1 таблетки").forEach {
+        // Spaced as people space them, still the whole of it: "2 tablet" alone is four times the dose.
+        assertEquals(listOf("1 / 2 tablet"), doseTextsIn("took 1 / 2 tablet"))
+        assertEquals(listOf("1 - 2 таблетки"), doseTextsIn("по 1 - 2 таблетки"))
+        // A phone's keyboard puts no-break spaces round the stroke as readily as plain ones.
+        assertEquals(listOf("1\u00A0/\u00A02 tablet"), doseTextsIn("took 1\u00A0/\u00A02 tablet"))
+        assertEquals(listOf("1\u202F/\u202F4 таблетки"), doseTextsIn("по 1\u202F/\u202F4 таблетки"))
+        // Two spaces after the stroke, or the fraction slash a keyboard offers, are the same fraction.
+        assertEquals(listOf("1 /  2 tablets"), doseTextsIn("took 1 /  2 tablets"))
+        assertEquals(listOf("1⁄2 tablet"), doseTextsIn("took 1⁄2 tablet"))
+        assertEquals(listOf("1∕2 tablet"), doseTextsIn("took 1∕2 tablet"))
+        assertEquals(listOf("1—2 таблетки"), doseTextsIn("по 1—2 таблетки"))
+        // Thin spaces as well, and an Arabic decimal separator is the figure's own.
+        assertEquals(listOf("1\u2009/\u20092 tablets"), doseTextsIn("took 1\u2009/\u20092 tablets"))
+        assertEquals(listOf("٠٫٥ mg"), doseTextsIn("٠٫٥ mg"))
+        listOf(
+            "1 000 мг",
+            "10 000 IU",
+            "1 1/2 tablets",
+            "1 1 / 2 tablets",
+            "1\u00A01\u00A0/\u00A02 tablets",
+            "1 1⁄2 tablets",
+            "1 1∕2 tablets",
+            "1  1/2 tablets",
+            "1  1⁄2 tablets",
+            "1 /    2 tablets",
+            "1\u2009000 мг",
+            "1\u2009 \u20091/2 tablets",
+            "1  000 мг",
+            "0,5-1 таблетки",
+        ).forEach {
             assertEquals(it, emptyList<String>(), doseTextsIn(it))
         }
         assertEquals(listOf("2 таблетки"), doseTextsIn("в 8:30 2 таблетки"))
+        // A time, a dash and a count: the count, never the time's minutes as the start of a range.
+        assertEquals(listOf("1 tablet"), doseTextsIn("8:00 - 1 tablet"))
+        assertEquals(listOf("2 таблетки"), doseTextsIn("в 8:30 - 2 таблетки"))
         // Two messages come one to a line: the figure a line ends with is no thousands of the next line's.
         assertEquals(listOf("500 мг"), doseTextsIn("давление 120\n500 мг парацетамола"))
     }

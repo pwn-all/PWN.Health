@@ -175,7 +175,8 @@ object BluetoothGlucose {
         var sampleLocation: Int? = null
         if (flags has FLAG_CONCENTRATION) {
             val rawConcentration = cursor.u16() ?: return null
-            concentration = Ieee11073.decodeSfloat(rawConcentration)
+            // A concentration is never below nought; a negative one is no reading.
+            concentration = Ieee11073.decodeSfloat(rawConcentration)?.takeIf { it > 0.0 }
             concentrationUnit = if (flags has FLAG_MOLAR_CONCENTRATION) {
                 GlucoseConcentrationUnit.MOLES_PER_LITER
             } else {

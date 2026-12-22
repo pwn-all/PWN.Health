@@ -77,6 +77,27 @@ class HealthExportReadersTest {
         assertTrue(exports.files.single().records.isEmpty())
     }
 
+    /**
+     * Only a table a reader claimed and found cut off is counted: prose in a `.txt` beside the data,
+     * with a stray quote or uneven lines, and a template of bare commas are no part left unread.
+     */
+    @Test
+    fun `only a claimed table cut off is counted as skipped`() {
+        val notes = arrayOf(
+            "README.txt" to "Columns: date, steps, kcal\n\"See the help page",
+            "notes.txt" to "One, two, three\nfour",
+            "template.csv" to ",,,\n,,,\n",
+        )
+        val cut = mfpNutrition.first to mfpNutrition.second.trimIndent().substringBeforeLast(",14.1")
+
+        val whole = readHealthExports({ archive(mfpNutrition, *notes).inputStream() }, "export.zip", zone, false)
+        val short = readHealthExports({ archive(cut).inputStream() }, "export.zip", zone, imperial = false)
+
+        assertEquals(0, whole.skipped)
+        assertEquals(1, short.skipped)
+        assertEquals(listOf(HealthExportApp.MYFITNESSPAL), short.files.map { it.app })
+    }
+
     /** An archive the walk gave up on is said to be cut short, not reported as read whole. */
     @Test
     fun `an archive the walk gave up on is said to be cut short`() {
@@ -701,5 +722,41 @@ class HealthExportReadersTest {
             Day,Time,Metric,Unit,Amount
             2026-07-20,07:00,Weight,kg,82.4
         """
+    }
+
+    /** A lone nought before the separator is no thousands group: half a kilometre is not five hundred. */
+    @Test
+    fun aStravaDistanceUnderAKilometreIsNotReadAsThousands() {
+        val file = read(
+            "activities.csv" to
+                """
+                Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Max Heart Rate,Relative Effort,Commute,Activity Private Note,Activity Gear,Filename,Athlete Weight,Bike Weight,Elapsed Time,Moving Time,Distance,Calories,Average Heart Rate
+                13178383456,"Dec 24, 2024, 1:57:27 AM",Short walk,Walk,,600,0.500,,,false,,,activities/13178383456.gpx,,,600.0,580.0,,,
+                """,
+        )
+
+        assertEquals(500.0, file.of<WorkoutRecord>().single().distanceM!!, 1.0)
+    }
+
+    /** An export re-zipped on Windows names its entries with backslashes; the file is still Strava's. */
+    @Test
+    fun aStravaExportZippedOnWindowsIsStillRead() {
+        val file = read(
+            "strava\\activities.csv" to
+                """
+                Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Max Heart Rate,Relative Effort,Commute,Activity Private Note,Activity Gear,Filename,Athlete Weight,Bike Weight,Elapsed Time,Moving Time,Distance,Calories,Average Heart Rate
+                13178383456,"Dec 24, 2024, 1:57:27 AM",Fat man run,Run,,3638,4.82,,,false,,,activities/13178383456.gpx,,,3638.0,3201.0,4828.7,436.0,152
+                """,
+        )
+
+        assertEquals(HealthExportApp.STRAVA, file?.app)
+    }
+
+    /** A Garmin stamp that already carries its zone is read as it is, not made unreadable by a second one. */
+    @Test
+    fun aGarminStampWithItsZoneIsRead() {
+        val at = java.time.Instant.parse("2026-01-01T10:00:00Z").toEpochMilli()
+        assertEquals(at, garminInstantMs("2026-01-01T10:00:00Z"))
+        assertEquals(at, garminInstantMs("2026-01-01T10:00:00.0"))
     }
 }

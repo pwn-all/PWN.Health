@@ -8,6 +8,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Locale
 
 /*
@@ -523,14 +524,22 @@ private fun JSONObject.floZone(): ZoneId? = optJSONObject("sessionsData")
 private fun floLocalDate(text: String?, zone: ZoneId): LocalDate? {
     val cleaned = text?.substringBefore('.')?.trim().orEmpty()
     if (cleaned.isBlank() || cleaned == "null") return null
+    // Four-digit years only: a year past them parses, and its noon is past what milliseconds hold.
     return runCatching { LocalDateTime.parse(cleaned, FLO_STAMP) }
         .getOrNull()
+        ?.takeIf { it.year in 1..MAX_STAMP_YEAR }
         ?.toInstant(ZoneOffset.UTC)
         ?.atZone(zone)
         ?.toLocalDate()
 }
 
-private val FLO_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+private val FLO_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern(
+    "uuuu-MM-dd HH:mm:ss",
+    Locale.ROOT,
+).withResolverStyle(ResolverStyle.STRICT)
+
+/** The last year a stamp is read in: past it no clock reaches, and its milliseconds overflow. */
+internal const val MAX_STAMP_YEAR = 9999
 
 internal const val SECONDS_IN_A_MINUTE = 60.0
 internal const val KJ_IN_A_KCAL = 4.184
@@ -587,7 +596,11 @@ internal fun stravaReader() = HealthExportReader(
  * alone rather than guessed at.
  */
 private fun ExportPart.isStravaActivities(): Boolean {
-    if (this !is ExportTable || name.substringAfterLast('/').lowercase(Locale.ROOT) != "activities.csv") return false
+    if (this !is ExportTable ||
+        name.substringAfterLast('/').substringAfterLast('\\').lowercase(Locale.ROOT) != "activities.csv"
+    ) {
+        return false
+    }
     return has("activityid", "activitydate") ||
         cells.take(STRAVA_ROWS_SNIFFED).any { row -> row.any { it.startsWith(STRAVA_ROUTE_FOLDER) } }
 }
@@ -642,8 +655,11 @@ private fun String.stravaNumber(): Double? {
     val whole = cleaned.substring(0, decimal).filter { it.isDigit() || it == '-' }
     val fraction = cleaned.substring(decimal + 1).filter(Char::isDigit)
     // A group of exactly three digits after the only separator is a thousands group and not a
-    // fraction: `4,808` steps and `4.808` steps are both four thousand eight hundred and eight.
-    val grouped = fraction.length == STRAVA_GROUP_DIGITS && cleaned.count { it == ',' || it == '.' } == 1
+    // fraction: `4,808` steps and `4.808` steps are both four thousand eight hundred and eight. Not
+    // after a lone nought, which no grouped number starts with: `0.500` km is half a kilometre.
+    val leadsWithNought = whole.trimStart('-').let { it.isEmpty() || it == "0" }
+    val grouped = !leadsWithNought && fraction.length == STRAVA_GROUP_DIGITS &&
+        cleaned.count { it == ',' || it == '.' } == 1
     return if (grouped) (whole + fraction).toDoubleOrNull() else "$whole.$fraction".toDoubleOrNull()
 }
 
@@ -759,10 +775,9 @@ internal fun tcxInstantMs(text: String?): Long? = text
     ?.trim()
     ?.takeIf { it.isNotBlank() }
     ?.let { stamp ->
-        runCatching { Instant.parse(stamp) }
-            .recoverCatching { OffsetDateTime.parse(stamp).toInstant() }
+        runCatching { Instant.parse(stamp).toEpochMilli() }
+            .recoverCatching { OffsetDateTime.parse(stamp).toInstant().toEpochMilli() }
             .getOrNull()
-            ?.toEpochMilli()
     }
 
 private fun String.reader() = java.io.StringReader(this)
@@ -905,6 +920,7 @@ internal fun garminInstantMs(value: Any?): Long? = when (value) {
 
     is String -> value.trim().takeIf { it.isNotBlank() && it != "null" }?.let { text ->
         text.toLongOrNull()?.takeIf { it > 0 }
+            ?: runCatching { Instant.parse(text).toEpochMilli() }.getOrNull()
             ?: runCatching { Instant.parse(text.substringBefore('.') + "Z").toEpochMilli() }.getOrNull()
     }
 

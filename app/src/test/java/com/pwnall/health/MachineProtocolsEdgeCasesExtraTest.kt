@@ -210,7 +210,11 @@ class MachineProtocolsEdgeCasesExtraTest {
         )
 
         session.accept(header(records = 1))
-        val complete = session.accept(record(index = 0, count = 1, interval = 33, steps = 321))
+        assertTrue(
+            session.accept(record(index = 0, count = 1, interval = 33, steps = 321)) is ColmiSyncResult.RequestHistory,
+        )
+        // Yesterday's history follows today's; the ring has none.
+        val complete = session.accept(frame(0x43, 0xFF))
 
         val snapshot = (complete as ColmiSyncResult.Complete).snapshot
         assertEquals(321, snapshot.samples.single().steps)
@@ -234,6 +238,7 @@ class MachineProtocolsEdgeCasesExtraTest {
 
         val finished = session(ColmiRingModel.R10)
         finished.accept(frame(0x03, 50, 1))
+        assertTrue(finished.accept(frame(0x43, 0xFF)) is ColmiSyncResult.RequestHistory)
         assertTrue(finished.accept(frame(0x43, 0xFF)) is ColmiSyncResult.Complete)
         assertEquals(ColmiSyncResult.Rejected("unexpected_packet"), finished.accept(frame(0x43, 0xFF)))
         assertEquals(

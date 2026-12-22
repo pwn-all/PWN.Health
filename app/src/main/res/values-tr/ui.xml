@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d dk</string>
     <string name="steps_unit">adım</string>
     <string name="delete_record_title">Kayıt silinsin mi?</string>
+    <string name="history_delete_body">Bu kayıt tıbbi geçmişten ve doktor raporundan silinir.</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">P %1$s · Y %2$s · K %3$s g</string>
@@ -1587,6 +1588,7 @@
     <string name="db_encrypt_restart">Uygulamayı kapat</string>
     <string name="db_encrypt_error">Son değişiklik uygulanamadı: %1$s.</string>
     <string name="db_failure_keystore">bu telefonun anahtar deposu yanıt vermedi</string>
+    <string name="db_open_failed">Kaydınız şu anda açılamadı. Bir dakika sonra yeniden deneyin.</string>
     <string name="db_failure_no_key">bu telefondaki hiçbir anahtar kenara alınan veritabanını açmıyor</string>
     <string name="db_failure_storage">telefonun depolama alanı dolu</string>
     <string name="db_failure_files">veritabanı dosyaları okunamadı, kopyalanamadı ya da taşınamadı</string>

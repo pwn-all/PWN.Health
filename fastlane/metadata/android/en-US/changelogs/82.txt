@@ -1,0 +1,3 @@
+Map: barometer drift is fitted out, so a place a walk passes twice has one height; the tilted map's ground follows the walk's own climb; a Solid map setting; lakes from HydroLAKES, rivers from SWORD and towns drawn from built-up ground, in the same 40 MB; finer relief over towns; the map reads only what is in view.
+
+Walks: walking energy is no longer counted short; the chart, telemetry and calories read the heights the map lays; steadier recording.

@@ -41,8 +41,15 @@ const val HABITS_MIN_AGE = 18
 fun ageOn(day: String, birthDate: String): Int {
     val born = birthDate.toLocalDateOrNull() ?: return 0
     val on = day.toLocalDateOrNull() ?: return 0
-    return Period.between(born, on).years.coerceIn(0, 120)
+    // Past any human age is no birth date but a stand-in — the `0000-12-31` a legacy year of 0
+    // migrates to — and reads as unreadable: clamped to the oldest age instead, it would open the
+    // gates it most needs to keep shut.
+    val years = Period.between(born, on).years
+    return if (years > MAX_HUMAN_AGE) 0 else years.coerceAtLeast(0)
 }
+
+/** The oldest age a birth date may give; past it the date is a stand-in, not a birthday. */
+private const val MAX_HUMAN_AGE = 120
 
 /** Whether the app offers to record sexual activity at all. */
 fun sexLogOffered(birthDate: String?, today: LocalDate): Boolean =

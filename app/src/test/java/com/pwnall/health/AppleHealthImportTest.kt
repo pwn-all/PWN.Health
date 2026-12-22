@@ -1,6 +1,7 @@
 package com.pwnall.health
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -593,5 +594,86 @@ class AppleHealthImportTest {
         )
 
         assertEquals(236.59, drinks.single().amount, 0.01)
+    }
+
+    /** A comment ends at its own `-->`, whatever quote mark it holds, and the record after it is read. */
+    @Test
+    fun aCommentWithAQuoteMarkSwallowsNothing() {
+        val tags = mutableListOf<String>()
+        scanAppleHealth(
+            StringReader(
+                """
+                <HealthData locale="en_GB">
+                 <!-- a 5" watch, and the "end" -->
+                 <Record type="X" startDate="2026-01-01 00:00:00 +0100" value='a "quoted" value'/>
+                 <Record type="Y" startDate="2026-01-01 00:00:00 +0100" value="1"/>
+                </HealthData>
+                """.trimIndent(),
+            ),
+            setOf("Record"),
+        ) { tag, _ ->
+            tags += tag
+            true
+        }
+
+        assertEquals(listOf("Record", "Record"), tags)
+    }
+
+    /** An export cut off inside a workout leaves that workout out, rather than filing it without its figures. */
+    @Test
+    fun aWorkoutTheFileWasCutOffInsideIsLeftOut() {
+        val cut = """
+            <HealthData locale="en_GB">
+             <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="31.5" durationUnit="min"
+                      startDate="2026-03-01 10:40:38 +0100" endDate="2026-03-01 11:12:22 +0100">
+        """
+        assertEquals(emptyList<WorkoutRecord>(), records<WorkoutRecord>(cut))
+        assertEquals(1, records<WorkoutRecord>("$cut\n </Workout>\n</HealthData>").size)
+    }
+
+    /** A workout a record follows is over, cut or not later; the night the file stops in is left out. */
+    @Test
+    fun aFinishedWorkoutSurvivesALaterCut() {
+        val xml = """
+            <HealthData locale="en_GB">
+             <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="30" durationUnit="min"
+                      startDate="2026-03-01 10:00:00 +0100" endDate="2026-03-01 10:30:00 +0100"/>
+             <Record type="HKCategoryTypeIdentifierSleepAnalysis" value="HKCategoryValueSleepAnalysisAsleepCore"
+                     startDate="2026-03-01 23:00:00 +0100" endDate="2026-03-02 02:00:00 +0100"/>
+        """
+        assertEquals(1, records<WorkoutRecord>(xml).size)
+        assertEquals(emptyList<SleepRecord>(), records<SleepRecord>(xml))
+        assertEquals(1, records<SleepRecord>("$xml\n</HealthData>").size)
+    }
+
+    /** A stamp of a year no clock reaches is an unread record, not an import that fails whole. */
+    @Test
+    fun aStampBeyondAnyYearIsUnread() {
+        assertNull(appleInstantMs("+292278994-08-17 06:00:00 +0000"))
+        assertNotNull(appleInstantMs("2026-03-01 06:00:00 +0000"))
+    }
+
+    /** A file cut off inside a period or a day of saturation files neither: both may stop where the file did. */
+    @Test
+    fun aCutFileLeavesItsLastPeriodAndSaturationDayOut() {
+        val xml = """
+            <HealthData locale="en_GB">
+             <Record type="HKQuantityTypeIdentifierOxygenSaturation" value="0.97" unit="%"
+                     startDate="2026-02-27 08:00:00 +0000" endDate="2026-02-27 08:00:00 +0000"/>
+             <Record type="HKQuantityTypeIdentifierOxygenSaturation" value="0.95" unit="%"
+                     startDate="2026-03-02 08:00:00 +0000" endDate="2026-03-02 08:00:00 +0000"/>
+             <Record type="HKCategoryTypeIdentifierMenstrualFlow" value="HKCategoryValueMenstrualFlowMedium"
+                     startDate="2026-02-01 08:00:00 +0000" endDate="2026-02-01 08:00:00 +0000"/>
+             <Record type="HKCategoryTypeIdentifierMenstrualFlow" value="HKCategoryValueMenstrualFlowMedium"
+                     startDate="2026-03-01 08:00:00 +0000" endDate="2026-03-01 08:00:00 +0000"/>
+        """
+        assertEquals(1, records<VitalRecord>(xml).size)
+        assertEquals(
+            listOf(java.time.LocalDate.parse("2026-02-01")),
+            records<PeriodRecord>(xml).filter {
+                it.start
+            }.map { it.day },
+        )
+        assertEquals(2, records<VitalRecord>("$xml\n</HealthData>").size)
     }
 }

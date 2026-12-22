@@ -168,7 +168,10 @@ class RemindersTest {
         assertNull(visitSavedOver(corrected.copy(id = 0), null).remindedAt)
         val saving = File("src/main/java/com/pwnall/health/MedicineScreen.kt").readText()
             .substringAfter("val edited = visit.toAppointment(zone)").substringBefore("page = ")
-        assertTrue(saving, "db.withTransaction {" in saving)
-        assertTrue(saving, "dao.saveAppointment(visitSavedOver(edited, stored))" in saving)
+        assertTrue(saving, "db.saveVisit(edited)" in saving)
+        val door = File("src/main/java/com/pwnall/health/Data.kt").readText()
+            .substringAfter("fun StepsDb.saveVisit(").substringBefore("\n}\n")
+        assertTrue(door, "withTransaction {" in door)
+        assertTrue(door, "visitSavedOver(edited, stored)" in door)
     }
 }

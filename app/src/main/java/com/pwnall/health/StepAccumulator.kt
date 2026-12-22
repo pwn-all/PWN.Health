@@ -94,6 +94,13 @@ object StepAccumulator {
      */
     private const val CLOCK_REBASE_NANOS = 3_600_000_000_000L
 
+    /**
+     * The most steps the motion gate's six-second window can hold. More in one reading, and longer than
+     * a bout's gap since the last, were counted while the processor slept and nothing watched, and the
+     * window tells of their last seconds only.
+     */
+    private const val GATE_WINDOW_STEPS = 31L
+
     /** Isolated handling motions must not become steps. */
     private const val MIN_BOUT_STEPS = 3L
     private const val MIN_BOUT_DURATION_NANOS = 400_000_000L
@@ -213,7 +220,13 @@ object StepAccumulator {
         if (deltaInRateWindow > maximumPlausible) {
             return StepUpdate(carried, rawDelta, 0, StepVerdict.IMPOSSIBLE_RATE)
         }
-        if (!gaitEvidence) {
+        // A walk the phone slept through comes in one jump, once something wakes it: often the hand
+        // that takes it out of the pocket, which is no stride. Judged by that window the whole walk
+        // would be thrown away, and held for the next step it would be missing from the day until one
+        // came, or for good over a restart of the phone. It is long past what a bout has to prove.
+        val sleptThrough = rawDelta > GATE_WINDOW_STEPS &&
+            eventTimestampNanos - prev.lastEventNanos > BOUT_GAP_NANOS
+        if (!gaitEvidence && !sleptThrough) {
             // A stride the gate could not confirm ([MotionReading.stepsDoubtful]) inside a walk it has
             // just confirmed: the stairs climbed while the phone went into a pocket. It does not carry
             // the walk on — only gait evidence does — so the doubt lasts one bout gap past the last
@@ -240,6 +253,21 @@ object StepAccumulator {
         // same walk, so a gap of exactly nothing continues the bout rather than starting one.
         val continuingBout = prev.boutLastNanos > 0 &&
             eventTimestampNanos - prev.boutLastNanos in 0..BOUT_GAP_NANOS
+        if (sleptThrough) {
+            val settled = prev.pendingSteps.takeIf { it >= MIN_BOUT_STEPS } ?: 0
+            val state = cleared.copy(
+                boutStartedNanos = eventTimestampNanos,
+                boutLastNanos = eventTimestampNanos,
+                boutConfirmed = true,
+            )
+            return StepUpdate(
+                state,
+                rawDelta,
+                settled + rawDelta,
+                StepVerdict.CREDITED,
+                if (settled > 0) confirmedBoutCredits(prev, rawDelta, day) else creditForDay(day, rawDelta),
+            )
+        }
         if (!continuingBout) {
             val state = cleared.copy(
                 pendingSteps = rawDelta,
@@ -375,8 +403,8 @@ data class StepReading(
     /** The motion gate's verdict; see [StepAccumulator.accumulate]. */
     val gaitEvidence: Boolean,
     val doubtful: Boolean,
-    /** Wall clock at delivery: the hour a credit is filed under, and the time of the last step. */
-    val deliveredAtMs: Long,
+    /** Wall clock of the event, not its delivery: the hour a credit is filed under, and the last step's time. */
+    val takenAtMs: Long,
 )
 
 /** One write: the accumulator's state, and the steps credited since the write before it. */
@@ -398,10 +426,10 @@ class StepWrite(
  * never carry the counter on without the steps it credited, nor credit steps the counter has not
  * passed.
  *
- * The hour is stamped when the steps are credited, not when they were taken: a batch the sensor held
- * back is filed under the hour it was delivered in. Over ordinary walking the two are the same; after
- * a long doze they are not, which is why the hourly row is a sketch of the day and the day total
- * remains the figure of record.
+ * The hour is that of the reading the steps are credited by, whose time is its last step's: a batch the
+ * sensor held back is filed whole under the hour the walk ended in, however late it was delivered. A
+ * walk of two hours that came as one number is then drawn in its second, which is why the hourly row is
+ * a sketch of the day and the day total remains the figure of record.
  */
 class StepLedger(private var state: StepState?, private var lastStepAtMs: Long) {
     private val credits = LinkedHashMap<Pair<String, Int>, Long>()
@@ -413,7 +441,7 @@ class StepLedger(private var state: StepState?, private var lastStepAtMs: Long) 
 
     /**
      * Decides [reading], at [now] on whatever clock [unwrittenSince] is read against, filing its
-     * credit under the hour of its delivery in [zone].
+     * credit under the hour it was taken in, in [zone].
      */
     fun add(reading: StepReading, now: Long, zone: ZoneId): StepUpdate {
         val update = StepAccumulator.accumulate(
@@ -426,14 +454,14 @@ class StepLedger(private var state: StepState?, private var lastStepAtMs: Long) 
             reading.doubtful,
         )
         state = update.state
-        if (update.creditedDelta > 0) lastStepAtMs = reading.deliveredAtMs
+        if (update.creditedDelta > 0) lastStepAtMs = reading.takenAtMs
         val credited = update.creditedByDay.ifEmpty {
             if (update.creditedDelta > 0) mapOf(reading.day to update.creditedDelta) else emptyMap()
         }
-        val delivered = Instant.ofEpochMilli(reading.deliveredAtMs).atZone(zone)
+        val taken = Instant.ofEpochMilli(reading.takenAtMs).atZone(zone)
         credited.forEach { (creditDay, steps) ->
             if (steps <= 0) return@forEach
-            val key = creditDay to creditedHour(creditDay, delivered.toLocalDate().toString(), delivered.hour)
+            val key = creditDay to creditedHour(creditDay, taken.toLocalDate().toString(), taken.hour)
             credits[key] = (credits[key] ?: 0L) + steps
         }
         day = reading.day
@@ -455,7 +483,7 @@ class StepLedger(private var state: StepState?, private var lastStepAtMs: Long) 
 /**
  * The hour a day's credit lands in: the current one for today, and the day's last hour for the
  * earlier day a bout that straddled midnight also credits — those steps were taken before it ended,
- * never at the post-midnight hour the batch arrived in.
+ * never at the post-midnight hour that settled them.
  *
  * A day *later* than today is the mirror of that: a bout whose first day was stored before the
  * clock moved backwards — a westward timezone change, or a stepped time correction — confirms

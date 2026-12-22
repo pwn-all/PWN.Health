@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
@@ -53,6 +54,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -111,6 +113,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal enum class AppScreen {
     HOME,
@@ -244,6 +247,9 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && instances == 1) {
             lifecycleScope.launch(Dispatchers.IO) { sweepExportLeftovers(applicationContext) }
         }
+        if (stagedImportsSwept.compareAndSet(false, true)) {
+            lifecycleScope.launch(Dispatchers.IO) { sweepStagedImports(applicationContext) }
+        }
         // The same start is also when the attachments no saved entry names any more are let go —
         // but only one no form can be open behind. A window stacked over the app's own is sent away
         // above; the count and the root stay as the second guard, because a form in the window
@@ -264,13 +270,7 @@ class MainActivity : ComponentActivity() {
         // once.
         val encryption = DatabaseEncryption.state(this)
         if (encryption.pending || encryption.wantsCipher || DatabaseKey.exists(this)) {
-            lifecycleScope.launch {
-                withContext(Dispatchers.IO) { StepsDb.get(applicationContext) }
-                showApp()
-                // Only once that open has answered: the sweep reads the database, and a second
-                // caller asking a Keystore that will not answer is only a second failure.
-                sweepAttachments()
-            }
+            openThenShowApp()
         } else {
             showApp()
             sweepAttachments()
@@ -309,6 +309,30 @@ class MainActivity : ComponentActivity() {
                     if (it is CancellationException) throw it
                     Log.w("MainActivity", "attachments not swept", it)
                 }
+        }
+    }
+
+    /**
+     * The encrypted road in. A Keystore that does not answer is a page saying so with a way to ask
+     * again, not a crash: it is often a phone still waking up, and a crash brought back by the system
+     * a second later would only ask again before it has. Only this window counts such a start toward
+     * setting the record aside ([StepsDb.get]'s inSight). The first query is made here too: Room
+     * opens the file only then, and a quarantine that cannot set a damaged file aside throws there.
+     */
+    private fun openThenShowApp() {
+        lifecycleScope.launch {
+            val opened = withContext(Dispatchers.IO) {
+                runCatching { StepsDb.get(applicationContext, inSight = true).also { it.dao().profileNow() } }
+            }
+            if (opened.isFailure) {
+                Log.w("MainActivity", "record not opened", opened.exceptionOrNull())
+                setContent { PwnFitTheme(darkTheme = isSystemInDarkTheme()) { RecordUnopened(::openThenShowApp) } }
+                return@launch
+            }
+            showApp()
+            // Only once that open has answered: the sweep reads the database, and a second
+            // caller asking a Keystore that will not answer is only a second failure.
+            sweepAttachments()
         }
     }
 
@@ -382,8 +406,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch(Dispatchers.IO) {
-            val db = StepsDb.get(this@MainActivity)
-            val profile = db.dao().profileNow()
+            // A record that will not open yet is [openThenShowApp]'s to say; nothing here needs it said twice.
+            val (db, profile) = runCatching { StepsDb.get(this@MainActivity).let { it to it.dao().profileNow() } }
+                .getOrNull() ?: return@launch
             followProfile(this@MainActivity, profile)
             AutoBackup.reschedule(this@MainActivity)
             ScreenTime.apply(this@MainActivity)
@@ -402,6 +427,9 @@ class MainActivity : ComponentActivity() {
     private companion object {
         /** The windows of the app alive in this process; only the main thread counts them. */
         var instances = 0
+
+        /** Whether this process has swept the backups staged for import ([sweepStagedImports]). */
+        val stagedImportsSwept = AtomicBoolean(false)
 
         const val KEY_ROUTE = "route"
         const val KEY_SWEEP = "sweep"
@@ -1764,4 +1792,23 @@ internal fun Message(text: String) {
         textAlign = TextAlign.Center,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/** What [MainActivity] shows in place of the app while the record will not open, and the way to ask again. */
+@Composable
+private fun RecordUnopened(onRetry: () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(R.string.db_open_failed),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
+            Button(onRetry) { Text(stringResource(R.string.sync_health_retry)) }
+        }
+    }
 }

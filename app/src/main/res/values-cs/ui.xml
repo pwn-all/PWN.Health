@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d min</string>
     <string name="steps_unit">kroků</string>
     <string name="delete_record_title">Smazat záznam?</string>
+    <string name="history_delete_body">Záznam zmizí ze zdravotní historie i ze zprávy pro lékaře.</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">B %1$s · T %2$s · S %3$s g</string>
@@ -1668,6 +1669,7 @@
     <string name="db_encrypt_restart">Zavřít aplikaci</string>
     <string name="db_encrypt_error">Poslední změnu se nepodařilo provést: %1$s.</string>
     <string name="db_failure_keystore">úložiště klíčů v tomto telefonu neodpovědělo</string>
+    <string name="db_open_failed">Váš záznam se teď nepodařilo otevřít. Zkuste to znovu za minutu.</string>
     <string name="db_failure_no_key">databázi odloženou stranou neotevře žádný klíč v tomto telefonu</string>
     <string name="db_failure_storage">úložiště telefonu je plné</string>
     <string name="db_failure_files">soubory databáze se nepodařilo přečíst, zkopírovat ani přesunout</string>

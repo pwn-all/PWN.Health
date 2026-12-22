@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -375,7 +376,8 @@ internal fun filedOffsetSeconds(previous: JournalEntry?, entry: JournalEntry, zo
  *
  * A deleted route leaves one here too, under [routeTombstoneKey] and written by [deleteWalk], and so
  * does a deleted line of the medical history, under [medicalHistoryTombstoneKey] and written by
- * [deleteMedicalHistory]: those are there for the backup's merge alone, and the sync never asks.
+ * [deleteMedicalHistory], and a deleted course and chat ([courseTombstoneKey], [chatTombstoneKey]):
+ * those are there for the backup's merge alone, and the sync never asks.
  */
 @Entity(tableName = "journal_tombstones")
 data class JournalTombstone(
@@ -710,6 +712,11 @@ data class TrackEntity(
      * is told the walk was taken at ([offsetAt]). Null where nothing says, read as the phone's zone.
      */
     val zoneOffsetSeconds: Int? = null,
+    /**
+     * When the last pause was taken up again: somebody was at the route then, whatever its last fix
+     * says. Asked only of a route still open, so no backup carries it.
+     */
+    val resumedAt: Long? = null,
 )
 
 /** The offset a route's records are published with: its own, and otherwise the phone's [zone] at [time]. */
@@ -1109,7 +1116,8 @@ interface StepsDao {
      * full pass would read into memory — the meals, the drinks, the nights, the readings of a watch.
      */
     @Query(
-        "SELECT * FROM journal WHERE occurredAt >= :occurredAt AND kind IN ('MEASUREMENT', 'ACTIVITY') " +
+        "SELECT * FROM journal WHERE occurredAt >= :occurredAt AND (kind = 'ACTIVITY' OR " +
+            "(kind = 'MEASUREMENT' AND measurementWeightKg BETWEEN $MIN_PLAUSIBLE_KG AND $MAX_PLAUSIBLE_KG)) " +
             "ORDER BY occurredAt, id",
     )
     suspend fun activityTimelineSince(occurredAt: Long): List<JournalEntry>
@@ -1140,15 +1148,23 @@ interface StepsDao {
     @Query("SELECT * FROM journal WHERE id IN (:ids) ORDER BY occurredAt, id")
     suspend fun journalRows(ids: Collection<Long>): List<JournalEntry>
 
-    /** Newest identical portion today, so a bounced tap can be told from a second glass. */
+    /**
+     * The identical portion today nearest [nowMs], so a bounced tap can be told from a second glass.
+     * Nearest rather than newest: after a clock set back, the newest is one stamped ahead of now, and
+     * it would hide the tap that just landed.
+     */
     @Query(
-        "SELECT MAX(occurredAt) FROM journal WHERE kind = :kind AND day = :day " +
-            "AND servingG = :servingG",
+        "SELECT occurredAt FROM journal WHERE kind = :kind AND day = :day " +
+            "AND servingG = :servingG ORDER BY ABS(occurredAt - :nowMs) LIMIT 1",
     )
-    suspend fun lastPortionAtMs(kind: String, day: String, servingG: Double): Long?
+    suspend fun lastPortionAtMs(kind: String, day: String, servingG: Double, nowMs: Long): Long?
 
     @Query("SELECT MAX(occurredAt) FROM journal WHERE kind = :kind AND day = :day")
     suspend fun lastEntryAtMs(kind: String, day: String): Long?
+
+    /** The day's entry of [kind] nearest [nowMs], for a bounce guard that a clock set back must not blind. */
+    @Query("SELECT occurredAt FROM journal WHERE kind = :kind AND day = :day ORDER BY ABS(occurredAt - :nowMs) LIMIT 1")
+    suspend fun nearestEntryAtMs(kind: String, day: String, nowMs: Long): Long?
 
     /**
      * Newest entry inside a window of time, for a cooldown that has to survive midnight. Closed on
@@ -1189,7 +1205,9 @@ interface StepsDao {
     suspend fun cycleMarksNow(): List<JournalEntry>
 
     /**
-     * Distinct recent meals, newest first: the shortcut that makes a food diary survive week two.
+     * Distinct recent meals, newest first: the shortcut that makes a food diary survive week two. Each
+     * title's latest eaten, not its latest inserted: an older portion brought in by an import has the
+     * higher id and would otherwise stand for today's.
      *
      * A cup with milk from the caffeine dialog ([isCaffeineCup], the same pair of columns) is left
      * out: a meal repeated from here is saved without caffeine, so a daily cappuccino repeated from
@@ -1197,9 +1215,10 @@ interface StepsDao {
      */
     @Query(
         "SELECT * FROM journal WHERE kind = 'EAT' AND id IN " +
-            "(SELECT MAX(id) FROM journal WHERE kind = 'EAT' " +
+            "(SELECT id FROM (SELECT id, ROW_NUMBER() OVER " +
+            "(PARTITION BY title ORDER BY occurredAt DESC, id DESC) AS latest FROM journal WHERE kind = 'EAT' " +
             "AND NOT (caffeineMg IS NOT NULL AND foodSource LIKE '$CAPPUCCINO_FOOD_ID=%' " +
-            "AND foodSource NOT LIKE '%|%') GROUP BY title) " +
+            "AND foodSource NOT LIKE '%|%')) WHERE latest = 1) " +
             "ORDER BY occurredAt DESC LIMIT :limit",
     )
     fun recentMeals(limit: Int = 12): Flow<List<JournalEntry>>
@@ -1391,6 +1410,14 @@ interface StepsDao {
     @Query("SELECT * FROM journal_tombstones ORDER BY recordKey")
     suspend fun allTombstones(): List<JournalTombstone>
 
+    /** The tombstones whose names begin with [prefix]: a family of them, read as one. */
+    @Query("SELECT recordKey FROM journal_tombstones WHERE substr(recordKey, 1, length(:prefix)) = :prefix")
+    suspend fun tombstoneKeysStartingWith(prefix: String): List<String>
+
+    /** A tombstone taken back: what it named has been written again on purpose. */
+    @Query("DELETE FROM journal_tombstones WHERE recordKey = :recordKey")
+    suspend fun deleteTombstone(recordKey: String)
+
     /** Whether the row a Health Connect record stands for was deleted here. */
     @Query("SELECT EXISTS(SELECT 1 FROM journal_tombstones WHERE recordKey = :recordKey)")
     suspend fun isTombstoned(recordKey: String): Boolean
@@ -1409,6 +1436,16 @@ interface StepsDao {
     )
     suspend fun sleepOn(day: String): List<JournalEntry>
 
+    /** The sleep filed under [day] and the days either side: the same hours may end on another date. */
+    suspend fun sleepAround(day: LocalDate): List<JournalEntry> =
+        sleepBetween(day.minusDays(1).toString(), day.plusDays(1).toString())
+
+    @Query(
+        "SELECT * FROM journal WHERE day BETWEEN :from AND :to " +
+            "AND sleepStartAt IS NOT NULL AND sleepEndAt IS NOT NULL ORDER BY occurredAt",
+    )
+    suspend fun sleepBetween(from: String, to: String): List<JournalEntry>
+
     /** Import marker across every kind: water and meals carry one too. */
     @Query("SELECT EXISTS(SELECT 1 FROM journal WHERE healthConnectRecordKey = :marker)")
     suspend fun hasImportedEntry(marker: String): Boolean
@@ -1426,9 +1463,19 @@ interface StepsDao {
      */
     @Query(
         "SELECT id, healthConnectRecordKey AS marker FROM journal " +
-            "WHERE healthConnectRecordKey LIKE 'Health Connect:%' AND editedAt IS NULL",
+            // A range over the marker's index, which a LIKE cannot use: markers carry the prefix in one case.
+            "WHERE healthConnectRecordKey >= 'Health Connect:' AND healthConnectRecordKey < 'Health Connect;' " +
+            "AND editedAt IS NULL",
     )
     suspend fun uneditedImportMarkers(): List<ImportMarker>
+
+    /** The same, of the rows a person has corrected. */
+    @Query(
+        "SELECT id, healthConnectRecordKey AS marker FROM journal " +
+            "WHERE healthConnectRecordKey >= 'Health Connect:' AND healthConnectRecordKey < 'Health Connect;' " +
+            "AND editedAt IS NOT NULL",
+    )
+    suspend fun editedImportMarkers(): List<ImportMarker>
 
     /** The rows of a kind standing within a moment of an instant, whatever wrote them. */
     @Query("SELECT * FROM journal WHERE kind = :kind AND occurredAt BETWEEN :fromMs AND :toMs")
@@ -1578,6 +1625,10 @@ interface StepsDao {
     @Query("SELECT * FROM trackpoints WHERE trackId = :trackId ORDER BY timestamp")
     suspend fun trackPointsNow(trackId: Long): List<TrackPointEntity>
 
+    /** A route's fixes as a backup's merge tells them apart, and nothing else of them. */
+    @Query("SELECT timestamp, lat, lon, elapsedRealtimeNanos FROM trackpoints WHERE trackId = :trackId")
+    suspend fun trackPointKeys(trackId: Long): List<TrackPointKey>
+
     @Query(
         "SELECT * FROM trackpoints WHERE trackId = :trackId AND accepted = 1 " +
             "ORDER BY timestamp DESC LIMIT :limit",
@@ -1613,20 +1664,30 @@ interface StepsDao {
     )
 
     /**
-     * Ends a route; a pause still open when it ends is closed at the same moment and counted. A
-     * route already ended keeps the moment it ended at: a second stop — the service's, of a route
-     * the widget closed past it — is not a later end.
+     * Ends a route; one that stands paused ended when it was paused, and an evening's walk finished
+     * from its pause the next morning is no walk through the night. A route already ended keeps the
+     * moment it ended at: a second stop — the service's, of a route the widget closed past it — is
+     * not a later end.
      */
     @Query(
         """
         UPDATE tracks SET
-            endedAt = :endedAt,
-            pausedMillis = pausedMillis + CASE WHEN pausedAt IS NULL THEN 0 ELSE MAX(0, :endedAt - pausedAt) END,
+            endedAt = MIN(:endedAt, COALESCE(pausedAt, :endedAt)),
             pausedAt = NULL
         WHERE id = :trackId AND endedAt IS NULL
         """,
     )
     suspend fun endTrack(trackId: Long, endedAt: Long)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM tracks WHERE id = :trackId AND endedAt IS NULL)")
+    suspend fun isTrackOpen(trackId: Long): Boolean
+
+    /** When the route was last heard of: its last accepted fix, or null while it has none. */
+    @Query(
+        "SELECT timestamp FROM trackpoints WHERE trackId = :trackId AND accepted = 1 " +
+            "ORDER BY timestamp DESC LIMIT 1",
+    )
+    suspend fun lastFixAt(trackId: Long): Long?
 
     /** Pauses a recording route; a route already paused or ended keeps its own moment. */
     @Query("UPDATE tracks SET pausedAt = :at WHERE id = :trackId AND pausedAt IS NULL AND endedAt IS NULL")
@@ -1637,7 +1698,8 @@ interface StepsDao {
         """
         UPDATE tracks SET
             pausedMillis = pausedMillis + MAX(0, :at - pausedAt),
-            pausedAt = NULL
+            pausedAt = NULL,
+            resumedAt = :at
         WHERE id = :trackId AND pausedAt IS NOT NULL
         """,
     )
@@ -1707,17 +1769,34 @@ interface StepsDao {
      * months overlap one already read — adds nothing the second time. A marker names the session's
      * instant and the exercise, which is the same name on every phone the file is opened on.
      */
-    @Query("SELECT healthConnectRecordKey FROM journal WHERE healthConnectRecordKey LIKE :prefix || '%'")
-    suspend fun fileImportMarkers(prefix: String): List<String>
+    suspend fun fileImportMarkers(prefix: String): List<String> = fileImportMarkersIn(prefix, pastPrefix(prefix))
+
+    /** [fileImportMarkers] as a range of the index, which a `LIKE` over a bound prefix cannot use. */
+    @Query(
+        "SELECT healthConnectRecordKey FROM journal " +
+            "WHERE healthConnectRecordKey >= :from AND healthConnectRecordKey < :until",
+    )
+    suspend fun fileImportMarkersIn(from: String, until: String): List<String>
 
     /**
      * The rows themselves whose marker begins with [prefix]: what one service's files have put in
      * the journal, or what the exchange brought from one app, for each road to ask what the other
      * has already covered ([FiledFacts], [sessionsTheSetsReplace]).
      */
-    @Query("SELECT * FROM journal WHERE healthConnectRecordKey LIKE :prefix || '%'")
-    suspend fun rowsMarked(prefix: String): List<JournalEntry>
+    suspend fun rowsMarked(prefix: String): List<JournalEntry> = rowsMarkedIn(prefix, pastPrefix(prefix))
+
+    /** [rowsMarked] as a range of the index. */
+    @Query("SELECT * FROM journal WHERE healthConnectRecordKey >= :from AND healthConnectRecordKey < :until")
+    suspend fun rowsMarkedIn(from: String, until: String): List<JournalEntry>
 }
+
+/**
+ * The first string past every one that begins with [prefix], for a range over an index. Markers are
+ * written with their prefixes in one case, so the range answers what a `LIKE`, which ignores the case
+ * of ASCII letters, did.
+ */
+internal fun pastPrefix(prefix: String): String =
+    if (prefix.isEmpty()) "\uFFFF" else prefix.dropLast(1) + (prefix.last() + 1)
 
 /** A journal row's id and its import marker, without the rest of the row. */
 data class ImportMarker(val id: Long, val marker: String)
@@ -1726,8 +1805,19 @@ data class ImportMarker(val id: Long, val marker: String)
  * The ids of the rows the Health Connect records [recordIds] were imported into and nobody has
  * corrected, all of them out of one pass over the journal ([StepsDao.uneditedImportMarkers]).
  */
-internal suspend fun StepsDao.importedRowsOf(recordIds: Set<String>): List<Long> =
-    uneditedImportMarkers().filter { markedRecordId(it.marker) in recordIds }.map(ImportMarker::id)
+internal suspend fun StepsDao.importedRowsOf(recordIds: Set<String>): List<Long> {
+    val unedited = uneditedImportMarkers()
+    val edited = editedImportMarkers()
+    // A period — the one record that brings two rows, its end under `#end` — a person has corrected a
+    // boundary of is theirs whole: the start corrected keeps its end, or the start would run open to today.
+    val periods = (unedited + edited).filter {
+        it.marker.endsWith("#end")
+    }.mapNotNullTo(HashSet()) { markedRecordId(it.marker) }
+    val corrected = edited.mapNotNullTo(HashSet()) { markedRecordId(it.marker) }.filterTo(HashSet()) { it in periods }
+    return unedited
+        .filter { marker -> markedRecordId(marker.marker).let { it in recordIds && it !in corrected } }
+        .map(ImportMarker::id)
+}
 
 /**
  * One SQLite statement's worth of bound variables, which is what the mirror reads these rows with.
@@ -1789,7 +1879,7 @@ internal fun forgetEditedJournalRows(ids: Set<Long>) {
         ChatRow::class,
         TrackPhotoEntity::class,
     ],
-    version = 48,
+    version = 49,
     // Committed under app/schemas, read by [RoomSchemaTest] and, from 25 on, executed on a device by
     // MigrationTest in app/src/androidTest: the hand-written migrations are otherwise verified by
     // nothing at all.
@@ -2464,6 +2554,13 @@ abstract class StepsDb : RoomDatabase() {
             }
         }
 
+        /** A route remembers when it was last taken up again; one from before says nothing of it. */
+        internal val MIGRATION_48_49 = object : Migration(48, 49) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tracks` ADD COLUMN `resumedAt` INTEGER")
+            }
+        }
+
         /** A journal row remembers when a person last changed it; every row written before has not been. */
         internal val MIGRATION_45_46 = object : Migration(45, 46) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -2697,6 +2794,7 @@ abstract class StepsDb : RoomDatabase() {
             MIGRATION_45_46,
             MIGRATION_46_47,
             MIGRATION_47_48,
+            MIGRATION_48_49,
         )
 
         /**
@@ -2722,8 +2820,14 @@ abstract class StepsDb : RoomDatabase() {
 
         // A hand-rolled singleton rather than a DI framework: the database is the only thing
         // to inject.
-        fun get(context: Context): StepsDb = instance ?: synchronized(this) {
-            instance ?: open(context.applicationContext).also {
+
+        /**
+         * The one database of the process. [inSight] is the app's own window asking, which alone may
+         * count a Keystore that will not answer toward setting the record aside
+         * ([DatabaseEncryption.reconcile]); every other caller is a start nobody sees.
+         */
+        fun get(context: Context, inSight: Boolean = false): StepsDb = instance ?: synchronized(this) {
+            instance ?: open(context.applicationContext, inSight).also {
                 widgetApp = context.applicationContext as? Application
                 it.reminderApp = context.applicationContext as? Application
                 instance = it
@@ -2731,13 +2835,21 @@ abstract class StepsDb : RoomDatabase() {
         }
 
         /**
+         * [get] off the main thread. The first open in a process reconciles the file with the
+         * encryption switch, which after the switch was moved rewrites the whole file: a widget, whose
+         * session runs on the main thread, may be the first to ask.
+         */
+        suspend fun getOffMain(context: Context): StepsDb = instance ?: withContext(Dispatchers.IO) { get(context) }
+
+        /**
          * Reconciles the file with the encryption switch, then builds Room over it. The order is the
          * point: a pending conversion rewrites the file, and the one moment nothing in the process
          * can be holding it open is before the first Room instance exists — which is why this runs
          * under [get]'s lock and nowhere else. The answer says which helper the file now wants.
          */
-        private fun open(app: Context): StepsDb {
-            val passphrase = DatabaseEncryption.reconcile(app, app.getDatabasePath(DATABASE_FILE))
+        private fun open(app: Context, inSight: Boolean): StepsDb {
+            finishStartingOver(app)
+            val passphrase = DatabaseEncryption.reconcile(app, app.getDatabasePath(DATABASE_FILE), inSight)
             return builder(app, DATABASE_FILE, passphrase)
                 .build()
         }
@@ -2801,10 +2913,12 @@ internal fun quarantineCorruptDatabase(
                     // What Room does next is delete whatever still stands under the name. A file
                     // that would not move aside is not left to that: the start fails instead, and
                     // the record is where it was for the next one.
-                    check(quarantineDatabaseFiles(path)) { "the damaged database could not be set aside" }
                     // The fresh database numbers its rows from 1: the old backups' names for rows
                     // must not be believed against it.
-                    forgetInstallId(configuration.context)
+                    val aside = freeName(path + SetAside.DAMAGED.suffix)
+                    check(startOver(configuration.context, aside) { quarantineDatabaseFiles(path, aside) }) {
+                        "the damaged database could not be set aside"
+                    }
                 }
                 // Then whatever Room would have done on its own, so the app still recovers.
                 room.onCorruption(db)
@@ -2833,10 +2947,13 @@ internal fun quarantineCorruptDatabase(
  * Answers whether the file is gone from [path]. One that would not move is still the record, and
  * no caller goes on from there to an open that deletes it or writes over it.
  */
-internal fun quarantineDatabaseFiles(path: String): Boolean {
-    val aside = freeName(path + SetAside.DAMAGED.suffix)
-    moveDatabaseFiles(path, aside)
-    DatabaseEncryption.keepOriginalBesideCorrupt(path, aside)
+internal fun quarantineDatabaseFiles(path: String, aside: String = freeName(path + SetAside.DAMAGED.suffix)): Boolean {
+    if (!moveDatabaseFiles(path, aside)) return false
+    // The file goes back where it was too: the start fails with everything as it found it.
+    if (!DatabaseEncryption.keepOriginalBesideCorrupt(path, aside)) {
+        val _ = moveDatabaseFiles(aside, path)
+        return false
+    }
     return !File(path).exists()
 }
 
@@ -2862,6 +2979,8 @@ internal suspend fun StepsDb.refreshWidgetsAfterWrite(
 ) {
     if (inTransaction()) return
     val app = widgetApp ?: return
+    // Steps the service did not count itself, or it would not be asking here: a band's, a file's.
+    if (kind == WIDGETS_OF_STEPS) refreshStepsNotification(app)
     runCatching { refresh(app, kind) }
         .onFailure { if (it is CancellationException) throw it else Log.w("StepsDb", "the widget refresh failed", it) }
 }
@@ -2877,6 +2996,25 @@ suspend fun StepsDb.saveProfile(profile: UserProfile) {
     dao().saveProfile(profile)
     refreshWidgetsAfterWrite()
 }
+
+/**
+ * A profile put in place of the one here — a restored one — and, when it describes another body,
+ * every activity's calories worked out again from it. One transaction: a process that died between
+ * the two would leave the old figures under the new body, and a second restore of the same profile
+ * would find nothing changed to work out again.
+ */
+suspend fun StepsDb.replaceProfile(profile: UserProfile) {
+    withTransaction {
+        val before = dao().profileNow()
+        dao().saveProfile(profile)
+        if (before?.body() != profile.body()) recalculateActivityCalories(dao(), Long.MIN_VALUE)
+    }
+    refreshMedicineAfterWrite()
+    refreshWidgetsAfterWrite()
+}
+
+/** What of a profile the activity calories are worked out from. */
+private fun UserProfile.body() = listOf(weightKg, heightCm, birthDate, sex)
 
 /**
  * Writes what the pedometer decided since its last write ([StepLedger.take]) in one transaction, so a
@@ -2909,6 +3047,28 @@ suspend fun StepsDb.writeSteps(write: StepWrite): Long = withTransaction {
         if (dao.bumpHour(day, hour, steps) == 0) dao.putHour(HourSteps(day, hour, steps))
     }
     dao.stepsOn(write.day) ?: 0L
+}
+
+/**
+ * Puts what Health Connect counts of other apps' steps, [external] by day, in the place of what it said
+ * before. Of the days it says nothing of, those it had [reported] are cleared, their record being gone;
+ * any other came with a backup from another phone, whose store this one has never held, and a watch's
+ * month would be lost to the move.
+ */
+internal suspend fun StepsDb.replaceExternalSteps(
+    reported: Set<LocalDate>,
+    external: Map<LocalDate, Long>,
+    origins: List<ExternalOriginDaySteps>,
+) = withTransaction {
+    val dao = dao()
+    (reported + external.keys).map(LocalDate::toString).forEach { day ->
+        dao.deleteExternalDaysBetween(day, day)
+        dao.deleteExternalOriginDaysBetween(day, day)
+    }
+    dao.putExternalDays(external.map { (day, steps) -> ExternalDaySteps(day.toString(), steps) })
+    // Only the days the total beside them was kept for. An app's own figure on a day
+    // Health Connect reported nothing for is a share of a total that is not there.
+    dao.putExternalOriginDays(origins.filter { it.day.toLocalDateOrNull() in external })
 }
 
 /** A ledger that starts from the state the last write left. */
@@ -2995,6 +3155,18 @@ private suspend fun StepsDb.writeJournalEvent(entry: JournalEntry): Long = withT
     // leaves such a row alone rather than refreshing it from its source's record.
     val filed = entry.copy(zoneOffsetSeconds = filedOffsetSeconds(previous, entry, ZoneId.systemDefault()))
     val id = dao.saveJournalEntry(if (previous == null) filed else filed.copy(editedAt = System.currentTimeMillis()))
+    // A period's day marked again is not the one deleted: the day's tombstone goes with the marking,
+    // or every restore and every sync would take the new mark back out ([periodTombstoneKey]).
+    periodTombstoneKey(entry.kind, entry.day)?.let { dao.deleteTombstone(it) }
+    // A night written down takes the place of the phone's guess at the same hours, as a measured one
+    // does ([sleepGuessesToReplace]): side by side, the day would add the two up.
+    val sleptFrom = entry.sleepStartAt
+    val sleptTo = entry.sleepEndAt
+    if (sleptFrom != null && sleptTo != null && entry.measurementSource != PHONE_ESTIMATE) {
+        entry.localDay()?.let { dao.sleepAround(it) }.orEmpty()
+            .filter { it.id != id && it.measurementSource == PHONE_ESTIMATE && it.sleepOverlaps(sleptFrom, sleptTo) }
+            .forEach { deleteJournalEvent(it.id) }
+    }
     if (entry.movesActivityTimeline() || previous?.movesActivityTimeline() == true) {
         recalculateActivityCalories(
             dao,
@@ -3026,34 +3198,42 @@ suspend fun StepsDb.addBarometerSample(
     )
 }
 
-/** Atomically records one direct-BLE history sync and its provenance journal entry. */
+/**
+ * Atomically records one direct-BLE history sync and the journal row that goes with it, if any. A
+ * day's count only grows on the device that counted it: a history that came back short of one
+ * already saved — the ring's memory cut, a response cut off — lowers nothing ([noLowerThan]).
+ */
 suspend fun StepsDb.saveDirectBleStepSync(
     rows: List<DirectBleDaySteps>,
-    entry: JournalEntry,
-) = withTransaction {
-    val dao = dao()
-    if (rows.isNotEmpty()) dao.putDirectBleDays(rows)
-    val source = entry.measurementSource
-    val payload = entry.measurementPayloadJson
-    if (source == null || payload == null || !dao.hasDirectMeasurement(source, payload)) {
-        dao.saveJournalEntry(entry)
-        if (entry.movesActivityTimeline()) recalculateActivityCalories(dao, entry.occurredAt)
+    entry: JournalEntry?,
+) {
+    withTransaction {
+        val dao = dao()
+        if (rows.isNotEmpty()) dao.putDirectBleDays(rows.noLowerThan(dao.allDirectBleDays()))
+        if (entry != null && !dao.holdsSyncRow(entry)) {
+            dao.saveJournalEntry(entry.filed())
+            if (entry.movesActivityTimeline()) recalculateActivityCalories(dao, entry.occurredAt)
+        }
     }
+    refreshWidgetsAfterWrite()
+}
+
+/** Whether a sync's journal row was saved before, or deleted since: the same device, saying the same. */
+private suspend fun StepsDao.holdsSyncRow(entry: JournalEntry): Boolean {
+    val source = entry.measurementSource ?: return false
+    val payload = entry.measurementPayloadJson ?: return false
+    return hasDirectMeasurement(source, payload) || deviceReadingDeleted(entry)
 }
 
 /** Idempotent batch import for an RACP procedure that may return the same records again. */
-suspend fun StepsDb.saveDirectBluetoothMeasurements(entries: List<JournalEntry>): Int =
-    withTransaction {
+suspend fun StepsDb.saveDirectBluetoothMeasurements(entries: List<JournalEntry>): Int {
+    val inserted = withTransaction {
         val dao = dao()
         var inserted = 0
         var since = Long.MAX_VALUE
         entries.forEach { entry ->
-            val source = entry.measurementSource
-            val payload = entry.measurementPayloadJson
-            val known = source == null || payload == null ||
-                dao.hasDirectMeasurement(source, payload) || dao.holdsReading(entry)
-            if (!known) {
-                dao.saveJournalEntry(entry)
+            if (!dao.holdsDeviceReading(entry)) {
+                dao.saveJournalEntry(entry.filed())
                 inserted += 1
                 if (entry.movesActivityTimeline()) since = minOf(since, entry.occurredAt)
             }
@@ -3061,6 +3241,26 @@ suspend fun StepsDb.saveDirectBluetoothMeasurements(entries: List<JournalEntry>)
         if (since != Long.MAX_VALUE) recalculateActivityCalories(dao, since)
         inserted
     }
+    if (inserted > 0) refreshWidgetsAfterWrite(KIND_MEASUREMENT)
+    return inserted
+}
+
+/** A new row with the offset of the zone it was saved in, as [writeJournalEvent] files one. */
+private fun JournalEntry.filed(): JournalEntry =
+    copy(zoneOffsetSeconds = filedOffsetSeconds(null, this, ZoneId.systemDefault()))
+
+/**
+ * Whether a device's reading is in the journal already, or was deleted from it ([deviceReadingTombstoneKeys]).
+ * A reading dated on arrival, its device's clock not believed, is known by what the device sent alone:
+ * its moment is the sync's, and two records of one value would otherwise be taken for one.
+ */
+internal suspend fun StepsDao.holdsDeviceReading(entry: JournalEntry): Boolean {
+    val source = entry.measurementSource ?: return true
+    val payload = entry.measurementPayloadJson ?: return true
+    val dated = runCatching { JSONObject(payload).optBoolean("deviceClockSet", true) }.getOrDefault(true)
+    return hasDirectMeasurement(source, payload) || (dated && holdsReading(entry)) ||
+        deviceReadingDeleted(entry)
+}
 
 /** How far apart the two timestamps of one reading may sit: a whole second, to either side. */
 private const val SAME_READING_WINDOW_MS = 1_000L
@@ -3096,10 +3296,21 @@ internal fun sameDirectReading(standing: JournalEntry, reading: JournalEntry): B
     val carried = DIRECT_READING_FIGURES.mapNotNull { (figure, tolerance) ->
         figure(reading)?.let { Triple(figure, it, tolerance) }
     }
-    return carried.isNotEmpty() && carried.all { (figure, value, tolerance) ->
+    // A composition's body fat is the figure it is for where it carries no weight, and where both rows
+    // hold one they have to agree. Not a weighing's: that one is the app's estimate, and moves with
+    // the profile.
+    val fat = reading.bodyFatPercent?.takeIf { reading.measurementSource == BODY_COMPOSITION_SOURCE }
+    val fatAgrees = fat == null || standing.bodyFatPercent?.let { abs(it - fat) <= BODY_FAT_TOLERANCE }
+        ?: carried.isNotEmpty()
+    return (carried.isNotEmpty() || fat != null) && fatAgrees && carried.all { (figure, value, tolerance) ->
         figure(standing)?.let { abs(it - value) <= tolerance } ?: false
     }
 }
+
+private const val BODY_COMPOSITION_SOURCE = "BLUETOOTH_BCS"
+
+/** A composition's body fat is sent in tenths of a percent. */
+private const val BODY_FAT_TOLERANCE = 0.05
 
 /** Whether a row already stands for this reading, whoever wrote it — see [sameDirectReading]. */
 private suspend fun StepsDao.holdsReading(reading: JournalEntry): Boolean = journalAround(
@@ -3115,7 +3326,7 @@ private suspend fun StepsDao.holdsReading(reading: JournalEntry): Boolean = jour
  * The probe runs inside the transaction that writes the row ([writeUnlessBounced]).
  */
 suspend fun StepsDb.logWater(entry: JournalEntry): Boolean {
-    val logged = writeUnlessBounced(entry) { lastPortionAtMs(KIND_WATER, entry.day, entry.servingG) }
+    val logged = writeUnlessBounced(entry) { lastPortionAtMs(KIND_WATER, entry.day, entry.servingG, entry.occurredAt) }
     if (logged) refreshWidgetsAfterWrite(KIND_WATER)
     return logged
 }
@@ -3140,7 +3351,7 @@ private suspend fun StepsDb.writeUnlessBounced(entry: JournalEntry, lastAtMs: su
  * twice rather than a cup.
  */
 suspend fun StepsDb.logCaffeine(entry: JournalEntry): Boolean {
-    val logged = writeUnlessBounced(entry) { lastPortionAtMs(entry.kind, entry.day, entry.servingG) }
+    val logged = writeUnlessBounced(entry) { lastPortionAtMs(entry.kind, entry.day, entry.servingG, entry.occurredAt) }
     if (logged) {
         if (entry.movesMedicineAlarms()) refreshMedicineAfterWrite()
         cupRedrawKinds(entry).forEach { refreshWidgetsAfterWrite(it) }
@@ -3157,7 +3368,7 @@ internal fun cupRedrawKinds(entry: JournalEntry): Set<String> = setOf(KIND_CAFFE
 
 /** One tap, one visit: the rule the widgets need too, so it lives here and not in the screen. */
 suspend fun StepsDb.logUrination(entry: JournalEntry): Boolean {
-    val logged = writeUnlessBounced(entry) { lastEntryAtMs(KIND_URINATION, entry.day) }
+    val logged = writeUnlessBounced(entry) { nearestEntryAtMs(KIND_URINATION, entry.day, entry.occurredAt) }
     if (logged) refreshWidgetsAfterWrite(KIND_URINATION)
     return logged
 }
@@ -3168,7 +3379,8 @@ suspend fun StepsDb.logUrination(entry: JournalEntry): Boolean {
  * the tap that bounced.
  */
 suspend fun StepsDb.logAlcohol(entry: JournalEntry): Boolean {
-    val logged = writeUnlessBounced(entry) { lastPortionAtMs(KIND_ALCOHOL, entry.day, entry.servingG) }
+    val logged =
+        writeUnlessBounced(entry) { lastPortionAtMs(KIND_ALCOHOL, entry.day, entry.servingG, entry.occurredAt) }
     if (logged) refreshWidgetsAfterWrite(KIND_ALCOHOL)
     return logged
 }
@@ -3183,7 +3395,8 @@ suspend fun StepsDb.logAlcohol(entry: JournalEntry): Boolean {
  * The cigarette widget's tap comes through here too ([logWidgetCigarette]).
  */
 suspend fun StepsDb.logSmoking(entry: JournalEntry): Boolean {
-    val logged = writeUnlessBounced(entry) { lastPortionAtMs(KIND_SMOKING, entry.day, entry.servingG) }
+    val logged =
+        writeUnlessBounced(entry) { lastPortionAtMs(KIND_SMOKING, entry.day, entry.servingG, entry.occurredAt) }
     if (logged) refreshWidgetsAfterWrite(KIND_SMOKING)
     return logged
 }
@@ -3360,7 +3573,7 @@ suspend fun StepsDb.logIntimacy(entry: JournalEntry, log: CycleLog?, today: Loca
     val logged = withTransaction {
         val last = dao().journalOnNow(entry.day)
             .filter { if (log == null) it.kind == KIND_MASTURBATION else it.cycleLog() == log }
-            .maxOfOrNull { it.occurredAt }
+            .minByOrNull { abs(it.occurredAt - entry.occurredAt) }?.occurredAt
         // Only a row stamped now can be a tap that bounced. An act filed against an earlier day
         // carries midday of that day ([dayInstant]), so two of them would sit zero milliseconds
         // apart and the second could never be filed at all.
@@ -3491,9 +3704,14 @@ private class RoomChatPort(private val db: StepsDb) : ChatDbPort {
 
     override suspend fun chat(key: String): ChatRow? = dao.chat(key)
 
-    override suspend fun saveChat(row: ChatRow) = dao.saveChat(row)
+    // A chat emptied and written again under its key is a live chat, not the deleted one: its
+    // tombstone goes, or a restore would hold it back ([chatTombstoneKey]).
+    override suspend fun saveChat(row: ChatRow) {
+        dao.saveChat(row)
+        dao.deleteTombstone(chatTombstoneKey(row.key))
+    }
 
-    override suspend fun deleteChat(key: String) = dao.deleteChat(key)
+    override suspend fun deleteChat(key: String) = dao.deleteChatRow(key)
 
     override suspend fun journalAt(kind: String, at: Long): List<JournalEntry> = dao.journalAt(kind, at)
 
@@ -3510,11 +3728,16 @@ private class RoomChatPort(private val db: StepsDb) : ChatDbPort {
 
     override suspend fun medication(id: Long): Medication? = dao.allMedications().firstOrNull { it.id == id }
 
-    override suspend fun insertMedication(row: Medication): Long = dao.insertMedication(row)
+    // "Save again" puts a course back under the moment it was first written: its tombstone goes.
+    override suspend fun insertMedication(row: Medication): Long =
+        dao.insertMedication(row).also { courseTombstoneKeys(row).forEach { key -> dao.deleteTombstone(key) } }
 
-    override suspend fun saveMedication(row: Medication) = dao.saveMedication(row)
+    override suspend fun saveMedication(row: Medication) {
+        dao.saveMedication(row)
+        courseTombstoneKeys(row).forEach { dao.deleteTombstone(it) }
+    }
 
-    override suspend fun deleteMedication(row: Medication) = dao.deleteMedication(row.id)
+    override suspend fun deleteMedication(row: Medication) = dao.deleteCourse(row)
 }
 
 /**
@@ -3544,10 +3767,77 @@ internal fun journalTombstoneKeys(id: Long, recordKey: String?): List<String> =
  * row of each kind per day.
  */
 internal fun periodTombstoneKey(kind: String, day: String): String? = when (kind) {
-    KIND_CYCLE -> "period:$day"
-    KIND_CYCLE_END -> "period-end:$day"
+    KIND_CYCLE -> "$PERIOD_TOMBSTONE_PREFIX$day"
+    KIND_CYCLE_END -> "$PERIOD_END_TOMBSTONE_PREFIX$day"
     else -> null
 }
+
+/** What a deleted period start's name begins with; a day names it on every phone ([periodTombstoneKey]). */
+internal const val PERIOD_TOMBSTONE_PREFIX = "period:"
+
+/**
+ * How a deleted reading a Bluetooth device sent is named once its row is gone, so the device's next
+ * sync does not write it back: a glucose meter sends its whole memory every time, and a cuff, a
+ * thermometer or a scale may send theirs at every connection. A digest of what it measured and the
+ * second it was taken — what a device's reading and the row Health Connect brought back of it after
+ * a reinstall, without the device's name, share ([sameDirectReading]) — so that row leaves the same
+ * name. A meter's record, which a meter with an unset clock has dated by the sync, is named by its
+ * own number, clock and figure as well; a watch's pulse by the watch and its ten minutes. Empty for
+ * every row no device sent.
+ */
+internal fun JournalEntry.deviceReadingTombstoneKeys(): List<String> {
+    if (kind != KIND_MEASUREMENT) return emptyList()
+    val source = measurementSource
+    val fromDevice = source?.startsWith(DEVICE_SOURCE_PREFIX) == true
+    // A row with no source and no marker is one of this app's, brought back through Health Connect.
+    if (!fromDevice && (source != null || healthConnectRecordKey != null)) return emptyList()
+    // Every figure the row holds: Health Connect keeps a weighing's body fat, a cuff's pulse, as records
+    // of their own, and each comes back on its own after a reinstall.
+    val second = (occurredAt / 1_000).toString()
+    val digests = deviceFigureNames().map { tombstoneDigest(it, second) } + listOfNotNull(
+        when (source) {
+            GLUCOSE_SOURCE -> runCatching { JSONObject(measurementPayloadJson.orEmpty()) }.getOrNull()?.let {
+                tombstoneDigest(
+                    source,
+                    it.optInt("sequenceNumber").toString(),
+                    it.optString("baseTime"),
+                    it.optString("concentration"),
+                )
+            }
+
+            WATCH_PULSE_SOURCE -> measurementPayloadJson?.let { tombstoneDigest(source, it) }
+
+            else -> null
+        },
+    )
+    return digests.map { DEVICE_READING_TOMBSTONE_PREFIX + it }
+}
+
+/** What a device's reading measured, figure by figure: the families a moment's markers name. */
+private fun JournalEntry.deviceFigureNames(): List<String> = listOfNotNull(
+    "weight".takeIf { measurementWeightKg != null },
+    "bodyFat".takeIf { bodyFatPercent != null },
+    "height".takeIf { measurementHeightCm != null },
+    "heartRate".takeIf { measurementHeartRateBpm != null },
+    "glucose".takeIf { glucoseMmolL() != null },
+    "pressure".takeIf { payloadValue("systolicMmhg") != null },
+    "oxygen".takeIf { payloadValue("spo2Percent") != null },
+    "temperature".takeIf { payloadValue("temperatureCelsius") != null },
+)
+
+/** Whether any name a deleted device reading leaves ([deviceReadingTombstoneKeys]) is held here. */
+internal suspend fun StepsDao.deviceReadingDeleted(entry: JournalEntry): Boolean =
+    entry.deviceReadingTombstoneKeys().any { isTombstoned(it) }
+
+/** What a deleted device reading's name begins with ([deviceReadingTombstoneKeys]). */
+internal const val DEVICE_READING_TOMBSTONE_PREFIX = "device:"
+
+private const val DEVICE_SOURCE_PREFIX = "BLUETOOTH_"
+private const val GLUCOSE_SOURCE = "BLUETOOTH_GLS"
+private const val WATCH_PULSE_SOURCE = "BLUETOOTH_BANGLEJS"
+
+/** What a deleted period end's name begins with ([periodTombstoneKey]). */
+internal const val PERIOD_END_TOMBSTONE_PREFIX = "period-end:"
 
 /**
  * How a deleted line of the medical history is named once its row is gone: by its key, which was
@@ -3566,6 +3856,177 @@ internal const val MEDICAL_HISTORY_TOMBSTONE_PREFIX = "history:"
 suspend fun StepsDb.deleteMedicalHistory(key: String) = withTransaction {
     dao().deleteMedicalHistoryRow(key)
     dao().saveTombstone(JournalTombstone(medicalHistoryTombstoneKey(key), System.currentTimeMillis()))
+}
+
+/**
+ * How a deleted course is named once its row is gone: by the moment it was written down, which
+ * survives every edit of it and every phone a backup takes it to. A course out of a file too old to
+ * carry that moment is named by its first day and its name, which is all such a file tells apart.
+ */
+internal fun courseTombstoneKey(row: Medication): String = if (row.createdAt > 0L) {
+    "$COURSE_TOMBSTONE_PREFIX${row.createdAt}"
+} else {
+    "$COURSE_TOMBSTONE_PREFIX${row.startDay}:${tombstoneDigest(row.name)}"
+}
+
+/**
+ * The tombstones a course's deletion leaves: its own name ([courseTombstoneKey]) and, for a course
+ * with a moment, an alias that keeps out only a copy of it out of a file too old to carry the moment
+ * — never another course of the same name and first day that has a moment of its own.
+ */
+internal fun courseTombstoneKeys(row: Medication): List<String> = if (row.createdAt > 0L) {
+    listOf(courseTombstoneKey(row), "${COURSE_TOMBSTONE_PREFIX}legacy:${row.startDay}:${tombstoneDigest(row.name)}")
+} else {
+    listOf(courseTombstoneKey(row))
+}
+
+/**
+ * The tombstones that keep a file's course out: its own name, and the one a deletion of the same
+ * course under its other kind of name left — a course with a moment that was deleted here before it
+ * had one, or a course without one deleted here after it was given one.
+ */
+internal fun courseHeldBackBy(row: Medication): List<String> = if (row.createdAt > 0L) {
+    listOf(courseTombstoneKey(row), "$COURSE_TOMBSTONE_PREFIX${row.startDay}:${tombstoneDigest(row.name)}")
+} else {
+    listOf(courseTombstoneKey(row), "${COURSE_TOMBSTONE_PREFIX}legacy:${row.startDay}:${tombstoneDigest(row.name)}")
+}
+
+internal const val COURSE_TOMBSTONE_PREFIX = "course:"
+
+/**
+ * What a tombstone says of a medicine's name, a doctor's or a specialty: a digest, matched only for
+ * equality. The tombstone outlives the row and travels in every backup written after it, and a name
+ * the person deleted is not to be read back out of it.
+ */
+internal fun tombstoneDigest(vararg parts: String): String =
+    sha256(parts.joinToString("\u0000").toByteArray()).take(TOMBSTONE_DIGEST_CHARS)
+
+private const val TOMBSTONE_DIGEST_CHARS = 32
+
+/** How a deleted chat is named once its row is gone: by its key, made at random where it began. */
+internal fun chatTombstoneKey(key: String): String = "$CHAT_TOMBSTONE_PREFIX$key"
+
+internal const val CHAT_TOMBSTONE_PREFIX = "chat:"
+
+/**
+ * Takes a course off and leaves its tombstone, so that the first older backup restored does not
+ * bring it back — and with it the alarms of a course somebody stopped. The doses it marked are
+ * journal rows and stay.
+ */
+internal suspend fun StepsDao.deleteCourse(row: Medication) {
+    deleteMedication(row.id)
+    val at = System.currentTimeMillis()
+    saveTombstones(courseTombstoneKeys(row).map { JournalTombstone(it, at) })
+}
+
+/**
+ * Takes back every tombstone whose row is live here: a period day, a course, a chat, a line of the
+ * medical history or a walk written again after its deletion, or kept here while another phone
+ * deleted it. A file written before tombstones were taken back carries both, and the
+ * tombstone kept would hold back the next, newer copy of the row a later file brings.
+ */
+internal suspend fun StepsDao.dropTombstonesOfLiveRows() {
+    val names = listOf(
+        PERIOD_TOMBSTONE_PREFIX,
+        PERIOD_END_TOMBSTONE_PREFIX,
+        COURSE_TOMBSTONE_PREFIX,
+        CHAT_TOMBSTONE_PREFIX,
+        MEDICAL_HISTORY_TOMBSTONE_PREFIX,
+        ROUTE_TOMBSTONE_PREFIX,
+        VISIT_TOMBSTONE_PREFIX,
+        HEALTH_IMPORT_MARKER_PREFIX,
+        FILE_IMPORT_MARKER_PREFIX,
+        DEVICE_READING_TOMBSTONE_PREFIX,
+    )
+    val stones = allTombstones().map { it.recordKey }.filter { key -> names.any(key::startsWith) }
+    if (stones.isEmpty()) return
+    val live = HashSet<String>()
+    cycleMarksNow().mapNotNullTo(live) { periodTombstoneKey(it.kind, it.day) }
+    // A course's own name alone: its day-and-name one may still keep out another course of that
+    // name and day, deleted, out of a file too old to tell the two apart ([courseTombstoneKeys]).
+    allMedications().mapTo(live, ::courseTombstoneKey)
+    allMedicalHistory().mapTo(live) { medicalHistoryTombstoneKey(it.key) }
+    allTracks().mapTo(live) { routeTombstoneKey(it.startedAt) }
+    allAppointments().mapTo(live, ::visitTombstoneKey)
+    // A live row under an older spelling of a record answers for a tombstone under the newer one too:
+    // the aliases go from old to new, so it is the live markers that are spelled out here.
+    if (stones.any { it.startsWith(HEALTH_IMPORT_MARKER_PREFIX) || it.startsWith(FILE_IMPORT_MARKER_PREFIX) }) {
+        val zone = java.time.ZoneId.systemDefault()
+        (fileImportMarkers(HEALTH_IMPORT_MARKER_PREFIX) + fileImportMarkers(FILE_IMPORT_MARKER_PREFIX))
+            .flatMapTo(live) { markerAliases(it, zone) }
+        // And another app's record standing here under its fact, deleted on another phone.
+        rowsMarked(HEALTH_IMPORT_MARKER_PREFIX).mapNotNullTo(live) { it.foreignFactTombstoneKey() }
+    }
+    // A device's reading live here, deleted on another phone: the row here answers for it.
+    if (stones.any { it.startsWith(DEVICE_READING_TOMBSTONE_PREFIX) }) {
+        journalAround(KIND_MEASUREMENT, Long.MIN_VALUE, Long.MAX_VALUE).flatMapTo(live) {
+            it.deviceReadingTombstoneKeys()
+        }
+    }
+    // Chats and the records other apps wrote are asked after one tombstone at a time: there are few
+    // tombstones, and a chat's whole log or every marker in the journal is no thing to load for them.
+    // A record another app wrote, deleted on another phone and live here: its next correction comes in.
+    stones.filter { stone -> stone in live || namesALiveRow(stone) }.forEach { deleteTombstone(it) }
+}
+
+/** Whether [stone], a chat's or another app's record's tombstone, names a row that is here. */
+private suspend fun StepsDao.namesALiveRow(stone: String): Boolean = when {
+    stone.startsWith(CHAT_TOMBSTONE_PREFIX) -> chat(stone.removePrefix(CHAT_TOMBSTONE_PREFIX)) != null
+
+    // Under any of its spellings: a tombstone of the old one beside a row under the new one is that
+    // row's, and kept would refuse the record every refresh.
+    stone.startsWith(HEALTH_IMPORT_MARKER_PREFIX) || stone.startsWith(FILE_IMPORT_MARKER_PREFIX) ->
+        markerAliases(stone, java.time.ZoneId.systemDefault()).any { hasImportedEntry(it) }
+
+    else -> false
+}
+
+/**
+ * How a deleted visit is named once its row is gone: by what it was, when and with whom — what every
+ * phone a backup reaches knows it by ([appointmentKey]'s fields).
+ */
+internal fun visitTombstoneKey(row: Appointment): String =
+    "$VISIT_TOMBSTONE_PREFIX${tombstoneDigest(row.specialty, row.atMs.toString(), row.doctor)}"
+
+internal const val VISIT_TOMBSTONE_PREFIX = "visit:"
+
+/**
+ * Takes a visit off and leaves its tombstone, so that the first older backup restored does not bring
+ * it back, and its reminder with it; and takes down a reminder of it already in the shade.
+ */
+internal suspend fun StepsDb.deleteVisit(context: android.content.Context, row: Appointment) {
+    withTransaction {
+        dao().deleteAppointment(row.id)
+        dao().saveTombstone(JournalTombstone(visitTombstoneKey(row), System.currentTimeMillis()))
+    }
+    withdrawVisitReminder(context, row.id)
+}
+
+/**
+ * Writes [edited] over the visit as it stands, in one transaction, as the reminder stamps it
+ * ([visitAnnounced]). A visit moved — another time, specialty or doctor — leaves the tombstone of what
+ * it was: an older backup's copy of it as it was would otherwise come back beside it on another phone,
+ * or after it is deleted here. Says whether a reminder of it already in the shade is out of date.
+ */
+internal suspend fun StepsDb.saveVisit(edited: Appointment): Boolean = withTransaction {
+    val stored = dao().allAppointments().firstOrNull { it.id == edited.id }
+    val saved = visitSavedOver(edited, stored)
+    dao().saveAppointment(saved)
+    if (stored != null && visitTombstoneKey(stored) != visitTombstoneKey(saved)) {
+        dao().saveTombstone(JournalTombstone(visitTombstoneKey(stored), System.currentTimeMillis()))
+    }
+    stored != null && (saved.remindedAt != stored.remindedAt || saved.doneAt != stored.doneAt)
+}
+
+/** A visit's reminder taken out of the shade: the visit is gone, or moved to another time. */
+internal fun withdrawVisitReminder(context: android.content.Context, id: Long) {
+    androidx.core.app.NotificationManagerCompat.from(context).cancel("visit:$id", NotificationIds.VISIT)
+}
+
+/** Takes a chat off and leaves its tombstone, for the same reason as [deleteCourse]. */
+internal suspend fun StepsDao.deleteChatRow(key: String) {
+    deleteChat(key)
+    saveTombstone(JournalTombstone(chatTombstoneKey(key), System.currentTimeMillis()))
 }
 
 /** The lines of the medical history a backup holds, less those deleted here on purpose. */
@@ -3590,8 +4051,11 @@ suspend fun StepsDb.deleteJournalEvent(id: Long): Unit = withContext(NonCancella
         // Health Connect keeps its copy of the row after the row is gone. Without a tombstone the
         // next sync reads that copy back as history to restore, and the deletion undoes itself.
         val deletedAt = System.currentTimeMillis()
-        val keys = journalTombstoneKeys(id, row?.healthConnectRecordKey) +
-            listOfNotNull(row?.let { periodTombstoneKey(it.kind, it.day) })
+        val keys = journalTombstoneKeys(id, row?.healthConnectRecordKey) + listOfNotNull(
+            row?.let { periodTombstoneKey(it.kind, it.day) },
+            row?.foreignFactTombstoneKey(),
+            row?.foreignSessionTombstoneKey(),
+        ) + row?.deviceReadingTombstoneKeys().orEmpty()
         keys.forEach { dao.saveTombstone(JournalTombstone(it, deletedAt)) }
         // A row that could not be read is treated as one that mattered: recalculating costs time,
         // and leaving a stale estimate behind costs a wrong figure.
@@ -3616,18 +4080,28 @@ suspend fun StepsDb.deleteJournalEvent(id: Long): Unit = withContext(NonCancella
  * the next write by hand, or the half-hourly redraw.
  */
 suspend fun StepsDb.recalculateJournal() {
-    withTransaction { recalculateActivityCalories(dao(), Long.MIN_VALUE) }
+    withTransaction { dao().recalculateActivities() }
+    refreshMedicineAfterWrite()
+    refreshWidgetsAfterWrite()
+}
+
+/** Every activity's calories worked out again, inside the caller's transaction ([recalculateJournal]). */
+internal suspend fun StepsDao.recalculateActivities() = recalculateActivityCalories(this, Long.MIN_VALUE)
+
+/** What follows a recalculation made inside another transaction ([LocalBackup.import]) once it has committed. */
+internal suspend fun StepsDb.refreshAfterRecalculation() {
     refreshMedicineAfterWrite()
     refreshWidgetsAfterWrite()
 }
 
 /**
  * Whether a written or deleted row can change what [recalculatedActivityTimeline] produces: only a
- * weight measurement moves the timeline, and only an activity reads it. A glass of water, a mood or
- * a marked dose cannot, so none of them pays for a pass over the journal.
+ * weight measurement moves the timeline — one carrying a weight it takes — and only an activity
+ * reads it. A glass of water, a mood, a marked dose, a pulse or a night written back in time
+ * cannot, so none of them pays for a pass over the journal.
  */
 private fun JournalEntry.movesActivityTimeline(): Boolean =
-    kind == KIND_MEASUREMENT || kind == KIND_ACTIVITY
+    kind == KIND_ACTIVITY || (kind == KIND_MEASUREMENT && measurementWeightKg?.let { it in PLAUSIBLE_KG } == true)
 
 /**
  * Recalculates the activities at or after [since], starting from the weight in force just before

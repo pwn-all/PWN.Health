@@ -24,6 +24,7 @@ Paths are from the repository root.
 |---|---|---|
 | `DESIGN.md` | Current | How the app is designed and built: the status table at the top is the index, and what is not built is marked "Not built" |
 | `BUILDING.md` | Current | Building from a clean clone, the dependency checksums, release builds, the signing key and how a tag becomes a release |
+| `FDROID.md` | Current | Building for F-Droid: the one-APK build, ONNX Runtime from source, the toolchain, a draft of the fdroiddata recipe and the store listing in `fastlane/` |
 | `privacy-policy.html` | Held by tests (`PrivacyPolicyTest`, `PrivacyPolicyBlocksTest`, `PrivacyPolicyHealthTableTest`) | The published privacy policy. `app/src/main/assets/privacy-policy.html` is the same file byte for byte, and an edit goes into both. The website serves its own copy, at the address of the `canonical` link; that copy is not in the repository, so no test here can hold it |
 | `REPORT_COMPARISONS.md` | Held by tests (`ComparisonCatalogTest`) | The comparisons on the doctor's sheet |
 | `SECURITY_MODEL.md` | Current | What the app lock, the screenshot block, database encryption and a sealed backup stop, and what they do not |
@@ -43,7 +44,7 @@ Paths are from the repository root.
 | Document | Status | What it is |
 |---|---|---|
 | `app/src/main/assets/chat/NOTICES.md` | Held by tests (`DocsMapTest`) | The licence notices of the chat reader, shipped in the app |
-| `tools/onnxruntime-android/README.md` | Held by tests (`OnnxRuntimeBuildTest`, `OnnxOpsConfigTest`) | How the ONNX Runtime AAR in `app/libs` is built |
+| `tools/onnxruntime-android/README.md` | Held by tests (`OnnxRuntimeBuildTest`, `OnnxOpsConfigTest`) | How the ONNX Runtime AAR the build needs is built from source, and what it leaves out |
 | `app/src/main/assets/integrations/banglejs2/README.md` | Current | The Bangle.js 2 watch app and the protocol the phone reads it by |
 
 ## Keeping this page true

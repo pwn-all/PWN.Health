@@ -2,6 +2,64 @@
 
 Newest first. Each entry says what changed and, where the change is not self-evident, why.
 
+## 2.0.5
+
+### Data and backup
+
+- **Backups.** The nightly copy is published only once it is whole. A damaged number no longer stops
+  a backup, and a cut-off file is reported as partial.
+- **Restore.** Rows Health Connect has already brought back are completed instead of doubled. Deleted
+  courses, visits, chats, periods and readings stay deleted, on another phone too.
+- **Locked storage.** When Android's key store does not answer, the app offers to try again.
+- **Updates.** SQLCipher 4.22.0.
+
+### Medicines
+
+- **Reminders.** "Later" and "Taken" apply only to the courses the card was shown for. Doses after
+  midnight, after a flight and after a changed time are placed correctly.
+- **Records.** Moving a dose's time keeps the doses already marked. Yesterday's dose can still be
+  marked and undone after midnight.
+- **Visits.** Every due visit is reminded; a moved or deleted visit's reminder is withdrawn.
+- **Doses.** Fractions and ranges in a dose's text are read whole.
+
+### Health Connect and imports
+
+- **Deleted records stay deleted,** also when their app writes them again under a new id.
+- **One workout is one row,** whether it came from two apps, a file or a backup.
+- **Workouts from files** run from the start the file states. They were read as ending there: a walk
+  was counted twice in the day, and Health Connect was given the wrong hour.
+- **Periods** from files are paired whole and no longer shift the ones on record.
+- **File readers.** Corrections for Apple Health, Samsung, Garmin, Fitbit, Strava, Flo, FitNotes and
+  wger exports.
+
+### Bluetooth devices
+
+- **Deleted readings stay deleted** when the device sends its memory again.
+- **Scales, cuffs and thermometers** show the newest reading, and a composition stays with its own
+  weighing and user.
+- **Rings and watches.** A day's total is never lowered by a shorter history. A ring's previous day is
+  fetched too.
+- **Machines and foot pods.** Sessions end at the last packet, are named as walks or runs, and are not
+  counted again with the phone's steps.
+
+### Steps, walks and sleep
+
+- **Steps.** Steps counted while the phone slept are credited to the hour they were taken in. After a
+  reinstall the day keeps the steps already published to Health Connect.
+- **Distance and walking time.** A walk that spans several hours or has a pause is not counted twice.
+- **Walks.** A walk left open over a restart of the phone ends where it ended. A paused walk that was
+  resumed goes on after a restart, and nothing from the pause is stored.
+- **Sleep.** Both halves of a broken night and naps are imported. A night typed in is not replaced. A
+  night interrupted by short wakings is estimated whole.
+- **Floors.** Standing before the stairs no longer loses a floor.
+
+### Build
+
+- **F-Droid.** The app can be built for F-Droid from source, with a store listing in English, Russian
+  and Chinese.
+- **ONNX Runtime 1.32.0** is built from source, without telemetry, and is no longer kept in the
+  repository as a file.
+
 ## 2.0.4
 
 ### Map

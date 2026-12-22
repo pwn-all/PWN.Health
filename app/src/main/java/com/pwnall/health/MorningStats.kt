@@ -30,43 +30,36 @@ private const val NIGHT_MAX_MINUTES = 1_439
 private const val WOKE_NOW_MS = 60_000L
 
 /**
- * The night that ended on each day, in minutes: the sleep filed under the day that ended first — the
- * app's own reading of a night ([recordedWakeAt]), since an afternoon nap is filed under the same day
- * as the night before it — together with any sleep of that day that overlaps it or goes on within
- * [NIGHT_BREAK_MS] of where it has got to. A night broken by a waking is one night, a night recorded
- * twice is not two, and the nap is no part of it. The day's total ([nightMinutesByDay]) adds the nap,
+ * The night that ended on each day, in minutes, as [nightSpan] finds it among the sleep filed under
+ * the day. A night broken by a waking is one night, a night recorded twice is not two, and the nap is
+ * no part of it. The day's total ([nightMinutesByDay]) adds the nap,
  * which is what the sleep summary wants and not "the sleep that ended that morning".
  */
 internal fun nightEndingOn(entries: List<JournalEntry>): Map<LocalDate, Int> = entries
-    .filter(JournalEntry::isNightSpan)
-    .mapNotNull { entry -> entry.localDay()?.let { it to (entry.sleepStartAt!! to entry.sleepEndAt!!) } }
-    .groupBy({ it.first }, { it.second })
+    .sleepSpansByDay()
     .mapValues { (_, spans) -> nightOf(spans) }
 
 /**
- * Whether the row is a sleep [nightEndingOn] reads at all: a start and an end, a minute to a day apart.
- * A row of none or of days — an import's half-written session — is no sleep.
+ * The row's sleep from start to end, a minute to a day apart, or null: a row of none or of days — an
+ * import's half-written session — is no sleep.
  */
-internal fun JournalEntry.isNightSpan(): Boolean {
-    val start = sleepStartAt ?: return false
-    val end = sleepEndAt ?: return false
-    return (end - start) / 60_000L in 1L..NIGHT_MAX_MINUTES.toLong()
+internal fun JournalEntry.sleepSpan(): Pair<Long, Long>? {
+    return sleepSpan(sleepStartAt ?: return null, sleepEndAt ?: return null)
 }
+
+/** The same of a sleep not yet a row. */
+internal fun sleepSpan(start: Long, end: Long): Pair<Long, Long>? =
+    (start to end).takeIf { (end - start) / 60_000L in 1L..NIGHT_MAX_MINUTES.toLong() }
+
+/** The sleeps filed under each day. */
+internal fun List<JournalEntry>.sleepSpansByDay(): Map<LocalDate, List<Pair<Long, Long>>> = this
+    .mapNotNull { entry -> entry.sleepSpan()?.let { span -> entry.localDay()?.let { it to span } } }
+    .groupBy({ it.first }, { it.second })
 
 /** The minutes asleep in the night [spans] hold, as [nightEndingOn] joins them. */
 private fun nightOf(spans: List<Pair<Long, Long>>): Int {
-    // Where the night has got to: the first end at the start, pushed on by every stretch that joins.
-    var reach = spans.minOf { it.second }
-    // The time already counted, so a stretch recorded twice is counted once.
-    var covered = Long.MIN_VALUE
-    var asleep = 0L
-    for ((start, end) in spans.sortedBy { it.first }) {
-        if (start > reach + NIGHT_BREAK_MS) break
-        reach = maxOf(reach, end)
-        asleep += (end - maxOf(start, covered)).coerceAtLeast(0L)
-        covered = maxOf(covered, end)
-    }
-    return (asleep / 60_000L).toInt().coerceAtMost(NIGHT_MAX_MINUTES)
+    val (from, to) = nightSpan(spans)
+    return minutesAsleep(spans.filter { it.first in from..to })
 }
 
 /** The answers over a stretch. [answered] leaves out "Didn't notice". */

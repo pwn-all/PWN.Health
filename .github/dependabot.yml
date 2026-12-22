@@ -40,8 +40,8 @@ updates:
           - 'org.jetbrains.kotlinx:kotlinx-coroutines-*'
         update-types: [major]
     ignore:
-      # The release the AAR in app/libs is built from by hand (tools/onnxruntime-android/README.md,
-      # "The next rebuild"); OnnxRuntimeBuildTest holds every side of it to one release.
+      # The release tools/onnxruntime-android/build.sh builds the app's AAR from, raised by hand with it
+      # (the README there, "Raising the release"); OnnxRuntimeBuildTest holds every side to one release.
       - dependency-name: com.microsoft.onnxruntime:onnxruntime
       # Held at what Room and SQLCipher resolve it to (app/build.gradle.kts, above it).
       - dependency-name: androidx.sqlite:sqlite-framework

@@ -30,14 +30,16 @@ class ThirdPartyTest {
         }
     }
 
+    /** By the names the build script gives them: app/libs holds only what is built, and is not committed. */
     @Test
     fun everyArchiveBuiltIntoTheAppHasARow() {
-        val archives = File("libs").listFiles { file -> file.extension == "aar" }.orEmpty()
+        val archives = Regex(""""libs/([^"/]+\.aar)"""").findAll(File("build.gradle.kts").readText())
+            .map { it.groupValues[1] }.toList()
 
-        assertTrue("the folder is read", archives.isNotEmpty())
+        assertTrue("the script is read", archives.isNotEmpty())
         archives.forEach { archive ->
-            val row = ROW_OF_ARCHIVE.entries.firstOrNull { archive.name.startsWith(it.key) }?.value
-            assertTrue("${archive.name} ships without a row", row != null && names.any { row in it })
+            val row = ROW_OF_ARCHIVE.entries.firstOrNull { archive.startsWith(it.key) }?.value
+            assertTrue("$archive ships without a row", row != null && names.any { row in it })
         }
     }
 

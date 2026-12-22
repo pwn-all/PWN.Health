@@ -19,6 +19,16 @@ import kotlin.random.Random
  * are sealed once for the whole class rather than once per test.
  */
 class BackupCryptoTest {
+    /** The length is counted in characters of the composed password: four emoji are four, not eight. */
+    @Test
+    fun aPasswordIsMeasuredInCharacters() {
+        val emoji = "\uD83D\uDE00".repeat(4)
+        assertTrue(exportPasswordTooShort(emoji))
+        assertFalse(exportPasswordReady(emoji, emoji))
+        val eight = "\uD83D\uDE00".repeat(8)
+        assertTrue(exportPasswordReady(eight, eight))
+    }
+
     @Test
     fun `a short text comes back byte for byte`() {
         assertArrayEquals(SHORT_TEXT, unseal(SHORT_SEALED, PASSWORD))

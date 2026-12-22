@@ -1248,24 +1248,44 @@ internal fun clockMinutesIn(text: String): List<Int> = CLOCK_PATTERN.findAll(tex
 
 /**
  * A dose as written: a figure and a unit, "50 mg", «0,5 г», «1 таблетка»; a fraction or a range with both
- * its figures, "1/2 tablet" and «1-2 таблетки», and never the second alone — «2 таблетки» offered as the
- * person's own words for «1/2 таблетки» is four times the dose. After a figure and a space, three digits
+ * its figures, "1/2 tablet", "1 / 2 tablet" and «1-2 таблетки», and never the second alone — «2 таблетки»
+ * offered as the person's own words for «1/2 таблетки» is four times the dose. After a figure and a space, three digits
  * may be that figure's thousands («1 000 мг») and a fraction the rest of a mixed number ("1 1/2
  * tablets"), so neither is read there; any other figure is ("at 8:30 2 tablets").
  */
 private val DOSE_TEXT_PATTERN = Regex(
-    """(?<![\p{L}0-9.,])(?<![0-9][/–-])(?:(?<![0-9][ \xA0\x{202F}])|(?![0-9]{3}(?![0-9])|[0-9]+/))""" +
-        """[0-9]+(?:[.,/–-][0-9]+)?$SPACE?""" +
+    """(?<![\p{L}0-9.,٫٬:])(?<![0-9]$SPACES_BEFORE$STROKE$SPACES_BEFORE)""" +
+        """(?:(?<![0-9]\h{1,$MOST_SPACES_BEFORE})|(?![0-9]{3}(?![0-9])|[0-9]+$GAP[/⁄∕]))""" +
+        """[0-9]+(?:[.,٫][0-9]+|$GAP$STROKE$GAP[0-9]+)?$SPACE?""" +
         """(?:mg|мг|mcg|мкг|µg|g|г|ml|мл|iu|ме|units?|ед|tablets?|таблетк\p{L}*|capsules?|капсул\p{L}*|""" +
         """drops?|капл\p{L}*|капел\p{L}*)(?![\p{L}0-9])""",
     RegexOption.IGNORE_CASE,
 )
 
+/** The spaces a keyboard puts round a fraction's stroke or a range's dash, a few at most. */
+private const val GAP = """\h{0,3}"""
+
+/**
+ * How far back a figure looks for the one it may be the tail of. Wider than [GAP]: a fraction spaced
+ * out further than a dose is read in is no dose at all, and never its denominator alone.
+ */
+private const val MOST_SPACES_BEFORE = 16
+
+private const val SPACES_BEFORE = """\h{0,$MOST_SPACES_BEFORE}"""
+
+/** A fraction's stroke — the typed one, the fraction slash, the division slash — or a range's dash. */
+private const val STROKE = """[/⁄∕–—-]"""
+
 /** The doses [text] names as written — "50 mg", «0,5 г», «1 таблетка» — each once, in order; proposals only. */
 internal fun doseTextsIn(text: String): List<String> =
-    // Found in ASCII digits and handed back in the person's own: «٥٠ mg» is offered as typed.
-    DOSE_TEXT_PATTERN.findAll(text.asciiDigits()).map { text.substring(it.range).trim() }
+    // Found in ASCII digits and handed back in the person's own: «٥٠ mg» is offered as typed. A clock
+    // time is blanked first, as long as it was: "8:00 - 1 tablet" is a time and a count, not a range.
+    DOSE_TEXT_PATTERN.findAll(text.asciiDigits().replace(COLON_TIME) { " ".repeat(it.value.length) })
+        .map { text.substring(it.range).trim() }
         .distinctBy { it.lowercase(Locale.ROOT) }.toList()
+
+/** A clock time written with a colon, which no dose is. */
+private val COLON_TIME = Regex("""(?<![0-9])([01]?[0-9]|2[0-3]):[0-5][0-9](?![0-9])""")
 
 /** Every key of the medicine words, for the rule that keys are written as the words are read. */
 internal fun medicineKeyTexts(): List<String> = listOf(

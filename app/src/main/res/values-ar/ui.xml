@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d د</string>
     <string name="steps_unit">خطوة</string>
     <string name="delete_record_title">حذف السجل؟</string>
+    <string name="history_delete_body">يُحذف هذا السطر من التاريخ الطبي ومن تقرير الطبيب.</string>
     <string name="entry_energy">%1$.0f سعرة</string>
     <string name="entry_energy_burned">−%1$.0f سعرة</string>
     <string name="entry_food_details">بروتين %1$s · دهون %2$s · كربوهيدرات %3$s غ</string>
@@ -1746,6 +1747,7 @@
     <string name="db_encrypt_restart">إغلاق التطبيق</string>
     <string name="db_encrypt_error">تعذّر تطبيق آخر تغيير: %1$s.</string>
     <string name="db_failure_keystore">لم يُجب مخزن المفاتيح في هذا الهاتف</string>
+    <string name="db_open_failed">تعذّر فتح سجلّك الآن. حاول مرة أخرى بعد دقيقة.</string>
     <string name="db_failure_no_key">لا يفتح أي مفتاح على هذا الهاتف قاعدة البيانات الموضوعة جانبًا</string>
     <string name="db_failure_storage">مساحة التخزين في الهاتف ممتلئة</string>
     <string name="db_failure_files">تعذّرت قراءة ملفات قاعدة البيانات أو نسخها أو نقلها</string>

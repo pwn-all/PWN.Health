@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d मि</string>
     <string name="steps_unit">कदम</string>
     <string name="delete_record_title">रिकॉर्ड हटाएँ?</string>
+    <string name="history_delete_body">यह पंक्ति चिकित्सा इतिहास और डॉक्टर की रिपोर्ट से हट जाएगी।</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">प्रो %1$s · वसा %2$s · कार्ब %3$s ग्राम</string>
@@ -1586,6 +1587,7 @@
     <string name="db_encrypt_restart">ऐप बंद करें</string>
     <string name="db_encrypt_error">पिछला बदलाव लागू नहीं हो सका: %1$s।</string>
     <string name="db_failure_keystore">इस फ़ोन के कीस्टोर ने जवाब नहीं दिया</string>
+    <string name="db_open_failed">आपका रिकॉर्ड अभी खोला नहीं जा सका। एक मिनट बाद फिर से कोशिश करें।</string>
     <string name="db_failure_no_key">इस फ़ोन की कोई कुंजी अलग रखे गए डेटाबेस को नहीं खोलती</string>
     <string name="db_failure_storage">फ़ोन का स्टोरेज भर गया है</string>
     <string name="db_failure_files">डेटाबेस की फ़ाइलें पढ़ी, कॉपी या स्थानांतरित नहीं की जा सकीं</string>

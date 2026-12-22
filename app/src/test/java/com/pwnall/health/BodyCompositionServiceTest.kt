@@ -50,6 +50,24 @@ class BodyCompositionServiceTest {
         assertFalse(result.multiplePacket)
     }
 
+    /** A share of fat past the whole body is a failed measurement, however the scale flagged it. */
+    @Test
+    fun aBodyFatPastAHundredPercentIsAFailedMeasurement() {
+        val result = BluetoothBodyComposition.parse(byteArrayOf(0x00, 0x00, 0xFF.toByte(), 0x7F))!!
+
+        assertNull(result.bodyFatPercent)
+        assertFalse(result.successful)
+    }
+
+    /** A zeroed weight slot beside a good body fat is no weight; the composition stands. */
+    @Test
+    fun aZeroedWeightIsNoWeight() {
+        val result = BluetoothBodyComposition.parse(byteArrayOf(0x00, 0x04, 0xC8.toByte(), 0x00, 0x00, 0x00))!!
+
+        assertNull(result.weightKg)
+        assertTrue(result.successful)
+    }
+
     @Test
     fun convertsEveryImperialMassAndHeightToSi() {
         val result = BluetoothBodyComposition.parse(

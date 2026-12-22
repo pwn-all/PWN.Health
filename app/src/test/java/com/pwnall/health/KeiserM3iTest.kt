@@ -105,6 +105,14 @@ class KeiserM3iTest {
         assertNull(BluetoothKeiserM3i.parse(byteArrayOf(0x02, 0x01) + livePacket))
     }
 
+    /** The number a console was given is what tells one bike in a studio from the next. */
+    @Test
+    fun aConsoleIsToldByItsNumber() {
+        assertEquals(7, BluetoothKeiserM3i.equipmentNumber(livePacket.copyOf().also { it[3] = 7 }))
+        assertNull(BluetoothKeiserM3i.equipmentNumber(livePacket.copyOf().also { it[3] = 0xC9.toByte() }))
+        assertNull(BluetoothKeiserM3i.equipmentNumber(null))
+    }
+
     private fun bytes(vararg values: Int): ByteArray =
         ByteArray(values.size) { values[it].toByte() }
 }

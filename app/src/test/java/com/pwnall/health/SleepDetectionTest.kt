@@ -191,6 +191,78 @@ class SleepDetectionTest {
         assertEquals(EstimatedSleep(at(9, 3), at(9, 9)), estimate)
     }
 
+    /** Each half passes for a night of its own or fails to; the night is both of them. */
+    @Test
+    fun `a glance at the phone at half past two does not cost the night its first half`() {
+        val estimate = nightOfThe9th(
+            UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(8, 21, 50)),
+            UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(8, 22)),
+            UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(9, 2, 30)),
+            UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(9, 2, 31)),
+            *upAtNine,
+        )
+
+        assertEquals(EstimatedSleep(at(8, 22), at(9, 9)), estimate)
+    }
+
+    /** Two hours of a film with the phone face down, a look at it, and bed: the film is not slept. */
+    @Test
+    fun `nor does a night broken twice lose its first part`() {
+        val unlock = UsageEvents.Event.KEYGUARD_HIDDEN
+        val night = nightOfThe9th(
+            UsageEventRecord(unlock, at(8, 22)),
+            UsageEventRecord(unlock, at(9, 1, 10)),
+            UsageEventRecord(unlock, at(9, 1, 15)),
+            UsageEventRecord(unlock, at(9, 4, 10)),
+            UsageEventRecord(unlock, at(9, 4, 15)),
+            UsageEventRecord(unlock, at(9, 7, 30)),
+        )
+
+        assertEquals(EstimatedSleep(at(8, 22), at(9, 7, 30)), night)
+        val longerEnd = nightOfThe9th(
+            UsageEventRecord(unlock, at(8, 22)),
+            UsageEventRecord(unlock, at(9, 1)),
+            UsageEventRecord(unlock, at(9, 1, 5)),
+            UsageEventRecord(unlock, at(9, 3, 30)),
+            UsageEventRecord(unlock, at(9, 3, 35)),
+            UsageEventRecord(unlock, at(9, 8)),
+        )
+        assertEquals(EstimatedSleep(at(8, 22), at(9, 8)), longerEnd)
+        // The first two parts are longer together than the last two, and end at ten past four.
+        val longerStart = nightOfThe9th(
+            UsageEventRecord(unlock, at(8, 22)),
+            UsageEventRecord(unlock, at(9, 1)),
+            UsageEventRecord(unlock, at(9, 1, 5)),
+            UsageEventRecord(unlock, at(9, 4, 10)),
+            UsageEventRecord(unlock, at(9, 4, 15)),
+            UsageEventRecord(unlock, at(9, 7)),
+        )
+        assertEquals(EstimatedSleep(at(8, 22), at(9, 7)), longerStart)
+        // No two of the parts make four hours, and the three make six.
+        val shortParts = nightOfThe9th(
+            UsageEventRecord(unlock, at(8, 23)),
+            UsageEventRecord(unlock, at(9, 1, 5)),
+            UsageEventRecord(unlock, at(9, 1, 10)),
+            UsageEventRecord(unlock, at(9, 3, 15)),
+            UsageEventRecord(unlock, at(9, 3, 20)),
+            UsageEventRecord(unlock, at(9, 5)),
+        )
+        assertEquals(EstimatedSleep(at(8, 23), at(9, 5)), shortParts)
+    }
+
+    @Test
+    fun `an evening away from the phone is no part of the night`() {
+        val estimate = nightOfThe9th(
+            UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(8, 20, 50)),
+            UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(8, 21)),
+            UsageEventRecord(UsageEvents.Event.KEYGUARD_HIDDEN, at(8, 23, 15)),
+            UsageEventRecord(UsageEvents.Event.SCREEN_NON_INTERACTIVE, at(8, 23, 20)),
+            *upAtNine,
+        )
+
+        assertEquals(EstimatedSleep(at(8, 23, 20), at(9, 9)), estimate)
+    }
+
     /** Half an hour on the phone at five is a night broken, and is not read across. */
     @Test
     fun `a long waking after four leaves no night`() {
@@ -259,6 +331,19 @@ class SleepDetectionTest {
         val processed = setOf("2025-11-30", "2026-02-23", "2026-02-24", "2026-02-28", "2026-03-02")
 
         assertEquals(setOf("2026-02-24", "2026-02-28", "2026-03-02"), nightsStillLookedAt(processed, today))
+    }
+
+    /** A closed night is read out of the system once in a process; this morning's as long as it goes on. */
+    @Test
+    fun `a night is read again until a reading had the whole of it`() {
+        val day = LocalDate.of(2026, 12, 9)
+        val night = checkNotNull(nightWindow(day, moscow, at(10, 9)))
+
+        assertFalse("never read", night.readWhole(0L))
+        assertFalse("read before noon", night.readWhole(at(9, 11)))
+        assertFalse("read at noon, an event still on its way", night.readWhole(at(9, 12, 30)))
+        assertTrue(night.readWhole(at(9, 14)))
+        assertFalse("under way", checkNotNull(nightWindow(day, moscow, at(9, 8))).readWhole(at(9, 8)))
     }
 
     /**

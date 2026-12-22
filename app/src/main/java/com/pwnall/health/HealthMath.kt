@@ -563,6 +563,19 @@ const val HEALTH_CONNECT_STEPS_CODE = "HEALTH_CONNECT_STEPS"
 private val STEP_COUNTED_CODES = setOf("WALK", "RUN", "HIKING", "STAIRS", HEALTH_CONNECT_STEPS_CODE)
 
 /**
+ * Whether the pedometer counts the steps a workout was made of: a walk or a run logged, a foot pod's
+ * run, and a treadmill's — a fitness machine's row names its type in the frame it was saved from.
+ */
+private fun JournalEntry.stepCounted(): Boolean =
+    activityCode in STEP_COUNTED_CODES || activityCode == "BLUETOOTH_RSCS" ||
+        (activityCode in MACHINE_SOURCES && measurementPayloadJson?.contains(TREADMILL_FRAME) == true)
+
+private val MACHINE_SOURCES = setOf("BLUETOOTH_FTMS", "BLUETOOTH_CONCEPT2_PM5")
+
+/** How [fitnessPayload] writes a treadmill's type. */
+private const val TREADMILL_FRAME = "\"machineType\":\"TREADMILL\""
+
+/**
  * Movement energy without paying for the same outing twice: a logged walk stores its MET estimate
  * while the pedometer counts the very steps it was made of, so the two claims compete and only the
  * larger one wins. Everything else — presses, swims, rides — adds on top.
@@ -571,7 +584,7 @@ private val STEP_COUNTED_CODES = setOf("WALK", "RUN", "HIKING", "STAIRS", HEALTH
  * that has both a logged run and a lot of separate walking.
  */
 fun movedCalories(activities: List<JournalEntry>, stepsKcal: Double): Double {
-    val other = activities.filterNot { it.activityCode in STEP_COUNTED_CODES }
+    val other = activities.filterNot { it.stepCounted() }
     return other.sumOf { it.calories } + walkingShareOfMoved(activities, stepsKcal)
 }
 
@@ -583,7 +596,7 @@ fun movedCalories(activities: List<JournalEntry>, stepsKcal: Double): Double {
  * the total at all. A card that prints this under that total has to print the claim that won.
  */
 fun walkingShareOfMoved(activities: List<JournalEntry>, stepsKcal: Double): Double {
-    val stepCounted = activities.filter { it.activityCode in STEP_COUNTED_CODES }
+    val stepCounted = activities.filter { it.stepCounted() }
     return max(max(0.0, stepsKcal), stepCounted.sumOf { it.calories })
 }
 

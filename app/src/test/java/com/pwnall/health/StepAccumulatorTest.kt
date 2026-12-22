@@ -239,6 +239,47 @@ class StepAccumulatorTest {
         assertEquals(1L, nextWalk.state.pendingSteps)
     }
 
+    /**
+     * An hour in a pocket with the processor asleep comes in one number, and what woke the phone was the
+     * hand taking it out: a window of handling. That window says nothing of the hour before it, and the
+     * walk is on the day at once, not when some later step confirms it.
+     */
+    @Test
+    fun `a walk the phone slept through is not judged by the hand that took it out`() {
+        val start = StepAccumulator.accumulate(null, 1_000, boot, 1_000_000_000L, true).state
+        val hour = 3_600_000_000_000L
+
+        val walk = StepAccumulator.accumulate(start, 6_000, boot, hour, gaitEvidence = false, day = "2026-08-18")
+
+        assertEquals(StepVerdict.CREDITED, walk.verdict)
+        assertEquals(mapOf("2026-08-18" to 5_000L), walk.creditedByDay)
+        assertEquals(0L, walk.state.pendingSteps)
+        // What the window can hold is still its to refuse.
+        val handled = StepAccumulator.accumulate(start, 1_031, boot, hour, gaitEvidence = false, day = "2026-08-18")
+        assertEquals(StepVerdict.NO_GAIT, handled.verdict)
+        assertEquals(0L, handled.creditedDelta)
+        // Nor was a phone that reported twenty seconds ago asleep through any walk: it was being shaken.
+        val shaken = StepAccumulator.accumulate(start, 1_060, boot, 21_000_000_000L, false, "2026-08-18")
+        assertEquals(StepVerdict.NO_GAIT, shaken.verdict)
+    }
+
+    @Test
+    fun `a walk slept through settles the few steps that waited before it`() {
+        var state = StepAccumulator.accumulate(null, 0, boot, 1_000_000_000L, true).state
+        state = StepAccumulator.accumulate(state, 10, boot, 11_000_000_000L, true, "2026-08-17").state
+
+        val walk = StepAccumulator.accumulate(state, 2_010, boot, 3_600_000_000_000L, true, "2026-08-18")
+
+        assertEquals(2_010L, walk.creditedDelta)
+        assertEquals(mapOf("2026-08-17" to 10L, "2026-08-18" to 2_000L), walk.creditedByDay)
+        // A pair of steps long before it stays what it was, a hand's.
+        state = StepAccumulator.accumulate(null, 0, boot, 1_000_000_000L, true).state
+        state = StepAccumulator.accumulate(state, 2, boot, 2_000_000_000L, true, "2026-08-17").state
+        val alone = StepAccumulator.accumulate(state, 2_002, boot, 3_600_000_000_000L, true, "2026-08-18")
+        assertEquals(mapOf("2026-08-18" to 2_000L), alone.creditedByDay)
+        assertEquals(2_000L, alone.creditedDelta)
+    }
+
     @Test
     fun `an expired pair remains rejected as handling motion`() {
         var state = StepAccumulator.accumulate(null, 0, boot, 1_000_000_000L, true).state

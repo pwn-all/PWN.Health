@@ -188,9 +188,11 @@ fun MedicineScreen(
     }
     // Read again with the minute: kept from the first frame, a time zone changed while the tab stands
     // open would leave the day's doses and visits placed in the old one, with the minute read in the new.
-    val zone = remember(minuteTick) { ZoneId.systemDefault() }
-    val nowMinute = remember(minuteTick) { LocalTime.now().let { it.hour * 60 + it.minute } }
-    val nowMs = remember(minuteTick) { System.currentTimeMillis() }
+    // And with the day: at midnight the date moves at once, and a minute still 23:59 beside it would read
+    // tonight's doses as late and miss the evening's still in their grace, for the rest of that minute.
+    val zone = remember(minuteTick, today) { ZoneId.systemDefault() }
+    val nowMinute = remember(minuteTick, today) { LocalTime.now().let { it.hour * 60 + it.minute } }
+    val nowMs = remember(minuteTick, today) { System.currentTimeMillis() }
     // Every write on this screen goes through here. Two things it settles: a tab switch cancels this
     // composition, and a save the person watched succeed still has to reach the database; and the
     // button that started it only changes once the database flow comes back, which is long enough
@@ -206,14 +208,15 @@ fun MedicineScreen(
                 // Stamped again when the write lands, not only when the tap arrived. The button is
                 // drawn from the database flow, so what a second tap has to be measured against is
                 // the moment the screen could have answered the first — not the moment it was made.
-                tappedAt[key] = System.currentTimeMillis()
+                // Only while the guard is still this tap's: one an Undo handed back stays handed back.
+                if (tappedAt[key] == at) tappedAt[key] = System.currentTimeMillis()
             }
         }
     }
 
     // Marking a dose is guarded per dose rather than per screen, so unmarking one can hand its own
     // guard back — see onUndo.
-    fun takeKey(dose: PlannedDose) = "take${dose.medicationId}/${dose.slot}"
+    fun takeKey(dose: PlannedDose) = "take${dose.medicationId}/${dose.slot}/${dose.day ?: ""}"
     val medications by remember { dao.medications() }.collectAsStateWithLifecycle(emptyList())
     val appointments by remember { dao.appointments() }.collectAsStateWithLifecycle(emptyList())
     val history by remember { dao.medicalHistory() }.collectAsStateWithLifecycle(emptyList())
@@ -225,8 +228,17 @@ fun MedicineScreen(
     // `today` is a key on each of these: the rows it reads over are the same ones either side of
     // midnight, so without it the day list would still be yesterday's plan until something changed.
     val wakeMinute = remember(journal, today, zone) { wakeMinuteOf(journal, today, zone) }
-    val doses = remember(medications, journal, wakeMinute, today) {
-        plannedDoses(medications, journal, today, wakeMinute)
+    // Past midnight the evening's dose not yet marked is still due until its grace runs out, and the
+    // tab its alarm opens onto lists it first, under its own day — as the dose widget does.
+    val doses = remember(medications, journal, wakeMinute, today, nowMinute) {
+        val yesterday = today.minusDays(1)
+        // Marked past midnight, it stays with its Undo until the grace is over, as a dose of today does.
+        val midnight = today.atStartOfDay(zone).toInstant().toEpochMilli()
+        val lingering = plannedDoses(medications, journal, yesterday, wakeMinuteOf(journal, yesterday, zone))
+            .filter { (it.takenAtMs ?: midnight) >= midnight }
+            .filter { it.minuteOfDay + MED_GRACE_MINUTES >= nowMinute + MINUTES_IN_A_DAY }
+            .map { it.copy(day = yesterday) }
+        lingering + plannedDoses(medications, journal, today, wakeMinute)
     }
     // The minute is a key as well: today's bar counts a dose from the moment its time comes, so the
     // evening tablet joins the score at eight rather than lowering it at breakfast.
@@ -349,6 +361,7 @@ fun MedicineScreen(
     // rather than answered by a dialog that vanished mid-thought. Nothing has the id zero.
     var deletingCourseId by rememberSaveable { mutableLongStateOf(0L) }
     var deletingVisitId by rememberSaveable { mutableLongStateOf(0L) }
+    var deletingHistoryKey by rememberSaveable { mutableStateOf<String?>(null) }
     var showingAbout by rememberSaveable { mutableStateOf(false) }
     // A course added here while reminders are switched off in the profile: nothing will ring for
     // it, and nothing on this tab said so. The question the chat asks at the same moment.
@@ -439,7 +452,7 @@ fun MedicineScreen(
                 // whoever taps second ([markDosesTaken]).
                 onTake = { dose ->
                     write(takeKey(dose)) {
-                        db.markDosesTaken(listOf(medTakenEntry(dose, today, System.currentTimeMillis())))
+                        db.markDosesTaken(listOf(medTakenEntry(dose, dose.day ?: today, System.currentTimeMillis())))
                     }
                 },
                 onUndo = { dose ->
@@ -592,12 +605,10 @@ fun MedicineScreen(
                 onSave = {
                     val edited = visit.toAppointment(zone)
                     write("visit${visit.editingId}") {
-                        // Over the row as it stands, read and written in one transaction, as the
-                        // reminder stamps it ([visitAnnounced]).
-                        db.withTransaction {
-                            val stored = dao.allAppointments().firstOrNull { it.id == edited.id }
-                            dao.saveAppointment(visitSavedOver(edited, stored))
-                        }
+                        // A reminder already in the shade spoke of the visit as it was: moved, or been
+                        // to, it is wrong, and one to come is due again for the new time. A note added
+                        // leaves it as it stands, for it would not come back.
+                        if (db.saveVisit(edited)) withdrawVisitReminder(context, edited.id)
                         // A new appointment lands on the summary; a corrected one goes back to the page
                         // it was opened from, which is where the correction can be read.
                         page = if (visit.editingId == 0L) MedPage.MAIN else MedPage.VISIT_VIEW
@@ -645,14 +656,9 @@ fun MedicineScreen(
                 modifier = pageModifier,
                 form = record,
                 onBack = ::back,
-                onDelete = record.editingKey.takeIf(String::isNotBlank)?.let { key ->
-                    {
-                        write("historyDelete$key") {
-                            db.deleteMedicalHistory(key)
-                            page = MedPage.HISTORY
-                        }
-                    }
-                },
+                // Asked first, as a course and a visit are: the line leaves the doctor's report with it,
+                // and its tombstone keeps it from coming back with a backup.
+                onDelete = record.editingKey.takeIf(String::isNotBlank)?.let { key -> { deletingHistoryKey = key } },
                 onSave = {
                     write("history${record.editingKey}") {
                         dao.saveMedicalHistoryRow(record.toRow(System.currentTimeMillis()))
@@ -785,10 +791,24 @@ fun MedicineScreen(
                 // list it is in standing.
                 if (page == MedPage.COURSE) back()
                 write("deletecourse${medication.id}") {
-                    dao.deleteMedication(medication.id)
+                    db.withTransaction { dao.deleteCourse(medication) }
                     withContext(Dispatchers.IO) { deleteMedicinePhoto(context, medication.photo) }
                     MedicineAlarms.refresh(context, db)
                     refreshWidgets(context, KIND_MED)
+                }
+            },
+        )
+    }
+    deletingHistoryKey?.let { key ->
+        DestructiveDialog(
+            title = stringResource(R.string.delete_record_title),
+            body = stringResource(R.string.history_delete_body),
+            onDismiss = { deletingHistoryKey = null },
+            onConfirm = {
+                deletingHistoryKey = null
+                write("historyDelete$key") {
+                    db.deleteMedicalHistory(key)
+                    page = MedPage.HISTORY
                 }
             },
         )
@@ -801,7 +821,7 @@ fun MedicineScreen(
             onConfirm = {
                 deletingVisitId = 0L
                 home()
-                write("deletevisit${appointment.id}") { dao.deleteAppointment(appointment.id) }
+                write("deletevisit${appointment.id}") { db.deleteVisit(context, appointment) }
             },
         )
     }
@@ -910,7 +930,8 @@ private fun MedicineMainPage(
         } else {
             // Above the day's doses, which are what will not be announced.
             reminderBlock?.let { block -> ReminderBlockCard(block) { onLiftReminderBlock(block) } }
-            TodayDosesCard(doses, medications.associate { it.id to it.photo }, nowMinute, onTake, onUndo)
+            val photos = remember(medications) { medications.associate { it.id to it.photo } }
+            TodayDosesCard(doses, photos, nowMinute, onTake, onUndo)
             AdherenceCard(adherence)
             CoursesCard(running, onAddCourse, onOpenCourse, onDeleteCourse, onCourseHistory.takeIf { hasCourseHistory })
         }
@@ -1139,11 +1160,23 @@ private fun DoseAction(
     onTake: (PlannedDose) -> Unit,
     onUndo: (PlannedDose) -> Unit,
 ) {
-    val late = !dose.taken && nowMinute > dose.minuteOfDay
+    // A dose of the evening before, still listed past midnight, is late whatever the clock says now.
+    val late = !dose.taken && (dose.day != null || nowMinute > dose.minuteOfDay)
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val takenAt = dose.takenAtMs
         when {
-            takenAt != null -> {
+            takenAt != null -> Column(horizontalAlignment = Alignment.End) {
+                // Which dose it was above when it was taken: two of one course marked together read the
+                // same otherwise, and the evening before's, marked past midnight, says so.
+                val yesterday = if (dose.day != null) stringResource(R.string.pain_onset_yesterday) else null
+                val time = clockText(dose.minuteOfDay).takeIf { !dose.onWaking }
+                if (yesterday != null || time != null) {
+                    Text(
+                        listOfNotNull(yesterday, time).joinToString(" "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
                 val at = Instant.ofEpochMilli(takenAt).atZone(ZoneId.systemDefault())
                 Text(
                     stringResource(
@@ -1155,11 +1188,24 @@ private fun DoseAction(
                 )
             }
 
-            late -> Text(
-                stringResource(R.string.med_dose_late),
-                color = PwnWarn,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            // Its time stays beside the warning: two late doses of one course read the same otherwise.
+            late -> Column(horizontalAlignment = Alignment.End) {
+                // The evening before's says so: tonight's dose of the course has the same name and time.
+                val yesterday = if (dose.day != null) stringResource(R.string.pain_onset_yesterday) else null
+                if (!dose.onWaking || yesterday != null) {
+                    Text(
+                        listOfNotNull(yesterday, clockText(dose.minuteOfDay).takeIf { !dose.onWaking })
+                            .joinToString(" "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    stringResource(R.string.med_dose_late),
+                    color = PwnWarn,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
 
             !dose.onWaking -> Text(
                 clockText(dose.minuteOfDay),
@@ -1178,11 +1224,13 @@ private fun DoseAction(
         )
         // Said with the dose it acts on. In a screen reader's list of a card's actions, "Undo" on
         // its own does not say which of the day's doses it takes back.
-        val subject = if (dose.onWaking) {
+        val time = if (dose.onWaking) {
             stringResource(R.string.med_dose_on_waking)
         } else {
             clockText(dose.minuteOfDay)
         }
+        // The evening before's dose is said to be, beside tonight's of the same course and time.
+        val subject = if (dose.day != null) "${stringResource(R.string.pain_onset_yesterday)} $time" else time
         val spoken = stringResource(
             if (dose.taken) R.string.med_a11y_undo_dose else R.string.med_a11y_mark_dose,
             dose.name,
@@ -1810,6 +1858,9 @@ private fun CoursePage(
     var addingTime by rememberSaveable { mutableStateOf(false) }
     var pickingStart by rememberSaveable { mutableStateOf(false) }
     var pickingEnd by rememberSaveable { mutableStateOf(false) }
+    // A picture being made smaller; Save waits it out ([MedicineNameWithPhoto]). The page's own: a
+    // shrink left under a page that has gone answers to that page, not to the next one opened.
+    var photoShrinking by remember { mutableStateOf(false) }
     val chooseWake = rememberWakeScheduleGate { form.schedule = MedSchedule.WAKE }
     Column(
         modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
@@ -1841,6 +1892,7 @@ private fun CoursePage(
                     version = form.photoVersion,
                     onTaken = form::photoTaken,
                     onRemove = form::removePhoto,
+                    onShrinking = { photoShrinking = it },
                 ) {
                     CountedField(
                         value = form.name,
@@ -1953,7 +2005,7 @@ private fun CoursePage(
             }
             Button(
                 onClick = onSave,
-                enabled = form.valid,
+                enabled = form.valid && !photoShrinking,
                 modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
                 shape = CircleShape,
             ) { Text(stringResource(R.string.common_save)) }
@@ -2318,7 +2370,9 @@ private fun VisitViewPage(
                     }
                 }
             }
-            if (appointment.doneAt == null) {
+            // Not for a visit still ahead: marked done, it would leave every list until its day came,
+            // and wind its screening's clock on from a day that has not happened.
+            if (appointment.doneAt == null && appointment.atMs <= System.currentTimeMillis()) {
                 Button(
                     onClick = onDone,
                     modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
@@ -2586,9 +2640,19 @@ private fun VisitPage(
         }
     }
     if (pickingDay) {
-        DayPickerDialog(form.day, onDismiss = { pickingDay = false }) {
+        val onPick: (LocalDate) -> Unit = {
             form.day = it
+            form.keepPast()
             pickingDay = false
+        }
+        // A visit that has been is a day of the past, as far back as a screening's ten years: the
+        // booking picker's two years back would not reach it, and its days ahead have not happened.
+        if (form.recording) {
+            HistoryDayDialog(form.day, allowed = {
+                historyDayAllowed(it, today)
+            }, onDismiss = { pickingDay = false }, onPick = onPick)
+        } else {
+            DayPickerDialog(form.day, onDismiss = { pickingDay = false }, onPick = onPick)
         }
     }
     if (pickingTime) {
@@ -2598,6 +2662,7 @@ private fun VisitPage(
             onDismiss = { pickingTime = false },
             onConfirm = {
                 form.minute = it
+                form.keepPast()
                 pickingTime = false
             },
         )
@@ -3551,16 +3616,32 @@ private class VisitFormState(today: LocalDate) {
         // to, and a form filled in without looking at it books the visit on the old day.
         val at = appointment?.atMs?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()) }
         day = at?.toLocalDate() ?: today
-        minute = at?.let { it.hour * 60 + it.minute } ?: VISIT_DEFAULT_MINUTE
+        // A visit being written down after the fact has happened by now: its default time is not later
+        // than the minute it is written down at.
+        val nowMinute = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+        minute = at?.let { it.hour * 60 + it.minute }
+            ?: if (this.recording) minOf(VISIT_DEFAULT_MINUTE, nowMinute) else VISIT_DEFAULT_MINUTE
         remindDaysBefore = appointment?.remindDaysBefore ?: 1
         note = appointment?.note.orEmpty()
         attachments = appointment?.attachments.orEmpty()
     }
 
+    /** A visit written down as having happened today keeps a time that has come: the form shows what is saved. */
+    fun keepPast() {
+        val now = java.time.LocalDateTime.now()
+        if (recording && markedDoneAt == null &&
+            day == now.toLocalDate()
+        ) {
+            minute = minOf(minute, now.hour * 60 + now.minute)
+        }
+    }
+
     fun toAppointment(zone: ZoneId): Appointment {
         // The wall time that was picked, not midnight plus a span of minutes: on the two days a
         // year the clocks move, the two are an hour apart.
-        val atMs = day.atTime(minute / 60, minute % 60).atZone(zone).toInstant().toEpochMilli()
+        val picked = day.atTime(minute / 60, minute % 60).atZone(zone).toInstant().toEpochMilli()
+        // One written down as having happened cannot have happened later than now.
+        val atMs = if (recording && markedDoneAt == null) minOf(picked, System.currentTimeMillis()) else picked
         return Appointment(
             id = editingId,
             specialty = specialty,

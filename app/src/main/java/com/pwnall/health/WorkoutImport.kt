@@ -7,6 +7,7 @@ import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Locale
 
 /*
@@ -87,6 +88,18 @@ internal data class WorkoutImportFile(
 
 // ─── the file itself ────────────────────────────────────────────────────────────────────────────
 
+/** The most records a workout table is read to: a decade of sets logged every day is far below it. */
+private const val MAX_CSV_RECORDS = 500_000
+
+/**
+ * The most cells any table is read to, whatever its rows: a year of minute-by-minute data is far
+ * below it, and a file of nothing but delimiters past it is read as nothing rather than held whole.
+ */
+private const val MAX_CSV_CELLS = 4_000_000
+
+/** How much of a first line says what a file's delimiter is. */
+private const val HEADER_SNIFF_CHARS = 65_536
+
 /**
  * One record's cells, quotes honoured.
  *
@@ -99,24 +112,41 @@ internal data class WorkoutImportFile(
 // One branch per character class the machine can be looking at; splitting them up would hide the
 // state machine rather than simplify it.
 @Suppress("CyclomaticComplexMethod")
-internal fun csvRecords(text: String, delimiter: Char): List<List<String>> {
+internal fun csvRecords(
+    text: String,
+    delimiter: Char,
+    maxRecords: Int = Int.MAX_VALUE,
+    maxCells: Int = MAX_CSV_CELLS,
+): List<List<String>> {
     val records = mutableListOf<List<String>>()
     var row = mutableListOf<String>()
     val cell = StringBuilder()
     var quoted = false
     var atFieldStart = true
+    var cells = 0
     fun endCell() {
         row.add(cell.toString())
         cell.setLength(0)
         atFieldStart = true
     }
+
+    // A trailing newline leaves one empty cell behind, and a blank line between sections leaves a
+    // row of them; neither is a record, and neither is kept while the rest is read: a file of nothing
+    // but line breaks would otherwise hold millions of empty rows at once.
     fun endRow() {
         endCell()
-        records += row
+        if (row.any { it.isNotBlank() }) {
+            records += row
+            cells += row.size
+        }
         row = mutableListOf()
     }
     var i = 0
+    // No export of a person's own history comes near the cap; a file of nothing but one-letter lines
+    // would otherwise build millions of rows before any reader looked at the first. Over it, nothing.
     while (i < text.length) {
+        // Cells as well as records: one line of a million commas is a million strings held at once.
+        if (records.size > maxRecords || cells + row.size > maxCells) return emptyList()
         val c = text[i]
         when {
             quoted && c == '"' && text.getOrNull(i + 1) == '"' -> {
@@ -143,10 +173,11 @@ internal fun csvRecords(text: String, delimiter: Char): List<List<String>> {
         }
         i++
     }
+    // A file that ends inside a quote was cut off mid-cell: read, its last record would be a part of
+    // one, and a workout filed short under the marker its whole export will later name it by.
+    if (quoted) return emptyList()
     if (cell.isNotEmpty() || row.isNotEmpty()) endRow()
-    // A trailing newline leaves one empty cell behind, and a blank line between sections leaves a
-    // row of them; neither is a record.
-    return records.filter { record -> record.any { it.isNotBlank() } }
+    return if (records.size > maxRecords || cells > maxCells) emptyList() else records
 }
 
 /**
@@ -158,9 +189,11 @@ internal fun csvRecords(text: String, delimiter: Char): List<List<String>> {
  * person applies by eye.
  */
 internal fun csvDelimiter(text: String): Char {
-    val firstLine = text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+    // As far as a header goes: a first line that is the whole file is not parsed three times over.
+    val firstLine = text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().take(HEADER_SNIFF_CHARS)
     return listOf(',', ';', '\t').maxByOrNull { candidate ->
-        csvRecords(firstLine, candidate).firstOrNull()?.size ?: 0
+        // A header whose quoted cell runs onto the next line leaves its first line open: counted raw then.
+        csvRecords(firstLine, candidate).firstOrNull()?.size ?: (firstLine.count { it == candidate } + 1)
     } ?: ','
 }
 
@@ -277,8 +310,11 @@ internal class ExportInstants(private val zone: ZoneId) {
     var unread = 0
         private set
 
-    private fun List<String>.formatters(): List<DateTimeFormatter> =
-        locales.flatMap { locale -> map { DateTimeFormatter.ofPattern(it, locale) } }
+    // Strict, and so with `uuuu` for the year: a lenient formatter reads 30 February as the 28th and
+    // files the row on a day the file never named.
+    private fun List<String>.formatters(): List<DateTimeFormatter> = locales.flatMap { locale ->
+        map { DateTimeFormatter.ofPattern(it.strictYears(), locale).withResolverStyle(ResolverStyle.STRICT) }
+    }
 
     /** A row's own moment. One that no shape reads is counted ([unread]): the row goes with it. */
     fun of(text: String): Long? = peek(text).also { if (it == null && text.isNotBlank()) unread += 1 }
@@ -318,25 +354,38 @@ internal class ExportInstants(private val zone: ZoneId) {
         // makes it the ISO instant it almost already is, and the offset is then read rather than
         // assumed. It is the one of the five that does not write local time. A stamp with no offset
         // fails here and falls through to the local-time shapes below, which is also right.
-        val stated = runCatching { OffsetDateTime.parse(cleaned.replaceFirst(" ", "T")).toInstant() }
+        // Every conversion inside the catch: a year no clock reaches overflows the milliseconds, and one
+        // such cell is one unread row, not a file that fails whole.
+        val stated = runCatching { OffsetDateTime.parse(cleaned.replaceFirst(" ", "T")).toInstant().toEpochMilli() }
             .getOrNull()
-            ?.toEpochMilli()
         if (stated != null) zoned += text
         return stated
             ?: timestamps.firstNotNullOfOrNull { pattern ->
-                runCatching { LocalDateTime.parse(cleaned, pattern) }.getOrNull()?.let { local ->
-                    localStamps[text] = local.format(WALL_CLOCK_STAMP)
-                    local.atZone(zone).toInstant().toEpochMilli()
-                }
+                runCatching {
+                    val local = LocalDateTime.parse(cleaned, pattern)
+                    local.atZone(zone).toInstant().toEpochMilli().also {
+                        localStamps[text] =
+                            local.format(WALL_CLOCK_STAMP)
+                    }
+                }.getOrNull()
             }
             ?: dates.firstNotNullOfOrNull { pattern ->
-                runCatching { LocalDate.parse(cleaned, pattern).atTime(NOON, 0) }.getOrNull()?.let { local ->
-                    localStamps[text] = local.format(WALL_CLOCK_STAMP)
-                    local.atZone(zone).toInstant().toEpochMilli()
-                }
+                runCatching {
+                    val local = LocalDate.parse(cleaned, pattern).atTime(NOON, 0)
+                    local.atZone(zone).toInstant().toEpochMilli().also {
+                        localStamps[text] =
+                            local.format(WALL_CLOCK_STAMP)
+                    }
+                }.getOrNull()
             }
     }
 }
+
+/**
+ * The pattern with its year written as the proleptic year — `uuuu`, `uu` — which a strict resolver
+ * reads on its own, where the year-of-era of `yyyy` and `yy` would need an era beside it and read nothing.
+ */
+internal fun String.strictYears(): String = replace(Regex("y+")) { "u".repeat(it.value.length) }
 
 /** Every language this app ships, which is the set a month abbreviation is likely written in. */
 private val SHIPPED_LOCALES: List<Locale> = (
@@ -475,7 +524,7 @@ private fun fitNotesFormat(instants: ExportInstants) = ExportFormat(
  */
 private fun fitNotesLoadKg(row: CsvRow): Double? =
     row.number("weightkg")?.takeIf { it > 0.0 }
-        ?: row.number("weightlbs")?.takeIf { it > 0.0 }?.div(POUNDS_IN_A_KILOGRAM)
+        ?: (row.number("weightlbs") ?: row.number("weightlb"))?.takeIf { it > 0.0 }?.div(POUNDS_IN_A_KILOGRAM)
         ?: row.number("weight")?.takeIf { it > 0.0 }?.div(poundsPerUnit(row["weightunit"]))
 
 /**
@@ -483,7 +532,10 @@ private fun fitNotesLoadKg(row: CsvRow): Double? =
  * unnamed unit is kilograms — which is also the right answer for a column that is not there at all.
  */
 private fun poundsPerUnit(unit: String): Double =
-    if (unit.headerKey() == "lbs") POUNDS_IN_A_KILOGRAM else 1.0
+    if (unit.headerKey() in POUND_KEYS) POUNDS_IN_A_KILOGRAM else 1.0
+
+/** A pound as a unit column or heading spells it, singular or plural. */
+private val POUND_KEYS = setOf("lb", "lbs")
 
 /**
  * Metres in one of the distance units these files name; an unnamed one counts as metres.
@@ -541,7 +593,7 @@ private fun hevyFormat(instants: ExportInstants) = ExportFormat(
         // Read as [CsvRow.number] reads every figure, so that `82,5` from a file a European
         // spreadsheet has re-saved is a load and not a blank.
         loadKg = weight?.let(row::number)?.takeIf { it > 0.0 }
-            ?.let { if (weight == "weightlbs") it / POUNDS_IN_A_KILOGRAM else it },
+            ?.let { if (weight == "weightlbs" || weight == "weightlb") it / POUNDS_IN_A_KILOGRAM else it },
         seconds = row.int("durationseconds")?.takeIf { it > 0 },
         distanceM = distance?.let(row::number)
             ?.times(if (distance == "distancemiles") METRES_IN_A_MILE else METRES_IN_A_KILOMETRE),
@@ -669,7 +721,7 @@ private fun strongLoadKg(row: CsvRow, imperial: Boolean): Double? {
     val raw = row.number(named)?.takeIf { it > 0.0 } ?: return null
     return raw / when (named) {
         "weightkg" -> 1.0
-        "weightlbs" -> POUNDS_IN_A_KILOGRAM
+        "weightlbs", "weightlb" -> POUNDS_IN_A_KILOGRAM
         else -> namedUnitFactor(row["weightunit"], imperial)
     }
 }
@@ -766,15 +818,21 @@ private const val SECONDS_IN_AN_HOUR = 3_600
  * the sign that this was never a weight export, and a file of something else fails on every row.
  */
 private fun wgerWeights(records: List<List<String>>, instants: ExportInstants, imperial: Boolean): WorkoutImportFile? {
-    val rows = records.filter { it.size == WGER_COLUMNS }.map { CsvRow(WGER_POSITIONS, it) }
+    // Two columns throughout: a wider heading dropped as another width would leave its rows unnamed.
+    if (records.any { it.size != WGER_COLUMNS }) return null
+    val rows = records.map { CsvRow(WGER_POSITIONS, it) }
     if (rows.isEmpty()) return null
-    // The first row is dropped only if it is a header: wger writes a translated word this reader
-    // cannot know it by, and the same two columns may equally arrive with no header at all.
-    val body = if (rows.first().number(WGER_VALUE) == null) rows.drop(1) else rows
+    // The first row is dropped only if it is a header, and the same two columns may equally arrive
+    // with no header at all. A header has to name a weight, in one of the languages wger writes it in:
+    // one that names anything else — a pulse, a variability — says the file is not wger's, whatever
+    // its shape. A heading that names pounds is read in pounds, whatever the profile says.
+    val heading = rows.first().takeIf { it.number(WGER_VALUE) == null }?.get(WGER_VALUE)?.headerKey()
+    val factor = wgerFactor(heading, imperial) ?: return null
+    val body = if (heading != null) rows.drop(1) else rows
     val weights = body.mapNotNull { row ->
         val at = instants.of(row[WGER_DATE]) ?: return@mapNotNull null
         if (!WGER_WEIGHT.matches(row[WGER_VALUE])) return@mapNotNull null
-        val kg = row.number(WGER_VALUE)?.div(unitLessFactor(imperial)) ?: return@mapNotNull null
+        val kg = row.number(WGER_VALUE)?.div(factor) ?: return@mapNotNull null
         val dateText = row[WGER_DATE]
         ImportedWeight(at, kg, instants.isWallClock(dateText), instants.wallClockStampOf(dateText))
             .takeIf { kg in PLAUSIBLE_KG }
@@ -787,6 +845,32 @@ private fun wgerWeights(records: List<List<String>>, instants: ExportInstants, i
 }
 
 private const val WGER_COLUMNS = 2
+
+/** "Weight" as wger's translated headings spell it, lowercased and run together as a heading key is. */
+private val WEIGHT_WORDS = listOf(
+    "weight", "gewicht", "peso", "pes", "poids", "вес", "вага", "тегло", "waga", "ağırlık", "vikt", "vekt", "vægt",
+    "paino", "kaal", "svoris", "svars", "súly", "hmotnost", "hmotnosť", "váha", "težina", "tezina", "greutate",
+    "βάρος", "משקל", "وزن", "体重", "重量", "무게", "체중", "वज़न", "वजन", "berat", "cân nặng", "น้ำหนัก",
+)
+
+/**
+ * How many of the file's unit make a kilogram, or null for a heading that names no weight. The whole
+ * heading less a unit has to be a weight's name — "kilocalories" is no weight for beginning with
+ * "kilo" — and a unit it names is believed over the profile's.
+ */
+private fun wgerFactor(heading: String?, imperial: Boolean): Double? {
+    heading ?: return unitLessFactor(imperial)
+    val unit = WEIGHT_UNITS.firstOrNull { heading.endsWith(it) }
+    if (heading.removeSuffix(unit.orEmpty()) !in WEIGHT_WORDS.map(String::headerKey)) return null
+    return when (unit) {
+        "lb", "lbs" -> POUNDS_IN_A_KILOGRAM
+        "kg", "kgs" -> 1.0
+        else -> unitLessFactor(imperial)
+    }
+}
+
+/** The units a weight heading may end in, longest first so `kgs` is not read as `kg` and an `s`. */
+private val WEIGHT_UNITS = listOf("kgs", "lbs", "kg", "lb")
 
 /** wger's two columns are addressed by position, because their names are translated. */
 private const val WGER_DATE = "0"
@@ -811,7 +895,7 @@ private val WGER_WEIGHT = Regex("[0-9]+\\.[0-9]{2}")
  */
 internal fun readWorkoutExport(text: String, zone: ZoneId, imperial: Boolean): WorkoutImportFile? {
     // No byte-order mark to take off: the bytes became this text through [exportText], which did.
-    val records = csvRecords(text, csvDelimiter(text))
+    val records = csvRecords(text, csvDelimiter(text), MAX_CSV_RECORDS)
     val columns = records.firstOrNull()
         .orEmpty()
         .mapIndexed { index, cell -> cell.headerKey() to index }
@@ -1237,38 +1321,44 @@ suspend fun StepsDb.importWorkoutExport(
     val moments = importableMoments(System.currentTimeMillis())
     val entries = read.filter { it.occurredAt in moments }
     val undated = file.undated + read.size - entries.size
-    val outcome = withTransaction {
-        val dao = dao()
-        // The rows already here, under the names they were filed under and under the names the
-        // import gives them ([withWallClockStamp]): a history whose markers name the instant is still
-        // the same history.
-        val filed = dao.fileImportMarkers(FILE_IMPORT_MARKER_PREFIX) +
-            dao.allTombstones().map(JournalTombstone::recordKey)
-        val held = filed.toSet() + filed.mapNotNull { it.withWallClockStamp(zone) }
-        val fresh = entries
-            .filterNot { entry ->
-                entry.healthConnectRecordKey in held ||
-                    entry.legacyGapImportMarker(zone)?.let { it in held } == true
+    val outcome = withHealthSyncLock {
+        withTransaction {
+            val dao = dao()
+            // The rows already here, under the names they were filed under and under the names the
+            // import gives them ([withWallClockStamp]): a history whose markers name the instant is still
+            // the same history.
+            val filed = dao.fileImportMarkers(FILE_IMPORT_MARKER_PREFIX) +
+                dao.allTombstones().map(JournalTombstone::recordKey)
+            val held = filed.toSet() + filed.mapNotNull { it.withWallClockStamp(zone) }
+            val fresh = entries
+                .filterNot { entry ->
+                    entry.healthConnectRecordKey in held ||
+                        entry.legacyGapImportMarker(zone)?.let { it in held } == true
+                }
+                .distinctBy { it.healthConnectRecordKey }
+            if (fresh.isNotEmpty()) dao.insertJournalEntries(fresh)
+            // The session Health Connect brought from the logger's own app is the same training without
+            // its sets, and gives way to them ([sessionsTheSetsReplace]). It leaves its tombstone, as a
+            // row deleted by hand does: the record is still in Health Connect, and the exchange would
+            // read it back.
+            val brought = healthConnectMarkerOf(file.app.label)?.let { dao.rowsMarked(it) }.orEmpty()
+            val replacedAt = System.currentTimeMillis()
+            fresh.sessionsTheSetsReplace(brought).forEach { session ->
+                dao.deleteJournalEntry(session.id)
+                // And by what it was, should its app write it again under another id.
+                (
+                    journalTombstoneKeys(session.id, session.healthConnectRecordKey) +
+                        listOfNotNull(session.foreignFactTombstoneKey(), session.foreignSessionTombstoneKey())
+                    )
+                    .forEach { dao.saveTombstone(JournalTombstone(it, replacedAt)) }
             }
-            .distinctBy { it.healthConnectRecordKey }
-        if (fresh.isNotEmpty()) dao.insertJournalEntries(fresh)
-        // The session Health Connect brought from the logger's own app is the same training without
-        // its sets, and gives way to them ([sessionsTheSetsReplace]). It leaves its tombstone, as a
-        // row deleted by hand does: the record is still in Health Connect, and the exchange would
-        // read it back.
-        val brought = healthConnectMarkerOf(file.app.label)?.let { dao.rowsMarked(it) }.orEmpty()
-        val replacedAt = System.currentTimeMillis()
-        fresh.sessionsTheSetsReplace(brought).forEach { session ->
-            dao.deleteJournalEntry(session.id)
-            journalTombstoneKeys(session.id, session.healthConnectRecordKey)
-                .forEach { dao.saveTombstone(JournalTombstone(it, replacedAt)) }
+            // Inside the transaction: otherwise rows written at nought kilocalories by a process ended
+            // before the pass that prices them would stay at nought, and a second run, finding them all
+            // here, would add nothing and so never run it. In here the pass leaves the alarms and widgets
+            // to the commit.
+            if (fresh.isNotEmpty()) recalculateJournal()
+            WorkoutImportOutcome(file.app, fresh.size, alreadyHeld = entries.size - fresh.size, undated = undated)
         }
-        // Inside the transaction: otherwise rows written at nought kilocalories by a process ended
-        // before the pass that prices them would stay at nought, and a second run, finding them all
-        // here, would add nothing and so never run it. In here the pass leaves the alarms and widgets
-        // to the commit.
-        if (fresh.isNotEmpty()) recalculateJournal()
-        WorkoutImportOutcome(file.app, fresh.size, alreadyHeld = entries.size - fresh.size, undated = undated)
     }
     if (outcome.added > 0) {
         refreshMedicineAfterWrite()

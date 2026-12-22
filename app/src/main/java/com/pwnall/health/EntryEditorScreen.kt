@@ -99,6 +99,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -447,6 +448,10 @@ fun EntryEditorScreen(
         )
     }
     var measurementSource by rememberSaveable(entryId) { mutableStateOf("MANUAL") }
+
+    // The tab a device's reading was taken on: its source is that tab's figure's, and a row saved on
+    // another tab is the person's own.
+    var deviceSourceMode by rememberSaveable(entryId) { mutableStateOf<String?>(null) }
     // The option a one-tap row was logged with, empty when its kind offers no choice.
     var simpleValue by rememberSaveable(entryId) { mutableStateOf("") }
     // The fields above survive an Activity recreation; the effect below does not, and would run a
@@ -887,8 +892,13 @@ fun EntryEditorScreen(
             sleepOffsets = SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
             girthCm = measuredGirthCm,
             touchedGirth = touchedGirth,
-            measurementSource = measurementSource,
-            bodyFatPercent = deviceBodyFatPercent,
+            measurementSource =
+            measurementSource.takeIf { deviceSourceMode == null || deviceSourceMode == measurementMode }
+                ?: "MANUAL",
+            // A scale's body fat goes with its weight, onto a weight row and no other.
+            bodyFatPercent = deviceBodyFatPercent.takeIf {
+                kind == KIND_MEASUREMENT && (measurementMode == "WEIGHT" || measurementMode == "BOTH")
+            },
         ).journalEntry(
             previous = previous,
             recordingDay = initialDay?.let(LocalDate::parse) ?: clock.toLocalDate(),
@@ -1022,6 +1032,9 @@ fun EntryEditorScreen(
                 reps = ""
                 load = ""
                 note = ""
+                // And the machine's result taken into it: the next ride is not the discarded one's.
+                machineKcal = null
+                machinePayload = ""
                 kind = ""
             },
         )
@@ -1776,7 +1789,9 @@ fun EntryEditorScreen(
                     sleepEndDay = sleepEndDay,
                     sleepOffsets = SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
                     unitSystem = profile.unitSystem,
-                    source = measurementSource,
+                    source =
+                    measurementSource.takeIf { deviceSourceMode == null || deviceSourceMode == measurementMode }
+                        ?: "MANUAL",
                     onMode = if (measurementTabsOffered(entryId)) {
                         { measurementMode = it }
                     } else {
@@ -1785,18 +1800,24 @@ fun EntryEditorScreen(
                     onWeightKg = {
                         measuredWeightKg = it
                         measurementSource = "MANUAL"
+                        deviceSourceMode = measurementMode
+                        // The scale's body fat was of the weight it took, not of one set by hand.
+                        deviceBodyFatPercent = null
                     },
                     onHeightCm = {
                         measuredHeightCm = it
                         measurementSource = "MANUAL"
+                        deviceSourceMode = measurementMode
                     },
                     onHeartRateBpm = {
                         measuredHeartRateBpm = it
                         measurementSource = "MANUAL"
+                        deviceSourceMode = measurementMode
                     },
                     onSensorHeartRateBpm = {
                         measuredHeartRateBpm = it
                         measurementSource = "PHONE_SENSOR"
+                        deviceSourceMode = measurementMode
                     },
                     // The length a chat said follows the dial once the dial is moved: the two are one
                     // night, and Save stays dark while they disagree, with nothing to say why.
@@ -1813,6 +1834,7 @@ fun EntryEditorScreen(
                             ).toString()
                         }
                         measurementSource = "MANUAL"
+                        deviceSourceMode = measurementMode
                     },
                     onSleepEndMinute = {
                         sleepEndMinute = it
@@ -1827,12 +1849,14 @@ fun EntryEditorScreen(
                             ).toString()
                         }
                         measurementSource = "MANUAL"
+                        deviceSourceMode = measurementMode
                     },
                     girthCm = measuredGirthCm,
                     onGirthCm = { vital, cm ->
                         measuredGirthCm = measuredGirthCm + (vital to cm)
                         touchedGirth = touchedGirth + vital
                         measurementSource = "MANUAL"
+                        deviceSourceMode = measurementMode
                     },
                 )
                 // The scale says how much; a photograph says where. Only under a weight — a pulse
@@ -1851,12 +1875,18 @@ fun EntryEditorScreen(
                 // it elsewhere is how the reading would end up in a row this form never saw.
                 if (measurementDeviceKinds(measurementMode).isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    MeasurementDeviceCard(measurementMode) { taken ->
-                        taken.weightKg?.let { measuredWeightKg = it }
-                        taken.heightCm?.let { measuredHeightCm = it }
-                        taken.heartRateBpm?.let { measuredHeartRateBpm = it }
-                        taken.bodyFatPercent?.let { deviceBodyFatPercent = it }
-                        measurementSource = taken.source
+                    // A pulse tab and a body tab ask different devices: the card, its link and its list
+                    // start again between them, and stay across the body tabs, which one scale answers.
+                    key(measurementDeviceKinds(measurementMode)) {
+                        MeasurementDeviceCard(measurementMode) { taken ->
+                            taken.weightKg?.let { measuredWeightKg = it }
+                            taken.heightCm?.let { measuredHeightCm = it }
+                            taken.heartRateBpm?.let { measuredHeartRateBpm = it }
+                            // A weighing taken again brings its own body fat, or none: never the last one's.
+                            if (taken.weightKg != null) deviceBodyFatPercent = taken.bodyFatPercent
+                            measurementSource = taken.source
+                            deviceSourceMode = measurementMode
+                        }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -2284,8 +2314,10 @@ internal fun EditorForm.journalEntry(
     val night = dialledNight(previous, recordingDay, zone)
     val occurredAt = night?.second ?: previous?.occurredAt
         ?: recordingDay.atTime(now).atZone(zone).toInstant().toEpochMilli()
-    // A night is filed under the day it ended on, wherever its row stood before.
-    val day = night?.second?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
+    // A night is filed under the day it ended on, wherever its row stood before; one the dial did not
+    // move stays where it is, or a note added to it after a flight would take it to another day.
+    val day = night?.takeUnless { it == previous?.sleepSpan() }?.second
+        ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
         ?: previous?.day ?: recordingDay.toString()
     val carried = carriedRow(previous, day, occurredAt)
     return when (kind) {
@@ -2304,7 +2336,11 @@ private fun EditorForm.dialledNight(
     if (kind != KIND_MEASUREMENT || measurementMode != "SLEEP") return null
     // A corrected night ends on the day it ended on; only a new one is of the day being recorded.
     val endDay = previous?.sleepEndAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: recordingDay
-    return sleepEpochRange(endDay, sleepStartMinute, sleepEndMinute, zone, sleepOffsets)
+    val dialled = sleepEpochRange(endDay, sleepStartMinute, sleepEndMinute, zone, sleepOffsets)
+
+    // The dial knows no seconds: one left where it stood is the night as it is held.
+    fun Pair<Long, Long>.minutes() = first / 60_000 to second / 60_000
+    return previous?.sleepSpan()?.takeIf { it.minutes() == dialled.minutes() } ?: dialled
 }
 
 /**

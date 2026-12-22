@@ -288,6 +288,7 @@ private fun TraceRecorder(statusLine: MutableState<String?>) {
         scope.launch {
             // Caught inside the switch, not around it: around it, a page left mid-save would have its
             // cancellation taken for a failed write and reported as one.
+            val written = SensorTrace.state.value
             status = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter().use {
@@ -296,8 +297,9 @@ private fun TraceRecorder(statusLine: MutableState<String?>) {
                 }
             }.fold(
                 onSuccess = {
-                    // The rows were worth keeping until they were in a file; now they are.
-                    SensorTrace.discard()
+                    // The rows were worth keeping until they were in a file; now they are. Unless more
+                    // came while it was written, a recording saved while it ran and stopped since.
+                    if (SensorTrace.state.value == written) SensorTrace.discard()
                     savedText
                 },
                 onFailure = { resources.getString(R.string.trace_error, it.message ?: "") },

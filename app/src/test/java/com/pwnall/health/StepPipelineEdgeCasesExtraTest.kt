@@ -63,7 +63,7 @@ class StepPipelineEdgeCasesExtraTest {
      */
     @Test
     fun `a climb at exactly a metre a second is legs and a hair faster is not`() {
-        val unsmoothed = FloorTracker.Config(smoothingSeconds = 0.0)
+        val unsmoothed = FloorTracker.Config(smoothingSeconds = 0.0, footM = 0.0)
 
         val legs = feedAltitudes(FloorTracker(unsmoothed), stairs(), 125_000_000L)
         val slammedDoor = feedAltitudes(FloorTracker(unsmoothed), stairs(), 120_000_000L)
@@ -79,7 +79,7 @@ class StepPipelineEdgeCasesExtraTest {
      */
     @Test
     fun `half the samples walking is enough to own the climb`() {
-        val unsmoothed = FloorTracker.Config(smoothingSeconds = 0.0)
+        val unsmoothed = FloorTracker.Config(smoothingSeconds = 0.0, footM = 0.0)
 
         val half = feedAltitudes(FloorTracker(unsmoothed), stairs(), 125_000_000L) { it in 40 until 52 }
         val justUnder = feedAltitudes(FloorTracker(unsmoothed), stairs(), 125_000_000L) { it in 40 until 51 }
@@ -95,7 +95,7 @@ class StepPipelineEdgeCasesExtraTest {
      */
     @Test
     fun `a storey climbed too slowly is thrown away by the drift guard`() {
-        val ascent = feedAltitudes(FloorTracker(), List(50) { 100.0 } + ramp(100.0, 103.2, 75.0))
+        val ascent = feedAltitudes(FloorTracker(), List(50) { 100.0 } + ramp(100.0, 103.2, 90.0))
 
         assertEquals(0.0, ascent, 1e-9)
     }
@@ -256,7 +256,7 @@ class StepPipelineEdgeCasesExtraTest {
     ): Double = profile
         .mapIndexed { index, altitude ->
             val at = startIndex + index
-            tracker.add(at * intervalNanos, altitude, walking(at))
+            tracker.add(at * intervalNanos, altitude) { walking(at) }
         }
         .sum()
 

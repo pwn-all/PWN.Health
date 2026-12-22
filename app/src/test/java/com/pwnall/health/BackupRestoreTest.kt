@@ -154,17 +154,33 @@ class BackupRestoreTest {
 
     /**
      * A `labCaptures` member somebody else wrote, through a real restore. Only a name the camera
-     * gives lands, inside the sheets' folder; a sheet already here under its name is the same sheet
-     * and is left as it is; a name that reads as a way out of the folder writes nothing anywhere.
+     * gives lands, inside the sheets' folder, and only for a panel that names it; a sheet already
+     * here under its name is the same sheet and is left as it is; a name that reads as a way out of
+     * the folder writes nothing anywhere; a sheet no panel names — its panel deleted here on purpose
+     * — stays out rather than lie on the disk where no page reaches it.
      */
     @Test
     fun aRestoreWritesOnlyTheSheetsTheCameraCouldHaveNamedAndOnlyInsideTheirFolder() = runBlocking {
         val labs = File(pictures, "lab-captures").apply { mkdirs() }
         val mine = byteArrayOf(1, 2, 3)
         File(labs, "lab-1.jpg").writeBytes(mine)
+        val panel = """{"attachments":"content://x.photos/$LAB_CAPTURE_DIR/lab-9.jpg"}"""
+        db.dao().insertJournalEntries(
+            listOf(
+                JournalEntry(
+                    day = "2026-08-10",
+                    occurredAt = 1,
+                    kind = KIND_LABS,
+                    title = "",
+                    calories = 0.0,
+                    measurementPayloadJson = panel,
+                ),
+            ),
+        )
         val sheet = byteArrayOf(9, 8, 7)
         val jpeg = Base64.getEncoder().encodeToString(sheet)
-        val names = listOf("x?/a", "x?/../../planted", "a#/b", ".hidden", "planted.html", "lab-1.jpg", "lab-9.jpg")
+        val names =
+            listOf("x?/a", "x?/../../planted", "a#/b", ".hidden", "planted.html", "lab-1.jpg", "lab-9.jpg", "lab-8.jpg")
         val rows = names.joinToString(",") { """{"file":"$it","jpeg":"$jpeg"}""" }
         val file = """{"schema":11,"labCaptures":[$rows]}"""
 

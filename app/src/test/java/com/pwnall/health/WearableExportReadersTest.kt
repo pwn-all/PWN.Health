@@ -670,4 +670,43 @@ class WearableExportReadersTest {
         assertEquals(at("2024-01-02T03:04:05Z"), tcxInstantMs("2024-01-02T03:04:05Z"))
         assertNull(tcxInstantMs("yesterday"))
     }
+
+    /**
+     * Merged or per-device is decided day by day: a day Samsung never merged keeps its device's count
+     * however many other days of the file carry a merged row.
+     */
+    @Test
+    fun samsungKeepsADayItNeverMerged() {
+        val file = read(
+            "com.samsung.shealth.step_daily_trend.20251024070440.csv" to
+                """
+                com.samsung.shealth.step_daily_trend,7006003,6
+                binning_data,update_time,create_time,source_pkg_name,source_type,count,speed,distance,calorie,deviceuuid,pkg_name,datauuid,day_time
+                a.json,2025-05-23 01:19:00.290,2025-05-23 01:19:00.290,com.sec.android.app.shealth,0,2438,2.89,1972.3,90.1,w4d,com.sec.android.app.shealth,d1,2025-05-23 00:00:00.000,
+                c.json,2025-05-23 01:19:00.290,2025-05-23 01:19:00.290,com.sec.android.app.shealth,-2,6001,2.89,4800.0,210.0,VfS,com.sec.android.app.shealth,d3,2025-05-23 00:00:00.000,
+                b.json,2025-05-24 01:19:00.290,2025-05-24 01:19:00.290,com.samsung.android.wear,0,5120,2.89,4102.1,190.1,ab2,com.sec.android.app.shealth,d2,2025-05-24 00:00:00.000,
+                """,
+        )
+
+        assertEquals(listOf(6_001L, 5_120L), file.of<StepDayRecord>().sortedBy { it.day }.map { it.steps })
+    }
+
+    /** A stamp no clock reaches is an unreadable cell, not an import that fails whole. */
+    @Test
+    fun aStampBeyondAnyClockIsUnread() {
+        assertNull(tcxInstantMs("+900000000-01-01T00:00:00Z"))
+    }
+
+    /** A workout file that carries an `"error"` of its own is still a workout file, not a file of pulses. */
+    @Test
+    fun aFitbitWorkoutWithAnErrorFieldIsStillAWorkout() {
+        val file = read(
+            "Takeout/Fitbit/Global Export Data/exercise-0.json" to
+                """
+                [{"logId":76131899133,"activityName":"Walk","activityTypeId":90013,"error":null,
+                  "calories":143,"duration":1320000,"startTime":"01/06/23 01:08:57"}]
+                """,
+        )
+        assertEquals("Walk", file.of<WorkoutRecord>().single().name)
+    }
 }

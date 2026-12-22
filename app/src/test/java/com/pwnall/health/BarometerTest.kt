@@ -28,7 +28,7 @@ class BarometerTest {
     ): Double = profile
         .mapIndexed { i, altitude ->
             val t = ((startSeconds + i / rateHz.toDouble()) * 1e9).toLong()
-            tracker.add(t, altitude, walking)
+            tracker.add(t, altitude) { walking }
         }
         .sum()
 
@@ -52,6 +52,52 @@ class BarometerTest {
         val ascent = climb(List(50) { 100.0 } + ramp(100.0, 109.5, 35.0))
 
         assertEquals(3, floorsClimbed(ascent))
+    }
+
+    /**
+     * Up from a desk and straight onto the stairs. The altitude of a phone lying still wanders, the
+     * lowest of it a minute back here, and that minute of sitting is no part of the climb.
+     */
+    @Test
+    fun `a minute at a desk does not cost the flight after it`() {
+        val tracker = FloorTracker()
+        val desk = List(5) { 99.8 } + List(150) { 100.0 }
+        val seated = climb(desk, tracker, walking = false)
+        val flight = climb(ramp(100.0, 103.3, 12.0), tracker, startSeconds = desk.size / rateHz.toDouble())
+
+        assertEquals(0.0, seated, 1e-9)
+        assertEquals(1, floorsClimbed(flight))
+    }
+
+    /** Ten seconds' walk to the lift is no part of the ride, and does not vouch for it. */
+    @Test
+    fun `a walk to the lift does not make the ride a staircase`() {
+        val tracker = FloorTracker()
+        val hall = List(5) { 100.0 } + List(50) { 100.2 }
+        val walked = climb(hall, tracker)
+        val ride = climb(
+            ramp(100.2, 115.2, 10.0),
+            tracker,
+            startSeconds = hall.size / rateHz.toDouble(),
+            walking = false,
+        )
+
+        assertEquals(0.0, walked + ride, 1e-9)
+    }
+
+    /** The gate's verdict is six seconds of acceleration analysed: nothing to do five times a second on a desk. */
+    @Test
+    fun `a phone at one height never asks whether it is being walked with`() {
+        val tracker = FloorTracker()
+        var asked = 0
+        repeat(600) { i ->
+            tracker.add(i * second / rateHz, 100.0 + (i % 7) * 0.05) {
+                asked++
+                true
+            }
+        }
+
+        assertEquals(0, asked)
     }
 
     @Test
@@ -101,7 +147,7 @@ class BarometerTest {
             .mapIndexed { i, altitude ->
                 // The ramp runs from sample 50; the last two and a half seconds of it read as
                 // standing, which is the top of the stairs.
-                tracker.add((i / rateHz.toDouble() * 1e9).toLong(), altitude, walking = i < 95)
+                tracker.add((i / rateHz.toDouble() * 1e9).toLong(), altitude) { i < 95 }
             }
             .sum()
 
@@ -141,8 +187,8 @@ class BarometerTest {
     fun `the weather of a night the processor slept through is not a climb`() {
         val tracker = FloorTracker()
         val night = 8 * 3_600 * second
-        val evening = (0 until 120).sumOf { tracker.add(it * second, 100.0, walking = false) }
-        val morning = (0 until 120).sumOf { tracker.add(night + it * second, 117.0, walking = true) }
+        val evening = (0 until 120).sumOf { tracker.add(it * second, 100.0) { false } }
+        val morning = (0 until 120).sumOf { tracker.add(night + it * second, 117.0) { true } }
 
         assertEquals(0.0, evening + morning, 0.001)
     }
@@ -154,7 +200,7 @@ class BarometerTest {
     @Test
     fun `a step in the pressure read once a second is not a climb`() {
         val tracker = FloorTracker()
-        val ascent = (0 until 180).sumOf { tracker.add(it * second, if (it < 120) 100.0 else 105.0, walking = true) }
+        val ascent = (0 until 180).sumOf { tracker.add(it * second, if (it < 120) 100.0 else 105.0) { true } }
 
         assertEquals(0.0, ascent, 0.001)
     }
@@ -164,7 +210,7 @@ class BarometerTest {
     fun `a storey read once a second is still a floor`() {
         val tracker = FloorTracker()
         val profile = List(10) { 100.0 } + (0 until 12).map { 100.0 + 3.2 * it / 12 } + List(20) { 103.2 }
-        val ascent = profile.mapIndexed { i, altitude -> tracker.add(i * second, altitude, walking = true) }.sum()
+        val ascent = profile.mapIndexed { i, altitude -> tracker.add(i * second, altitude) { true } }.sum()
 
         assertEquals(1, floorsClimbed(ascent))
     }

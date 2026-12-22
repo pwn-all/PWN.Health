@@ -385,6 +385,26 @@ class HealthMathTest {
         assertEquals(150.0, movedCalories(emptyList(), stepsKcal = 150.0), 0.001)
     }
 
+    /** A foot pod's run and a treadmill's are walked steps the pedometer counted too; a bike's are not. */
+    @Test
+    fun aPodsRunAndATreadmillsCountOnceWithTheirSteps() {
+        val treadmill = JournalEntry(
+            day = "2026-08-07",
+            occurredAt = 100,
+            kind = "ACTIVITY",
+            title = "Treadmill",
+            calories = 300.0,
+            activityCode = "BLUETOOTH_FTMS",
+            measurementPayloadJson = """{"schema":1,"profile":"Bluetooth SIG FTMS","machineType":"TREADMILL"}""",
+        )
+        val pod = treadmill.copy(activityCode = "BLUETOOTH_RSCS", measurementPayloadJson = null)
+        val bike = treadmill.copy(measurementPayloadJson = """{"schema":1,"machineType":"INDOOR_BIKE"}""")
+
+        assertEquals(300.0, movedCalories(listOf(treadmill), stepsKcal = 190.0), 0.001)
+        assertEquals(300.0, movedCalories(listOf(pod), stepsKcal = 190.0), 0.001)
+        assertEquals(490.0, movedCalories(listOf(bike), stepsKcal = 190.0), 0.001)
+    }
+
     /**
      * The calories card prints the walking's share under the total the ring counts, so that share
      * has to be the claim that won the competition above — never the pedometer's raw figure on a

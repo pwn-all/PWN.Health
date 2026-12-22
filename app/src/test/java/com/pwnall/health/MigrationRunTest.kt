@@ -83,8 +83,8 @@ class MigrationRunTest {
             assertEquals(listOf("" to ""), db.dao().allMedications().map { it.contents to it.photo })
             val track = db.dao().allTracks().single()
             assertEquals(
-                listOf(4_210.5, "", null, 0L, null),
-                listOf(track.distanceMeters, track.name, track.pausedAt, track.pausedMillis, track.zoneOffsetSeconds),
+                listOf(4_210.5, "", null, 0L, null, null),
+                track.run { listOf(distanceMeters, name, pausedAt, pausedMillis, zoneOffsetSeconds, resumedAt) },
             )
             assertEquals(listOf(false), db.dao().trackPointsNow(track.id).map { it.segmentStart })
             val routine = db.dao().allRoutinesNow().single()

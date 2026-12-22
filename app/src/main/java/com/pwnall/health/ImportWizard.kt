@@ -83,7 +83,13 @@ internal enum class HistoryGrant { ALLOWED, MISSING, UNSUPPORTED }
  * the count past [requested]. The history grant is read on its own because the reach of the import
  * turns on it alone.
  */
-internal data class ImportAccess(val allowed: Int, val requested: Int, val history: HistoryGrant) {
+internal data class ImportAccess(
+    val allowed: Int,
+    val requested: Int,
+    val history: HistoryGrant,
+    /** Of [allowed], the types that can be read: an import of nothing but write grants brings nothing in. */
+    val readable: Int = allowed,
+) {
     val complete: Boolean get() = allowed >= requested
 }
 
@@ -92,6 +98,9 @@ internal fun importAccess(granted: Set<String>, requested: Set<String>): ImportA
     return ImportAccess(
         allowed = granted.count { it in requested },
         requested = requested.size,
+        readable = granted.count {
+            it in requested && it.startsWith(READ_PERMISSION_PREFIX) && it != historyPermission
+        },
         history = when {
             historyPermission !in requested -> HistoryGrant.UNSUPPORTED
             historyPermission in granted -> HistoryGrant.ALLOWED
@@ -108,7 +117,10 @@ internal fun importAccess(granted: Set<String>, requested: Set<String>): ImportA
  * the first, so the button waits for it wherever in the process it was started.
  */
 internal fun importReady(access: ImportAccess?, running: Boolean): Boolean =
-    access != null && access.allowed > 0 && !running
+    access != null && access.readable > 0 && !running
+
+/** What every Health Connect read permission's name starts with. */
+private const val READ_PERMISSION_PREFIX = "android.permission.health.READ_"
 
 /** One kind's share of the imported rows, as [StepsDao.importedKindCounts] groups them. */
 data class ImportedKindCount(val kind: String, val count: Int)
@@ -241,7 +253,7 @@ internal fun ImportWizardPage(profile: UserProfile, syncRunning: Boolean) {
         status = status,
         running = running,
         ready = importReady(access, running),
-        nothingAllowed = access != null && access.allowed == 0,
+        nothingAllowed = access != null && access.readable == 0,
         onImport = {
             starting = true
             scope.launch {
@@ -347,8 +359,9 @@ private fun ImportRunCard(
                     Text(stringResource(R.string.import_running), Modifier.politeLiveRegion(), color = PwnMuted)
                 }
 
+                // The reason in the person's language, as the Devices card gives it, not the exception's.
                 status.error != null -> Text(
-                    stringResource(R.string.sync_health_last_failed, status.error),
+                    stringResource(R.string.sync_health_last_failed, stringResource(status.errorKind.reasonRes())),
                     Modifier.politeLiveRegion(),
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -495,7 +508,18 @@ internal fun WorkoutFileImportCard(profile: UserProfile) {
                 val staged = File.createTempFile(IMPORT_COPY_PREFIX, ".bin", app.cacheDir)
                 try {
                     app.contentResolver.openInputStream(uri)
-                        ?.use { document -> staged.outputStream().use(document::copyTo) }
+                        ?.use { document ->
+                            // No further than the room the phone has left, less what the database needs
+                            // to go on writing: a provider that streams without end would fill the disk.
+                            val storage = app.getSystemService(android.os.storage.StorageManager::class.java)
+                            // A small file still goes on a phone short of room for the reserve.
+                            val room = maxOf(
+                                storage.getAllocatableBytes(storage.getUuidForPath(app.cacheDir)) -
+                                    STAGING_RESERVE_BYTES,
+                                STAGING_FLOOR_BYTES,
+                            )
+                            staged.outputStream().use { document.copyToAtMost(it, room) }
+                        }
                         ?: throw FileNotFoundException(uri.toString())
                     StepsDb.get(app).importExportedFile(
                         open = staged::inputStream,
@@ -709,6 +733,25 @@ private fun rememberImportTitles(): HealthImportTitles {
             vital = { resources.getString(it.titleRes) },
             meal = { resources.getString(it.titleRes) },
         )
+    }
+}
+
+/** What the staged copy leaves free on the disk for the database and the rest of the phone. */
+private const val STAGING_RESERVE_BYTES = 512L * 1024 * 1024
+
+/** What a picked file may take however little room is left: a workout log, a month of a diary. */
+private const val STAGING_FLOOR_BYTES = 64L * 1024 * 1024
+
+/** Copies at most [most] bytes, and fails rather than writing a part of a file larger than that. */
+private fun java.io.InputStream.copyToAtMost(out: java.io.OutputStream, most: Long) {
+    val buffer = ByteArray(64 * 1024)
+    var total = 0L
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) return
+        total += read
+        if (total > most) throw java.io.IOException("not enough room on the phone to read the file")
+        out.write(buffer, 0, read)
     }
 }
 

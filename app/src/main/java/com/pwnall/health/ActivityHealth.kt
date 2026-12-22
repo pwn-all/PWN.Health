@@ -181,12 +181,15 @@ internal suspend fun exportActivityRecords(
             ),
         )
     }
-    val trackSpeedRecords = tracks.filter { it.id in owedRoutes }.healthRecords { track ->
-        // One thinned query per track rather than every point of every track at once: the table
-        // grows by a row a second, and loading it whole to keep 500 samples would run out of heap after a
-        // year of walks — on every save, since every save mirrors. And only for a route that is
-        // owed: the query is the cost, and the sweep needs a route's name, not its samples.
-        val samples = db.dao().trackSpeedSamples(track.id, MAX_SPEED_SAMPLES).mapNotNull { sample ->
+    // One thinned query per track rather than every point of every track at once: the table grows by
+    // a row a second, and loading it whole to keep 500 samples would run out of heap after a year of
+    // walks — on every save, since every save mirrors. And only for a route that is owed: the query is
+    // the cost, and the sweep needs a route's name, not its samples. Read before the records are
+    // built, so a query that fails fails the exchange rather than leaving the route out unnoticed.
+    val owedTracks = tracks.filter { it.id in owedRoutes }
+    val speedSamples = owedTracks.associate { it.id to db.dao().trackSpeedSamples(it.id, MAX_SPEED_SAMPLES) }
+    val trackSpeedRecords = owedTracks.healthRecords { track ->
+        val samples = speedSamples[track.id].orEmpty().mapNotNull { sample ->
             val speed = sample.speedMps.toDouble().takeIf { it >= 0.0 } ?: return@mapNotNull null
             SpeedRecord.Sample(Instant.ofEpochMilli(sample.timestamp), Velocity.metersPerSecond(speed))
         }
@@ -414,13 +417,15 @@ internal fun dayTotalCalories(
 
 /**
  * The clock a session ran on. A live Bluetooth workout is logged the moment it starts and grows
- * from there; everything entered by hand runs backwards from the moment it was written down.
+ * from there, and an export file's is stamped at the start the file states; everything entered by hand
+ * runs backwards from the moment it was written down.
  */
 internal fun JournalEntry.sessionInterval(now: Instant): Pair<Instant, Instant>? {
     val minutes = durationMinutes?.takeIf { it > 0.0 } ?: return null
     val loggedAt = Instant.ofEpochMilli(occurredAt)
     val durationMillis = (minutes * 60_000).toLong().coerceAtLeast(1_000)
-    val (start, end) = if (activityCode in DIRECT_LIVE_ACTIVITY_CODES) {
+    val fromAFile = healthConnectRecordKey?.startsWith(FILE_IMPORT_MARKER_PREFIX) == true
+    val (start, end) = if (fromAFile || activityCode in DIRECT_LIVE_ACTIVITY_CODES) {
         loggedAt to loggedAt.plusMillis(durationMillis).coerceAtMost(now)
     } else {
         loggedAt.minusMillis(durationMillis) to loggedAt

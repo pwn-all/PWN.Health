@@ -317,7 +317,8 @@ class MachineProtocolsEdgeCasesTest {
         assertEquals("a packet with no heart-rate field says nothing about it", 151, afterGeneral.heartRateBpm)
         assertEquals(500, afterGeneral.totalDistanceMeters)
 
-        val afterStatusTwo = accumulator.update(statusTwo(watts = 210, kcal = 84))
+        // Status 2 carries the same clock as General Status: a nought there would be a new workout.
+        val afterStatusTwo = accumulator.update(statusTwo(watts = 210, kcal = 84, centiseconds = 6_000))
         assertEquals(151, afterStatusTwo.heartRateBpm)
         assertEquals(210, afterStatusTwo.powerWatts)
     }
@@ -483,15 +484,19 @@ class MachineProtocolsEdgeCasesTest {
         },
     )!!
 
-    private fun statusTwo(watts: Int, kcal: Int): Concept2Pm5Measurement = BluetoothConcept2Pm5.parse(
-        BluetoothConcept2Pm5.additionalStatusTwoUuid,
-        ByteArray(20).also {
-            it[4] = watts.toByte()
-            it[5] = (watts ushr 8).toByte()
-            it[6] = kcal.toByte()
-            it[7] = (kcal ushr 8).toByte()
-        },
-    )!!
+    private fun statusTwo(watts: Int, kcal: Int, centiseconds: Int = 0): Concept2Pm5Measurement =
+        BluetoothConcept2Pm5.parse(
+            BluetoothConcept2Pm5.additionalStatusTwoUuid,
+            ByteArray(20).also {
+                it[0] = centiseconds.toByte()
+                it[1] = (centiseconds ushr 8).toByte()
+                it[2] = (centiseconds ushr 16).toByte()
+                it[4] = watts.toByte()
+                it[5] = (watts ushr 8).toByte()
+                it[6] = kcal.toByte()
+                it[7] = (kcal ushr 8).toByte()
+            },
+        )!!
 
     private fun generalStatus(centiseconds: Int, decimetres: Int): Concept2Pm5Measurement =
         BluetoothConcept2Pm5.parse(

@@ -341,7 +341,11 @@ private fun rememberProgressPhotoRemover(): (ProgressPhoto) -> Unit {
                         // The picture first: a process that dies between the two leaves a row whose
                         // tile is empty and can be deleted again, not a photograph of a body that
                         // no list shows and no button reaches.
-                        withContext(Dispatchers.IO) { File(progressPhotoDir(context), photo.file).delete() }
+                        // Not while a record set aside is on the disk: a restore into the record in use
+                        // names that record's own photograph again rather than copying it.
+                        withContext(Dispatchers.IO) {
+                            if (!recordAsideOnDisk(context)) File(progressPhotoDir(context), photo.file).delete()
+                        }
                         dao.deleteProgressPhoto(photo.id)
                     }
                 }

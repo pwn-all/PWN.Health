@@ -471,12 +471,34 @@ class MedicineSchedulesEdgeCasesTest {
     fun theWakeMinuteAndTheLastMealAreReadInTheZoneTheyAreHanded() {
         val tokyo = ZoneId.of("Asia/Tokyo")
         val evening = Instant.parse("2026-08-10T22:30:00Z").toEpochMilli()
-        val night = listOf(sleepRow(endMs = evening))
-        val lunch = listOf(mealRow(atMs = evening))
+        // Half past seven on the 10th in Tokyo.
+        val tokyoMorning = Instant.parse("2026-08-09T22:30:00Z").toEpochMilli()
 
-        assertEquals(22 * 60 + 30, wakeMinuteOf(night, today, utc))
-        assertEquals(7 * 60 + 30, wakeMinuteOf(night, today, tokyo))
-        assertEquals(22 * 60 + 30, lastMealMinuteOf(lunch, today, utc))
-        assertEquals(7 * 60 + 30, lastMealMinuteOf(lunch, today, tokyo))
+        assertEquals(22 * 60 + 30, wakeMinuteOf(listOf(sleepRow(endMs = evening)), today, utc))
+        assertEquals(7 * 60 + 30, wakeMinuteOf(listOf(sleepRow(endMs = tokyoMorning)), today, tokyo))
+        assertEquals(22 * 60 + 30, lastMealMinuteOf(listOf(mealRow(atMs = evening)), today, utc))
+        assertEquals(7 * 60 + 30, lastMealMinuteOf(listOf(mealRow(atMs = tokyoMorning)), today, tokyo))
+    }
+
+    /**
+     * A row filed under a day in one zone is placed where it falls in the zone handed: after a flight,
+     * a night filed under today that ended on another day here is no waking of today, and a meal
+     * filed under today that was yesterday afternoon here is no cue for today's dose, nor a dinner
+     * filed under yesterday that was after this midnight here lost to it.
+     */
+    @Test
+    fun aRowFiledInAnotherZoneIsPlacedWhereItFallsHere() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val losAngeles = ZoneId.of("America/Los_Angeles")
+        // 07:00 on the 10th in Tokyo, which is the 9th at 15:00 in Los Angeles.
+        val tokyoWaking = Instant.parse("2026-08-09T22:00:00Z").toEpochMilli()
+
+        assertEquals(7 * 60, wakeMinuteOf(listOf(sleepRow(endMs = tokyoWaking)), today, tokyo))
+        assertEquals(MED_DEFAULT_WAKE_MINUTE, wakeMinuteOf(listOf(sleepRow(endMs = tokyoWaking)), today, losAngeles))
+        assertEquals(-9 * 60, lastMealMinuteOf(listOf(mealRow(atMs = tokyoWaking)), today, losAngeles))
+        // 23:50 on the 9th in London is 00:50 on the 10th in Paris: ten minutes before a 01:00 dose.
+        val londonDinner = Instant.parse("2026-08-09T22:50:00Z").toEpochMilli()
+        val dinner = listOf(mealRow(atMs = londonDinner, day = today.minusDays(1)))
+        assertEquals(24 * 60 + 50, lastMealMinuteOf(dinner, today.minusDays(1), ZoneId.of("Europe/Paris")))
     }
 }

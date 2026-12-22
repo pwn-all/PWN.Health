@@ -322,6 +322,7 @@ class RoomSchemaTest {
             46 to "7deecaf1afaf88b8d2e98487f9480095",
             47 to "91e7df8878e0514b76b139c9c8423fba",
             48 to "295c148306641b61575bf0d015bdf313",
+            49 to "d39b2316619071e62db0906ed3c7a9f7",
         )
     }
 }

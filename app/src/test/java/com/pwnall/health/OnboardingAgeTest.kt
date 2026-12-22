@@ -38,7 +38,8 @@ class OnboardingAgeTest {
 
         assertEquals(BIRTH_UNSET, years.last())
         assertEquals(today.year, years[years.lastIndex - 1])
-        assertEquals(1900, years.first())
+        // No further back than the age gate reads a birth date as one.
+        assertEquals(today.year - 120, years.first())
         val youngest = pickedBirthDate(today.year, 1, 1).toString()
         assertFalse(sexLogOffered(youngest, today))
         assertFalse(habitsOffered(youngest, today))

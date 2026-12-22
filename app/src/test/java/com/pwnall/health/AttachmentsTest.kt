@@ -179,4 +179,15 @@ class AttachmentsTest {
         assertEquals(setOf("$SHARED_CACHE_DIR/", "reports/"), served.map { it.groupValues[1] }.toSet())
         listOf(ROUTE_SHARE_DIR, ROUTINE_SHARE_DIR).forEach { assertTrue(it, it.startsWith("$SHARED_CACHE_DIR/")) }
     }
+
+    /** A restored row naming a way out of a picture folder is not opened: the provider would throw on it. */
+    @Test
+    fun aWayOutOfAPictureFolderDoesNotOpen() {
+        val own = "com.pwnall.health.photos"
+        assertTrue(attachmentOpens("content://$own/progress-photos/1.jpg", own))
+        assertFalse(attachmentOpens("content://$own/progress-photos/../reports/x.pdf", own))
+        assertFalse(attachmentOpens("content://$own/progress-photos/a/b.jpg", own))
+        assertFalse(attachmentOpens("content://$own/progress-photos/%2E%2E%2Fx", own))
+        assertFalse(attachmentOpens("content://$own/progress-photos/", own))
+    }
 }

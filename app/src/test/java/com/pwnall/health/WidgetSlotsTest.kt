@@ -83,8 +83,12 @@ class WidgetSlotsTest {
 
         assertTrue(door, "refreshWidgetsAfterWrite()" in door)
         assertTrue("StepsDb.get(context).saveProfile(it)" in source("MainActivity.kt"))
-        assertTrue("db.saveProfile(profile)" in source("Backup.kt"))
-        val settings = Regex("""db\.saveProfile\(\s+baseProfile\.copy\(\s+unitSystem = unitSystem,""")
+        // A restored profile comes through its own door, which redraws them as well.
+        val restored = source("Data.kt").substringAfter("suspend fun StepsDb.replaceProfile(").substringBefore("\n}\n")
+        assertTrue(restored, "refreshWidgetsAfterWrite()" in restored)
+        assertTrue("db.replaceProfile(profile)" in source("Backup.kt"))
+        val settings = Regex("""val saved = baseProfile\.copy\(\s+unitSystem = unitSystem,""")
         assertTrue(settings.containsMatchIn(source("ProfileScreen.kt")))
+        assertTrue("db.saveProfile(saved)" in source("ProfileScreen.kt"))
     }
 }

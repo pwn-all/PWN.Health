@@ -128,11 +128,19 @@ class TruncatedBackupException : IllegalStateException("truncated backup")
  * password by an earlier build must still open.
  */
 internal fun exportPasswordReady(password: String, repeat: String): Boolean =
-    password.isNotBlank() && password.length >= BackupCrypto.MIN_PASSWORD_LENGTH && password == repeat
+    password.isNotBlank() && passwordLength(password) >= BackupCrypto.MIN_PASSWORD_LENGTH && password == repeat
 
 /** Whether [password] has been begun and is still too short to seal with, which the field says under itself. */
 internal fun exportPasswordTooShort(password: String): Boolean =
-    password.isNotEmpty() && password.length < BackupCrypto.MIN_PASSWORD_LENGTH
+    password.isNotEmpty() && passwordLength(password) < BackupCrypto.MIN_PASSWORD_LENGTH
+
+/**
+ * The password's length as the key sees it: characters of its composed form ([deriveKey] seals under
+ * NFC), not UTF-16 units — an emoji is one character, not two, and an accent typed apart is not one
+ * more.
+ */
+private fun passwordLength(password: String): Int =
+    Normalizer.normalize(password, Normalizer.Form.NFC).let { it.codePointCount(0, it.length) }
 
 /** The tag [BackupCrypto.isEncrypted] looks for. The version byte follows it. */
 private val MAGIC = "PWNFITENC".toByteArray(Charsets.US_ASCII)

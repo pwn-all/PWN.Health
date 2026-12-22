@@ -186,14 +186,31 @@ internal suspend fun <T> GlanceAppWidget.provideReading(
 }
 
 /**
+ * Has a step service standing in the foreground read the day again for its notification, with the
+ * action that picks no route up; one not standing reads it when it next starts.
+ */
+internal fun refreshStepsNotification(context: Context) {
+    if (!StepService.inForeground) return
+    try {
+        context.startService(Intent(context, StepService::class.java).setAction(StepService.ACTION_BOOT))
+    } catch (_: IllegalStateException) {
+        // Taken for a start from the background after all: the service reads the day at its next start.
+    }
+}
+
+/**
  * Redraws the widgets a change can show: every one of them when [kind] is unknown, or the few that
  * read rows of that kind. Called after anything that changes what they display.
  *
  * The count goes up first and whatever the kind: updateAll starts a session for a widget that has
  * none, and does nothing a face already in a session can see; that face reads again on the count
  * ([provideReading]).
+ *
+ * The steps notification says "today" as the widgets do, so a change of any kind — midnight, a file
+ * restored — is told to it as well.
  */
 internal suspend fun refreshWidgets(context: Context, kind: String? = null) {
+    if (kind == null) refreshStepsNotification(context)
     // Midnight changes every "today" with no write behind it, so it is asked for by name ([WidgetClock]).
     runCatching { WidgetClock.armMidnight(context) }
         .onFailure { if (it is CancellationException) throw it }
@@ -228,16 +245,28 @@ internal suspend fun refreshWidgets(context: Context, kind: String? = null) {
  */
 internal fun widgetsShowing(kind: String?): List<GlanceAppWidget> = when (kind) {
     null -> everyWidget()
+
     WIDGETS_OF_STEPS -> listOf(StepsWidget(), WeekWidget(), EnergyWidget(), LevelWidget())
+
     WIDGETS_OF_ROUTE -> listOf(TrackWidget())
+
     KIND_WATER, KIND_CAFFEINE -> listOf(WaterWidget())
-    KIND_MEASUREMENT -> listOf(WaterWidget(), WeightWidget(), SleepWidget())
+
+    // A night's end moves a dose taken on waking, and so the dose widget's next dose.
+    KIND_MEASUREMENT -> listOf(WaterWidget(), WeightWidget(), SleepWidget(), DoseWidget())
+
     KIND_EAT, KIND_ACTIVITY -> listOf(EnergyWidget(), LevelWidget())
+
     KIND_MOOD -> listOf(MoodWidget())
+
     KIND_SMOKING -> listOf(SmokingWidget())
+
     KIND_WORK -> listOf(WorkWidget())
+
     KIND_MED -> listOf(DoseWidget())
+
     KIND_CYCLE, KIND_CYCLE_END, KIND_CYCLE_LOG -> listOf(CycleWidget())
+
     else -> emptyList()
 }
 
@@ -269,7 +298,7 @@ private fun everyWidget(): List<GlanceAppWidget> = listOf(
 
 class StepsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         provideReading(
             read = { (dao.stepsOn(LocalDate.now().toString()) ?: 0L) to (dao.profileNow()?.dailyStepGoal ?: 0L) },
         ) { (steps, goal) ->
@@ -292,7 +321,7 @@ class StepsWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class WaterWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val db = StepsDb.get(context)
+        val db = StepsDb.getOffMain(context)
         provideReading(
             read = {
                 val millilitres = db.dao().journalOnNow(LocalDate.now().toString())
@@ -358,7 +387,7 @@ class LogWaterAction : ActionCallback {
         // logWater redraws the widgets a glass can change once it has committed, whoever logged the
         // glass, so nothing is redrawn here: a redraw of every widget would ask fourteen classes again
         // for the one already drawn.
-        StepsDb.get(context).logWater(waterEntry(context.resources, millilitres, LocalDate.now().toString()))
+        StepsDb.getOffMain(context).logWater(waterEntry(context.resources, millilitres, LocalDate.now().toString()))
     }
 }
 
@@ -366,7 +395,7 @@ class LogWaterAction : ActionCallback {
 
 class MoodWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val db = StepsDb.get(context)
+        val db = StepsDb.getOffMain(context)
         provideReading(
             read = {
                 val now = System.currentTimeMillis()
@@ -450,7 +479,7 @@ class LogMoodAction : ActionCallback {
         parameters: ActionParameters,
     ) {
         val mood = Mood.fromScore(parameters[MOOD_KEY]) ?: return
-        val db = StepsDb.get(context)
+        val db = StepsDb.getOffMain(context)
         // The same row the mood page writes, through the same factory. A mood logged redraws the widgets
         // itself once it has committed; a tap the pause refused redraws them here, for the faces of a
         // widget drawn before the mood that started it to give way to the wait.
@@ -535,10 +564,10 @@ private fun QuickAction(label: String, intent: Intent) {
  */
 class TrackWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         provideReading(
             read = {
-                val active = dao.activeTrackNow()
+                val active = dao.openTrackSeen()
                 // The moment the clock is read against goes with a route in hand, and makes each of
                 // its readings a new one to draw; the resting face has no clock, and is drawn once.
                 val now = if (active == null) 0L else System.currentTimeMillis()
@@ -644,8 +673,11 @@ class StopTrackAction : ActionCallback {
             )
             return
         }
-        val dao = StepsDb.get(context).dao()
-        dao.activeTrackNow()?.let { dao.endTrack(it.id, System.currentTimeMillis()) }
+        val dao = StepsDb.getOffMain(context).dao()
+        dao.openTrackNow()?.let { dao.endTrack(it.id, System.currentTimeMillis()) }
+        // A service started since the question above may have taken the route up: any command has it
+        // look whether the row is still open.
+        refreshStepsNotification(context)
         refreshWidgets(context, WIDGETS_OF_ROUTE)
     }
 }

@@ -102,9 +102,9 @@ How a figure gets in:
 
 ### Sleep
 
-- **Nights.** By hand (bedtime and waking on a dial), Health Connect (the longest session a night),
-  export files, or an optional estimate from the longest overnight gap in phone use, which measures
-  a phone left alone rather than sleep. Start and end only: no stages and no quality rating. Sheet:
+- **Nights.** By hand (bedtime and waking on a dial), Health Connect (the longest of the sessions
+  that overlap), export files, or an optional estimate from the longest overnight gap in phone use,
+  which measures a phone left alone rather than sleep. Start and end only: no stages and no quality rating. Sheet:
   `SLEEP` (nights, mean, spread of bedtimes, shortfall, chart). Pairs: `SLEEP` → `alcohol_sleep`,
   `sleep_mood`, `sleep_wound_up`, `sleep_food`, `caffeine_sleep`, `work_sleep`, `sleep_morning`.
 

@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -163,7 +164,14 @@ internal fun ReminderGatesReply(reply: ChatReply.ReminderGates, report: SymptomR
     val chosen = report.answers[reply.step].orEmpty()
     // "Allow" is the person's choice, taken on their way back whatever the switch is then: the thread
     // reads the switch as it stands and says when notifications are still off (gateLines in ChatCourse.kt).
-    val notifications = rememberNotificationAccess { actions.onTap(reply.step, SymptomOption.ALLOW) }
+    // A dose already due is announced as soon as the phone allows it, as the Medicine tab's door does.
+    val notifications = rememberNotificationAccess {
+        // Under way before the answer moves the thread on and this reply, with its scope, goes.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) { MedicineAlarms.refresh(context.applicationContext) }
+        }
+        actions.onTap(reply.step, SymptomOption.ALLOW)
+    }
     // While the reminders are being turned on no chip of the question answers: "Not now" tapped then
     // would stand as the answer of a question whose reminders came on a moment later.
     var turning by remember(reply.step) { mutableStateOf(false) }

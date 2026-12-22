@@ -1,0 +1,11 @@
+Data: whole nightly backups; restores no longer double rows; what was deleted stays deleted.
+
+Medicines: reminders after midnight, after a flight and after a changed time.
+
+Imports: one workout is one row; workouts from files at the right hour.
+
+Bluetooth: newest readings, no deleted reading comes back.
+
+Steps, walks and sleep: nothing counted twice, naps and broken nights kept, steps kept over a reinstall.
+
+ONNX Runtime 1.32.0, built from source.

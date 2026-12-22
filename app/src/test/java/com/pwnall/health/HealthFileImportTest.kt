@@ -499,6 +499,22 @@ class HealthFileImportTest {
         assertEquals(listOf(guess), guesses)
     }
 
+    /** The same hours filed a day apart, one by the clock slept on and one by the clock here, are one night. */
+    @Test
+    fun aNightMeasuredUnderAnotherDateIsNotWrittenASecondTime() {
+        val elsewhere = recordedNight("HEALTH_CONNECT").copy(day = "2026-03-03")
+
+        assertEquals(emptyList<JournalEntry>(), entries(night).withoutWhatIsRecorded(listOf(elsewhere)).first)
+    }
+
+    /** Half a minute of sleep is none to any reader, nor in the place of the night a file starts with it. */
+    @Test
+    fun aMomentOfSleepIsNoNight() {
+        val moment = SleepRecord(at("2026-03-02T02:00:00Z"), at("2026-03-02T02:00:30Z"))
+
+        assertEquals(emptyList<JournalEntry>(), entries(moment))
+    }
+
     /** A night and the nap after lunch end on one day and are both the file's; the guess goes once. */
     @Test
     fun aNightAndANapFromOneFileBothLand() {
@@ -544,5 +560,176 @@ class HealthFileImportTest {
         assertFalse(outcome(added = 0, stepDays = 0).redrawsStepsAlone())
         val source = java.io.File("src/main/java/com/pwnall/health/HealthFileImport.kt").readText()
         assertTrue("outcome.redrawsStepsAlone() -> refreshWidgetsAfterWrite(WIDGETS_OF_STEPS)" in source)
+    }
+
+    private fun boundary(kind: String, day: String) = JournalEntry(
+        day = day,
+        occurredAt = 0L,
+        kind = kind,
+        title = kind,
+        calories = 0.0,
+        healthConnectRecordKey = "File import:Flo:$kind:$day",
+    )
+
+    /**
+     * A period day deleted here stays deleted whichever file states it next, and a file's end whose
+     * start was refused goes with it rather than ending another period, as does a start whose end was;
+     * the file's other rows are judged on their own.
+     */
+    @Test
+    fun aDeletedPeriodDayIsHeldBackFromEveryFile() {
+        val file = listOf(
+            boundary(KIND_CYCLE, "2026-03-01"),
+            boundary(KIND_CYCLE_END, "2026-03-05"),
+            boundary(KIND_CYCLE, "2026-03-29"),
+            boundary(KIND_CYCLE_END, "2026-04-02"),
+            boundary(KIND_WATER, "2026-03-01"),
+        )
+        val kept = file.withoutDeletedPeriodDays(setOf("period:2026-03-01", "period-end:2026-04-02"))
+        // The start whose end was deleted goes as well: alone it would run to today.
+        assertEquals(listOf(KIND_WATER to "2026-03-01"), kept.map { it.kind to it.day })
+        assertEquals(file, file.withoutDeletedPeriodDays(emptySet()))
+    }
+
+    /** A marker whose last part is digits but no instant — an exercise named by a long number — is left as it is. */
+    @Test
+    fun aMarkerEndingInALongNumberIsNoInstant() {
+        val zone = ZoneId.of("Europe/Prague")
+        assertNull("File import:Hevy:2025-12-05T113700:Test:12345678901234567890".withWallClockStampLast(zone))
+        assertNull("File import:Hevy:2025-12-05T113700:Test:999999999999999999".withWallClockStampLast(zone))
+        assertNotNull("File import:Withings:weight:1767225600000".withWallClockStampLast(zone))
+    }
+
+    /** A day is a four-digit year's: ISO reads more, and its noon is past what milliseconds hold. */
+    @Test
+    fun aDayBeyondAnyCalendarIsNoDay() {
+        assertNull("+900000000-01-01".toLocalDateOrNull())
+        assertEquals(LocalDate.of(2026, 2, 3), "2026-02-03".toLocalDateOrNull())
+    }
+
+    /**
+     * A file's period is admitted whole only where it fits beside the ones on record: 4 to 8 November
+     * beside 3 to 7 goes, start and end together; a period of its own elsewhere lands; an end alone,
+     * closing a period already here, is left to its day.
+     */
+    @Test
+    fun aFilePeriodLandsWholeOnlyWhereItFits() {
+        val today = LocalDate.parse("2026-12-01")
+        val here = listOf(boundary(KIND_CYCLE, "2026-11-03"), boundary(KIND_CYCLE_END, "2026-11-07"))
+        val file = listOf(
+            boundary(KIND_CYCLE, "2026-10-06"),
+            boundary(KIND_CYCLE_END, "2026-10-10"),
+            boundary(KIND_CYCLE, "2026-11-04"),
+            boundary(KIND_CYCLE_END, "2026-11-08"),
+            boundary(KIND_WATER, "2026-11-05"),
+        )
+        assertEquals(
+            listOf("2026-10-06", "2026-10-10", "2026-11-05"),
+            file.withPeriodsThatFit(here, today).map { it.day },
+        )
+        val endAlone = listOf(boundary(KIND_CYCLE_END, "2026-11-30"))
+        assertEquals(endAlone, endAlone.withPeriodsThatFit(listOf(boundary(KIND_CYCLE, "2026-11-27")), today))
+    }
+
+    /** A cut-short file's day totals add what is new and lower none already here. */
+    @Test
+    fun aCutShortFileLowersNoDayTotal() {
+        val here =
+            listOf(DirectBleDaySteps("apple", "2026-03-01", 9_000), DirectBleDaySteps("apple", "2026-03-02", 100))
+        val file =
+            listOf(DirectBleDaySteps("apple", "2026-03-01", 300), DirectBleDaySteps("apple", "2026-03-02", 4_000))
+        assertEquals(listOf(9_000L, 4_000L), file.noLowerThan(here).map { it.steps })
+    }
+
+    /**
+     * An end alone closes only the period running here: against a closed one it would shorten it, and
+     * once let in it is on record for the periods after it. A start whose end was deleted goes too.
+     */
+    @Test
+    fun anEndAloneClosesOnlyTheRunningPeriod() {
+        val today = LocalDate.parse("2026-06-01")
+        val closed = listOf(boundary(KIND_CYCLE, "2026-05-01"), boundary(KIND_CYCLE_END, "2026-05-07"))
+        assertEquals(
+            emptyList<JournalEntry>(),
+            listOf(boundary(KIND_CYCLE_END, "2026-05-05")).withPeriodsThatFit(closed, today),
+        )
+        val running = listOf(boundary(KIND_CYCLE, "2026-03-01"))
+        val file = listOf(
+            boundary(KIND_CYCLE_END, "2026-03-05"),
+            boundary(KIND_CYCLE, "2026-03-29"),
+            boundary(KIND_CYCLE_END, "2026-04-02"),
+        )
+        assertEquals(file, file.withPeriodsThatFit(running, today))
+        val deletedEnd = file.drop(1).withoutDeletedPeriodDays(setOf("period-end:2026-04-02"))
+        assertEquals(emptyList<JournalEntry>(), deletedEnd)
+    }
+
+    /** A start the file gives no end stops before its next start, and shuts out none of the periods after it. */
+    @Test
+    fun anOpenStartMidFileShutsOutNothingAfterIt() {
+        val file = listOf(
+            boundary(KIND_CYCLE, "2026-03-01"),
+            boundary(KIND_CYCLE, "2026-03-29"),
+            boundary(KIND_CYCLE_END, "2026-04-02"),
+        )
+        assertEquals(file, file.withPeriodsThatFit(emptyList(), LocalDate.parse("2026-06-01")))
+    }
+
+    /**
+     * A start left without its end years ago — the last word of a tracker given up since — is no period
+     * still running: the next tracker's periods come in after it, and it comes in before them.
+     */
+    @Test
+    fun aStartGivenUpLongAgoShutsOutNoLaterPeriod() {
+        val today = LocalDate.parse("2026-12-01")
+        val givenUp = listOf(boundary(KIND_CYCLE, "2023-03-01"))
+        val later = listOf(
+            boundary(KIND_CYCLE, "2023-03-28"),
+            boundary(KIND_CYCLE_END, "2023-04-01"),
+            boundary(KIND_CYCLE, "2026-11-20"),
+            boundary(KIND_CYCLE_END, "2026-11-24"),
+        )
+        assertEquals(later, later.withPeriodsThatFit(givenUp, today))
+        assertEquals(givenUp, givenUp.withPeriodsThatFit(later, today))
+        // One that began this month still holds its days.
+        val running = listOf(boundary(KIND_CYCLE, "2026-11-19"))
+        assertEquals(later.take(2), later.withPeriodsThatFit(running, today))
+    }
+
+    /** Two trackers' periods in one archive are each paired within their own export. */
+    @Test
+    fun twoTrackersPeriodsArePairedApart() {
+        fun from(app: String, kind: String, day: String) = boundary(kind, day).copy(measurementSource = app)
+        val file = listOf(
+            from("Fitbit", KIND_CYCLE, "2026-03-01"),
+            from("Flo", KIND_CYCLE, "2026-03-02"),
+            from("Fitbit", KIND_CYCLE_END, "2026-03-05"),
+            from("Flo", KIND_CYCLE_END, "2026-03-06"),
+        )
+        // The first tracker's period stands whole; the second, over the same days, is left out whole.
+        assertEquals(
+            listOf("Fitbit" to "2026-03-01", "Fitbit" to "2026-03-05"),
+            file.withPeriodsThatFit(emptyList(), LocalDate.parse("2026-06-01")).map { it.measurementSource to it.day },
+        )
+    }
+
+    /**
+     * A deleted end takes its own export's start with it and nobody else's: not another tracker's start
+     * of the same days, nor an earlier start of the same export that never had an end.
+     */
+    @Test
+    fun aDeletedEndTakesOnlyItsOwnStart() {
+        fun from(app: String, kind: String, day: String) = boundary(kind, day).copy(measurementSource = app)
+        val file = listOf(
+            from("Flo", KIND_CYCLE, "2026-01-01"),
+            from("Flo", KIND_CYCLE, "2026-02-01"),
+            from("Flo", KIND_CYCLE_END, "2026-02-05"),
+            from("Fitbit", KIND_CYCLE, "2026-02-02"),
+            from("Fitbit", KIND_CYCLE_END, "2026-02-06"),
+        )
+        assertEquals(
+            listOf("Flo" to "2026-01-01", "Fitbit" to "2026-02-02", "Fitbit" to "2026-02-06"),
+            file.withoutDeletedPeriodDays(setOf("period-end:2026-02-05")).map { it.measurementSource to it.day },
+        )
     }
 }

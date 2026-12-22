@@ -75,6 +75,21 @@ class MedicineTest {
         calories = 500.0,
     )
 
+    /**
+     * A morning dose taken and then struck from the course is not the evening's: the evening dose is
+     * still open, and its alarm still rings. A time moved by a little keeps its mark.
+     */
+    @Test
+    fun aMarkOfATimeStruckFromTheCourseSettlesNoDoseFarFromIt() {
+        val taken = listOf(takenRow(course = 1, slot = "480", minute = 485))
+
+        val evening = plannedDoses(listOf(course(times = "1200")), taken, today)
+        val moved = plannedDoses(listOf(course(times = "510,1200")), taken, today)
+
+        assertEquals(listOf(false), evening.map { it.taken })
+        assertEquals(listOf(true, false), moved.map { it.taken })
+    }
+
     @Test
     fun aCourseAsksForOneDosePerTimeItNames() {
         val doses = plannedDoses(listOf(course()), emptyList(), today)
@@ -209,6 +224,20 @@ class MedicineTest {
         )
         assertTrue(duplicated.first { it.minuteOfDay == 480 }.taken)
         assertFalse(duplicated.first { it.minuteOfDay == 1_200 }.taken)
+    }
+
+    /**
+     * A time moved by more than a dose's grace: the record of the days before yesterday keeps its taken
+     * doses, while today's open dose is not settled by a mark made at a time the course no longer has.
+     */
+    @Test
+    fun aTimeMovedFarKeepsTheRecordOfDaysGoneBy() {
+        val past = today.minusDays(5)
+        val moved = listOf(course(times = "1260", start = today.minusDays(20)))
+        val journal = listOf(takenRow(1, "480", day = past, minute = 485), takenRow(1, "480", minute = 485))
+        assertTrue(askedDoses(moved, journal, past, today).single().taken)
+        assertFalse(askedDoses(moved, journal, today, today).single().taken)
+        assertFalse(plannedDoses(moved, journal, today).single().taken)
     }
 
     @Test
@@ -577,6 +606,35 @@ class MedicineTest {
         assertNull(appointmentToRemind(listOf(soon.copy(atMs = now - VISIT_REMIND_LATE_MS)), now, zone))
         assertEquals(listOf(1L), pastDueAppointments(listOf(soon.copy(atMs = now - 1)), now).map { it.id })
         assertEquals(listOf(1L, 2L), upcomingAppointments(listOf(far, soon), now).map { it.id })
+    }
+
+    /** Three visits of one morning come due together, and all three are announced in the one run. */
+    @Test
+    fun everyVisitDueIsAnnouncedInTheOneRun() {
+        val now = minutesOn(today, 8 * 60 + 50)
+        val visits = listOf(15, 30, 45).mapIndexed { index, minute ->
+            Appointment(
+                id = index + 1L,
+                specialty = VISIT_SPECIALTY_OTHER,
+                atMs = minutesOn(today, 9 * 60 + minute),
+                remindDaysBefore = 0,
+            )
+        }
+
+        assertEquals(listOf(1L, 2L, 3L), appointmentsToRemind(visits, now, zone).map { it.id })
+    }
+
+    /** A screening marked done for a day still ahead has not happened, and winds its clock on from nothing. */
+    @Test
+    fun aVisitMarkedDoneForADayAheadWindsNoClock() {
+        val ahead = Appointment(
+            id = 1,
+            specialty = Checkup.DENTIST.name,
+            atMs = minutesOn(today.plusMonths(1), 9 * 60),
+            doneAt = minutesOn(today, 9 * 60),
+        )
+
+        assertNull(checkupStatuses(listOf(Checkup.DENTIST), listOf(ahead), today, zone).single().lastDay)
     }
 
     /**

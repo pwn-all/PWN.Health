@@ -2,7 +2,8 @@
 
 How the app is built from a clean clone, how what the build downloads is held to its hashes, and
 how a release is signed and published. What the app does and how it works is in
-[DESIGN.md](DESIGN.md).
+[DESIGN.md](DESIGN.md); building it for F-Droid, with ONNX Runtime from source and one APK for both
+architectures, is in [FDROID.md](FDROID.md).
 
 ## Toolchain
 
@@ -18,12 +19,17 @@ The versions Dependabot raises are not repeated here: each is one line in the fi
 | Compose BOM | `app/build.gradle.kts` | |
 | JDK | 21 | not pinned by the build files: 21 is what CI's `setup-java` installs and the releases are built with; Android Studio's bundled JBR is fine |
 | SDK packages | `platforms;android-37.1`, `build-tools;37.0.0` | |
+| NDK | `ndk;28.2.13676358` | for ONNX Runtime only, which `tools/onnxruntime-android/build.sh` builds |
 
-To build from a clean clone you need JDK 21 and an Android SDK holding the two packages above; point
+To build from a clean clone you need JDK 21 and an Android SDK holding the packages above; point
 Gradle at the SDK with `ANDROID_HOME` or with a `local.properties` holding `sdk.dir=…` (the file is
-git-ignored). Nothing else is installed by hand: the wrapper fetches Gradle, ONNX Runtime is the AAR
-committed in `app/libs/` (built by `tools/onnxruntime-android/build.sh`), and the models and the map
-are committed under `app/src/main/assets`. The first build needs the network for Gradle and the
+git-ignored). ONNX Runtime is not committed: `tools/onnxruntime-android/build.sh` builds it from
+source into `app/libs/` (git-ignored), once per clone and again whenever the script, `ops.config` or
+`settings.json` change, on Linux x86_64 or a Mac with Apple silicon — git, curl and Python 3 besides
+the SDK and NDK; it fetches its own JDK 17, cmake and ninja (its README says what and why). Until it
+has run, every build that compiles stops at `checkOnnxRuntimeAar` with a message naming the script.
+Nothing else is installed by hand: the wrapper fetches Gradle, and the models and the map are
+committed under `app/src/main/assets`. The first build needs the network for Gradle and the
 dependencies (Google's Maven, Maven Central and the Gradle Plugin Portal); after that `--offline`
 works. A build produces one APK per ABI,
 `arm64-v8a` and `armeabi-v7a` only, so it installs on an ARM device or an arm64 emulator image ([DESIGN.md](DESIGN.md) §18)
@@ -69,7 +75,7 @@ Built artifacts live in `releases/health-<version>/` inside the project, untrack
 megabytes a version, rebuilt from the tagged commit and the keystore (nothing checks that two builds
 of one tag come out byte for byte the same). The sideload build produces one APK per architecture,
 `arm64-v8a` and `armeabi-v7a`; x86 and x86_64 are packaged nowhere: the ONNX Runtime built in
-`tools/onnxruntime-android` exists for the two ARM ABIs only (14.1 MB and 9.0 MB), and the Intel
+`tools/onnxruntime-android` exists for the two ARM ABIs only (15.6 MB and 10.1 MB), and the Intel
 libraries other dependencies bring are excluded, because they exist for emulators and Chromebooks.
 The two release commands are run separately on purpose: AGP will not build an .aab while it is also
 building several APKs, and asking for both in one invocation quietly gives the APK both ABIs.
@@ -77,6 +83,7 @@ building several APKs, and asking for both in one invocation quietly gives the A
 ```sh
 # Two distribution flavors: `play` (the .aab for the Play Console) and `sideload`
 # (a directly-installable APK). Same app either way; both carry zero network permissions.
+tools/onnxruntime-android/build.sh                          # ONNX Runtime from source, once per clone
 ./gradlew testSideloadDebugUnitTest assembleSideloadDebug   # tests + installable APK
 ./gradlew assembleSideloadRelease                           # minified sideload APKs, one per ABI; signed when local credentials exist
 ./gradlew bundlePlayRelease                                 # the .aab that goes to Play Console — run on its own, see below
@@ -165,7 +172,10 @@ somewhere that is neither this repo nor this machine.
 ## Releasing
 
 `git tag v<versionName> && git push origin v<versionName>` is the whole release. The `signed` job of
-`.github/workflows/build.yml` runs `check assembleRelease -PrequireReleaseSigning`, then
+`.github/workflows/build.yml` restores the ONNX Runtime AAR its `onnxruntime` job built from source or
+found in the cache (keyed on the hash of every file `build.sh` reads, so a run whose inputs are
+unchanged builds nothing; a miss takes about forty minutes), runs
+`check assembleRelease -PrequireReleaseSigning`, then
 `bundlePlayRelease -PrequireReleaseSigning` on its own, with the key restored from two Actions
 secrets, `KEYSTORE_B64` (the `.jks`, base64) and `KEYSTORE_PASSWORD`; the `release` job then
 publishes the two signed sideload APKs, the packed R8 mapping and `app-play-release.aab`, the Play

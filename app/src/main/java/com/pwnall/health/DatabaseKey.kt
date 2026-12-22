@@ -92,7 +92,11 @@ internal object DatabaseKey {
             if (!blobDoesNotFit(failure)) throw KeystoreUnavailableException(failure)
             null
         }
-        return raw?.takeIf { it.size == KEY_BYTES }?.let(::rawKeyPassphrase)
+        return try {
+            raw?.takeIf { it.size == KEY_BYTES }?.let(::rawKeyPassphrase)
+        } finally {
+            raw?.fill(0)
+        }
     }
 
     /**
@@ -104,13 +108,30 @@ internal object DatabaseKey {
     fun ensurePassphrase(context: Context): ByteArray {
         passphraseOrNull(context)?.let { return it }
         val raw = ByteArray(KEY_BYTES).also(random::nextBytes)
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, keyOrCreate()) }
-        val sealed = cipher.doFinal(raw)
-        // Committed and checked before the key is handed out: a passphrase whose wrapped copy never
-        // reached the disk would seal a file no later start could open.
-        val stored = dbPrefs(context).edit().putString(KEY_WRAPPED, packWrapped(cipher.iv, sealed)).commit()
-        check(stored) { "the wrapped key could not be stored" }
-        return rawKeyPassphrase(raw)
+        try {
+            val cipher = wrappingCipher()
+            val sealed = cipher.doFinal(raw)
+            // Committed and checked before the key is handed out: a passphrase whose wrapped copy never
+            // reached the disk would seal a file no later start could open.
+            val stored = dbPrefs(context).edit().putString(KEY_WRAPPED, packWrapped(cipher.iv, sealed)).commit()
+            check(stored) { "the wrapped key could not be stored" }
+            return rawKeyPassphrase(raw)
+        } finally {
+            raw.fill(0)
+        }
+    }
+
+    /**
+     * A cipher that wraps under the Keystore key, made afresh where the one under the alias is gone for
+     * good. Such a key opens nothing any more — whatever it wrapped is already unreadable, and was set
+     * aside as such ([passphraseOrNull] answers null for it) — and kept, it would refuse every later
+     * attempt to turn the switch on.
+     */
+    private fun wrappingCipher(): Cipher = try {
+        Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, keyOrCreate()) }
+    } catch (_: KeyPermanentlyInvalidatedException) {
+        KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
+        Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, keyOrCreate()) }
     }
 
     /**
@@ -172,8 +193,21 @@ private const val IV_BYTES = 12
 private const val GCM_TAG_BYTES = 16
 
 /** SQLCipher's raw-key spelling of [key] — `x'` + hex + `'` — as the ASCII bytes SQLCipher takes. */
-internal fun rawKeyPassphrase(key: ByteArray): ByteArray =
-    key.joinToString("", prefix = "x'", postfix = "'") { "%02x".format(it) }.toByteArray(Charsets.US_ASCII)
+internal fun rawKeyPassphrase(key: ByteArray): ByteArray {
+    // Spelled straight into the bytes, with no String between: a String cannot be wiped, and a
+    // locale's formatting has no say in digits.
+    val out = ByteArray(key.size * 2 + 3)
+    out[0] = 'x'.code.toByte()
+    out[1] = '\''.code.toByte()
+    key.forEachIndexed { index, byte ->
+        out[2 + index * 2] = HEX_DIGITS[(byte.toInt() shr 4) and 0xF]
+        out[3 + index * 2] = HEX_DIGITS[byte.toInt() and 0xF]
+    }
+    out[out.size - 1] = '\''.code.toByte()
+    return out
+}
+
+private val HEX_DIGITS = "0123456789abcdef".toByteArray(Charsets.US_ASCII)
 
 /** The nonce and the sealed bytes as one base64 string, the nonce first since its length is fixed. */
 internal fun packWrapped(iv: ByteArray, sealed: ByteArray): String = Base64.getEncoder().encodeToString(iv + sealed)

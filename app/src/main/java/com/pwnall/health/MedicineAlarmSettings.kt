@@ -49,6 +49,9 @@ internal fun MedicineAlarmSettings() {
     // behind them and no launcher of its own to answer.
     LifecycleResumeEffect(Unit) {
         rings = MedicineAlarmNotification.rings(context)
+        // The two permissions are as often taken back from the system's own pages.
+        exact = context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        fullScreen = MedicineAlarmNotification.fullScreenAllowed(context)
         onPauseOrDispose { }
     }
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

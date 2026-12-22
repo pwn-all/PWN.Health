@@ -1,6 +1,7 @@
 package com.pwnall.health
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators
@@ -90,6 +91,10 @@ internal object AppLock {
         context.getSystemService(BiometricManager::class.java)?.canAuthenticate(TYPES) ==
             BiometricManager.BIOMETRIC_SUCCESS
 
+    /** Whether the phone has a screen lock at all; unknown reads as locked, so the app stays shut. */
+    private fun deviceLocked(context: Context): Boolean =
+        context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure != false
+
     fun enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
 
     fun setEnabled(context: Context, on: Boolean) {
@@ -123,10 +128,13 @@ internal object AppLock {
 
     /**
      * Asks for the biometric or the device PIN. A device that has lost its screen lock since the
-     * setting was switched on passes straight through — otherwise the app would be shut for good.
+     * setting was switched on passes straight through — otherwise the app would be shut for good. A
+     * lock the authenticator cannot reach just now — its service down, an update it waits for — is
+     * no lost lock: the app stays shut, with the button to ask again, and the prompt falls back to
+     * the PIN where the biometric is out.
      */
     fun prompt(activity: Activity, onResult: (Boolean) -> Unit) {
-        if (!available(activity)) {
+        if (!deviceLocked(activity)) {
             onResult(true)
             return
         }

@@ -4,6 +4,7 @@
   The 30 minutes is the platform floor, and the day rolls over with nobody touching the phone: the
   period is what turns yesterday's figure into today's. The first frame is the preview's shape with
   no figure on it (WidgetMetadataTest).
+  Not on the lock screen: the face names a medicine and its amount to whoever holds the phone.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_dose_description"
@@ -15,4 +16,4 @@
     android:targetCellWidth="3"
     android:targetCellHeight="1"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen|not_keyguard" />

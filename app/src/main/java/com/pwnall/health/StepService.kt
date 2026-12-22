@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -31,6 +32,7 @@ import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
 import androidx.room.withTransaction
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -160,7 +162,21 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val writes = Dispatchers.IO.limitedParallelism(1)
 
-    private val scope = CoroutineScope(SupervisorJob() + writes)
+    /**
+     * A record the Keystore still refuses after [openPatiently] ends the service instead of the process.
+     * A crash would be restarted into the same refusal by START_STICKY, over and over, and would take
+     * the page asking the person to try again down with it. Stopped, the service lets go of whatever
+     * it had begun; the steps go on counting in the hardware, and the next opening of the app starts
+     * it again. Any other failure goes where an uncaught one goes.
+     */
+    private val recordRefused = CoroutineExceptionHandler { _, failure ->
+        if (failure !is KeystoreUnavailableException) throw failure
+        Log.w("StepService", "the record did not open", failure)
+        keyTries = 0
+        stopSelf()
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + writes + recordRefused)
 
     /**
      * Route writes that have to outlive the service: onDestroy cancels [scope], and stopping a
@@ -168,9 +184,12 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
      * cancelled there leaves a recording nothing can ever end. Shares [writes] with [scope] so the
      * two stay in arrival order.
      */
-    private val durable = CoroutineScope(SupervisorJob() + writes)
+    private val durable = CoroutineScope(SupervisorJob() + writes + recordRefused)
 
-    private val db by lazy { StepsDb.get(this) }
+    // Spent once per service: what is still queued behind a refusal does not wait it out again.
+    // Read and written on [writes] only, as [db] is.
+    private var keyTries = KEY_TRIES
+    private val db by lazy { openPatiently(keyTries, { SystemClock.sleep(KEY_RETRY_MS) }) { StepsDb.get(this) } }
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
     private val locations by lazy { getSystemService(LocationManager::class.java) }
     private val power by lazy { getSystemService(PowerManager::class.java) }
@@ -181,6 +200,9 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     // [RouteTally.totals], are volatile.
     @Volatile
     private var lastNotifiedAt = 0L
+
+    @Volatile
+    private var notifyLater: Job? = null
 
     @Volatile
     private var dayTotal = 0L
@@ -221,12 +243,12 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     // may have finished before it was written, so the install takes this over the row it got.
     private var pauseRequested: Boolean? = null
 
-    // The write that closes the route a stop let go of, for a restore to wait for; see [restoreTrack].
-    // The main thread's, like the rest of the recording state.
-    private var routeWrite: Job? = null
-
     // Next key for [capturedRouteSamples]; see [CapturedRouteSample.toRouteFix].
     private var routeFixCount = 0L
+
+    // When the route was started or last resumed, on the fixes' own clock. A fix older than that was
+    // taken before the walk or in the pause, whenever it is handed over, and is no part of the route.
+    private var resumedAtNanos = 0L
 
     // The time the last fix of the route in hand was stored under; see [routeFixClock].
     private var routeClock: RouteClock? = null
@@ -358,7 +380,11 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
                     eventTimestampNanos = eventTimestampNanos,
                     gaitEvidence = decision.reading.stepsAllowed,
                     doubtful = decision.reading.stepsDoubtful,
-                    deliveredAtMs = deliveryEpochMillis,
+                    takenAtMs = SensorEventClock.epochMillis(
+                        deliveryEpochMillis,
+                        deliveryElapsedRealtimeNanos,
+                        eventTimestampNanos,
+                    ),
                 )
                 val screenOn = power.isInteractive
                 scope.launch {
@@ -393,9 +419,10 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     private fun recordBarometer(timestampNanos: Long, altitudeM: Double) {
         // The gate's verdict for the instant the pressure was measured, not for now: the barometer
         // is batched and its samples can be two seconds old, which is a fifth of a flight of stairs.
-        val motion = SensorFeed.readingAt(timestampNanos).motion
-        val walking = motion == Motion.WALKING || motion == Motion.RUNNING
-        val climbM = floors.add(timestampNanos, altitudeM, walking)
+        val climbM = floors.add(timestampNanos, altitudeM) {
+            val motion = SensorFeed.readingAt(timestampNanos).motion
+            motion == Motion.WALKING || motion == Motion.RUNNING
+        }
         val now = SystemClock.elapsedRealtime()
         val dueForMean = now - lastPressureMeanAt >= PRESSURE_MEAN_INTERVAL_MS
         val meanSample = latestPressureHpa?.takeIf { dueForMean }?.toDouble()
@@ -423,6 +450,7 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
         trackRow = row
         trackId = PENDING_TRACK_ID
         trackPaused = false
+        resumedAtNanos = SystemClock.elapsedRealtimeNanos()
         routeTally.totals = RouteTotals()
         routeClock = null
         startSegment()
@@ -431,12 +459,27 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
         registerTemperature()
         // Claim the location foreground-service type *before* asking for fixes.
         pushForeground()
+        // Refused the foreground, or `location` in it: a row written now would stay open, the widget
+        // counting its minutes, with nothing recording into it.
+        if (!inForeground || routeUnlocated) {
+            trackId = null
+            trackRow = CompletableDeferred()
+            routeUnlocated = false
+            unregisterTemperature()
+            // Still counting steps, the service says so again.
+            if (inForeground) pushForeground()
+            return
+        }
         requestLocation()
+        // The stop before this start may be an earlier service's, on a lane of its own: a stop that
+        // reads which route is open must not find this one.
+        val stop = routeWrite
         // Durable, like every other route write: a row that never appears leaves the fixes waiting
         // on it with nowhere to go.
-        durable.launch {
+        val inserted = durable.launch {
+            stop?.join()
             val started = System.currentTimeMillis()
-            db.dao().activeTrackNow()?.let { db.dao().endTrack(it.id, started) }
+            db.dao().openTrackNow()?.let { db.dao().endTrack(it.id, started) }
             val id = db.dao().insertTrack(
                 TrackEntity(
                     startedAt = started,
@@ -461,6 +504,9 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
             // first fix is accepted — which indoors can be never.
             refreshWidgets(applicationContext, WIDGETS_OF_ROUTE)
         }
+        // A row that never came fails what waits for it, or a stop would wait for ever, and every
+        // restore after it for the stop.
+        inserted.invokeOnCompletion { failure -> if (failure != null) row.completeExceptionally(failure) }
     }
 
     // Reads an interrupted recording back on the service scope and hands it to the thread that owns
@@ -476,14 +522,22 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     // that write, taken where this is called — on the main thread, which owns it — and not inside.
     private fun restoreTrack(stop: Job? = routeWrite) = scope.launch {
         stop?.join()
-        val active = db.dao().activeTrackNow()
-        val acceptedPoints = active?.let { db.dao().trackPointsNow(it.id).filter(TrackPointEntity::accepted) }
-            .orEmpty()
+        val active = db.dao().openTrackNow()
+        val acceptedPoints = when {
+            active == null -> emptyList()
+
+            // The line of a paused route starts afresh, so nothing of it is worked out again.
+            active.pausedAt != null -> db.dao().recentAcceptedPoints(active.id, 2).reversed()
+
+            else -> db.dao().trackPointsNow(active.id).filter(TrackPointEntity::accepted)
+        }
         val recentPoints = acceptedPoints.takeLast(2)
         val stretchStart = acceptedPoints.indexOfLast { it.segmentStart || it.movement() == RouteMovement.STOPPED }
             .coerceAtLeast(0)
         val anchors = restoredAnchors(acceptedPoints.subList(stretchStart, acceptedPoints.size))
         val imperial = db.dao().profileNow()?.imperial ?: false
+        // Found left behind, it was paused just now, and the widget still counts its minutes.
+        if (active?.pausedAt != null) refreshWidgets(applicationContext, WIDGETS_OF_ROUTE)
         ContextCompat.getMainExecutor(this@StepService).execute {
             // Not a restore a Stop has come after since it read the row: another restore, begun after
             // that Stop, is the one to install — or nothing, the route being over.
@@ -499,6 +553,8 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
                 // stores none of them.
                 requestLocation()
                 pushForeground()
+                // The widget's Stop may have closed the row since it was read.
+                dropRouteClosedElsewhere()
                 return@execute
             }
             // Nothing to resume: no route is unlocated, and the next one starts without the warning.
@@ -506,7 +562,8 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
             // Nothing to resume and no steps to count: nothing left to keep a foreground service
             // alive, as onStartCommand decides it for a command.
             val counter = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
-            if (!serviceHasWork(route = false, counter != null, hasStepPermission())) stopSelf()
+            // One that stays gives up the `location` type it claimed while the row was being read.
+            if (serviceHasWork(route = false, counter != null, hasStepPermission())) pushForeground() else stopSelf()
         }
     }
 
@@ -518,6 +575,12 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     ) {
         trackId = active.id
         trackRow = CompletableDeferred(active.id)
+        // A restart before the first fix still takes none older than the start, or than the last resume.
+        val goingSince = maxOf(active.startedAt, active.resumedAt ?: 0L)
+        resumedAtNanos = maxOf(
+            resumedAtNanos,
+            SystemClock.elapsedRealtimeNanos() - (System.currentTimeMillis() - goingSince) * NANOS_PER_MILLI,
+        )
         // A resume that came while the route was read back has a pause behind it, whether the read
         // found the row still paused or already going again.
         val resumedMeanwhile = pauseRequested == false
@@ -535,7 +598,9 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
         if (last == null) resetEnvironment() else last.barometricOffsetM()?.let { barometricOffsetM = it }
         // The line runs on from the last fix only when this boot took it and no pause lies, or may lie,
         // between it and now; otherwise the next fix starts a stretch of its own, as after a pause.
-        val point = last?.takeUnless { restartBreaksLine(active, it.ageMillis(), resumedMeanwhile) } ?: return
+        val point = last?.takeUnless {
+            restartBreaksLine(active, it.ageMillis(), resumedMeanwhile || it.timestamp < goingSince)
+        } ?: return
         val position = point.toRoutePosition()
         routeTally.runOnFrom(
             position,
@@ -609,6 +674,7 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
             // A route still being read back after a restart is installed the way this asks.
             id == null -> {
                 pauseRequested = pause
+                if (!pause) resumedAtNanos = SystemClock.elapsedRealtimeNanos()
                 if (!restoring) {
                     restoring = true
                     restoreTrack()
@@ -626,6 +692,7 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
 
             else -> {
                 trackPaused = false
+                resumedAtNanos = SystemClock.elapsedRealtimeNanos()
                 startSegment()
             }
         }
@@ -674,7 +741,7 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     override fun onLocationChanged(location: Location) {
         // Paused, the fixes keep coming and none is stored: the walker may go anywhere meanwhile,
         // and the line starts again at the first fix after the resume.
-        val id = trackId?.takeUnless { trackPaused } ?: return
+        val id = trackId?.takeUnless { trackPaused || location.elapsedRealtimeNanos < resumedAtNanos } ?: return
         val raw = Location(location)
         val reading = SensorFeed.readingAt(raw.elapsedRealtimeNanos)
         val (gpsAltitude, altitudeMsl) = preferredAltitude(raw)
@@ -766,6 +833,9 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
             // The row of a track that has just started may still be on its way; see [startTrack].
             val id = if (track == PENDING_TRACK_ID) row.await() else track
             db.withTransaction {
+                // Closed by the widget past the service, the route takes no more; a stop of the
+                // service's own is written after the fixes before it.
+                if (!db.dao().isTrackOpen(id)) return@withTransaction
                 db.dao().insertPoint(point.copy(trackId = id))
                 if (accepted) {
                     db.dao().updateTrack(
@@ -934,7 +1004,18 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
 
     private fun maybeNotify() {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastNotifiedAt < NOTIFY_INTERVAL_MS) return
+        val wait = lastNotifiedAt + NOTIFY_INTERVAL_MS - now
+        if (wait > 0) {
+            // Said later rather than not at all: the last steps of a walk come with none after them.
+            if (notifyLater?.isActive != true) {
+                notifyLater = scope.launch {
+                    delay(wait)
+                    notifyLater = null
+                    maybeNotify()
+                }
+            }
+            return
+        }
         lastNotifiedAt = now
         // Built and posted on the main thread, as [pushForeground] posts: one built on the writes
         // thread a moment before a newer one there would otherwise be posted over it. Not for a
@@ -982,6 +1063,12 @@ class StepService : Service(), SensorEventListener, LocationListenerCompat {
     private var routeUnlocated = false
 
     companion object {
+        // The write that closes the route a stop let go of, for a restore to wait for; see [restoreTrack].
+        // The main thread's, like the rest of the recording state, but the process's rather than one
+        // service's: a service stopped with its route is gone while the write still waits its turn, and
+        // the one started next has to wait for it all the same.
+        private var routeWrite: Job? = null
+
         const val ACTION_START_TRACK = "com.pwnall.health.START_TRACK"
         const val ACTION_STOP_TRACK = "com.pwnall.health.STOP_TRACK"
         const val ACTION_PAUSE_TRACK = "com.pwnall.health.PAUSE_TRACK"
@@ -1038,6 +1125,40 @@ private const val PENDING_TRACK_ID = 0L
  * its own by now, and [open], the route the database holds open, is not it.
  */
 internal fun routeLetGo(held: Long?, open: Long?): Boolean = held != null && held != PENDING_TRACK_ID && held != open
+
+/** How long after its last fix a route the phone was restarted under is no longer simply taken up again. */
+private const val LEFT_BEHIND_MS = 60 * 60 * 1_000L
+
+/**
+ * Whether [track], last heard of at [lastSeenAt], was left recording by a phone since restarted
+ * ([bootedAt]) and not looked at for [LEFT_BEHIND_MS]. Within the hour it is a walk whose phone
+ * restarted; without a restart, however long, it is one with no sky over it.
+ */
+internal fun routeLeftBehind(track: TrackEntity, lastSeenAt: Long, now: Long, bootedAt: Long): Boolean =
+    track.pausedAt == null && lastSeenAt < bootedAt && now - lastSeenAt > LEFT_BEHIND_MS
+
+/**
+ * The open route as it is to be read. One the phone was restarted under long ago ([routeLeftBehind])
+ * reads as paused from when it was last heard of: the walk is over, or the walker would have looked. Taken up by the
+ * app being opened the next morning it would record that morning into it, and finished then, have the
+ * night in its time.
+ */
+internal suspend fun StepsDao.openTrackSeen(
+    now: Long = System.currentTimeMillis(),
+    bootedAt: Long = now - SystemClock.elapsedRealtime(),
+): TrackEntity? {
+    val track = activeTrackNow() ?: return null
+    if (track.startedAt >= bootedAt) return track
+    // Resumed the next morning, it has had no fix since the evening either.
+    val lastSeenAt = maxOf(lastFixAt(track.id) ?: track.startedAt, track.resumedAt ?: 0)
+    return if (routeLeftBehind(track, lastSeenAt, now, bootedAt)) track.copy(pausedAt = lastSeenAt) else track
+}
+
+/** [openTrackSeen] for whoever takes the route up or ends it: the pause it reads is written down. */
+internal suspend fun StepsDao.openTrackNow(
+    now: Long = System.currentTimeMillis(),
+    bootedAt: Long = now - SystemClock.elapsedRealtime(),
+): TrackEntity? = openTrackSeen(now, bootedAt)?.also { track -> track.pausedAt?.let { pauseTrack(track.id, it) } }
 
 /**
  * The request code of the notification's tap while a route is in hand, apart from the plain tap's 0:
@@ -1184,10 +1305,10 @@ private fun LocationManager.routeProvider(): String =
  * run the line on from its last stored fix, taken [lastFixAgeMs] ago.
  *
  * A route whose row stands paused has a pause between that fix and now, however fresh the fix, and so
- * has one resumed while it was being read back ([resumedMeanwhile]), whichever of the resume and the
- * read reached the row first: the line never runs on across either. A paused route loses nothing by it,
- * since its resume starts a stretch anyway. Nothing records when a route was last resumed, so one going
- * again after a pause cannot tell a last fix taken just before the process died from one taken before a
+ * has one resumed since the fix or while it was being read back ([resumedMeanwhile]), whichever of the
+ * resume and the read reached the row first: the line never runs on across either. A paused route loses
+ * nothing by it, since its resume starts a stretch anyway. A route resumed before that was recorded
+ * ([TrackEntity.resumedAt]) cannot tell a last fix taken just before the process died from one taken before a
  * pause whose first fix after never arrived. Older than the filter's own gap limit, the fix is taken for
  * the second: the line starts afresh, and nothing is counted across the gap. A route that never paused
  * runs on across any gap of the same boot, as it always has.
@@ -1223,7 +1344,7 @@ internal fun legMovement(movement: RouteMovement, legMeters: Double, legSeconds:
  * service created after the recording was interrupted — the open one in the database.
  */
 private suspend fun StepsDao.routeRow(id: Long?, row: Deferred<Long>): Long? = when (id) {
-    null -> activeTrackNow()?.id
+    null -> openTrackNow()?.id
     PENDING_TRACK_ID -> row.await()
     else -> id
 }
@@ -1452,6 +1573,28 @@ private const val STEP_WRITE_AFTER_MS = 60_000L
 
 /** How often the waiting steps are looked at: how soon after the screen comes on they are written. */
 private const val STEP_WATCH_MS = 5_000L
+
+/** A minute of asking: the Keystore that is slow to come up after a restart of the phone is there by then. */
+private const val KEY_TRIES = 12
+private const val KEY_RETRY_MS = 5_000L
+
+/**
+ * What [open] answers, asked again up to [tries] times while the Keystore does not. Everything the
+ * service writes needs the record, so its one lane of writes stands here, in order, and no step or
+ * fix that arrives meanwhile is lost.
+ */
+internal fun <T> openPatiently(tries: Int, wait: () -> Unit, open: () -> T): T {
+    repeat(tries) {
+        try {
+            return open()
+        } catch (refused: KeystoreUnavailableException) {
+            Log.w("StepService", "the key store did not answer, asked again", refused)
+            wait()
+        }
+    }
+    return open()
+}
+
 private const val NANOS_PER_MILLI = 1_000_000L
 
 /**

@@ -94,6 +94,7 @@ import java.time.ZoneOffset
 import kotlin.coroutines.resume
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.reflect.KClass
 
 private const val STEP_EXPORT_LOOKBACK_DAYS = 30L
@@ -105,6 +106,12 @@ private const val KEY_RESTORE_DONE = "restoreDone"
 
 /** When this install first synced. Anything older was published by a journal it no longer has. */
 private const val KEY_ADOPTED_AT_MS = "adoptedAtMs"
+
+/**
+ * The days the last exchange that could read steps found other apps' steps on, null before the first;
+ * [stepDaysReportedBefore] says why.
+ */
+private const val KEY_STEP_DAYS_REPORTED = "stepDaysReported"
 
 /** The last version a record was published under; [publishVersion] says why it is kept. */
 private const val KEY_RECORD_VERSION = "recordVersion"
@@ -187,6 +194,14 @@ private const val HEALTH_WRITE_BATCH_SIZE = 500
 
 /** Two syncs interleaved would each pass the other's dedup checks and import everything twice. */
 private val healthSyncMutex = Mutex()
+
+/**
+ * [block] behind the exchange's own lock: for a file import's merge, which asks the journal what
+ * Health Connect brought and the exchange asks what the files did. Each, running beside the other,
+ * would find its question answered by a cache the other had not yet written to, and both would land.
+ * Only the merge — the file is read before — so an exchange waits seconds, not the minutes of a read.
+ */
+internal suspend fun <T> withHealthSyncLock(block: suspend () -> T): T = healthSyncMutex.withLock { block() }
 
 /**
  * How long one exchange, and one mirror, may hold [healthSyncMutex] before it is let go.
@@ -919,6 +934,10 @@ private suspend fun syncHealthConnectLocked(
     client: HealthConnectClient,
 ): HealthSyncResult {
     val now = Instant.now()
+    // Asked here and not taken from the caller: every road into the exchange passes through this.
+    val history = runCatchingCancellable { client.permissionController.getGrantedPermissions() }.getOrNull()
+        ?.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
+    history?.let { retireChangeTokensIfHistoryGranted(syncPrefs(context), it) }
     val imports = HealthImport(context, db, client, now)
     // The day's step total goes first, so a nutrition record the platform chokes on in one of the
     // reads below cannot cost the one number the home screen shows. Nothing above it here reads or
@@ -1232,6 +1251,18 @@ internal class HealthImport(
     /** What each service's export files have covered: read once an exchange, for a service a new record names. */
     private val filed = HashMap<String, FiledFacts>()
 
+    /** The record ids the change feed being mapped deletes, wherever in it ([applyChanges]). */
+    private var deletedInFeed: Set<String> = emptySet()
+
+    /** The record ids of the page a whole read is placing, or null outside one ([takenOverFromAnOldId]). */
+    private var pageIds: Set<String>? = null
+
+    /** Whether [row] was imported from a record the feed being mapped deletes. */
+    fun deletedInThisFeed(row: JournalEntry): Boolean {
+        val marker = row.healthConnectRecordKey?.takeIf { it.startsWith(HEALTH_IMPORT_MARKER_PREFIX) } ?: return false
+        return deletedInFeed.isNotEmpty() && marker.substringAfterLast(':').substringBefore('#') in deletedInFeed
+    }
+
     /** Rows this import took out of the journal because their source withdrew the record. */
     var removedRows = 0
         private set
@@ -1303,11 +1334,25 @@ internal class HealthImport(
         if (!supportsRecordType(recordType)) return 0
         val tokenKey = changesTokenKey(recordType)
         val plan = importPlan(recordType, origins.isNotEmpty(), prefs.getString(tokenKey, null))
-        return when (plan) {
-            is ImportPlan.Incremental -> readChanged(recordType, plan.token, tokenKey, window, toEntries)
-            is ImportPlan.Full -> readWindow(recordType, plan.seedToken, tokenKey, window, origins, toEntries)
+        mappingWindow = window
+        return try {
+            when (plan) {
+                is ImportPlan.Incremental -> readChanged(recordType, plan.token, tokenKey, window, toEntries)
+                is ImportPlan.Full -> readWindow(recordType, plan.seedToken, tokenKey, window, origins, toEntries)
+            }
+        } finally {
+            mappingWindow = null
         }
     }
+
+    /** The window the records being mapped are read for, while [readEach] reads them. */
+    private var mappingWindow: ImportWindow? = null
+
+    /**
+     * Whether a moment is history the window being read has left behind: a mapping that holds what it
+     * maps against the rest — a period against the periods — leaves such a record out before it does.
+     */
+    fun leftBehind(atMs: Long): Boolean = mappingWindow?.leftBehind(atMs) == true
 
     /**
      * Only what changed since the token. A token Health Connect has forgotten sends the type back
@@ -1367,6 +1412,9 @@ internal class HealthImport(
         toEntries: suspend (T, String) -> List<JournalEntry>,
     ): Int {
         val token = if (seedToken) changesTokenFor(client, recordType) else null
+        // Read as far as the token, not only to the exchange's start: a record written between the two
+        // would otherwise be in neither the read nor the feed that follows the token.
+        val readTo = if (token != null) maxOf(window.end, Instant.now()) else window.end
         // After the fresh token is issued, so no deletion falls between the two feeds, and before
         // the read, so a record deleted and since written again is met by the pages below.
         val drained = if (seedToken) forgetDeletedSinceRetired(tokenKey) else true
@@ -1378,7 +1426,7 @@ internal class HealthImport(
                 client.readRecords(
                     ReadRecordsRequest(
                         recordType = recordType,
-                        timeRangeFilter = window.filter(),
+                        timeRangeFilter = TimeRangeFilter.between(window.start, readTo),
                         dataOriginFilter = origins,
                         ascendingOrder = true,
                         pageSize = 1_000,
@@ -1392,7 +1440,12 @@ internal class HealthImport(
             // the database's write lock — then placed in one transaction: one commit a page rather
             // than one a record, and one re-read for every Flow over the journal rather than a thousand.
             val rows = response.records.flatMap { record -> toEntries(record, markerFor(record)).map { record to it } }
-            imported += db.withTransaction { rows.count { (record, entry) -> place(record, entry) } }
+            pageIds = response.records.mapTo(HashSet()) { it.metadata.id }
+            imported += try {
+                db.withTransaction { rows.count { (record, entry) -> place(record, entry) } }
+            } finally {
+                pageIds = null
+            }
             pageToken = response.pageToken
         } while (!pageToken.isNullOrEmpty())
         if (token != null && drained) {
@@ -1461,6 +1514,22 @@ internal class HealthImport(
         window: ImportWindow,
         toEntries: suspend (T, String) -> List<JournalEntry>,
     ): Int {
+        deletedInFeed = changes.filterIsInstance<DeletionChange>().mapTo(HashSet()) { it.recordId }
+        val steps = try {
+            stepsOf(recordType, changes, window, toEntries)
+        } finally {
+            deletedInFeed = emptySet()
+        }
+        return if (steps.isEmpty()) 0 else db.withTransaction { steps.sumOf { it() } }
+    }
+
+    /** The feed as steps in its order: an upsert mapped now and placed later, a run of deletions as one. */
+    private suspend fun <T : Record> stepsOf(
+        recordType: KClass<T>,
+        changes: List<Change>,
+        window: ImportWindow,
+        toEntries: suspend (T, String) -> List<JournalEntry>,
+    ): List<suspend () -> Int> {
         val steps = mutableListOf<suspend () -> Int>()
         // The ids the last step forgets, for as long as no upsert has been placed after it.
         var deletions: MutableList<String>? = null
@@ -1487,7 +1556,7 @@ internal class HealthImport(
                 }
             }
         }
-        return if (steps.isEmpty()) 0 else db.withTransaction { steps.sumOf { it() } }
+        return steps
     }
 
     /**
@@ -1504,7 +1573,12 @@ internal class HealthImport(
         toEntries: suspend (T, String) -> List<JournalEntry>,
     ): suspend () -> Int {
         val record = recordType.java.takeIf { it.isInstance(changed) }?.cast(changed) ?: return { 0 }
-        val rows = toEntries(record, markerFor(record)).filterNot { window.leftBehind(it.occurredAt) }
+        // A record whole or not at all: a period whose start the window has left behind would otherwise
+        // bring its end alone, and close another period with it.
+        val rows = toEntries(record, markerFor(record)).takeUnless { mapped ->
+            mapped.any { window.leftBehind(it.occurredAt) }
+        }
+            .orEmpty()
         return { rows.count { place(record, it) } }
     }
 
@@ -1591,10 +1665,7 @@ internal class HealthImport(
         val alreadyImported = db.dao().hasImportedEntry(marker)
         if (origin != ownPackageName) {
             if (alreadyImported) return refreshImported(entry, marker, record as? NutritionRecord)
-            // The same history by the other road: the service's own export file brought it first.
-            if (broughtByAFile(entry)) return false
-            db.dao().saveJournalEntry(entry)
-            return true
+            return placeAnotherAppsRecord(origin, entry)
         }
         if (alreadyImported) return false
         // Two ways an event of ours is already standing here: the record still names its row —
@@ -1604,14 +1675,95 @@ internal class HealthImport(
         // something else is not the record's own ([standsFor]), and a moment an earlier journal
         // published twice comes home as two rows ([restoresAnotherRow]).
         val alreadyStanding = stillLocal(record.metadata.clientRecordId, entry) || standsAlready(record, entry)
-        if (alreadyStanding) return mergeBodyValues(entry)
+        // A figure deleted here is not merged back onto the row that stands at its moment either.
+        if (alreadyStanding) return !db.dao().deviceReadingDeleted(entry.adopted()) && mergeBodyValues(entry)
         // Nothing stands for a row this install published itself: the event was deleted while
         // Health Connect could not be reached, and taking it back in would undo that deletion. The
         // export's sweep withdraws the record instead. An install with no adoption instant on
         // record yet reaches the same conclusion from the tombstone the deletion left.
         if (deletedHere(record.metadata.clientRecordId, entry)) return false
+        // Nor a device's reading deleted on an earlier install whose marker a backup brought here.
+        if (db.dao().deviceReadingDeleted(entry.adopted())) return false
         if (!adoptablePublishedRecord(record.metadata.lastModifiedTime, adoptedAt)) return false
         db.dao().saveJournalEntry(entry.adopted())
+        return true
+    }
+
+    /** Files another app's record this journal has not imported yet, unless something here already stands for it. */
+    private suspend fun placeAnotherAppsRecord(origin: String, entry: JournalEntry): Boolean {
+        if (accountedForByWhatItWas(origin, entry)) return false
+        if (takenOverFromAnOldId(origin, entry)) return true
+        // The same history by the other road: the service's own export file brought it first.
+        if (broughtByAFile(entry)) return false
+        // One workout two apps both published — the watch's own app and the service it syncs to —
+        // is one workout: filed twice, its energy would count twice.
+        if (entry.kind == KIND_ACTIVITY && anotherAppsCopy(entry, origin)) return false
+        val _ = db.dao().saveJournalEntry(entry)
+        return true
+    }
+
+    /** Whether another app's imported workout covers most of [entry]'s span, or [entry] most of its. */
+    private suspend fun anotherAppsCopy(entry: JournalEntry, origin: String): Boolean {
+        val span = entry.sessionInterval(now) ?: return false
+        // Nor one deleted here: its tombstones name only the app whose copy was filed, and the other
+        // app's would come back at the next whole read.
+        if (db.dao().tombstoneKeysStartingWith(FOREIGN_SESSION_TOMBSTONE_PREFIX).any { key ->
+                foreignSessionSpan(key)?.let { mostlyOverlap(span, it) } == true
+            }
+        ) {
+            return true
+        }
+        val own = "$HEALTH_IMPORT_MARKER_PREFIX$origin:"
+        return db.dao().journalAround(
+            KIND_ACTIVITY,
+            entry.occurredAt - SESSION_REACH_MS,
+            entry.occurredAt + SESSION_REACH_MS,
+        )
+            .filter { it.healthConnectRecordKey?.startsWith(HEALTH_IMPORT_MARKER_PREFIX) == true }
+            .filterNot { it.healthConnectRecordKey?.startsWith(own) == true }
+            .any { other -> other.sessionInterval(now)?.let { mostlyOverlap(span, it) } == true }
+    }
+
+    /** A row of this install's own, of the record's title and length, whose span holds the record's moment. */
+    // Against the record's own start and end where it has them: the row mapped from it is stamped at its
+    // end under a code that reads as a start, and its span read off the row would be an hour wrong.
+    private fun JournalEntry.isOwnCopyBySpan(entry: JournalEntry, span: Pair<Instant, Instant>?): Boolean {
+        if (healthConnectRecordKey != null || title != entry.title) return false
+        span ?: return sameSession(this, entry, now)
+        // A row with no length of its own is the record's when it stands inside the record's span.
+        return sessionInterval(now)?.let { sameEdges(it, span) }
+            ?: (occurredAt in span.first.toEpochMilli()..span.second.toEpochMilli())
+    }
+
+    /**
+     * Whether another app's record under a new id is one deleted here under the id its app has since
+     * replaced. Only deleted: a fact is too coarse to say a record is already here — two dishes of one
+     * breakfast weigh alike — and a deletion is the one place a collision costs no more than a dish.
+     */
+    private suspend fun accountedForByWhatItWas(origin: String, entry: JournalEntry): Boolean =
+        db.dao().isTombstoned(foreignFactTombstoneKey(origin, entry.factFamily(), entry.occurredAt))
+
+    /**
+     * Whether another app's record, new to this journal, is one already here under an id Health Connect
+     * no longer answers with: the same app, what it was and when, in a row whose own record is not in
+     * the page being read — the store on a new phone, or the app put back, writes its history again
+     * under ids of its own. The row is the record's from now on, one for one: two dishes alike take two
+     * rows, and a record whose old id is still standing in the page is not anybody's replacement. Only
+     * on a whole read, which meets every record of the window; a row a person corrected keeps what
+     * they wrote.
+     */
+    private suspend fun takenOverFromAnOldId(origin: String, entry: JournalEntry): Boolean {
+        val ids = pageIds ?: return false
+        val marker = entry.healthConnectRecordKey ?: return false
+        val fact = foreignFactTombstoneKey(origin, entry.factFamily(), entry.occurredAt)
+        val own = "$HEALTH_IMPORT_MARKER_PREFIX$origin:"
+        val old = db.dao().journalAt(entry.kind, entry.occurredAt).firstOrNull { row ->
+            val key = row.healthConnectRecordKey
+            key != null && key.startsWith(own) && markedRecordId(key) !in ids && row.foreignFactTombstoneKey() == fact
+        } ?: return false
+        val _ = db.dao().saveJournalEntry(
+            if (old.editedAt != null) old.copy(healthConnectRecordKey = marker) else entry.copy(id = old.id),
+        )
         return true
     }
 
@@ -1626,7 +1778,25 @@ internal class HealthImport(
 
     /** Whether a row on the record's own moment already answers for it; counted, as [restoresAnotherRow] asks. */
     private suspend fun standsAlready(record: Record, entry: JournalEntry): Boolean {
-        val standing = db.dao().journalAt(entry.kind, entry.occurredAt).count { it.standsFor(entry) }
+        // A workout comes back somewhere inside the span it was published for — a live one at its
+        // end, though its row stands at its start — so one restored from a backup first is found by
+        // its span, not its moment, and is not adopted a second time beside itself.
+        val rows = if (entry.kind == KIND_ACTIVITY) {
+            // Those on its moment, and of this install's own, those of the same title whose span holds
+            // it: another workout of that hour is another one.
+            val span = (record as? ExerciseSessionRecord)?.let { it.startTime to it.endTime }
+            db.dao().journalAround(entry.kind, entry.occurredAt - SESSION_REACH_MS, entry.occurredAt + SESSION_REACH_MS)
+                .filter { it.occurredAt == entry.occurredAt || it.isOwnCopyBySpan(entry, span) }
+        } else {
+            // A glucose reading of ours may stand here as the panel it was published from.
+            val panels = entry.glucoseMmolL()?.let {
+                db.dao().journalAt(KIND_LABS, entry.occurredAt).filter { it.sameGlucose(entry) }
+            }
+            db.dao().journalAt(entry.kind, entry.occurredAt) + panels.orEmpty()
+        }
+        // This install's own rows: another app's weighing of the same second is that app's, and the
+        // body value of ours that came back would be merged into nothing and lost.
+        val standing = rows.count { it.healthConnectRecordKey == null && it.standsFor(entry) }
         val moment = PublishedMoment(
             // The id without the row's number: the family and the journal that published it.
             journal = record.metadata.clientRecordId?.substringBeforeLast(':').orEmpty(),
@@ -1672,10 +1842,13 @@ internal class HealthImport(
         val carried = imported.bodyValueColumns()
         // Found by its instant and not through its day: the event may have been filed under another
         // day than this record works out to, when its records left in more than one zone.
+        // A row of this install's own that can be the record's event: another app's weighing on the
+        // same millisecond is not, and a value grafted onto it would leave with that app's deletion.
         val local = if (carried.isEmpty()) {
             null
         } else {
-            db.dao().journalAt(imported.kind, imported.occurredAt).firstOrNull()
+            db.dao().journalAt(imported.kind, imported.occurredAt)
+                .firstOrNull { it.healthConnectRecordKey == null && it.standsFor(imported) }
         }
         if (local == null || local.bodyValueColumns().containsAll(carried)) return false
         db.dao().saveJournalEntry(local.withBodyValuesFrom(imported))
@@ -1683,23 +1856,27 @@ internal class HealthImport(
     }
 
     /**
-     * One sleep record per night — the longest one offered.
+     * One sleep record per stretch of sleep — the longest one offered.
      *
      * A single night reaches Health Connect several times over: a watch writes its own session, the
      * app it pairs with writes another, and a phone that guessed from screen use writes a third.
      * Imported one for one they would become four overlapping entries for the same night —
      * 21:05→6:25 next to 23:54→4:42 — and no reading of that list is the truth. The longest span
-     * wins because the segmented ones are pieces of it, and a night that already carries a measured
-     * record is left alone — unless that record is an earlier reading of the winner, or an import
-     * the winner has outgrown ([sleepRowsToReplace]). A phone-usage guess loses to anything
-     * measured and is removed when one arrives. This app's own records are not candidates:
+     * wins because the segmented ones are pieces of it ([takeLongestFirst]); what shares none of its
+     * hours, the night's other half after a waking or the nap after lunch, is a sleep of its own. A
+     * stretch that already carries a measured record is left alone — unless that record is an earlier
+     * reading of the winner, or an import the winner has outgrown ([sleepRowsToReplace]). A phone-usage
+     * guess loses to anything measured and is removed when one arrives. This app's own records are not candidates:
      * [readOwnSleep] brings those back after a reinstall.
      */
     @Suppress("SwallowedException")
     suspend fun readNightlySleep(): Int {
         // Before the nights are read, so a night whose session was deleted can take another.
         forgetDeletedNights()
-        val perNight = mutableMapOf<LocalDate, SleepSessionRecord>()
+        val candidates = mutableListOf<SleepSessionRecord>()
+        // The spans of the sessions deleted here: another app's account of the same hours is the same
+        // night, deleted too, and taking it in would read as the deletion undone.
+        val deleted = mutableListOf<Pair<Instant, Instant>>()
         var pageToken: String? = null
         do {
             // Sleep the person did not allow reading imports nothing; the other types still do.
@@ -1717,28 +1894,44 @@ internal class HealthImport(
                 return 0
             }
             response.records.forEach { session ->
-                if (session.endTime <= session.startTime) return@forEach
+                // Of no length, or of days: no sleep to any reader, and it would win the night from one.
+                if (sleepSpan(session.startTime.toEpochMilli(), session.endTime.toEpochMilli()) == null) return@forEach
                 // A phone-usage guess this app exported can run longer than the watch's measured
                 // night and would win the night from it, so the measured sleep would never come in.
                 if (session.metadata.dataOrigin.packageName == ownPackageName) return@forEach
-                // The morning it ended on where it was slept, not where the phone has since been taken.
-                val night = importedDay(session.endTime, session.endZoneOffset)
-                val known = perNight[night]
-                if (known == null || session.duration() > known.duration()) perNight[night] = session
+                // A session deleted here is no candidate — by its id or by what it was, should its app
+                // have written it again: the longest of a night, refused, would keep the night's other
+                // sessions out with it.
+                val origin = session.metadata.dataOrigin.packageName
+                val fact = foreignFactTombstoneKey(origin, "sleep", session.endTime.toEpochMilli())
+                if (db.dao().isTombstoned(markerFor(session)) || db.dao().isTombstoned(fact)) {
+                    deleted += session.startTime to session.endTime
+                } else {
+                    candidates += session
+                }
             }
             pageToken = response.pageToken
         } while (!pageToken.isNullOrEmpty())
-        return perNight.count { (night, session) -> storeNightSleep(night, session) }
+        val offered = candidates.filterNot { session ->
+            deleted.any { mostlyWithin(it, session.startTime to session.endTime) }
+        }
+        return takeLongestFirst(offered) { session ->
+            // The morning it ended on where it was slept, not where the phone has since been taken.
+            storeNightSleep(importedDay(session.endTime, session.endZoneOffset), session)
+        }
     }
 
-    private suspend fun storeNightSleep(night: LocalDate, session: SleepSessionRecord): Boolean {
-        val recorded = db.dao().sleepOn(night.toString())
-        val replaced = sleepRowsToReplace(
-            recorded,
-            markerFor(session),
-            session.startTime.toEpochMilli(),
-            session.endTime.toEpochMilli(),
-        ) ?: return false
+    // In one transaction: a night written down by hand between the look and the write would otherwise
+    // stand beside the watch's, or be deleted as the guess the look saw there.
+    // Null for a session that holds none of its hours here: refused them, or its row corrected by hand.
+    private suspend fun storeNightSleep(night: LocalDate, session: SleepSessionRecord): Boolean? = db.withTransaction {
+        val recorded = db.dao().sleepAround(night)
+        val marker = markerFor(session)
+        val hours = session.startTime.toEpochMilli() to session.endTime.toEpochMilli()
+        val replaced = sleepRowsToReplace(recorded, marker, hours.first, hours.second)
+            ?: return@withTransaction false.takeIf {
+                recorded.any { it.healthConnectRecordKey == marker && it.sleepSpan() == hours }
+            }
         val imported = store(session) { record, marker ->
             measurementEntry(context, record.endTime, R.string.measurement_sleep_title, marker, record.endZoneOffset)
                 .copy(
@@ -1746,8 +1939,20 @@ internal class HealthImport(
                     sleepEndAt = record.endTime.toEpochMilli(),
                 )
         }
-        if (imported) replaced.forEach { db.dao().deleteJournalEntry(it.id) }
-        return imported
+        // A replaced guess leaves its tombstone, as the file import's does: its published copy is still
+        // in Health Connect, and a restore's adoption would read it back beside the watch's night. A
+        // shorter night another app wrote does not: it is that app's, and comes back if the longer goes.
+        if (imported) {
+            val at = System.currentTimeMillis()
+            replaced.forEach { row ->
+                db.dao().deleteJournalEntry(row.id)
+                if (row.healthConnectRecordKey?.startsWith(HEALTH_IMPORT_MARKER_PREFIX) != true) {
+                    journalTombstoneKeys(row.id, row.healthConnectRecordKey)
+                        .forEach { db.dao().saveTombstone(JournalTombstone(it, at)) }
+                }
+            }
+        }
+        true.takeIf { imported }
     }
 
     /** Own heart-rate rows carry one sample each, so they restore one for one after a reinstall. */
@@ -1952,6 +2157,44 @@ internal fun publishedRecordTombstoneKey(
 ): String? = publishedRowId(clientRecordId, generation)?.let(::journalRecordKey) ?: periodTombstoneKey(kind, day)
 
 /**
+ * Whether two workout rows are one session: where both have a length, the same start and end to the
+ * minute, however each row is stamped — a live one at its start, one typed in or adopted at its end;
+ * where one has none, a moment inside the other's span. A shared edge is not one session: two
+ * thirty-minute walks back to back meet at a minute and are two walks.
+ */
+internal fun sameSession(a: JournalEntry, b: JournalEntry, now: Instant): Boolean {
+    val one = a.sessionInterval(now)
+    val other = b.sessionInterval(now)
+    if (one != null && other != null) return sameEdges(one, other)
+    return publishedCopyOf(a, b, now) || publishedCopyOf(b, a, now)
+}
+
+/** Two spans whose starts and ends both agree to the minute. */
+internal fun sameEdges(one: Pair<Instant, Instant>, other: Pair<Instant, Instant>): Boolean =
+    Duration.between(one.first, other.first).abs() <= SESSION_EDGE_SLACK &&
+        Duration.between(one.second, other.second).abs() <= SESSION_EDGE_SLACK
+
+/** How far a session's edges may move in a round trip and still be the same session's. */
+private val SESSION_EDGE_SLACK: Duration = Duration.ofMinutes(1)
+
+/** Whether two spans share more than half of the longer one: one workout two apps published. */
+internal fun mostlyOverlap(a: Pair<Instant, Instant>, b: Pair<Instant, Instant>): Boolean {
+    val shared = Duration.between(maxOf(a.first, b.first), minOf(a.second, b.second))
+    // Of the longer one: a short walk inside a four-hour hike is another workout, not the hike's copy.
+    val longer = maxOf(Duration.between(a.first, a.second), Duration.between(b.first, b.second))
+    return !shared.isNegative && shared.toMillis() * 2 > longer.toMillis()
+}
+
+/** Whether more than half of [session] lies inside [whole]: another account of that sleep, or a piece of it. */
+internal fun mostlyWithin(whole: Pair<Instant, Instant>, session: Pair<Instant, Instant>): Boolean {
+    val shared = Duration.between(maxOf(whole.first, session.first), minOf(whole.second, session.second))
+    return !shared.isNegative && shared.toMillis() * 2 > Duration.between(session.first, session.second).toMillis()
+}
+
+/** How far either side of a record's moment a workout row standing for it is looked for: a day. */
+private const val SESSION_REACH_MS = 24L * 60 * 60 * 1000
+
+/**
  * Whether [imported] reads like [local]'s own Health Connect copy rather than an id collision.
  *
  * Point records come back on the instant they were exported at, so the times match exactly. A
@@ -1960,6 +2203,7 @@ internal fun publishedRecordTombstoneKey(
  * live Bluetooth one at its start, and an interval still running when it was exported was cut off
  * wherever that export found it. Anywhere within the interval is the same event.
  */
+
 internal fun publishedCopyOf(local: JournalEntry, imported: JournalEntry, now: Instant): Boolean {
     val session = local.sessionInterval(now)
     val withinSession = session != null &&
@@ -1980,6 +2224,9 @@ internal fun publishedCopyOf(local: JournalEntry, imported: JournalEntry, now: I
  * ([restoresAnotherRow]), since nothing in a row names its record.
  */
 internal fun JournalEntry.standsFor(imported: JournalEntry): Boolean {
+    // Nor do a night and a reading taken at the minute of getting up stand for each other: the night's
+    // hours are no body value to be merged into a weighing, and a pressure is no part of a night.
+    if ((imported.sleepStartAt == null) != (sleepStartAt == null)) return false
     val said = imported.cycleLog() ?: return true
     return cycleLog() == said
 }
@@ -2057,10 +2304,14 @@ internal fun measurementEntry(
 
 /**
  * The offset a row's record is published with: that of the clock the row was written on, where the
- * row holds one ([JournalEntry.zoneOffsetSeconds]), and otherwise the phone's own [zone] at [time].
+ * row holds one ([JournalEntry.zoneOffsetSeconds]), and otherwise the phone's own [zone] at [time]. A
+ * row keeps the offset of its own moment: where the phone's zone had the same one then, the zone says
+ * what it was at the other end of a night the clocks changed in.
  */
-internal fun JournalEntry.offsetAt(time: Instant, zone: ZoneId): ZoneOffset =
-    zoneOffsetSeconds?.let(ZoneOffset::ofTotalSeconds) ?: zone.rules.getOffset(time)
+internal fun JournalEntry.offsetAt(time: Instant, zone: ZoneId): ZoneOffset {
+    val held = zoneOffsetSeconds?.let(ZoneOffset::ofTotalSeconds) ?: return zone.rules.getOffset(time)
+    return if (zone.rules.getOffset(Instant.ofEpochMilli(occurredAt)) == held) zone.rules.getOffset(time) else held
+}
 
 /**
  * What a day's imported heart rate is filed under: the day, and nothing else.
@@ -2071,6 +2322,81 @@ internal fun JournalEntry.offsetAt(time: Instant, zone: ZoneId): ZoneOffset =
  * [isDailyHeartRateMarker].
  */
 internal fun dailyHeartRateMarker(day: LocalDate): String = "Health Connect:heart:$day"
+
+/**
+ * Another app's record deleted here, named by what it was — the app, the kind, the moment — beside
+ * the tombstone of its id. An app that re-syncs by deleting its records and writing them anew gives
+ * the same weighing a new id, and the id's tombstone alone would let it back in.
+ */
+internal fun foreignFactTombstoneKey(origin: String, family: String, occurredAt: Long): String =
+    // What it was and when as one digest: what an intimate log or a dish was is not read off a backup
+    // at a glance, though trying every kind against every moment would find it (the privacy policy
+    // says so); with the moment beside it in the clear a handful of guesses would.
+    "$HEALTH_IMPORT_MARKER_PREFIX$origin@${tombstoneDigest(family, occurredAt.toString())}"
+
+/**
+ * How a deleted workout another app published is remembered beside its own marker: by its start and
+ * end, so the copy a second app published of the same workout is not filed in its place. Null for
+ * every other row.
+ */
+internal fun JournalEntry.foreignSessionTombstoneKey(now: Instant = Instant.now()): String? {
+    if (kind != KIND_ACTIVITY || foreignFactTombstoneKey() == null) return null
+    val (start, end) = sessionInterval(now) ?: return null
+    return "$FOREIGN_SESSION_TOMBSTONE_PREFIX${start.toEpochMilli()}-${end.toEpochMilli()}"
+}
+
+/** The span a [foreignSessionTombstoneKey] names, or null for a key that is not one. */
+internal fun foreignSessionSpan(key: String): Pair<Instant, Instant>? {
+    val (start, end) = key.removePrefix(FOREIGN_SESSION_TOMBSTONE_PREFIX).split('-').takeIf { it.size == 2 }
+        ?: return null
+    return (start.toLongOrNull() ?: return null).let(Instant::ofEpochMilli) to
+        (end.toLongOrNull() ?: return null).let(Instant::ofEpochMilli)
+}
+
+internal const val FOREIGN_SESSION_TOMBSTONE_PREFIX = "${HEALTH_IMPORT_MARKER_PREFIX}@session:"
+
+/** [foreignFactTombstoneKey] for a row another app's record brought, or null for any other row. */
+internal fun JournalEntry.foreignFactTombstoneKey(): String? {
+    val rest = healthConnectRecordKey?.takeIf { it.startsWith(HEALTH_IMPORT_MARKER_PREFIX) }
+        ?.removePrefix(HEALTH_IMPORT_MARKER_PREFIX) ?: return null
+    // The day's heart rate is named by its day and has its own rule; a marker with no id is no record's.
+    val origin = rest.substringBefore(':', "").takeIf { it.isNotEmpty() && it != "heart" } ?: return null
+    return foreignFactTombstoneKey(origin, factFamily(), occurredAt)
+}
+
+/**
+ * What kind of fact a row is, finer than its kind: a weighing and a body-fat reading the same scale
+ * took at one moment are both measurements, and deleting one must not refuse the other.
+ */
+internal fun JournalEntry.factFamily(): String = when {
+    sleepStartAt != null -> "sleep"
+
+    kind == KIND_MEASUREMENT -> measurementFamily()
+
+    // Several dishes of one meal, several exercises of one session, share a moment: told by what they
+    // weigh, not by a title that may be a fallback in the phone's language and change with it.
+    kind == KIND_EAT -> listOf(calories, proteinG, fatG, carbsG).joinToString(":", prefix = "$kind:") {
+        "${it.roundToLong()}"
+    }
+
+    kind == KIND_ACTIVITY -> "$kind:${durationMinutes?.roundToLong()}"
+
+    // Two glasses of one moment are two glasses.
+    kind == KIND_WATER || kind == KIND_CAFFEINE -> "$kind:${servingG.roundToLong()}"
+
+    else -> cycleLog()?.let { "$kind:$it" } ?: kind
+}
+
+/**
+ * A measurement's family: what the overlap rules call it, or a height, or a glucose reading whatever
+ * optional detail — fasting, a schema — a republish drops, or the keys of what it carries.
+ */
+private fun JournalEntry.measurementFamily(): String =
+    sharedFact() ?: measurementHeightCm?.let { "height" } ?: glucoseMmolL()?.let { "glucose" } ?: payloadKeys() ?: kind
+
+private fun JournalEntry.payloadKeys(): String? = measurementPayloadJson?.let { payload ->
+    runCatching { org.json.JSONObject(payload).keys().asSequence().sorted().joinToString(",") }.getOrNull()
+}?.takeIf { it.isNotEmpty() }
 
 internal fun refreshedDailyHeartRate(
     existing: JournalEntry,
@@ -2150,15 +2476,40 @@ internal fun isDailyHeartRateMarker(recordKey: String?, day: LocalDate): Boolean
 private fun SleepSessionRecord.duration(): Long = endTime.toEpochMilli() - startTime.toEpochMilli()
 
 /**
- * What a measured night does to the records already filed under it.
- *
- * Null means it does nothing: the night already holds a measurement, and a second one would only
- * make the pair of them unreadable. Otherwise the returned guesses — nights estimated from screen
- * use — are the ones the measurement replaces.
+ * Offers the [sessions] to [store] from the longest, leaving out what shares any hours with one taken
+ * before it, and answers how many were stored: true from [store]. One it refused — null, a night typed
+ * in stands in its hours — takes none, and the part of it that is free is left to a shorter session.
  */
-internal fun sleepGuessesToReplace(recorded: List<JournalEntry>): List<JournalEntry>? {
-    val guesses = recorded.filter { it.measurementSource == "PHONE_USAGE_ESTIMATE" }
-    return guesses.takeIf { recorded.size == guesses.size }
+internal suspend fun takeLongestFirst(
+    sessions: List<SleepSessionRecord>,
+    store: suspend (SleepSessionRecord) -> Boolean?,
+): Int {
+    val taken = mutableListOf<SleepSessionRecord>()
+    return sessions.sortedByDescending { it.duration() }.count { session ->
+        if (taken.any { it.startTime < session.endTime && session.startTime < it.endTime }) return@count false
+        val stored = store(session)
+        if (stored != null) taken += session
+        stored == true
+    }
+}
+
+/**
+ * What a measured sleep, [startMs]→[endMs], does to the records already filed under its day.
+ *
+ * Null means it does nothing: its hours already hold a measurement, and a second one would only
+ * make the pair of them unreadable. Otherwise the returned guesses — nights estimated from screen
+ * use — are the ones the measurement replaces. Only what shares its hours is asked: a day holds a
+ * night and the nap after lunch, and neither is an account of the other.
+ */
+internal fun sleepGuessesToReplace(recorded: List<JournalEntry>, startMs: Long, endMs: Long): List<JournalEntry>? {
+    val sameHours = recorded.filter { it.sleepOverlaps(startMs, endMs) }
+    return sameHours.takeIf { rows -> rows.all { it.measurementSource == PHONE_ESTIMATE } }
+}
+
+/** Whether the row's sleep shares any of the hours [startMs]→[endMs]. */
+internal fun JournalEntry.sleepOverlaps(startMs: Long, endMs: Long): Boolean {
+    val (start, end) = sleepSpan() ?: return false
+    return start < endMs && startMs < end
 }
 
 /**
@@ -2170,7 +2521,7 @@ internal fun sleepGuessesToReplace(recorded: List<JournalEntry>): List<JournalEn
  * keep the first reading for good. So a night whose row came from this very record — [marker] —
  * lets the record through when it runs [startMs]→[endMs] and the row does not, to be refreshed in
  * place the way any other imported row is, and an imported row nobody has corrected gives way to a
- * longer session the way a guess does. A row typed or corrected by hand, one of this app's own and
+ * longer session of its hours the way a guess does. A row typed or corrected by hand, one of this app's own and
  * one a file brought still settle the night.
  */
 internal fun sleepRowsToReplace(
@@ -2180,12 +2531,12 @@ internal fun sleepRowsToReplace(
     endMs: Long,
 ): List<JournalEntry>? {
     val own = recorded.firstOrNull { it.healthConnectRecordKey == marker }
-    if (own != null) {
-        // Nothing to do for a night that has not moved: a year of them is read on every exchange.
-        return if (own.sleepStartAt == startMs && own.sleepEndAt == endMs) null else emptyList()
-    }
-    val (outgrown, others) = recorded.partition { it.outgrownImport(endMs - startMs) }
-    return sleepGuessesToReplace(others)?.plus(outgrown)
+    val (givesWay, stands) = recorded.filter { it !== own && it.sleepOverlaps(startMs, endMs) }
+        .partition { it.measurementSource == PHONE_ESTIMATE || it.outgrownImport(endMs - startMs) }
+    // Nothing to do for a night that has not moved: a year of them is read on every exchange. One that
+    // has may have grown over what stood beside it.
+    val moved = own == null || own.sleepStartAt != startMs || own.sleepEndAt != endMs
+    return givesWay.takeIf { moved && stands.isEmpty() }
 }
 
 /** An untouched row from Health Connect whose night is shorter than the one now offered. */
@@ -2445,7 +2796,10 @@ internal fun JournalEntry.adopted() = copy(
  */
 internal inline fun <E, T : Record> List<E>.healthRecords(
     build: (E) -> T?,
-): List<T> = mapNotNull { entry -> runCatching { build(entry) }.getOrNull() }
+): List<T> = mapNotNull { entry ->
+    // A record the platform refuses to build is one record lost; a cancelled exchange is not.
+    runCatching { build(entry) }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+}
 
 /**
  * One Health Connect type's worth of what the journal states, and how a sweep would name the rest.
@@ -3040,7 +3394,24 @@ internal fun JournalEntry.payloadValue(key: String): Double? {
     return runCatching { JSONObject(json).optDouble(key) }.getOrNull()?.takeIf { !it.isNaN() }
 }
 
-private fun JournalEntry.healthConnectExerciseType(): Int = healthConnectExerciseType(activityCode)
+internal fun JournalEntry.healthConnectExerciseType(): Int = when {
+    // A foot pod's walk or run, and a treadmill's, go as what they were: they come home as exercises
+    // whose steps the pedometer counted too, and are not paid for twice ([movedCalories]).
+    activityCode == "BLUETOOTH_RSCS" -> if ((met ?: 0.0) >= POD_RUN_MET) {
+        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
+    } else {
+        ExerciseSessionRecord.EXERCISE_TYPE_WALKING
+    }
+
+    activityCode in setOf("BLUETOOTH_FTMS", "BLUETOOTH_CONCEPT2_PM5") &&
+        measurementPayloadJson?.contains("\"machineType\":\"TREADMILL\"") == true ->
+        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
+
+    else -> healthConnectExerciseType(activityCode)
+}
+
+/** Between a pod's walking MET and its running one: which of the two its row was saved as. */
+private const val POD_RUN_MET = 6.0
 
 // One branch per exercise the catalogue offers.
 @Suppress("CyclomaticComplexMethod")
@@ -3108,25 +3479,48 @@ internal fun healthConnectExerciseType(activityCode: String?): Int = when (activ
 @Suppress("CyclomaticComplexMethod")
 internal fun catalogueActivityCode(exerciseType: Int): String? = when (exerciseType) {
     ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "WALK"
+
     ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "RUN"
+
+    // A treadmill's session of ours, published as one, comes home as the run it was.
+    ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "RUN"
+
     ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> "CYCLING"
+
     ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "YOGA"
+
     ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS -> "CALISTHENICS"
+
     ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "HIKING"
+
     ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING -> "STAIRS"
+
     ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL -> "ELLIPTICAL"
+
     ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE -> "ROWING_MACHINE"
+
     ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL -> "SWIMMING"
+
     ExerciseSessionRecord.EXERCISE_TYPE_EXERCISE_CLASS -> "JUMP_ROPE"
+
     ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING -> "HIIT"
+
     ExerciseSessionRecord.EXERCISE_TYPE_BOXING -> "BOXING"
+
     ExerciseSessionRecord.EXERCISE_TYPE_DANCING -> "DANCING"
+
     ExerciseSessionRecord.EXERCISE_TYPE_BASKETBALL -> "BASKETBALL"
+
     ExerciseSessionRecord.EXERCISE_TYPE_SOCCER -> "FOOTBALL"
+
     ExerciseSessionRecord.EXERCISE_TYPE_TENNIS -> "TENNIS"
+
     ExerciseSessionRecord.EXERCISE_TYPE_PILATES -> "PILATES"
+
     ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING -> "STRETCHING"
+
     ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING -> "STRENGTH"
+
     else -> null
 }
 
@@ -3716,7 +4110,17 @@ private suspend fun syncStepDays(
     // and the phone's own published in their place.
     requireEveryAppReadable()
     val externalTotals = external.byDay
-    val published = restoreOwnStepDays(context, db, client, now, today, firstDay)
+    val prefs = syncPrefs(context)
+    val reportedBefore = stepDaysReportedBefore(
+        prefs.getStringSet(KEY_STEP_DAYS_REPORTED, null),
+        // The flag is left by an exchange that went through; without one nothing is known to be read.
+        readBefore = prefs.getLong(KEY_ADOPTED_AT_MS, 0L) != 0L &&
+            prefs.contains(KEY_LAST_SYNC_STEPS_BLOCKED) &&
+            !prefs.getBoolean(KEY_LAST_SYNC_STEPS_BLOCKED, false),
+        firstDay..today,
+    )
+    val published =
+        restoreOwnStepDays(context, db, client, now, today, firstDay, firstExchange = reportedBefore == null)
     val localDays = db.dao().allLocalDays().mapNotNull { row ->
         val day = row.day.toLocalDateOrNull()
         if (day != null && day in firstDay..today) day to row.steps else null
@@ -3751,18 +4155,9 @@ private suspend fun syncStepDays(
         uncounted.firstOrNull { installedPackage(context, it) }
     }
 
-    db.withTransaction {
-        db.dao().deleteExternalDaysBetween(firstDay.toString(), today.toString())
-        db.dao().deleteExternalOriginDaysBetween(firstDay.toString(), today.toString())
-        if (merge.external.isNotEmpty()) {
-            db.dao().putExternalDays(
-                merge.external.map { (day, steps) -> ExternalDaySteps(day.toString(), steps) },
-            )
-            // Only the days the total beside them was kept for. An app's own figure on a day
-            // Health Connect reported nothing for is a share of a total that is not there.
-            val kept = merge.external.keys.mapTo(mutableSetOf(), LocalDate::toString)
-            db.dao().putExternalOriginDays(originTotals.filter { it.day in kept })
-        }
+    db.replaceExternalSteps(reportedBefore.orEmpty(), merge.external, originTotals)
+    prefs.edit {
+        putStringSet(KEY_STEP_DAYS_REPORTED, merge.external.keys.mapTo(mutableSetOf(), LocalDate::toString))
     }
     // Another source's total moves the day's count and writes no journal row, so nothing that
     // follows a row's write redraws the widgets that show it.
@@ -3841,9 +4236,9 @@ internal fun stepDaysToWithdraw(
  * Puts this app's own published step days back into the local table when it has none for them.
  *
  * The counter starts from zero after a reinstall, so without this the history the app itself wrote
- * to Health Connect would be visible everywhere except in the app that produced it. Today is left
- * out: the accumulator owns the running day and adding a total from a previous install underneath
- * it would count the morning twice.
+ * to Health Connect would be visible everywhere except in the app that produced it. The day of the
+ * reinstall has a few steps of its own by then, so at the [firstExchange] a day is brought up to what the
+ * install before published ([restoredSteps]); after it, a day that has steps here is this install's.
  */
 @Suppress("SwallowedException")
 private suspend fun restoreOwnStepDays(
@@ -3853,6 +4248,7 @@ private suspend fun restoreOwnStepDays(
     now: Instant,
     today: LocalDate,
     firstDay: LocalDate,
+    firstExchange: Boolean,
 ): Map<LocalDate, Long> {
     val since = today.minusDays(STEP_RESTORE_LOOKBACK_DAYS).atStartOfDay(ZoneId.systemDefault())
     // What this app has published inside the aggregate's own window, for the visibility check
@@ -3883,6 +4279,7 @@ private suspend fun restoreOwnStepDays(
                 LocalDate.parse(clientRecordId.removePrefix(STEP_CLIENT_ID_PREFIX))
             }.getOrNull() ?: return@forEach
             if (record.count > 0L && day in firstDay..today) published[day] = record.count
+            if (firstExchange && day <= today) db.restoreSteps(day, record.count)
             if (day >= today || record.count <= 0L) return@forEach
             if (db.dao().localStepsOn(day.toString()) != null) return@forEach
             db.dao().put(DaySteps(day.toString(), record.count))
@@ -3890,6 +4287,35 @@ private suspend fun restoreOwnStepDays(
         pageToken = response.pageToken
     } while (!pageToken.isNullOrEmpty())
     return published
+}
+
+private suspend fun StepsDb.restoreSteps(day: LocalDate, published: Long) = withTransaction {
+    restoredSteps(dao().localStepsOn(day.toString()), published)
+        ?.let { dao().put(DaySteps(day.toString(), it)) }
+}
+
+/**
+ * What a day is brought up to at the first exchange of an install that has [held] so many steps of it,
+ * where the install before had [published] some, or null to leave it. Without it the morning before a
+ * reinstall would be gone from the day, and the next export would put the few steps since in the place
+ * of the record. Raised to and not added to: a backup restored first may have brought the same morning.
+ */
+internal fun restoredSteps(held: Long?, published: Long): Long? = published.takeIf { it > (held ?: 0L) }
+
+/**
+ * The [asked] days the last exchange found other apps' steps on, as [stored] then, or null where this
+ * install has never read steps from Health Connect — whatever else it has exchanged, the step permission
+ * being one of many. An install that has [readBefore] and stored nothing, being from before these were
+ * kept, cleared every day it asked for at every exchange, and so does its next.
+ */
+internal fun stepDaysReportedBefore(
+    stored: Set<String>?,
+    readBefore: Boolean,
+    asked: ClosedRange<LocalDate>,
+): Set<LocalDate>? = when {
+    stored != null -> stored.mapNotNullTo(mutableSetOf()) { day -> day.toLocalDateOrNull()?.takeIf { it in asked } }
+    readBefore -> generateSequence(asked.start) { it.plusDays(1) }.takeWhile { it in asked }.toSet()
+    else -> null
 }
 
 /**

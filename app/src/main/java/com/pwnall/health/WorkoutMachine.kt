@@ -84,6 +84,9 @@ private class MachineSession {
 
     /** When the phone started counting, on elapsedRealtime, for a machine whose own clock says nothing. */
     val startedAt = mutableStateOf<Long?>(null)
+
+    /** When the machine last spoke, on the same clock: the ride ends there, not at the tap after it. */
+    var lastPacketAt: Long? = null
     var manager: DirectBluetoothManager? = null
 }
 
@@ -122,7 +125,10 @@ internal fun MachineSection(open: Boolean, onOpen: (Boolean) -> Unit, onResult: 
                     connection = state
                     if (state != DirectConnectionState.ERROR && detail != null) deviceName = detail
                     errorDetail = detail.takeIf { state == DirectConnectionState.ERROR }
-                    if (state == DirectConnectionState.CONNECTING) measurement = null
+                    if (state == DirectConnectionState.CONNECTING) {
+                        measurement = null
+                        session.lastPacketAt = null
+                    }
                 }
             },
             // A machine screen collects a machine. The remaining profiles stay unwired rather than
@@ -130,7 +136,8 @@ internal fun MachineSection(open: Boolean, onOpen: (Boolean) -> Unit, onResult: 
             onScaleMeasurement = { _, _ -> },
             onFitnessMeasurement = {
                 measurement = it
-                if (startedAt == null) startedAt = SystemClock.elapsedRealtime()
+                session.lastPacketAt = SystemClock.elapsedRealtime()
+                if (startedAt == null) startedAt = session.lastPacketAt
             },
             onHeartRate = {},
             onRunning = {},
@@ -153,6 +160,7 @@ internal fun MachineSection(open: Boolean, onOpen: (Boolean) -> Unit, onResult: 
                 kind = device.kind
                 deviceName = device.name
                 startedAt = null
+                session.lastPacketAt = null
                 manager.choose(device)
                 onOpen(false)
             },
@@ -166,6 +174,7 @@ internal fun MachineSection(open: Boolean, onOpen: (Boolean) -> Unit, onResult: 
         manager.disconnect()
         measurement = null
         startedAt = null
+        session.lastPacketAt = null
         connection = DirectConnectionState.IDLE
     }
 
@@ -190,7 +199,7 @@ internal fun MachineSection(open: Boolean, onOpen: (Boolean) -> Unit, onResult: 
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
-                        onResult(live.toResult(kind, deviceName, startedAt))
+                        onResult(live.toResult(kind, deviceName, startedAt, session.lastPacketAt))
                         hangUp()
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -294,11 +303,12 @@ private fun FitnessMachineMeasurement.toResult(
     kind: DirectDeviceKind,
     deviceName: String?,
     startedAt: Long?,
+    endedAt: Long?,
 ): MachineResult {
     val protocol = kind.machineProtocol()
     // elapsedRealtime, as every other stopwatch here: on the wall clock, a clock set during the ride
     // would move its length.
-    val now = SystemClock.elapsedRealtime()
+    val now = endedAt ?: SystemClock.elapsedRealtime()
     val seconds = elapsedSeconds?.takeIf { it > 0 }
         ?: ((now - (startedAt ?: now)) / 1_000L).coerceAtLeast(MIN_MACHINE_SECONDS).toInt()
     return MachineResult(

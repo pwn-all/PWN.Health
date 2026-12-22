@@ -18,11 +18,21 @@ import java.util.zip.ZipInputStream
  * rule can only switch the start off. This build has none of it compiled in. A dependency bump, or
  * a hand-copied AAR from Maven, would bring it all back without any other test noticing:
  * [NoNetworkPermissionTest] reads the merged manifest, not the native libraries.
+ *
+ * The AAR is not committed: build.sh makes it on every machine that builds the app, and the build
+ * stops at checkOnnxRuntimeAar without it, so what is read here is the AAR built on this machine.
+ * build.sh refuses one with telemetry before writing it; this reads it again, with its ABIs, its
+ * manifest and its alignment, and holds it and every other side to the release the script pins.
  */
 class OnnxRuntimeBuildTest {
-    private val aar: File = sequenceOf("libs", "app/libs").map(::File).first(File::isDirectory)
-        .listFiles { file -> file.name.startsWith("onnxruntime-android-") && file.name.endsWith(".aar") }
-        .orEmpty().single()
+    private val script = File("build.gradle.kts").readText()
+    private val tools = File("../tools/onnxruntime-android")
+    private val buildSh = tools.resolve("build.sh").readText()
+    private val aar = File(
+        checkNotNull(Regex("""file\("(libs/onnxruntime-android-[^"]+\.aar)"\)""").find(script)) {
+            "app/build.gradle.kts names no ONNX Runtime AAR"
+        }.groupValues[1],
+    )
 
     @Test
     fun bothShippedAbisAreBuilt() {
@@ -65,37 +75,40 @@ class OnnxRuntimeBuildTest {
     }
 
     /**
-     * The AAR is the file tools/onnxruntime-android/README.md names by its SHA-256. One of the same
-     * name from anywhere else — Maven's, or a rebuild nobody wrote down — is another file here, even
-     * where it passes every check above.
+     * Built from the commit build.sh pins, as each library's build-info string names it: seven
+     * digits, all ONNX Runtime records. An AAR left from another release, or copied in from
+     * anywhere else, is another build here even where it passes every check above.
      */
     @Test
-    fun itIsTheFileTheReadmeNames() {
-        val readme = sequenceOf("../tools", "tools").map(::File).first(File::isDirectory)
-            .resolve("onnxruntime-android/README.md").readText()
-        val sha256 = java.security.MessageDigest.getInstance("SHA-256").digest(aar.readBytes())
-            .joinToString("") { "%02x".format(it) }
-        assertTrue("README.md does not name ${aar.name} as $sha256", sha256 in readme)
+    fun itIsBuiltFromTheCommitTheScriptPins() {
+        val commit = checkNotNull(Regex("""ORT_COMMIT="\$\{ORT_COMMIT:-([0-9a-f]{40})}"""").find(buildSh)) {
+            "build.sh pins no full ORT_COMMIT"
+        }.groupValues[1]
+        ZipFile(aar).use { zip ->
+            val libraries = zip.entries().asSequence().filter { it.name.endsWith("/libonnxruntime.so") }.toList()
+            assertTrue(aar.name, libraries.isNotEmpty())
+            libraries.forEach { entry ->
+                val text = String(zip.getInputStream(entry).readBytes(), Charsets.ISO_8859_1)
+                assertTrue(entry.name, "git-commit-id=${commit.take(COMMIT_DIGITS)}," in text)
+            }
+        }
     }
 
     /**
      * One release of ONNX Runtime on every side. The JVM tests load the desktop runtime from Maven, and
-     * what they show holds for the phone only while that is the release the AAR was built from;
-     * build.sh and the README beside it are what the next AAR is made by. Raised alone, any one of
+     * what they show holds for the phone only while that is the release the AAR is built from;
+     * build.sh is what the AAR is made by, and the README beside it says how. Raised alone, any one of
      * the four passes every other gate.
      */
     @Test
-    fun everySideNamesTheReleaseTheAarIs() {
-        val version = aar.name.removePrefix("onnxruntime-android-").removeSuffix("-pwnall.aar")
-        assertTrue(aar.name, Regex("""\d+\.\d+\.\d+""").matches(version))
-        // Beside the folder the AAR is in, wherever the tests were started from.
-        val script = aar.resolveSibling("../build.gradle.kts").readText()
-        assertTrue("the AAR the app is built with", "files(\"libs/${aar.name}\")" in script)
+    fun everySideNamesTheReleaseTheScriptBuilds() {
+        val version = checkNotNull(Regex("""ORT_TAG="\$\{ORT_TAG:-v(\d+\.\d+\.\d+)}"""").find(buildSh)) {
+            "build.sh names no ORT_TAG release"
+        }.groupValues[1]
+        assertEquals("the AAR the app is built with", "onnxruntime-android-$version-pwnall.aar", aar.name)
         assertTrue("the JVM tests' desktop runtime", "\"com.microsoft.onnxruntime:onnxruntime:$version\"" in script)
-        val tools = aar.resolveSibling("../../tools/onnxruntime-android")
-        assertTrue("build.sh", "ORT_TAG=\"\${ORT_TAG:-v$version}\"" in tools.resolve("build.sh").readText())
         val readme = tools.resolve("README.md").readText()
-        assertTrue("README.md", "onnxruntime==$version" in readme && "from the tag `v$version`" in readme)
+        assertTrue("README.md", "onnxruntime==$version" in readme && "the tag `v$version`" in readme)
     }
 
     /** Google Play refuses native code whose loadable segments are not aligned to 16 KB. */
@@ -130,6 +143,7 @@ class OnnxRuntimeBuildTest {
 
     private companion object {
         val TELEMETRY_MARKERS = listOf("mobile.events.data.microsoft.com", "OneCollector")
+        const val COMMIT_DIGITS = 7
         const val SIXTEEN_KB = 16_384L
         const val ELF_CLASS = 4
         const val ELF_CLASS_64 = 2

@@ -34,6 +34,22 @@ if (!hasReleaseSigning && providers.gradleProperty("requireReleaseSigning").isPr
     error("Release signing required but ${releaseKeystore.path} / ${releaseKeystorePassword.path} are missing")
 }
 
+// ONNX Runtime, built from source by tools/onnxruntime-android/build.sh and never committed
+// (.gitignore). Without it the first compile would stop on a missing ai.onnxruntime class, which says
+// nothing of the script; this check stops every variant before that, at preBuild, and names it.
+// Tasks that build nothing, `help` and the verification-metadata writes among them, do not need it.
+val onnxRuntimeAar = file("libs/onnxruntime-android-1.32.0-pwnall.aar")
+val checkOnnxRuntimeAar = tasks.register("checkOnnxRuntimeAar") {
+    val aar = onnxRuntimeAar
+    doLast {
+        check(aar.isFile) {
+            "ONNX Runtime is not built: app/libs/${aar.name} is missing. Run " +
+                "tools/onnxruntime-android/build.sh first (about 35 minutes; what it needs is in " +
+                "tools/onnxruntime-android/README.md), then build again."
+        }
+    }
+}
+
 android {
     namespace = "com.pwnall.health"
     // Android 17's first minor release: Compose 1.13 compiles against no platform older than 37.1.
@@ -59,8 +75,8 @@ android {
         targetSdk = 37
         // versionCode must rise for every tagged build: Android refuses to install an APK over one
         // that already carries the same code.
-        versionCode = 82
-        versionName = "2.0.4"
+        versionCode = 83
+        versionName = "2.0.5"
         // The runner for app/src/androidTest: what only a device can run, MigrationTest first among
         // it. The dependencies block says what that source set costs and why it is worth paying.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -93,12 +109,16 @@ android {
     // it is also building several APKs (b/402800800), so the splitting stands aside exactly when a
     // bundle is what was asked for. Ask for both in one invocation and the APK comes back holding
     // both architectures; ask separately, as the release commands in docs/BUILDING.md do, and each is right.
+    //
+    // -Pfdroid turns the splitting off as well, and nothing else: F-Droid's build of a recipe entry
+    // takes exactly one APK under the one version code the entry names, so its build is the sideload
+    // APK holding both architectures (docs/FDROID.md).
     splits {
         abi {
             // "Asked for" includes Gradle's camel-case abbreviations — bPR runs bundlePlayRelease —
             // so besides names starting with the word, treat a typed name whose first camel-case
             // word abbreviates "bundle" as a bundle build too.
-            isEnable = gradle.startParameter.taskNames.none { typed ->
+            isEnable = !providers.gradleProperty("fdroid").isPresent && gradle.startParameter.taskNames.none { typed ->
                 val name = typed.substringAfterLast(':')
                 val firstWord = name.takeWhile { !it.isUpperCase() }
                 name.startsWith("bundle", ignoreCase = true) ||
@@ -391,6 +411,7 @@ tasks.withType<Test>().configureEach {
 // release. What needs no device — Room on SQLite, the migrations, a composed screen's semantics —
 // runs in the unit tests on Robolectric instead, in this same `check`.
 tasks.named("check") { dependsOn("compileSideloadDebugAndroidTestKotlin") }
+tasks.named("preBuild") { dependsOn(checkOnnxRuntimeAar) }
 
 // The unit tests run once, on sideload, and not once for each flavour. The flavours are one program:
 // no source set, dependency or build field of their own, and one line of manifest between them
@@ -557,8 +578,8 @@ dependencies {
         androidTestImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     }
 
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
     // The date a picked photograph was taken. The framework has an ExifInterface of its own and
     // lint forbids it by name; this one also reads the containers a phone actually shoots in —
     // HEIC, AVIF, WebP — where the framework's cover is thin, and reading the date out of those
@@ -585,13 +606,14 @@ dependencies {
     // [NoNetworkPermissionTest] keeps that honest. The det/rec models and their CTC dictionaries
     // ship in assets/ocr.
     //
-    // Built here rather than taken from Maven: tools/onnxruntime-android/build.sh compiles 1.30.0
+    // Built here rather than taken from Maven: tools/onnxruntime-android/build.sh compiles 1.32.0
     // with --no_telemetry, without NNAPI, XNNPACK or WebGPU, and with only the operators its
-    // ops.config lists. Microsoft's AAR carries every operator and, since 1.29, a 1DS telemetry
-    // client with INTERNET and a provider that starts it at launch. OnnxRuntimeBuildTest holds this
-    // one to having none of it; a model that needs an operator the build left out fails on the
-    // phone only, so the README beside build.sh says how to regenerate the config and the AAR.
-    implementation(files("libs/onnxruntime-android-1.30.0-pwnall.aar"))
+    // ops.config lists, into the file checkOnnxRuntimeAar above looks for. Microsoft's AAR carries
+    // every operator and, since 1.29, a 1DS telemetry client with INTERNET and a provider that starts
+    // it at launch. The script refuses an AAR with any of it, and OnnxRuntimeBuildTest checks the one
+    // built here again; a model that needs an operator the build left out fails on the phone only, so
+    // the README beside build.sh says how to regenerate the config and the AAR.
+    implementation(files(onnxRuntimeAar))
     // The desktop twin of the same API lets plain JVM tests run the real pipeline on real
     // photographs; it shadows the Android artifact only on the test classpath. Kept in step with
     // the Android artifact above: the tests are only evidence while both sides run one engine. Its
@@ -599,7 +621,7 @@ dependencies {
     // full desktop build, so an operator the Android build lacks shows only on a device —
     // LabDocumentReaderTest runs every OCR session there.
     //noinspection NewerVersionAvailable,GradleDependency
-    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.30.0")
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
 
     implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.8.5")
@@ -626,7 +648,7 @@ dependencies {
     // database would stop the app at every start. Data.kt builds the helper itself, with the same
     // quarantine the plain one has. Costs libsqlcipher.so — about 2.0 MB on arm64 and 1.0 MB on
     // armeabi-v7a — and declares no permissions, which [NoNetworkPermissionTest] keeps honest.
-    implementation("net.zetetic:sqlcipher-android:4.21.0")
+    implementation("net.zetetic:sqlcipher-android:4.22.0")
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")

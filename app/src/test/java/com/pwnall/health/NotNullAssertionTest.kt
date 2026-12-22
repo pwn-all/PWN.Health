@@ -36,15 +36,10 @@ class NotNullAssertionTest {
 
         /** The file and how many it holds. */
         val COUNTED = mapOf(
-            "Backup.kt" to 1,
-            "CalendarScreen.kt" to 2,
             "CycleChartView.kt" to 3,
             "HealthExportReaders.kt" to 2,
             "InsightSeries.kt" to 1,
-            "IntimateChartSeries.kt" to 1,
             "MainActivity.kt" to 2,
-            "MorningStats.kt" to 2,
-            "ProfileScreen.kt" to 1,
             "SensorScreen.kt" to 2,
             "TrackPages.kt" to 2,
         )

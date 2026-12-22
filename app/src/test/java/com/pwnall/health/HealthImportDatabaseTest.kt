@@ -4,6 +4,7 @@ import androidx.room.Room
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -344,5 +345,47 @@ class HealthImportDatabaseTest {
         row("Garmin Connect:r1")
 
         assertEquals(listOf(weighing, periodEnd), dao.importedRowsOf(setOf("r1", "r2")).sorted())
+    }
+
+    /**
+     * Another app's record deleted here is remembered by its app, kind and moment as well as by its id,
+     * so the same weighing written anew under a new id is still the one deleted; the day's heart rate
+     * and the app's own rows are named by their own rules and get no such name.
+     */
+    @Test
+    fun aDeletedForeignRecordIsNamedByWhatItWas() = runBlocking {
+        val at = at("2026-03-01T07:00:00Z")
+        val weighing = JournalEntry(
+            day = "2026-03-01",
+            occurredAt = at,
+            kind = KIND_MEASUREMENT,
+            title = "Weight",
+            calories = 0.0,
+            measurementWeightKg = 70.0,
+            healthConnectRecordKey = "Health Connect:com.withings.wiscale2:abc-123",
+        )
+        insert(weighing)
+        db.deleteJournalEvent(db.dao().allJournal().single().id)
+
+        assertTrue(foreignFactTombstoneKey("com.withings.wiscale2", "weight", at) in tombstones())
+        // The body fat the same scale took at that moment is another fact, refused by nothing.
+        assertFalse(foreignFactTombstoneKey("com.withings.wiscale2", Vital.BODY_FAT.key, at) in tombstones())
+        assertEquals(
+            null,
+            weighing.copy(healthConnectRecordKey = "Health Connect:heart:2026-03-01").foreignFactTombstoneKey(),
+        )
+        assertEquals(null, weighing.copy(healthConnectRecordKey = null).foreignFactTombstoneKey())
+    }
+
+    /** A period a person corrected a boundary of is theirs whole: its app deleting the record takes neither row. */
+    @Test
+    fun aCorrectedPeriodIsNotHalvedByItsAppsDeletion() = runBlocking {
+        val dao = db.dao()
+        suspend fun row(marker: String, editedAt: Long? = null) =
+            dao.saveJournalEntry(night("HEALTH_CONNECT", marker).copy(editedAt = editedAt))
+        row("Health Connect:com.example.cycle:march", editedAt = 1L)
+        row("Health Connect:com.example.cycle:march#end")
+        val other = row("Health Connect:com.example.cycle:april#end")
+        assertEquals(listOf(other), dao.importedRowsOf(setOf("march", "april")))
     }
 }

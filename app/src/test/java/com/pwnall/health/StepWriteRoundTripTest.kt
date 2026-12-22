@@ -39,7 +39,7 @@ class StepWriteRoundTripTest {
                 eventTimestampNanos = 5_000_000_000_000L + i * 2_000_000_000L,
                 gaitEvidence = i !in 12..14,
                 doubtful = false,
-                deliveredAtMs = delivered.toInstant(zone).toEpochMilli(),
+                takenAtMs = delivered.toInstant(zone).toEpochMilli(),
             )
         }
     }

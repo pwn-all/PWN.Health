@@ -87,6 +87,19 @@ class Concept2Pm5Test {
         assertEquals(FitnessMachineType.ROWER, cleared.type)
     }
 
+    /** A new workout starts without the last one's pulse, which would otherwise be saved with it. */
+    @Test
+    fun aNewWorkoutStartsWithoutTheLastOnesPulse() {
+        val accumulator = Concept2Pm5Accumulator()
+        accumulator.update(Concept2Pm5Measurement(elapsedSeconds = 600.0, distanceMeters = 2_000.0))
+        val ended = accumulator.update(Concept2Pm5Measurement(heartRateBpm = 151, heartRateFieldPresent = true))
+        assertEquals(151, ended.heartRateBpm)
+
+        val next = accumulator.update(Concept2Pm5Measurement(elapsedSeconds = 1.0, distanceMeters = 2.0))
+
+        assertNull(next.heartRateBpm)
+    }
+
     @Test
     fun parsesAdditionalStatusTwoAndCombinesPackets() {
         val accumulator = Concept2Pm5Accumulator()

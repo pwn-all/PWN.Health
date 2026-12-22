@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 
@@ -30,15 +31,16 @@ import androidx.core.content.ContextCompat
 class TrackStartActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (canRecordRoute()) {
+        if (canRecordRoute() && getSystemService(LocationManager::class.java).isLocationEnabled) {
             ContextCompat.startForegroundService(
                 this,
                 Intent(this, StepService::class.java).setAction(StepService.ACTION_START_TRACK),
             )
         } else {
             // A widget cannot ask for a permission, and a recording without one is an empty file
-            // with a notification over it. The track screen is where the request already lives, so
-            // the tap goes there instead of starting something that cannot work.
+            // with a notification over it. So is one with the phone's location switched off. The track
+            // screen is where the request already lives, and says that the location is off, so the
+            // tap goes there instead of starting something that cannot work.
             startActivity(openAppIntent(this, WidgetRoute.TRACK))
         }
         finish()

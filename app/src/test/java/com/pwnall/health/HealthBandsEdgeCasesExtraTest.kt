@@ -245,23 +245,27 @@ class HealthBandsEdgeCasesExtraTest {
     }
 
     /**
-     * 0xFFFF alone is the profile's "measurement unsuccessful" sentinel, and 0xFFFE is one step
-     * from it. The comparison is an exact equality against a magic number, so a `>=` there would
-     * discard every reading above 6553.4% in silence; the parser applies no plausibility gate of
-     * its own, and the range that drops an implausible figure is the vitals screen's.
+     * 0xFFFF is the profile's "measurement unsuccessful" sentinel. Every share up to the whole body is
+     * a measurement, the last one included; past it — 0xFFFE, one step from the sentinel, among them —
+     * the figure is no share of a body and the reading is a failed one, which the card says so of.
      */
     @Test
-    fun theLargestNonSentinelBodyFatIsStillAMeasurement() {
+    fun aBodyFatUpToTheWholeBodyIsAMeasurementAndPastItIsNone() {
         val measured = BluetoothBodyComposition.parse(
-            byteArrayOf(0x00, 0x00, 0xFE.toByte(), 0xFF.toByte()),
+            byteArrayOf(0x00, 0x00, 0xE8.toByte(), 0x03),
             arrival,
             ZoneOffset.UTC,
         )
 
-        assertNotNull(measured)
-        assertTrue("0xFFFE was read as the failure sentinel", measured?.successful == true)
-        assertEquals(6_553.4, measured?.bodyFatPercent ?: 0.0, 1e-6)
-        assertFalse("the implausible figure is the screen's to drop", 6_553.4 in Vital.BODY_FAT.valid)
+        assertTrue("100.0% was not read as a measurement", measured?.successful == true)
+        assertEquals(100.0, measured?.bodyFatPercent ?: 0.0, 1e-6)
+        val past = BluetoothBodyComposition.parse(
+            byteArrayOf(0x00, 0x00, 0xFE.toByte(), 0xFF.toByte()),
+            arrival,
+            ZoneOffset.UTC,
+        )
+        assertNotNull(past)
+        assertFalse(past?.successful == true)
 
         val sentinel = BluetoothBodyComposition.parse(
             byteArrayOf(0x00, 0x00, 0xFF.toByte(), 0xFF.toByte()),

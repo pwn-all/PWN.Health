@@ -189,16 +189,32 @@ class MorningCheckTest {
         assertEquals(emptyList<Long>(), deleted)
     }
 
-    /** The recorded waking is the earliest end on the day; with no night recorded there is none, never a default. */
+    /**
+     * The recorded waking is the end of the day's first sleep longer than a nap, whatever went on from
+     * it after a short waking included; with no night recorded there is none, never a default.
+     */
     @Test
-    fun theRecordedWakingIsTheEarliestEndOrNothing() {
+    fun theRecordedWakingIsTheNightsEndOrNothing() {
         val night = sleep(DAY, endHour = 7)
-        val nap = sleep(DAY, endHour = 15)
+        val nap = sleep(DAY, endHour = 15).copy(sleepStartAt = at(DAY, 14, 0))
         val before = sleep(DAY.minusDays(1), endHour = 6)
 
         assertEquals(night.sleepEndAt, recordedWakeAt(listOf(nap, night, before), DAY))
         assertNull(recordedWakeAt(listOf(before), DAY))
         assertNull(recordedWakeAt(emptyList(), DAY))
+        // Up at seven for ten minutes and asleep again until nine is woken at nine.
+        val up = night.sleepEndAt!!
+        val again = night.copy(sleepStartAt = up + 600_000, sleepEndAt = up + 7_200_000)
+        assertEquals(again.sleepEndAt, recordedWakeAt(listOf(nap, night, again), DAY))
+        // An hour dozed on the sofa till twenty past midnight is no night, unless there was no other.
+        val bed = sleep(DAY, endHour = 9).copy(sleepStartAt = at(DAY, 2, 0))
+        val doze = bed.copy(sleepStartAt = at(DAY.minusDays(1), 23, 0), sleepEndAt = at(DAY, 0, 20))
+        assertEquals(bed.sleepEndAt, recordedWakeAt(listOf(doze, bed, nap), DAY))
+        assertEquals(doze.sleepEndAt, recordedWakeAt(listOf(doze, nap), DAY))
+        // Two and a half hours of a bad night, and the afternoon slept through: up since half past four.
+        val short = bed.copy(sleepEndAt = at(DAY, 4, 30))
+        val afternoon = bed.copy(sleepStartAt = at(DAY, 14, 0), sleepEndAt = at(DAY, 17, 30))
+        assertEquals(short.sleepEndAt, recordedWakeAt(listOf(short, afternoon), DAY))
         // The dose timetable still has its default where the check-in has none.
         assertEquals(MED_DEFAULT_WAKE_MINUTE, wakeMinuteOf(listOf(before), DAY, ZONE))
         assertEquals(7 * 60, wakeMinuteOf(listOf(nap, night), DAY, ZONE))

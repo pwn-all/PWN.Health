@@ -188,6 +188,9 @@ internal suspend fun changesTokenFor(client: HealthConnectClient, recordType: KC
 private const val CHANGES_TOKEN_PREFIX = "changesToken:"
 private const val KEY_CHANGES_TOKENS_VERSION = "changesTokensVersion"
 
+/** Whether the change tokens were taken with the history permission granted. */
+private const val KEY_CHANGES_TOKENS_HISTORY = "changesTokensHistory"
+
 /**
  * Where a type's token waits once an update has retired it: no longer what the next read asks with,
  * and still the only thing that can name the records deleted since it was issued. The night, whose
@@ -221,10 +224,34 @@ internal fun retiredTokens(stored: Map<String, *>): Map<String, String> =
  */
 internal fun retireChangeTokensIfAppChanged(prefs: android.content.SharedPreferences, versionCode: Long) {
     if (prefs.getLong(KEY_CHANGES_TOKENS_VERSION, -1L) == versionCode) return
+    retireChangeTokens(prefs) { putLong(KEY_CHANGES_TOKENS_VERSION, versionCode) }
+}
+
+/**
+ * Retires every change token when the history permission has been granted since they were taken.
+ *
+ * A token taken without it was seeded by a read Health Connect cut to the last thirty days, and the
+ * feed it answers with only ever moves forward: the year before would never be read. Retired as an
+ * update retires them, so the next exchange reads the whole year now allowed. The first time this
+ * looks, nothing is known of how the tokens were seeded, and it only writes down what it finds.
+ */
+internal fun retireChangeTokensIfHistoryGranted(prefs: android.content.SharedPreferences, historyGranted: Boolean) {
+    val seededWithHistory = KEY_CHANGES_TOKENS_HISTORY.takeIf(prefs::contains)?.let { prefs.getBoolean(it, false) }
+    if (seededWithHistory == false && historyGranted) {
+        retireChangeTokens(prefs) { putBoolean(KEY_CHANGES_TOKENS_HISTORY, true) }
+    } else if (seededWithHistory != historyGranted) {
+        prefs.edit { putBoolean(KEY_CHANGES_TOKENS_HISTORY, historyGranted) }
+    }
+}
+
+private fun retireChangeTokens(
+    prefs: android.content.SharedPreferences,
+    stamp: android.content.SharedPreferences.Editor.() -> Unit,
+) {
     val stored = prefs.all - LEGACY_MENSTRUATION_KEY
     prefs.edit {
         retiredTokens(stored).forEach { (key, token) -> putString(key, token) }
         stored.keys.filter { it.startsWith(CHANGES_TOKEN_PREFIX) }.forEach(::remove)
-        putLong(KEY_CHANGES_TOKENS_VERSION, versionCode)
+        stamp()
     }
 }

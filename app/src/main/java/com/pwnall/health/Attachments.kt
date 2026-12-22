@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * Files hung on a row, stored as content URI references with optional examination metadata.
@@ -116,8 +117,19 @@ internal fun attachmentMayLeave(uri: String, ownAuthority: String): Boolean {
 internal fun attachmentOpens(uri: String, ownAuthority: String): Boolean {
     if (!isAttachmentReference(uri)) return false
     return !namesOwnProvider(uri, ownAuthority) ||
-        OWN_PICTURE_FOLDERS.any { uri.startsWith("$CONTENT_SCHEME$ownAuthority/$it/") }
+        OWN_PICTURE_FOLDERS.any { folder ->
+            val inFolder = "$CONTENT_SCHEME$ownAuthority/$folder/"
+            uri.startsWith(inFolder) && plainFileName(uri.removePrefix(inFolder))
+        }
 }
+
+/**
+ * Whether [name] is one file's name and nothing more: no way out of its folder (`..`, a slash, an
+ * encoded one) and no query. A restored row can name anything, and the provider throws on a way out
+ * rather than refusing it quietly.
+ */
+private fun plainFileName(name: String): Boolean =
+    name.isNotEmpty() && name != "." && name != ".." && name.none { it in "/\\%?#" }
 
 /** The `files-path` names in res/xml/photo_paths.xml; its `cache-path` ones are left out on purpose. */
 private val OWN_PICTURE_FOLDERS = listOf("progress-photos", "medicine-photos", "walk-photos", LAB_CAPTURE_DIR)
@@ -134,8 +146,21 @@ private fun namesOwnProvider(uri: String, ownAuthority: String): Boolean {
 internal fun Context.openAttachment(uri: String) {
     if (!attachmentOpens(uri, "$packageName.photos")) return
     val parsed = runCatching { uri.toUri() }.getOrNull() ?: return
+    // The kind is asked of whichever app's provider holds the file, off the main thread: that app may
+    // be slow to answer, or refuse with an exception of its own, and either way the viewer is asked
+    // for anything that opens files.
+    ATTACHMENT_TYPES.execute {
+        val type = runCatching { contentResolver.getType(parsed) }.getOrNull() ?: "*/*"
+        mainExecutor.execute { startViewer(parsed, type) }
+    }
+}
+
+/** Where an attachment's kind is asked; its threads go after a minute of nothing to ask. */
+private val ATTACHMENT_TYPES = Executors.newCachedThreadPool()
+
+private fun Context.startViewer(parsed: Uri, type: String) {
     val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(parsed, contentResolver.getType(parsed) ?: "*/*")
+        .setDataAndType(parsed, type)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     // A phone with nothing that opens PDFs is a phone, not a bug: the tap does nothing rather than
     // taking the screen down with it. Nor is a grant this app no longer holds — the same scan
@@ -165,15 +190,15 @@ internal fun namedAttachments(
     chats.forEach { addAll(attachmentUris(decodeChatLog(it.payload)?.attachments.orEmpty())) }
 }
 
-private suspend fun StepsDb.namedAttachments(): Set<String> {
-    val dao = dao()
-    return namedAttachments(
-        dao.allMedications(),
-        dao.allAppointments(),
-        dao.journalAround(KIND_LABS, Long.MIN_VALUE, Long.MAX_VALUE),
-        dao.allChats(),
-    )
-}
+private suspend fun StepsDb.namedAttachments(): Set<String> = dao().namedAttachments()
+
+/** Every attachment a stored row names, read through [this] — inside a transaction as well. */
+internal suspend fun StepsDao.namedAttachments(): Set<String> = namedAttachments(
+    allMedications(),
+    allAppointments(),
+    journalAround(KIND_LABS, Long.MIN_VALUE, Long.MAX_VALUE),
+    allChats(),
+)
 
 /**
  * Lets go of each of [uris] no stored row names any more: the read grant of a file picked from
@@ -184,6 +209,8 @@ private suspend fun StepsDb.namedAttachments(): Set<String> {
 internal suspend fun StepsDb.releaseAttachmentsAfterWrite(uris: List<String>) {
     val app = reminderApp ?: return
     if (uris.isEmpty() || inTransaction()) return
+    // A record moved aside may name the same files: see [sweepUnnamedAttachments].
+    if (withContext(Dispatchers.IO) { recordAsideOnDisk(app) }) return
     val named = namedAttachments()
     val shots = named.mapNotNullTo(HashSet(), ::labCaptureFileName)
     withContext(Dispatchers.IO) {
@@ -207,12 +234,16 @@ internal suspend fun StepsDb.releaseAttachmentsAfterWrite(uris: List<String>) {
  * Not while a record moved aside — damaged, or sealed by another phone's key — is still on the disk:
  * the fresh record does not name what that one does, and the files are worth more than the space.
  * Asked once the record has been read, since opening it is what moves such a file aside, and on the
- * start that does, the fresh record answers that it names nothing.
+ * start that does, the fresh record answers that it names nothing. Nor while the record names nothing
+ * at all: that is a record begun again — its damaged copy let go of — waiting for the backup that
+ * names everything, and a grant released now is one no restore can give back.
  */
 internal suspend fun sweepUnnamedAttachments(context: Context) {
-    val named = StepsDb.get(context).namedAttachments()
-    val record = context.getDatabasePath(DATABASE_FILE).path
-    if (DatabaseEncryption.lockedCopyPresent(context) || File("$record.corrupt").exists()) return
+    val db = StepsDb.get(context)
+    if (recordAsideOnDisk(context)) return
+    sweepUnnamedProgressPhotos(context, db)
+    val named = db.namedAttachments()
+    if (named.isEmpty()) return
     val resolver = context.contentResolver
     val now = System.currentTimeMillis()
     // Read-only grants alone: the daily copy's folder is held to read and write, and is no attachment.
@@ -228,6 +259,29 @@ internal suspend fun sweepUnnamedAttachments(context: Context) {
         }
     unnamedLabCaptures(labCaptureDir(context), named, now).forEach(File::delete)
 }
+
+/**
+ * The progress photographs no row names: deleted while a record set aside might have shared them,
+ * their files kept until none is ([recordAsideOnDisk]). Only an hour-old one, as the other sweeps
+ * keep, never while an import is landing its own, and not while the record names none at all — one
+ * begun again, waiting for the backup that names them.
+ */
+private suspend fun sweepUnnamedProgressPhotos(context: Context, db: StepsDb) {
+    if (backupImportRunning.value) return
+    val named = db.dao().allProgressPhotos().mapTo(HashSet(), ProgressPhoto::file)
+    if (named.isEmpty()) return
+    val stale = System.currentTimeMillis() - IN_FLIGHT_STALE_MS
+    withContext(Dispatchers.IO) {
+        progressPhotoDir(context).listFiles().orEmpty()
+            .filter { it.isFile && !it.name.endsWith(PART_SUFFIX) && it.name !in named && it.lastModified() < stale }
+            .forEach(File::delete)
+    }
+}
+
+/** Whether a record moved aside — damaged, or sealed by another phone's key — is still on the disk. */
+internal fun recordAsideOnDisk(context: Context): Boolean =
+    DatabaseEncryption.lockedCopyPresent(context) ||
+        File(context.getDatabasePath(DATABASE_FILE).path + SetAside.DAMAGED.suffix).exists()
 
 /** The lab photographs in [dir] that no row of [named] names and that are an hour old at [now]. */
 internal fun unnamedLabCaptures(dir: File, named: Set<String>, now: Long): List<File> {

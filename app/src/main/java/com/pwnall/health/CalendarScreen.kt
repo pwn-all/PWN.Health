@@ -239,8 +239,7 @@ fun CalendarScreen(
                                 .distinctBy { it.session ?: it.id }
                                 .size,
                             foodCalories = eatenOn(selected.toString(), entriesByDay),
-                            sleepMinutes = selectedEntries.filter { it.sleepStartAt != null && it.sleepEndAt != null }
-                                .sumOf { (it.sleepEndAt!! - it.sleepStartAt!!).coerceAtLeast(0) / 60_000L }.toInt(),
+                            sleepMinutes = nightMinutesByDay(selectedEntries)[selected] ?: 0,
                             waterMl = selectedEntries.filter { it.kind == KIND_WATER }.sumOf { it.servingG }.toInt(),
                             imperial = profile.imperial,
                         )
@@ -272,7 +271,7 @@ fun CalendarScreen(
             onDismiss = { deleteVisit = null },
             onConfirm = {
                 // Confirmed is confirmed: a tab switch that cancels this scope must not undo it.
-                scope.launch { withContext(NonCancellable) { dao.deleteAppointment(visit.id) } }
+                scope.launch { withContext(NonCancellable) { db.deleteVisit(context, visit) } }
                 deleteVisit = null
             },
         )

@@ -193,6 +193,63 @@ class DirectBluetoothManagerTest {
         assertFalse(shadowOf(current).isClosed)
     }
 
+    /** Hanging up on a connection still being made ends it there and then: no timeout error follows it. */
+    @Test
+    fun hangingUpWhileConnectingEndsTheAttemptAtOnce() {
+        manager.connect(found(1))
+
+        manager.disconnect()
+
+        assertEquals(DirectConnectionState.DISCONNECTED to "HRM1", states.last())
+        assertTrue(shadowOf(gatts(1).single()).isClosed)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(31))
+        assertEquals(DirectConnectionState.DISCONNECTED to "HRM1", states.last())
+    }
+
+    /** A search asked for with the radio off is said to be one, not started on a scanner that would throw. */
+    @Test
+    fun aSearchWithTheRadioOffIsSaidToBeOne() {
+        manager.stopScan()
+        shadowOf(adapter).setEnabled(false)
+
+        manager.startScan()
+
+        assertEquals(DirectConnectionState.ERROR to "bluetooth_off", states.last())
+    }
+
+    /** A Keiser console is named with its number once, however many nameless packets it sends. */
+    @Test
+    fun aKeiserConsoleIsNamedWithItsNumberOnce() {
+        val console = record(
+            0x14, 0xFF, 0x02, 0x01, // manufacturer data, Keiser's company id
+            0x06, 0x24, 0x00, 0x07, 0x34, 0x03, 0x00, 0x00, 0x34, 0x00, 0x02, 0x00, 0x01, 0x00, 0x02, 0x80, 0x08,
+        )
+
+        advertise(1, console)
+        val first = published.last().single().name
+        advertise(1, console)
+        advertise(1, console)
+
+        assertTrue(first, first.endsWith(" #7"))
+        assertEquals(first, published.last().single().name)
+    }
+
+    /** A Mi Scale's packet whose scan response was lost keeps the name the scale gave, and what it is. */
+    @Test
+    fun aMiScaleKeepsItsNameWhenAScanResponseIsLost() {
+        val serviceData =
+            intArrayOf(0x10, 0x16, 0x1B, 0x18, 0x02, 0x04, 0xEA, 0x07, 0x09, 0x04, 0x08, 0x00, 0x00, 0, 0, 0x2C, 0x01)
+        val named = record(0x06, 0x09, 'M'.code, 'I'.code, 'B'.code, 'F'.code, 'S'.code, *serviceData)
+
+        advertise(1, named)
+        val first = published.last().single()
+        advertise(1, record(*serviceData))
+        advertise(1, record(*serviceData))
+
+        assertEquals("xiaomi_mi_scale_v2", first.adapterId)
+        assertEquals(first, published.last().single())
+    }
+
     /** Beside an open link a failed search answers for itself and leaves the connection as it is. */
     @Test
     fun aSearchFailingBesideAnOpenLinkLeavesTheLinkAlone() {

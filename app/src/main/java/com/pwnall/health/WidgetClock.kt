@@ -77,17 +77,6 @@ class WidgetClockReceiver : BroadcastReceiver() {
         WidgetClock.clearAsked(intent.action)
         val kind = widgetClockKind(intent.action)
         val app = context.applicationContext
-        // The steps notification says "today" as the widgets do. A service standing in the
-        // foreground is told with the action that picks no route up, and reads the day again; one
-        // that is not standing reads it when it next starts.
-        if (kind == null && StepService.inForeground) {
-            try {
-                app.startService(Intent(app, StepService::class.java).setAction(StepService.ACTION_BOOT))
-            } catch (_: IllegalStateException) {
-                // Taken for a start from the background after all: the service reads the day at its
-                // next start.
-            }
-        }
         val pending = goAsync()
         widgetClockScope.launch {
             try {

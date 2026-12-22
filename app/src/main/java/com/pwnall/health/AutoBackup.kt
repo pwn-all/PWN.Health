@@ -84,7 +84,9 @@ internal object AutoBackup {
      */
     fun markStartedOver(context: Context) {
         val days = startedOverDays(context) + LocalDate.now().toString()
-        backupPrefs(context).edit { putStringSet(KEY_STARTED_OVER, days) }
+        // Committed, as the start-over around it is: queued and lost with the process, the rotation
+        // would count the lost record's last copies with the empty one's and prune them.
+        backupPrefs(context).edit(commit = true) { putStringSet(KEY_STARTED_OVER, days) }
     }
 
     fun state(context: Context): AutoBackupState {
@@ -96,14 +98,23 @@ internal object AutoBackup {
         )
     }
 
-    fun enable(context: Context, tree: Uri) {
-        context.contentResolver.takePersistableUriPermission(tree, URI_FLAGS)
+    /**
+     * Turns the copies on into [tree]; false, and nothing changed, where its provider would not grant
+     * reading and writing for good — a read-only folder, or a provider that gives no lasting grants.
+     */
+    fun enable(context: Context, tree: Uri): Boolean {
+        try {
+            context.contentResolver.takePersistableUriPermission(tree, URI_FLAGS)
+        } catch (_: SecurityException) {
+            return false
+        }
         backupPrefs(context).edit {
             putString(KEY_FOLDER, tree.toString())
             remove(KEY_AUTO_LAST_MS)
             remove(KEY_AUTO_ERROR)
         }
         schedule(context)
+        return true
     }
 
     /**
@@ -202,6 +213,15 @@ internal fun autoBackupName(day: LocalDate, generation: String, at: Long, nonce:
     "$AUTO_PREFIX$day-$generation-$at-$nonce$AUTO_SUFFIX"
 
 /**
+ * What a copy is called while it is still being written. Not a name the rotation counts: a copy cut
+ * off halfway by a process that died would otherwise stand for a day the folder has no copy of, and
+ * push a good one out.
+ */
+private const val UNFINISHED_PREFIX = "pwn-health-unfinished-"
+
+internal fun unfinishedAutoBackupName(name: String): String = UNFINISHED_PREFIX + name.removePrefix("pwn-health-")
+
+/**
  * Which of the folder's files to remove: the automatic copies past the newest [keep], newest by
  * name since the name is the day. Anything not named the way the worker names its files is not
  * its to delete — the person's own exports may well live in the same folder.
@@ -219,14 +239,20 @@ internal fun autoBackupsToPrune(
     written: String? = null,
 ): List<String> {
     val current = written?.let(AUTO_NAME::matchEntire)?.groupValues?.get(2)
-    val lastReset = startedOver.maxOrNull()
+    // This installation writes one copy at a time, so an unfinished one of its own left in the
+    // folder is a run that died. Another installation's may still be under way.
+    val leftovers = names.distinct().filter { name ->
+        name.startsWith(UNFINISHED_PREFIX) &&
+            current?.isNotEmpty() == true &&
+            AUTO_NAME.matchEntire("pwn-health-" + name.removePrefix(UNFINISHED_PREFIX))?.groupValues?.get(2) == current
+    }
     val copies = names.distinct().mapNotNull(AUTO_NAME::matchEntire)
-    return copies.groupBy { copy ->
+    return leftovers + copies.groupBy { copy ->
         val (day, generation) = copy.destructured
-        generation.ifEmpty {
-            current?.takeIf { lastReset == null || day > lastReset }
-                ?: startedOver.count { it < day }.toString()
-        }
+        // A copy named before copies carried their installation is not known to be this one's: a phone
+        // set up afresh in the same folder would otherwise prune the last copies of the record it
+        // replaced. Such copies rotate among themselves, apart on each side of a day the record began again.
+        generation.ifEmpty { "untagged:" + startedOver.count { it < day } }
     }.flatMap { (generation, copiesInGeneration) ->
         // A different installation can be writing its own copy in this folder.
         if (current != null && generation != current && copiesInGeneration.first().groupValues[2].isNotEmpty()) {
@@ -290,13 +316,21 @@ internal class AutoBackupWorker(context: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result {
         val context = applicationContext
         val tree = AutoBackup.folder(context) ?: return Result.success()
-        runCatching { writeAutomaticCopy(context, tree, LocalDate.now()) }
-            .onSuccess { AutoBackup.recordRun(context, null) }
+        // Not while an import is still putting its photographs back: see [whileExporting].
+        runCatching { whileExporting { writeAutomaticCopy(context, tree, LocalDate.now()) } }
+            .onSuccess {
+                AutoBackup.markExported(context)
+                AutoBackup.recordRun(context, null)
+            }
             .onFailure {
                 if (it is CancellationException) throw it
                 AutoBackup.recordRun(
                     context,
-                    autoBackupFailureText(it, context.getString(R.string.backup_auto_folder_gone)),
+                    autoBackupFailureText(
+                        it,
+                        context.getString(R.string.backup_auto_folder_gone),
+                        context.getString(R.string.db_failure_keystore),
+                    ),
                 )
             }
         return Result.success()
@@ -320,40 +354,69 @@ private suspend fun writeAutomaticCopy(context: Context, tree: Uri, today: Local
     val generation = installId(context)
     val name = autoBackupName(today, generation, System.currentTimeMillis().coerceAtLeast(0L), UUID.randomUUID())
     rotateAutomaticCopy<Uri>(
-        children = listChildren(context, tree).associate { it.name to it.id },
+        children = listChildren(context, tree).associate {
+            it.name to DocumentsContract.buildDocumentUriUsingTree(tree, it.id)
+        },
         name = name,
         startedOver = AutoBackup.startedOverDays(context),
-        create = {
-            DocumentsContract.createDocument(resolver, parent, "application/json", name)
+        create = { named ->
+            DocumentsContract.createDocument(resolver, parent, "application/json", named)
                 ?: throw FileNotFoundException(context.getString(R.string.backup_auto_folder_gone))
         },
-        export = { target -> exportSpooled(context, db, target, null, generation) },
-        delete = { id ->
-            DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, id))
+        export = { target -> exportSpooled(context, db, target, null, generation, stampExported = false) },
+        rename = { document, named ->
+            runCatching { DocumentsContract.renameDocument(resolver, document, named) }.getOrNull() != null
         },
+        delete = { document -> DocumentsContract.deleteDocument(resolver, document) },
     )
 }
 
 /**
  * [writeAutomaticCopy]'s steps in their order, apart from the folder they act on. [children] is the
- * folder's listing, a name to the id it is opened by. [create] makes the next document.
+ * folder's listing, a name to its document. [create] makes a document under the name given.
  *
- * The copy is written before anything is pruned, and a copy that failed prunes nothing: the old
- * copies are then all there is. A stale file that will not go — a provider that refuses the delete,
- * a file somebody has open — is left for the next day's pruning rather than reported as a failed
- * backup under a copy that succeeded.
+ * The copy is written under an unfinished name and given its own only once the whole of it is
+ * there; a copy that failed is removed and prunes nothing: the old copies are then all there is. A
+ * provider that cannot [rename] gets the copy written again under its own name. A stale file that
+ * will not go — a provider that refuses the delete, a file somebody has open — is left for the next
+ * day's pruning rather than reported as a failed backup under a copy that succeeded.
  */
 internal suspend fun <D> rotateAutomaticCopy(
-    children: Map<String, String>,
+    children: Map<String, D>,
     name: String,
     startedOver: Set<String>,
-    create: () -> D,
+    create: (name: String) -> D,
     export: suspend (D) -> Unit,
-    delete: (id: String) -> Unit,
+    rename: (D, name: String) -> Boolean,
+    delete: (D) -> Unit,
 ) {
-    export(create())
+    val unfinished = create(unfinishedAutoBackupName(name))
+    if (!writeOrRemove(unfinished, export, delete) { rename(it, name) }) {
+        // shortcut: a provider that cannot rename has the copy written twice a night;
+        // remember the folder if one turns up.
+        val _ = runCatching { delete(unfinished) }
+        val _ = writeOrRemove(create(name), export, delete) { true }
+    }
     autoBackupsToPrune(children.keys + name, startedOver = startedOver, written = name).forEach { stale ->
-        children[stale]?.let { id -> val _ = runCatching { delete(id) } }
+        children[stale]?.let { document -> val _ = runCatching { delete(document) } }
+    }
+}
+
+/** [export]s into [document] and [finish]es it, or removes it and throws. */
+private suspend fun <D> writeOrRemove(
+    document: D,
+    export: suspend (D) -> Unit,
+    delete: (D) -> Unit,
+    finish: (D) -> Boolean,
+): Boolean {
+    var answered = false
+    try {
+        export(document)
+        return finish(document).also { answered = true }
+    } finally {
+        if (!answered) {
+            val _ = runCatching { delete(document) }
+        }
     }
 }
 
@@ -362,10 +425,15 @@ private fun listChildren(context: Context, tree: Uri): List<DocumentChild> {
     val columns = arrayOf(
         DocumentsContract.Document.COLUMN_DOCUMENT_ID,
         DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        DocumentsContract.Document.COLUMN_MIME_TYPE,
     )
     return context.contentResolver.query(children, columns, null, null, null)?.use { cursor ->
         buildList {
-            while (cursor.moveToNext()) add(DocumentChild(cursor.getString(0), cursor.getString(1)))
+            while (cursor.moveToNext()) {
+                // A folder named like a copy is no copy, and a delete of it may take what it holds.
+                if (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) continue
+                add(DocumentChild(cursor.getString(0), cursor.getString(1)))
+            }
         }
     } ?: throw FileNotFoundException(context.getString(R.string.backup_auto_folder_gone))
 }
@@ -374,5 +442,12 @@ private fun listChildren(context: Context, tree: Uri): List<DocumentChild> {
  * The line under the switch. A revoked grant arrives as a SecurityException whose message is the
  * platform's, so it is said in the app's words; anything else is repeated as it came.
  */
-internal fun autoBackupFailureText(failure: Throwable, folderGone: String): String =
-    if (failure is SecurityException) folderGone else failure.message ?: failure.javaClass.simpleName
+internal fun autoBackupFailureText(
+    failure: Throwable,
+    folderGone: String,
+    keystore: String = folderGone,
+): String = when (failure) {
+    is SecurityException -> folderGone
+    is KeystoreUnavailableException -> keystore
+    else -> failure.message ?: failure.javaClass.simpleName
+}

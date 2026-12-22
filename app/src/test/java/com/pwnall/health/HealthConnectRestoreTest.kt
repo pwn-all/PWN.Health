@@ -243,6 +243,11 @@ class HealthConnectRestoreTest {
         val height = restoredWeight.copy(measurementWeightKg = null, measurementHeightCm = 181)
 
         assertTrue(restoredWeight.standsFor(height))
+        // A night ends at the minute of a weighing, which answers for the height and not for the night.
+        val night = restoredWeight.copy(measurementWeightKg = null, sleepStartAt = midday - 1, sleepEndAt = midday)
+        assertFalse(restoredWeight.standsFor(night))
+        assertFalse(night.standsFor(restoredWeight))
+        assertTrue(night.copy(sleepStartAt = midday - 2).standsFor(night))
         // A cycle record whose client id happens to name this row after a reinstall is not its copy.
         assertFalse(restoredWeight.standsFor(cycleRow(CycleLog.FLOW_MEDIUM)))
     }
@@ -281,17 +286,17 @@ class HealthConnectRestoreTest {
     fun everyDatabaseSetAsideForgetsWhatTheExchangeKnew() {
         val encryption = File("src/main/java/com/pwnall/health/DatabaseEncryption.kt").readText()
         val lockAside = encryption.substringAfter("fun lockAside(", "").substringBefore("\n    }\n")
-        assertTrue(lockAside, "forgetInstallId(context)" in lockAside)
+        assertTrue(lockAside, "startOver(context, aside) { moveDatabaseFiles(" in lockAside)
 
-        // What follows each quarantine of the file, up to the statement after its comment.
+        // Every quarantine of the file goes through the step that forgets ([startOver]).
         val quarantines = listOf("Data.kt", "DatabaseEncryption.kt").flatMap { file ->
             val text = File("src/main/java/com/pwnall/health/$file").readText()
-            Regex("""quarantineDatabaseFiles\(path\)""").findAll(text)
-                .map { text.substring(it.range.first).take(400) }
+            Regex("""quarantineDatabaseFiles\(path, aside\)""").findAll(text)
+                .map { text.substring(maxOf(0, it.range.first - 120), it.range.last + 1) }
                 .toList()
         }
         assertEquals(2, quarantines.size)
-        assertEquals(emptyList<String>(), quarantines.filterNot { "forgetInstallId(configuration.context)" in it })
+        assertEquals(emptyList<String>(), quarantines.filterNot { "startOver(configuration.context, aside) {" in it })
     }
 
     // The other half of a reinstall: what comes back has to come back in the journal's own terms.

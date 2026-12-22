@@ -474,8 +474,8 @@ Raw GNSS altitude from `Location.getAltitude()` is **WGS84 ellipsoidal height**,
 
 ### 5. Persistence schema (Room + KSP)
 
-The schema is `StepsDb` in `Data.kt`: 24 tables at version 48, every version exported to
-`app/schemas`. `ALL_MIGRATIONS` holds the 46 hand-written migrations; `RoomSchemaTest` reads the
+The schema is `StepsDb` in `Data.kt`: 24 tables at version 49, every version exported to
+`app/schemas`. `ALL_MIGRATIONS` holds the 47 hand-written migrations; `RoomSchemaTest` reads the
 exported schemas, `MigrationRunTest` opens every exported version through the migrations on
 Robolectric, and the instrumented `MigrationTest` runs them on a device's own SQLite. The
 destructive fallback is `fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)`: version 1

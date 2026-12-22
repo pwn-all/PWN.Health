@@ -90,6 +90,15 @@ enum class MedReason(val bodyRes: Int) {
     NEEDS_WITH_FOOD(R.string.med_reminder_needs_with_food),
     AFTER_FOOD(R.string.med_reminder_after),
     NEEDS_FOOD(R.string.med_reminder_needs_food),
+    ;
+
+    /** The food relation of the doses a reminder for this reason speaks of ([overdueNudge]). */
+    fun food(): MedFood = when (this) {
+        DUE -> MedFood.ANY
+        BEFORE_FOOD, MISSED_BEFORE_FOOD -> MedFood.BEFORE
+        WITH_FOOD, NEEDS_WITH_FOOD -> MedFood.WITH
+        AFTER_FOOD, NEEDS_FOOD -> MedFood.AFTER
+    }
 }
 
 /**
@@ -168,6 +177,11 @@ data class PlannedDose(
     /** The journal row that marked it, so unmarking is a deletion of that row and nothing else. */
     val takenEntryId: Long? = null,
     /**
+     * The day the dose belongs to where it is shown on another — the evening before's, still due past
+     * midnight — and null for a dose of the day it is listed under.
+     */
+    val day: LocalDate? = null,
+    /**
      * What this one dose holds, in [Medication.contents]'s form: as it was when the dose was marked,
      * where the mark kept a copy, and as the course says today otherwise — an unmarked dose, or a
      * mark that kept no copy. Empty for a course nobody described that way.
@@ -207,13 +221,18 @@ fun medSlotOf(entry: JournalEntry): Pair<Long, String>? {
  *
  * A slot takes the row written under its own key first. What is left over — a row whose key names a
  * time the course no longer has — is paired off against the nearest still-open slot by time, so
- * correcting 08:00 to 08:30 does not turn every dose already marked at eight into a missed one. A
- * row whose key is still one of [slots] is never re-attributed: that is a second mark of the same
+ * correcting 08:00 to 08:30 does not turn every dose already marked at eight into a missed one. Only
+ * one within [pairWithin] of it, though — a dose's grace where the dose can still ring or be undone: a
+ * morning dose taken and then struck from the course is not the evening's, and settling that one would
+ * silence its alarm and undo the morning's with its Undo ([askedDoses] lifts the bound for older days).
+ * A row whose key is still one of [slots] is never re-attributed: that is a second mark of the same
  * dose, not a mark orphaned by an edit.
  */
 private fun markedSlots(
     slots: List<String>,
     marks: List<Pair<String, JournalEntry>>,
+    wakeMinute: Int,
+    pairWithin: Int,
 ): Map<String, JournalEntry> {
     val matched = mutableMapOf<String, JournalEntry>()
     slots.forEach { slot ->
@@ -225,8 +244,10 @@ private fun markedSlots(
         .sortedBy { it.second.occurredAt }
     val open = slots.filterNot { it in matched }.toMutableList()
     for ((key, entry) in orphaned) {
-        val minute = key.toIntOrNull() ?: MED_DEFAULT_WAKE_MINUTE
-        val slot = open.minByOrNull { abs((it.toIntOrNull() ?: MED_DEFAULT_WAKE_MINUTE) - minute) } ?: break
+        // A dose on waking is at the day's waking, as the tab places it, and not at a default eight.
+        val minute = key.toIntOrNull() ?: wakeMinute
+        val distance = { slot: String -> abs((slot.toIntOrNull() ?: wakeMinute) - minute) }
+        val slot = open.filter { distance(it) <= pairWithin }.minByOrNull(distance) ?: continue
         open.remove(slot)
         matched[slot] = entry
     }
@@ -245,6 +266,7 @@ fun plannedDoses(
     journal: List<JournalEntry>,
     day: LocalDate,
     wakeMinute: Int = MED_DEFAULT_WAKE_MINUTE,
+    pairWithin: Int = MED_GRACE_MINUTES,
 ): List<PlannedDose> {
     val dayText = day.toString()
     val marks = journal
@@ -256,7 +278,7 @@ fun plannedDoses(
         .flatMap { medication ->
             val onWaking = medication.scheduleKind() == MedSchedule.WAKE
             val slots = medication.slots()
-            val settled = markedSlots(slots, marks[medication.id].orEmpty())
+            val settled = markedSlots(slots, marks[medication.id].orEmpty(), wakeMinute, pairWithin)
             slots.map { slot ->
                 val marked = settled[slot]
                 PlannedDose(
@@ -398,7 +420,12 @@ fun askedDoses(
     zone: ZoneId = ZoneId.systemDefault(),
 ): List<PlannedDose> {
     val createdOn = medications.associate { it.id to Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() }
-    return plannedDoses(medications, journal, day, wakeMinuteOf(journal, day, zone)).filter { dose ->
+    // The grace bounds a leftover mark's pairing only where a dose can still ring or be undone, today
+    // and yesterday: on the days before, a time moved by more than four hours would otherwise turn a
+    // course's whole record of taken doses into missed ones. shortcut: a dose taken this morning and
+    // moved to tonight still reads open today; re-key today's marks when the form saves a moved time.
+    val pairWithin = if (day < today.minusDays(1)) Int.MAX_VALUE else MED_GRACE_MINUTES
+    return plannedDoses(medications, journal, day, wakeMinuteOf(journal, day, zone), pairWithin).filter { dose ->
         val come = day < today || (day == today && dose.minuteOfDay <= nowMinute)
         dose.taken || (come && day >= (createdOn[dose.medicationId] ?: LocalDate.MIN))
     }
@@ -505,25 +532,37 @@ fun supplementWindow(intake: Map<Nutrient, Map<LocalDate, NutrientDay>>): Map<Nu
 /**
  * The minute the person got up on [day], read off the night's sleep record when there is one.
  *
- * The night is the sleep that ended first. An afternoon nap is filed under the same day as the
- * night before it, so taking the latest end would move a dose tied to waking to the middle of the
- * afternoon the moment a nap is logged.
+ * The night is [nightSpan]'s. An afternoon nap is filed under the same day as the night before it, so
+ * taking the latest end would move a dose tied to waking to the middle of the afternoon the moment a
+ * nap is logged.
  */
 fun wakeMinuteOf(journal: List<JournalEntry>, day: LocalDate, zone: ZoneId): Int {
     val wokeAt = recordedWakeAt(journal, day) ?: return MED_DEFAULT_WAKE_MINUTE
-    val time = Instant.ofEpochMilli(wokeAt).atZone(zone).toLocalTime()
-    return time.hour * 60 + time.minute
+    // A night filed in another zone that does not end on this day here — a flight since — is no
+    // waking of this day: its clock time would put the dose in the middle of the afternoon.
+    return wallMinuteOf(wokeAt, day, zone).takeIf { it in 0 until MINUTES_PER_DAY } ?: MED_DEFAULT_WAKE_MINUTE
 }
 
 /**
- * The moment [day]'s night ended by its sleep record — the earliest end filed under that day, for the
- * reason above — or null when no night was recorded. [wakeMinuteOf] supplies a default for a dose
- * that has to be timed from something; a morning check-in must not, since a made-up waking filed as
- * a recorded one is a claim about a night nobody logged.
+ * The wall-clock minute of [atMs] counted from [day]'s midnight in [zone]: negative before the day,
+ * past [MINUTES_PER_DAY] after it. Counted from the date as well as the time, so a row filed under a
+ * day in one zone is placed where it falls in this one, and on the wall clock, as a dose's minute is.
+ */
+internal fun wallMinuteOf(atMs: Long, day: LocalDate, zone: ZoneId): Int =
+    ChronoUnit.MINUTES.between(day.atStartOfDay(), Instant.ofEpochMilli(atMs).atZone(zone).toLocalDateTime()).toInt()
+
+/**
+ * The moment [day]'s night ended by its sleep record ([nightSpan]), or null when no night was
+ * recorded. [wakeMinuteOf] supplies a default for a dose that has to be timed from something; a
+ * morning check-in must not, since a made-up waking filed as a recorded one is a claim about a night
+ * nobody logged.
  */
 fun recordedWakeAt(journal: List<JournalEntry>, day: LocalDate): Long? {
     val dayText = day.toString()
-    return journal.filter { it.day == dayText }.mapNotNull(JournalEntry::sleepEndAt).minOrNull()
+    return journal.filter { it.day == dayText }
+        .mapNotNull(JournalEntry::sleepSpan)
+        .ifEmpty { null }
+        ?.let(::nightSpan)?.second
 }
 
 /**
@@ -536,8 +575,10 @@ fun lastMealMinuteOf(journal: List<JournalEntry>, day: LocalDate, zone: ZoneId, 
     val eatenAt = journal
         .filter { it.day == dayText && (it.countsAsMeal || (cups && it.isCaffeineCup)) }
         .maxOfOrNull(JournalEntry::occurredAt) ?: return null
-    val time = Instant.ofEpochMilli(eatenAt).atZone(zone).toLocalTime()
-    return time.hour * 60 + time.minute
+    // Where the meal falls from this day's midnight here, not its clock time alone: after a flight a
+    // breakfast filed under this day can be yesterday afternoon here, and a dinner under yesterday
+    // past this midnight — the one is no cue for today's dose, the other is.
+    return wallMinuteOf(eatenAt, day, zone)
 }
 
 /**
@@ -912,8 +953,12 @@ fun checkupStatuses(
     today: LocalDate,
     zone: ZoneId,
 ): List<CheckupStatus> = checkups.map { checkup ->
+    // A visit marked done for a day still ahead has not happened, and winds no clock.
     val lastDay = appointments
-        .filter { it.specialty == checkup.name && it.doneAt != null }
+        .filter {
+            it.specialty == checkup.name && it.doneAt != null &&
+                it.atMs < today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        }
         .maxOfOrNull(Appointment::atMs)
         ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
     val dueOn = lastDay?.plusMonths(checkup.everyMonths.toLong())
@@ -943,6 +988,9 @@ private const val HOUR_MS = 60 * 60 * 1_000L
 const val VISIT_REMIND_LATE_MS = HOUR_MS
 
 private const val MINUTES_PER_DAY = 24 * 60
+
+/** A day's minutes, for a dose of the evening before still listed past midnight. */
+internal const val MINUTES_IN_A_DAY = MINUTES_PER_DAY
 
 /**
  * The moment an appointment's reminder falls due: the morning of the day that was asked for.
@@ -983,14 +1031,25 @@ fun appointmentToRemind(
     appointments: List<Appointment>,
     nowMs: Long,
     zone: ZoneId,
-): Appointment? {
+): Appointment? = appointmentsToRemind(appointments, nowMs, zone).firstOrNull()
+
+/**
+ * Every visit owed its reminder at [nowMs], soonest first. All of them in one run: three visits of
+ * one morning come due together, and one a run would leave the later ones past their window by the
+ * time the hourly run came round for them.
+ */
+fun appointmentsToRemind(
+    appointments: List<Appointment>,
+    nowMs: Long,
+    zone: ZoneId,
+): List<Appointment> {
     fun dayOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
     val today = dayOf(nowMs)
     return appointments
         .filter { it.doneAt == null && it.remindedAt == null }
         .filter { it.atMs >= nowMs || (it.atMs > nowMs - VISIT_REMIND_LATE_MS && dayOf(it.atMs) == today) }
         .filter { nowMs >= appointmentRemindAt(it, zone) }
-        .minByOrNull(Appointment::atMs)
+        .sortedBy(Appointment::atMs)
 }
 
 /** Appointments still ahead, soonest first; the screen lists these and offers to mark them done. */

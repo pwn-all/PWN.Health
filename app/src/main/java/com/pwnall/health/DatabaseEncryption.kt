@@ -3,10 +3,13 @@ package com.pwnall.health
 import android.content.Context
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteFullException
+import android.os.Looper
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import net.zetetic.database.DatabaseErrorHandler
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
@@ -78,19 +81,23 @@ internal const val KEYSTORE_REFUSAL_INTERVAL_MS = 60_000L
 /**
  * Whether a refusal is a refused start of its own, to be counted against the record, rather than a
  * silence already counted and heard again. [StepsDb.get] keeps nothing of an open that threw, so
- * every later caller in the process asks the Keystore afresh — the activity's onResume a moment
- * after its onCreate, a widget, a receiver that catches the failure and lives on — and counted one
- * by one they would spend the three starts in a single launch. So a process is counted once
- * ([countedThisProcess]), and not at all within [KEYSTORE_REFUSAL_INTERVAL_MS] of the refusal
- * counted last. [lastCountedAtMs] is wall-clock time out of the preferences, and only as far as the
- * interval is it believed: one further off on either side — long ago, or ahead of a clock since set
- * back, or whatever a restored or hand-edited file holds — is counted, because waiting for the
- * clock to catch up with it would be a dead key keeping the app from starting all that while.
+ * every later caller in the process asks the Keystore afresh, and counted one by one they would
+ * spend the three starts in a single launch. So none is counted within
+ * [KEYSTORE_REFUSAL_INTERVAL_MS] of the refusal counted last — the page's "Try again" a minute on is
+ * a start of its own, the same process or not. Only a start the person can see counts ([inSight],
+ * the app's own window asking — not its onResume, a widget or a receiver):
+ * three silent starts of the step service or a widget, minutes apart, would otherwise set the record
+ * aside with nobody there, and what the service went on writing into the fresh file would be a
+ * second record, never merged back. [lastCountedAtMs] is wall-clock time out of the preferences,
+ * and only as far as the interval is it believed: one further off on either side — long ago, or
+ * ahead of a clock since set back, or whatever a restored or hand-edited file holds — is counted,
+ * because waiting for the clock to catch up with it would be a dead key keeping the app from
+ * starting all that while.
  */
-internal fun refusalCounts(countedThisProcess: Boolean, lastCountedAtMs: Long, nowMs: Long): Boolean {
+internal fun refusalCounts(lastCountedAtMs: Long, nowMs: Long, inSight: Boolean): Boolean {
     val longAgo = lastCountedAtMs <= nowMs - KEYSTORE_REFUSAL_INTERVAL_MS
     val aheadOfTheClock = lastCountedAtMs >= nowMs + KEYSTORE_REFUSAL_INTERVAL_MS
-    return !countedThisProcess && (longAgo || aheadOfTheClock)
+    return inSight && (longAgo || aheadOfTheClock)
 }
 
 /**
@@ -163,6 +170,18 @@ internal fun encryptionPlan(state: EncryptionState, header: FileHeader, key: Key
         }
     }
 
+/**
+ * The plan for a caller on the main thread: a conversion becomes opening the file as it is. A
+ * conversion rewrites the whole record, and a broadcast receiver or a widget asking on the main
+ * thread has seconds before the system kills the process — the half-made copy swept, and the next
+ * such start the same. The wish stays pending for the next start off the main thread.
+ */
+internal fun onMainThread(plan: EncryptionPlan): EncryptionPlan = when (plan) {
+    EncryptionPlan.ENCRYPT -> EncryptionPlan.OPEN_PLAIN
+    EncryptionPlan.DECRYPT -> EncryptionPlan.OPEN_CIPHERED
+    else -> plan
+}
+
 /** The position after the switch is moved to [wanted]: a wish for the next start, or a wish withdrawn. */
 internal fun requestedState(current: EncryptionState, wanted: Boolean): EncryptionState = when (current) {
     EncryptionState.OFF -> if (wanted) EncryptionState.PENDING_ON else current
@@ -234,11 +253,18 @@ internal enum class SetAside(
 /** A database is three files once written to; the log holds the writes the main file is missing. */
 private val DATABASE_PIECES = listOf("", "-wal", "-shm")
 
-/** Renames a database with its log and index. True when every piece that existed moved. */
-internal fun moveDatabaseFiles(from: String, to: String): Boolean = DATABASE_PIECES
-    .map { File(from + it) to File(to + it) }
-    .filter { (source, _) -> source.exists() }
-    .all { (source, target) -> source.renameTo(target) }
+/**
+ * Renames a database with its log and index, all of them or none. True when every piece that existed
+ * moved. Half a database is worse than none moved: the file without its log has lost the writes the
+ * log holds, so the pieces that did move go back.
+ */
+internal fun moveDatabaseFiles(from: String, to: String): Boolean {
+    val pieces = DATABASE_PIECES.map { File(from + it) to File(to + it) }.filter { (source, _) -> source.exists() }
+    val moved = pieces.takeWhile { (source, target) -> source.renameTo(target) }
+    if (moved.size == pieces.size) return true
+    moved.forEach { (source, target) -> target.renameTo(source) }
+    return false
+}
 
 /**
  * Puts back a swap the process died in the middle of. The swap is two renames — the original out to
@@ -265,7 +291,9 @@ internal fun recoverInterruptedSwap(dbFile: File) {
         // -wal and a -shm too, and a log belonging to no database, left beside the restored one, is
         // a log SQLite would try on it.
         DATABASE_PIECES.forEach { File(dbFile.path + it).delete() }
-        moveDatabaseFiles(kept, dbFile.path)
+        // Not opened over: the next open would make a fresh database under the name, and its first
+        // query would let the kept record go ([DatabaseEncryption.opened]).
+        check(moveDatabaseFiles(kept, dbFile.path)) { "the record kept from a conversion could not be put back" }
     }
     File(dbFile.path + CONVERTING).delete()
     // A hot journal left beside a copy that never finished: harmless to the fresh target it would
@@ -324,8 +352,7 @@ internal fun returnPlan(copy: FileHeader, key: KeyAccess): ReturnPlan = when {
  * stands under the live name. Whatever would not move, the record in use goes back under its name if
  * that name is still free — never renamed over a copy that half arrived.
  */
-internal fun swapIn(dbFile: File, copy: File): Boolean {
-    val aside = freeName(dbFile.path + SetAside.OWN.suffix)
+internal fun swapIn(dbFile: File, copy: File, aside: String = freeName(dbFile.path + SetAside.OWN.suffix)): Boolean {
     val swapped = moveDatabaseFiles(dbFile.path, aside) && moveDatabaseFiles(copy.path, dbFile.path)
     if (!swapped && !dbFile.exists()) moveDatabaseFiles(aside, dbFile.path)
     return swapped
@@ -388,24 +415,18 @@ internal object DatabaseEncryption {
     private const val KEY_REFUSED_AT = "keystoreRefusedAt"
     private const val SOURCE_FLAGS = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY
 
-    /**
-     * Whether a refusal has been counted in this process already ([refusalCounts]). Touched only by
-     * [refuse], inside [reconcile] and so under [StepsDb.get]'s lock.
-     */
-    private var refusalCounted = false
-
     fun state(context: Context): EncryptionState = dbPrefs(context).getString(KEY_STATE, null)
         ?.let { name -> EncryptionState.entries.firstOrNull { it.name == name } }
         ?: EncryptionState.OFF
 
-    /** Moves the switch. Nothing happens to the file here; that is the next start's, under [StepsDb.get]. */
-    fun request(context: Context, wanted: Boolean): EncryptionState {
+    /**
+     * Moves the switch, or null when the storage would not keep the move. Nothing happens to the
+     * file here; that is the next start's, under [StepsDb.get].
+     */
+    suspend fun request(context: Context, wanted: Boolean): EncryptionState? = withContext(Dispatchers.IO) {
         val next = requestedState(state(context), wanted)
-        dbPrefs(context).edit(commit = true) {
-            putString(KEY_STATE, next.name)
-            remove(KEY_ERROR)
-        }
-        return next
+        val stored = dbPrefs(context).edit().putString(KEY_STATE, next.name).remove(KEY_ERROR).commit()
+        next.takeIf { stored }
     }
 
     /**
@@ -437,11 +458,9 @@ internal object DatabaseEncryption {
      * for the next start, like the switch's and for the same reason: the two files change places in
      * [reconcile], before anything can be holding either of them open.
      */
-    fun requestReturn(context: Context) {
-        dbPrefs(context).edit(commit = true) {
-            putBoolean(KEY_RETURN, true)
-            remove(KEY_ERROR)
-        }
+    suspend fun requestReturn(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val stored = dbPrefs(context).edit().putBoolean(KEY_RETURN, true).remove(KEY_ERROR).commit()
+        stored
     }
 
     /** The damaged copies, logs included, zipped into [out]: the way such a file leaves private storage. */
@@ -454,8 +473,9 @@ internal object DatabaseEncryption {
      * before the builder; see the class comment for why nowhere else will do. Throws, and opens
      * nothing, when the file is ciphered and the Keystore would not say whether the key is here —
      * and is then called again by every later caller in the process, there being no instance yet.
+     * [inSight] is the app's own window asking, the one start a refusal is counted for ([refusalCounts]).
      */
-    fun reconcile(context: Context, dbFile: File): ByteArray? {
+    fun reconcile(context: Context, dbFile: File, inSight: Boolean = false): ByteArray? {
         // An app that never turned the switch on has no key and nothing to look at. This is the
         // path almost every start takes, and it is also what leaves a damaged plain file to the
         // quarantine: only a phone that has held a key can be looking at ciphertext.
@@ -465,31 +485,56 @@ internal object DatabaseEncryption {
         // ([encryptionPlan] reads it for no other), a file to be opened or made under the cipher.
         // A phone that turned the switch off again keeps its key for the copies kept under it, and
         // a plain file that needs nothing of the Keystore is no reason to wake it at every start.
-        val key by lazy { runCatching { DatabaseKey.passphraseOrNull(context) } }
+        val keyAsked = lazy { runCatching { DatabaseKey.passphraseOrNull(context) } }
+        val key by keyAsked
         // Before the file is looked at: a record asked back takes the live name first, and the
-        // switch with it, and the start goes on from there like any other.
-        if (dbPrefs(context).getBoolean(KEY_RETURN, false)) bringBack(context, dbFile, key)
+        // switch with it, and the start goes on from there like any other. Not for a caller on the
+        // main thread, for whom the Keystore, a read of the copy and the renames would be a wait the
+        // system ends: the wish stands for the next start off it, as a conversion's does.
+        val onMain = Looper.myLooper() == Looper.getMainLooper()
+        if (!onMain && dbPrefs(context).getBoolean(KEY_RETURN, false)) bringBack(context, dbFile, key)
         val state = state(context)
         val header = fileHeader(dbFile)
         val access = if (header == FileHeader.CIPHERED) key.access() else KeyAccess.NONE
-        val passphrase = when (encryptionPlan(state, header, access)) {
-            EncryptionPlan.OPEN_PLAIN -> null
-            EncryptionPlan.OPEN_CIPHERED -> cipherKey(context, key.getOrNull())
-            EncryptionPlan.ENCRYPT -> cipherKey(context, key.getOrNull())?.let { encrypt(context, dbFile, it) }
-            EncryptionPlan.DECRYPT -> decrypt(context, dbFile, requireNotNull(key.getOrNull()))
-            EncryptionPlan.LOCK_ASIDE -> lockAside(context, dbFile, SetAside.LOCKED)
-            EncryptionPlan.REFUSE -> refuse(context, dbFile, requireNotNull(key.exceptionOrNull()))
-        }
-        // Whatever was asked, the switch now shows what the file is: a pending wish that was
-        // granted, or one that could not be, or one a dead process granted without writing it down.
-        // A start that got this far also clears the count of starts the Keystore refused.
+        val planned = encryptionPlan(state, header, access)
+        val plan = if (onMain) onMainThread(planned) else planned
+        val passphrase = carryOut(context, dbFile, plan, keyAsked, inSight)
+        // A conversion put off leaves the wish as it stands.
+        if (plan == planned) settle(context, passphrase)
+        return passphrase
+    }
+
+    /** [plan] done to [dbFile]; the passphrase the file now opens under, null for plain. */
+    private fun carryOut(
+        context: Context,
+        dbFile: File,
+        plan: EncryptionPlan,
+        key: Lazy<Result<ByteArray?>>,
+        inSight: Boolean,
+    ): ByteArray? = when (plan) {
+        EncryptionPlan.OPEN_PLAIN -> null
+        EncryptionPlan.OPEN_CIPHERED -> cipherKey(context, key.value.getOrNull())
+        EncryptionPlan.ENCRYPT -> cipherKey(context, key.value.getOrNull())?.let { encrypt(context, dbFile, it) }
+        EncryptionPlan.DECRYPT -> decrypt(context, dbFile, requireNotNull(key.value.getOrNull()))
+        EncryptionPlan.LOCK_ASIDE -> lockAside(context, dbFile, SetAside.LOCKED)
+        EncryptionPlan.REFUSE -> refuse(context, dbFile, requireNotNull(key.value.exceptionOrNull()), inSight)
+    }
+
+    /**
+     * Whatever was asked, the switch now shows what the file is: a pending wish that was granted, or
+     * one that could not be, or one a dead process granted without writing it down. A start that got
+     * this far also clears the count of starts the Keystore refused. Most starts find all three as
+     * they are, and a commit is a write to the disk at every start.
+     */
+    private fun settle(context: Context, passphrase: ByteArray?) {
         val settled = if (passphrase == null) EncryptionState.OFF else EncryptionState.ON
-        dbPrefs(context).edit(commit = true) {
+        val prefs = dbPrefs(context)
+        if (state(context) == settled && !prefs.contains(KEY_REFUSALS) && !prefs.contains(KEY_REFUSED_AT)) return
+        prefs.edit(commit = true) {
             putString(KEY_STATE, settled.name)
             remove(KEY_REFUSALS)
             remove(KEY_REFUSED_AT)
         }
-        return passphrase
     }
 
     /**
@@ -507,13 +552,12 @@ internal object DatabaseEncryption {
      * a start of its own is thrown back as it came, adding nothing to the count and setting nothing
      * aside, however high the count already stands.
      */
-    private fun refuse(context: Context, dbFile: File, failure: Throwable): ByteArray? {
+    private fun refuse(context: Context, dbFile: File, failure: Throwable, inSight: Boolean): ByteArray? {
         val prefs = dbPrefs(context)
         val now = System.currentTimeMillis()
-        if (!refusalCounts(refusalCounted, prefs.getLong(KEY_REFUSED_AT, 0L), now)) throw failure
+        if (!refusalCounts(prefs.getLong(KEY_REFUSED_AT, 0L), now, inSight)) throw failure
         val refusals = prefs.getInt(KEY_REFUSALS, 0)
         if (!refusalLocksAside(refusals)) {
-            refusalCounted = true
             prefs.edit(commit = true) {
                 putInt(KEY_REFUSALS, refusals + 1)
                 putLong(KEY_REFUSED_AT, now)
@@ -564,16 +608,25 @@ internal object DatabaseEncryption {
         return when {
             unread != null -> if (sourceUnreadable(unread)) lock(dbFile, copy) else encryptionFailureOf(unread)
 
-            // The record set aside could not take the live one's place.
-            !swapIn(dbFile, copy) -> EncryptionFailure.FILES
+            // The record set aside could not take the live one's place. One that did is another
+            // record under the name: its rows are not the ones the backups know.
+            !freeName(dbFile.path + SetAside.OWN.suffix).let { aside ->
+                startOver(context, aside) {
+                    // The wish is granted the moment both files stand where it asked: a process that
+                    // died after this and asked again would put the other record back.
+                    // And the switch with it, in the same write: what the file under the name now is.
+                    swapIn(dbFile, copy, aside).also { swapped ->
+                        if (swapped) {
+                            dbPrefs(context).edit(commit = true) {
+                                remove(KEY_RETURN)
+                                putString(KEY_STATE, (if (ciphered) EncryptionState.ON else EncryptionState.OFF).name)
+                            }
+                        }
+                    }
+                }
+            } -> EncryptionFailure.FILES
 
-            else -> {
-                val settled = if (ciphered) EncryptionState.ON else EncryptionState.OFF
-                dbPrefs(context).edit(commit = true) { putString(KEY_STATE, settled.name) }
-                // Another record stands under the name: its rows are not the ones the backups know.
-                forgetInstallId(context)
-                null
-            }
+            else -> null
         }
     }
 
@@ -597,10 +650,21 @@ internal object DatabaseEncryption {
      * The file at [path] was just quarantined as corrupt, under the name [aside]. If this start
      * converted it, the `.bak` beside it is the only whole record there is, and the fresh database
      * Room opens next must not be the open that lets it go: it moves beside the quarantined copy, as
-     * `steps.db.corrupt.pre-encrypt.bak`, where nothing sweeps it and `sqlite3` reads it back.
+     * `steps.db.corrupt.pre-encrypt.bak`, where nothing sweeps it and `sqlite3` reads it back. False
+     * when it would not move, and the start does not go on to that open.
      */
-    fun keepOriginalBesideCorrupt(path: String, aside: String) {
-        listOf(PRE_ENCRYPT, PRE_DECRYPT).forEach { suffix -> moveDatabaseFiles(path + suffix, aside + suffix) }
+    fun keepOriginalBesideCorrupt(path: String, aside: String): Boolean {
+        val moved = mutableListOf<String>()
+        for (suffix in listOf(PRE_ENCRYPT, PRE_DECRYPT)) {
+            if (!moveDatabaseFiles(path + suffix, aside + suffix)) {
+                // All or none, as each move is: one original left behind and the other gone would have
+                // the next start's recovery put the wrong one back.
+                moved.forEach { back -> moveDatabaseFiles(aside + back, path + back) }
+                return false
+            }
+            moved += suffix
+        }
+        return true
     }
 
     /**
@@ -643,10 +707,9 @@ internal object DatabaseEncryption {
      * finds it unreadable and quarantines it as `.corrupt`: kept either way.
      */
     private fun lockAside(context: Context, dbFile: File, kind: SetAside): ByteArray? {
-        if (moveDatabaseFiles(dbFile.path, freeName(dbFile.path + kind.suffix))) {
-            // The fresh database that follows is a new installation as far as backups can tell.
-            forgetInstallId(context)
-        } else {
+        // The fresh database that follows is a new installation as far as backups can tell.
+        val aside = freeName(dbFile.path + kind.suffix)
+        if (!startOver(context, aside) { moveDatabaseFiles(dbFile.path, aside) }) {
             recordError(context, EncryptionFailure.FILES)
         }
         return null
@@ -814,17 +877,26 @@ internal class CipherOpenHelperFactory(private val passphrase: ByteArray) : Supp
              * back at every start with the switch out of reach. Such a file goes the corrupt file's
              * way — moved aside by the quarantine's own hand, since there is no opened database to
              * hand the callback — and the open is made once more, on the fresh file that follows.
-             * A file that would not move is not opened over: the exception goes on as it came.
+             * A file that would not move is not opened over: the exception goes on as it came. One
+             * caller at a time: two first queries refused together would both set the file aside
+             * under the one free name, the second moving the fresh empty file over the record.
              */
-            private fun quarantining(open: () -> SupportSQLiteDatabase): SupportSQLiteDatabase =
+            private fun quarantining(open: () -> SupportSQLiteDatabase): SupportSQLiteDatabase = synchronized(this) {
                 try {
                     open()
                 } catch (notADatabase: SQLiteNotADatabaseException) {
                     val path = configuration.name?.let { configuration.context.getDatabasePath(it).path }
-                    if (path == null || !quarantineDatabaseFiles(path)) throw notADatabase
-                    forgetInstallId(configuration.context)
+                        ?: throw notADatabase
+                    val aside = freeName(path + SetAside.DAMAGED.suffix)
+                    if (!startOver(configuration.context, aside) {
+                            quarantineDatabaseFiles(path, aside)
+                        }
+                    ) {
+                        throw notADatabase
+                    }
                     open()
                 }
+            }
 
             override fun close() = helper.close()
         }

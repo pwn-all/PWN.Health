@@ -39,6 +39,8 @@ internal class ExportTable(
     override val name: String,
     val columns: Map<String, Int>,
     private val records: List<List<String>>,
+    /** Whether the last row stops short of the header: the file was cut off inside it. */
+    val cutOff: Boolean = false,
 ) : ExportPart {
     /** The data rows, addressed by column name. */
     val rows: List<CsvRow> get() = records.map { CsvRow(columns, it) }
@@ -64,6 +66,10 @@ internal class ExportTable(
      */
     fun columnAt(index: Int): String? = columns.entries.firstOrNull { it.value == index }?.key
 }
+
+/** Whether a reader that claimed the part was handed less than it holds: no JSON, or a table cut off. */
+private val ExportPart.readShort: Boolean
+    get() = (this is ExportDocument && unparsable) || (this is ExportTable && cutOff)
 
 /** One JSON file out of an export, still as its characters. */
 internal class ExportDocument(override val name: String, val text: String) : ExportPart {
@@ -189,7 +195,7 @@ internal fun readHealthExports(
                     val export = claimed.getOrPut(reader.app, ::ReadExport)
                     export.parts += 1
                     export.records += reader.read(listOf(part), context)
-                    if (part is ExportDocument && part.unparsable) skipped += 1
+                    if (part.readShort) skipped += 1
                 }
             }
         }
@@ -274,16 +280,32 @@ internal fun String.beforeTheTrack(): String = substringBefore("<Track")
 
 /** The text as a table, or null where it has no header row this could address a column by. */
 private fun ArchiveEntry.exportTable(text: String): ExportTable? {
-    val records = csvRecords(text, csvDelimiter(text)).dropPrefixLine()
+    val records = csvRecords(text, csvDelimiter(text), MAX_TABLE_RECORDS).dropPrefixLine()
+    // A table whose figures read as no record at all was cut off or past the cap: said as a part left
+    // unread, so a day total is not taken from the rest of the archive as though it were whole. Prose
+    // in a `.txt` beside the data, or a template of bare commas, is no table left unread.
+    if (records.isEmpty()) {
+        if (TABLE_EXTENSIONS.any { fileName.endsWith(it) } && text.any(Char::isLetterOrDigit)) refuse()
+        return null
+    }
+    // A last row shorter than the header is a row cut off where the file was: the table is read, and
+    // said to be a part once a reader claims it, so its day totals do not lower whole ones already here.
+    val cutOff = records.size > 1 && records.last().size < records.first().size
     val columns = records.firstOrNull()
         .orEmpty()
         .mapIndexed { index, cell -> cell.headerKey() to index }
         .filter { it.first.isNotEmpty() }
         .toMap()
-    return columns.takeIf { it.isNotEmpty() }?.let { ExportTable(name, it, records.drop(1)) }
+    return columns.takeIf { it.isNotEmpty() }?.let { ExportTable(name, it, records.drop(1), cutOff) }
 }
 
+/** The most records one table of an export is read to; years of minute-by-minute data stay far below. */
+private const val MAX_TABLE_RECORDS = 2_000_000
+
 private val READABLE_EXTENSIONS = listOf(".csv", ".tsv", ".txt", ".json", ".tcx")
+
+/** The readable files that are nothing but a table. */
+private val TABLE_EXTENSIONS = listOf(".csv", ".tsv")
 
 /**
  * The readable files that are not tables.
@@ -341,8 +363,17 @@ private fun List<List<String>>.dropPrefixLine(): List<List<String>> {
     if (size < 2) return this
     val above = this[0].size
     val header = this[1].size
-    return if (header - above >= PREFIX_CELL_GAP && header >= PREFIXED_HEADER_COLUMNS) drop(1) else this
+    // A prefix line is narrow — `com.samsung.<type>,<version>,<schema>` — and a header with a note of
+    // commas under it is not one: its first data row is merely wider.
+    return if (above <= PREFIX_LINE_CELLS && header - above >= PREFIX_CELL_GAP && header >= PREFIXED_HEADER_COLUMNS) {
+        drop(1)
+    } else {
+        this
+    }
 }
+
+/** The most cells a prefix line has: Samsung's names its table, its version and its schema. */
+private const val PREFIX_LINE_CELLS = 3
 
 /** How many cells wider the real header must be than the line above it, to call that line a prefix. */
 private const val PREFIX_CELL_GAP = 3

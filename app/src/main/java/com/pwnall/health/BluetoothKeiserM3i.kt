@@ -77,6 +77,9 @@ object BluetoothKeiserM3i {
         )
     }
 
+    /** The number the console was given, which is what tells one bike in a studio from the next. */
+    fun equipmentNumber(payload: ByteArray?): Int? = payload?.takeIf { firmwareMinor(it) != null }?.u8(3)
+
     /**
      * The firmware's minor version, and by returning it at all, the verdict that this really is a
      * Keiser packet: long enough, build 6, two decimal version digits and an ordinal the console

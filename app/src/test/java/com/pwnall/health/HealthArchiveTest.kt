@@ -41,7 +41,7 @@ class HealthArchiveTest {
 
     /** The picked file already in memory; the app itself always streams it from where it lives. */
     private fun walkArchive(bytes: ByteArray, name: String, visit: (ArchiveEntry) -> Boolean): Boolean =
-        walkArchive({ ByteArrayInputStream(bytes) }, name, visit)
+        walkArchive({ ByteArrayInputStream(bytes) }, name, visit = visit)
 
     /** Every entry as text; one too large to hold is left out rather than truncated ([ArchiveEntry.text]). */
     private fun texts(bytes: ByteArray, name: String = "export.zip"): Map<String, String> {
@@ -214,6 +214,137 @@ class HealthArchiveTest {
 
         assertFalse(whole)
         assertEquals(blocks.map { it.first }, seen)
+    }
+
+    /**
+     * An entry that inflates past the streamed limit, read by a reader that stops the walk itself
+     * once it has its file — Apple's does: the entry ends at the limit and the walk says it gave up.
+     * The limit is set low here; the real one is far above any export.
+     */
+    @Test
+    fun aStreamedEntryPastItsLimitIsCutAndSaidToBe() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("export.xml"))
+            zip.write(ByteArray(4 * 1024 * 1024))
+            zip.closeEntry()
+        }
+        var read = 0L
+        val whole =
+            walkArchive({ ByteArrayInputStream(out.toByteArray()) }, "e.zip", streamLimit = 1024 * 1024) { entry ->
+                read = entry.reader().skip(Long.MAX_VALUE)
+                false
+            }
+
+        assertFalse(whole)
+        assertEquals("exactly the limit, not a read past it", 1024L * 1024, read)
+    }
+
+    /**
+     * A streamed entry under its limit is read to its end, however much of the archive budget it alone
+     * spends — Apple's export of a long life is larger than that budget — and the walk gives up only on
+     * the entry after it. Both limits are set low here.
+     */
+    @Test
+    fun aStreamedEntryPastTheArchiveBudgetIsReadWholeAndTheNextOneRefused() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("export.xml"))
+            zip.write(ByteArray(3 * 1024 * 1024))
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("after.csv"))
+            zip.write("Date,Weight\n".toByteArray())
+            zip.closeEntry()
+        }
+        val seen = mutableListOf<String>()
+        var read = 0L
+        val whole = walkArchive(
+            { ByteArrayInputStream(out.toByteArray()) },
+            "e.zip",
+            budget = 2L * 1024 * 1024,
+            streamLimit = 4L * 1024 * 1024,
+        ) { entry ->
+            seen += entry.name
+            if (entry.name == "export.xml") read = entry.reader().skip(Long.MAX_VALUE)
+            true
+        }
+
+        assertEquals(3L * 1024 * 1024, read)
+        assertEquals(listOf("export.xml"), seen)
+        assertFalse(whole)
+    }
+
+    /** An entry cut at its limit ends the walk: the entry after it would be found only by inflating the rest. */
+    @Test
+    fun aCutEntryEndsTheWalk() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("export.xml"))
+            zip.write(ByteArray(4 * 1024 * 1024))
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("after.csv"))
+            zip.write("Date,Weight\n".toByteArray())
+            zip.closeEntry()
+        }
+        val seen = mutableListOf<String>()
+        val whole =
+            walkArchive({ ByteArrayInputStream(out.toByteArray()) }, "e.zip", streamLimit = 1024 * 1024) { entry ->
+                seen += entry.name
+                entry.reader().skip(Long.MAX_VALUE)
+                true
+            }
+
+        assertFalse(whole)
+        assertEquals(listOf("export.xml"), seen)
+    }
+
+    /** A file opened on its own, not an archive, is held to the same streamed limit. */
+    @Test
+    fun aFileOnItsOwnIsHeldToTheStreamedLimitToo() {
+        var read = 0L
+        val whole = walkArchive(
+            { ByteArrayInputStream(ByteArray(4 * 1024 * 1024)) },
+            "export.xml",
+            streamLimit =
+            1024 * 1024,
+        ) {
+            read = it.reader().skip(Long.MAX_VALUE)
+            false
+        }
+
+        assertFalse(whole)
+        assertEquals(1024L * 1024, read)
+    }
+
+    /** An entry that ends exactly at its limit ended on its own: nothing was cut. */
+    @Test
+    fun anEntryEndingAtItsLimitIsWhole() {
+        var read = 0L
+        val whole = walkArchive({ ByteArrayInputStream(ByteArray(1024)) }, "export.xml", streamLimit = 1024) {
+            read = it.reader().skip(Long.MAX_VALUE)
+            false
+        }
+
+        assertTrue(whole)
+        assertEquals(1024L, read)
+    }
+
+    /** A text entry the limit cut is refused, never handed over as though its prefix were the file. */
+    @Test
+    fun aCutTextEntryIsRefusedRatherThanTruncated() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("weight.csv"))
+            zip.write("Date,Weight\n".repeat(200_000).toByteArray())
+            zip.closeEntry()
+        }
+        var text: String? = "unset"
+        walkArchive({ ByteArrayInputStream(out.toByteArray()) }, "e.zip", streamLimit = 100_000) { entry ->
+            text = entry.text()
+            true
+        }
+
+        assertNull(text)
     }
 
     /**

@@ -29,7 +29,10 @@ sealed interface ColmiSyncResult {
     data class Rejected(val detail: String) : ColmiSyncResult
 }
 
-/** One bounded battery-handshake + today's step-history exchange. */
+/**
+ * One bounded battery handshake, then today's step history and yesterday's. Yesterday's as well: a
+ * ring synced each morning would otherwise hand over every day only as far as the morning.
+ */
 internal class ColmiSyncSession(
     private val model: ColmiRingModel,
     private val sourceId: String,
@@ -46,6 +49,10 @@ internal class ColmiSyncSession(
     private var stage = Stage.BATTERY
     private var battery: ColmiBatteryStatus? = null
     private val history = ColmiSportHistoryAssembler()
+
+    /** The day the history being answered is for: nought today, one yesterday. */
+    private var dayOffset = 0
+    private val gathered = mutableListOf<ColmiSportSample>()
 
     fun firstRequest(): ByteArray = BluetoothColmiRing.batteryRequest()
 
@@ -75,22 +82,50 @@ internal class ColmiSyncSession(
         Stage.HISTORY -> when (val result = history.accept(payload)) {
             ColmiSportHistoryResult.AwaitingMore -> ColmiSyncResult.AwaitingMore
 
-            ColmiSportHistoryResult.NoData -> complete(emptyList())
+            ColmiSportHistoryResult.NoData -> dayDone(emptyList())
 
-            is ColmiSportHistoryResult.Complete -> complete(result.samples)
+            is ColmiSportHistoryResult.Complete -> dayDone(result.samples)
 
-            is ColmiSportHistoryResult.Rejected ->
+            // Today's is the sync; yesterday's is what it adds, and a ring that will not give it still
+            // gives today.
+            is ColmiSportHistoryResult.Rejected -> if (dayOffset == 0) {
                 ColmiSyncResult.Rejected("history_${result.reason.name.lowercase()}")
+            } else {
+                complete(gathered)
+            }
         }
 
         Stage.COMPLETE -> ColmiSyncResult.Rejected("unexpected_packet")
+    }
+
+    private companion object {
+        /** Yesterday: the day before it was whole at the sync before. */
+        const val LAST_DAY_OFFSET = 1
+    }
+
+    /**
+     * Today's history, once yesterday's is what the ring was asked for and it will not answer: a ring
+     * that gave today has given the sync. Null before that.
+     */
+    fun settle(): ColmiHistorySnapshot? {
+        if (stage != Stage.HISTORY || dayOffset == 0) return null
+        return (complete(gathered) as? ColmiSyncResult.Complete)?.snapshot
+    }
+
+    private fun dayDone(samples: List<ColmiSportSample>): ColmiSyncResult {
+        gathered.addAll(0, samples)
+        if (dayOffset == LAST_DAY_OFFSET) return complete(gathered)
+        val status = battery ?: return ColmiSyncResult.Rejected("missing_battery")
+        dayOffset += 1
+        return ColmiSyncResult.RequestHistory(status, BluetoothColmiRing.sportHistoryRequest(dayOffset))
     }
 
     private fun complete(samples: List<ColmiSportSample>): ColmiSyncResult {
         val status = battery ?: return ColmiSyncResult.Rejected("missing_battery")
         val syncedAt = clock()
         val today = Instant.ofEpochMilli(syncedAt).atZone(zoneId).toLocalDate()
-        val dated = samples.withinADayOf(today)
+        // One sample an interval: asked across midnight, today's answer and yesterday's are the same day.
+        val dated = samples.withinADayOf(today).distinctBy { it.startedAtLocal }
         // Every record off by more than a day is the ring's clock, not a stray record. Saying so
         // beats quietly saving an empty day that looks like a day nobody walked.
         if (samples.isNotEmpty() && dated.isEmpty()) return ColmiSyncResult.Rejected("history_clock_unset")

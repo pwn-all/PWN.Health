@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d min</string>
     <string name="steps_unit">passi</string>
     <string name="delete_record_title">Eliminare la registrazione?</string>
+    <string name="history_delete_body">La voce scompare dalla storia clinica e dal referto per il medico.</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">P %1$s · G %2$s · C %3$s g</string>
@@ -1615,6 +1616,7 @@
     <string name="db_encrypt_restart">Chiudi l’app</string>
     <string name="db_encrypt_error">Non è stato possibile applicare l’ultima modifica: %1$s.</string>
     <string name="db_failure_keystore">l’archivio chiavi di questo telefono non ha risposto</string>
+    <string name="db_open_failed">Non è stato possibile aprire il tuo registro in questo momento. Riprova tra un minuto.</string>
     <string name="db_failure_no_key">nessuna chiave su questo telefono apre il database messo da parte</string>
     <string name="db_failure_storage">la memoria del telefono è piena</string>
     <string name="db_failure_files">non è stato possibile leggere, copiare o spostare i file del database</string>

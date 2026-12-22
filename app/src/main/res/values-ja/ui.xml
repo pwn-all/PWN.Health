@@ -83,6 +83,7 @@
     <string name="home_duration_m">%1$d分</string>
     <string name="steps_unit">歩</string>
     <string name="delete_record_title">記録を削除しますか？</string>
+    <string name="history_delete_body">この項目は病歴と医師向けレポートから消えます。</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">たんぱく質 %1$s · 脂質 %2$s · 炭水化物 %3$s g</string>
@@ -1565,6 +1566,7 @@
     <string name="db_encrypt_restart">アプリを閉じる</string>
     <string name="db_encrypt_error">前回の変更を適用できませんでした：%1$s。</string>
     <string name="db_failure_keystore">このスマートフォンのキーストアが応答しませんでした</string>
+    <string name="db_open_failed">記録を今は開けませんでした。1分後にもう一度お試しください。</string>
     <string name="db_failure_no_key">退避されたデータベースを開ける鍵がこのスマートフォンにありません</string>
     <string name="db_failure_storage">スマートフォンのストレージに空きがありません</string>
     <string name="db_failure_files">データベースのファイルの読み込み、コピー、または移動ができませんでした</string>

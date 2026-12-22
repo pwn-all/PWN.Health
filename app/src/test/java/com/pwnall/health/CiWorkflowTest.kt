@@ -95,11 +95,53 @@ class CiWorkflowTest {
      */
     @Test
     fun everyJobHasAnImageOfItsOwnAndATimeout() {
-        assertEquals(listOf("build", "signed", "release"), jobs(build).map { it.trim().substringBefore(':') })
+        assertEquals(
+            listOf("onnxruntime", "build", "signed", "release"),
+            jobs(build).map { it.trim().substringBefore(':') },
+        )
         workflows.values.flatMap(::jobs).forEach { job ->
             assertTrue(job, Regex("""\n    runs-on: ubuntu-[0-9]+\.[0-9]+\n""").containsMatchIn(job))
             val minutes = Regex("""\n    timeout-minutes: ([0-9]+)\n""").find(job)?.groupValues?.get(1)?.toInt()
             assertTrue(job, minutes != null && minutes <= 90)
+        }
+    }
+
+    /**
+     * ONNX Runtime is built from source, not committed, and the app's build stops without it. Every
+     * job that runs Gradle waits for the workflow's onnxruntime job and restores the AAR that job
+     * built or found, and fails at the restore if it is not there.
+     */
+    @Test
+    fun everyJobThatRunsGradleRestoresOnnxRuntimeFirst() {
+        val gradleJobs = workflows.flatMap { (file, text) ->
+            jobs(text).filter { "./gradlew" in it }.map { file to it }
+        }
+        assertTrue("the jobs are read: ${gradleJobs.map { it.first }}", gradleJobs.size >= 3)
+        gradleJobs.forEach { (file, job) ->
+            val name = "$file ${job.trim().substringBefore(':')}"
+            assertTrue(name, "\n    needs: onnxruntime\n" in job)
+            val restore = "- *onnxruntime-restore" in job ||
+                ("uses: actions/cache/restore@" in job && "fail-on-cache-miss: true" in job)
+            assertTrue(name, restore)
+        }
+    }
+
+    /**
+     * The cache is keyed on every file build.sh reads, so a changed input builds a new AAR instead of
+     * restoring the one made without it; the release and its commit are pinned in build.sh itself.
+     * One key everywhere: a restore under any other would find nothing the build put there.
+     */
+    @Test
+    fun theOnnxRuntimeCacheIsKeyedOnEveryFileTheScriptReads() {
+        val script = File("../tools/onnxruntime-android/build.sh").readText()
+        val inputs = Regex("""[$]HERE/(\w+\.\w+)""").findAll(script).map { it.groupValues[1] }.toSet() + "build.sh"
+        val keys = workflows.values.flatMap { text ->
+            Regex("""\n +key: (?:&\S+ )?(onnxruntime-android-.*)""").findAll(text).map { it.groupValues[1] }.toList()
+        }
+        assertTrue("the keys are read: $keys", keys.size >= 3 && "ops.config" in inputs)
+        assertEquals(keys.toString(), 1, keys.toSet().size)
+        inputs.forEach { input ->
+            assertTrue("the key leaves out $input", "'tools/onnxruntime-android/$input'" in keys[0])
         }
     }
 

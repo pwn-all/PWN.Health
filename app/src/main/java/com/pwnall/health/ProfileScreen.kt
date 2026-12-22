@@ -102,6 +102,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,6 +110,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
@@ -173,9 +176,11 @@ fun ProfileScreen(
     // switch moves again.
     var dbEncryption by remember { mutableStateOf(DatabaseEncryption.state(context)) }
     var dbEncryptionError by remember { mutableStateOf(DatabaseEncryption.lastError(context)) }
-    // What waits beside the database in use, if anything ([SetAside]): read once, and again when a
-    // copy has been let go of, since a copy of another kind may be waiting behind it.
-    var setAside by remember { mutableStateOf(DatabaseEncryption.setAside(context)) }
+    // What waits beside the database in use, if anything ([SetAside]): read once, off the main thread
+    // as it lists the databases folder, and again when a copy has been let go of, since a copy of
+    // another kind may be waiting behind it.
+    var setAside by remember { mutableStateOf<SetAside?>(null) }
+    LaunchedEffect(Unit) { setAside = withContext(Dispatchers.IO) { DatabaseEncryption.setAside(context) } }
     // Every message written here — "Saved", the import's summary — takes itself back down after
     // the same window a quick log's tick is shown for, rather than sitting under the section until
     // the page is left, long after the thing it reported had happened.
@@ -211,7 +216,7 @@ fun ProfileScreen(
     // Only a tree that came back turns the switch on; a picker dismissed leaves it as it was.
     val pickBackupFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         tree?.let {
-            AutoBackup.enable(context, it)
+            if (!AutoBackup.enable(context, it)) fail(resources.getString(R.string.backup_auto_folder_gone))
             autoBackup = AutoBackup.state(context)
         }
     }
@@ -261,21 +266,22 @@ fun ProfileScreen(
         energyGoal != baseProfile.energyGoal ||
         remindersEnabled != baseProfile.remindersEnabled
     val saveSettings: () -> Unit = {
+        // The answers as they stood at the tap: a switch moved while the write is under way is a
+        // change not yet saved, and the reminders follow what was.
+        val saved = baseProfile.copy(
+            unitSystem = unitSystem,
+            dailyStepGoal = goal.toLong(),
+            automaticSleepDetection = automaticSleepDetection,
+            energyGoal = energyGoal,
+            remindersEnabled = remindersEnabled,
+        )
         scope.launch {
             // Like every other write on this page: a tab tapped straight after Save leaves the page,
             // not the answers half-applied — saved with the reminders still as they were.
             withContext(NonCancellable) {
-                db.saveProfile(
-                    baseProfile.copy(
-                        unitSystem = unitSystem,
-                        dailyStepGoal = goal.toLong(),
-                        automaticSleepDetection = automaticSleepDetection,
-                        energyGoal = energyGoal,
-                        remindersEnabled = remindersEnabled,
-                    ),
-                )
-                Reminders.apply(context, remindersEnabled)
-                if (automaticSleepDetection && hasUsageStatsAccess(context)) {
+                db.saveProfile(saved)
+                Reminders.apply(context, saved.remindersEnabled)
+                if (saved.automaticSleepDetection && hasUsageStatsAccess(context)) {
                     withContext(Dispatchers.IO) { detectEstimatedSleep(context) }
                 }
                 confirm(resources.getString(R.string.profile_saved))
@@ -335,7 +341,12 @@ fun ProfileScreen(
             scope.launch {
                 withContext(Dispatchers.IO) {
                     runCatching {
-                        context.contentResolver.openOutputStream(document, "wt")!!.use { out ->
+                        val opened = context.contentResolver.openOutputStream(document, "wt")
+                        (
+                            opened ?: throw FileNotFoundException(
+                                resources.getString(R.string.file_import_unopenable),
+                            )
+                            ).use { out ->
                             DatabaseEncryption.writeDamagedCopies(context, out)
                         }
                     }
@@ -400,7 +411,9 @@ fun ProfileScreen(
                                 BackupReport(resources.getString(R.string.profile_import_error, reason), failed = true)
                             return@asOnlyBackupImport
                         }
-                    val encrypted = withContext(Dispatchers.IO) { staged.isEncryptedBackup() }
+                    // A staged file that cannot be read back is what the plain import below then says.
+                    val encrypted =
+                        withContext(Dispatchers.IO) { runCatching { staged.isEncryptedBackup() }.getOrDefault(false) }
                     if (encrypted && !scope.isActive) {
                         // The page turned on its side, or left, while the copy was made: its password
                         // card went with it, and so does the copy, rather than wait in the cache for
@@ -412,6 +425,14 @@ fun ProfileScreen(
                         importPassword = ""
                         importPasswordRejected = false
                     } else {
+                        // The file chosen now is the one wanted: a protected one still waiting for its
+                        // password goes, or its card would later run an import nobody is asking for.
+                        lockedImport?.takeUnless { it.claimed }?.let { waiting ->
+                            waiting.staged.delete()
+                            lockedImport = null
+                            importPassword = ""
+                            importPasswordRejected = false
+                        }
                         reportImport(runCatching { importStaged(context, db, staged, null, profileOnly) })
                         staged.delete()
                     }
@@ -420,9 +441,13 @@ fun ProfileScreen(
         }
     }
     val unlockImport: () -> Unit = {
-        lockedImport?.let { locked ->
+        // Once: a second tap before the page has redrawn the button as busy finds the file taken.
+        lockedImport?.takeUnless { it.claimed }?.let { locked ->
             failure = null
-            scope.launch {
+            locked.claimed = true
+            // Undispatched, so the import is under way, beyond the page's cancelling, before the tap returns:
+            // a page gone before a dispatched start would leave the file claimed by nothing.
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 withContext(NonCancellable) {
                     asOnlyBackupImport {
                         val typed = importPassword.toCharArray()
@@ -431,7 +456,8 @@ fun ProfileScreen(
                         // A wrong password keeps the file for another try, and is said on the field
                         // rather than over the page; anything else is reported and done with — see
                         // [keepsLockedImport] for the page that went while the password was tried.
-                        if (keepsLockedImport(result.exceptionOrNull(), locked.staged.exists())) {
+                        // Kept only for a page still there to type it again into.
+                        if (keepsLockedImport(result.exceptionOrNull(), locked.staged.exists() && scope.isActive)) {
                             importPasswordRejected = true
                         } else {
                             reportImport(result)
@@ -440,11 +466,16 @@ fun ProfileScreen(
                             importPassword = ""
                         }
                     }
+                    // Refused while another import ran, or done: the page owns the file again — or,
+                    // gone while it waited, leaves it to nobody.
+                    locked.claimed = false
+                    if (!scope.isActive) locked.staged.delete()
                 }
             }
         }
     }
-    val dropLockedImport: () -> Unit = {
+    val dropLockedImport: () -> Unit = drop@{
+        if (lockedImport?.claimed == true) return@drop
         lockedImport?.staged?.delete()
         lockedImport = null
         importPassword = ""
@@ -453,7 +484,7 @@ fun ProfileScreen(
     // The staged copy is the size of the whole backup and lives in the cache: a screen that goes
     // away — another tab, a rotation — takes it along rather than leaving it for the OS to find.
     DisposableEffect(Unit) {
-        onDispose { lockedImport?.staged?.delete() }
+        onDispose { lockedImport?.takeUnless { it.claimed }?.staged?.delete() }
     }
     // Its own picker, because it is its own decision: the merge deliberately leaves the profile
     // alone, and replacing a set of answers that carry no timestamps is something to ask for rather
@@ -583,9 +614,20 @@ fun ProfileScreen(
                                     when (kind) {
                                         // A wish for the next start, like the switch's: the files change
                                         // places before anything holds them open, so the app closes.
-                                        SetAside.OWN -> {
-                                            DatabaseEncryption.requestReturn(context)
-                                            activity?.let(::closeForDatabaseChange)
+                                        SetAside.OWN -> scope.launch {
+                                            // Closed only once the wish is on the disk, or the
+                                            // next start would not know what it was closed for.
+                                            if (DatabaseEncryption.requestReturn(context)) {
+                                                activity?.let(::closeForDatabaseChange)
+                                            } else {
+                                                // Said here, on the front page the card stands on.
+                                                fail(
+                                                    resources.getString(
+                                                        R.string.db_encrypt_error,
+                                                        resources.getString(EncryptionFailure.STORAGE.text),
+                                                    ),
+                                                )
+                                            }
                                         }
 
                                         SetAside.LOCKED -> section = ProfileSection.DATA
@@ -878,9 +920,14 @@ fun ProfileScreen(
                                             help = stringResource(R.string.db_encrypt_body),
                                             checked = dbEncryption.wantsCipher,
                                             onCheckedChange = { on ->
-                                                val move = {
-                                                    dbEncryption = DatabaseEncryption.request(context, on)
-                                                    dbEncryptionError = null
+                                                val move: () -> Unit = {
+                                                    scope.launch {
+                                                        val moved = DatabaseEncryption.request(context, on)
+                                                        dbEncryption = moved ?: dbEncryption
+                                                        dbEncryptionError = resources.getString(
+                                                            EncryptionFailure.STORAGE.text,
+                                                        ).takeIf { moved == null }
+                                                    }
                                                 }
                                                 // Taken off behind the lock's own question while the
                                                 // lock is on, as the lock itself is.
@@ -2011,7 +2058,14 @@ internal fun ProfileSectionHeader(
 private val BACKUP_MIME_TYPES = arrayOf("application/json", "text/plain", "application/octet-stream")
 
 /** A protected backup that was picked and staged, waiting for the password that opens it. */
-private class LockedImport(val staged: File, val profileOnly: Boolean)
+private class LockedImport(val staged: File, val profileOnly: Boolean) {
+    /**
+     * Whether an import has taken the file, waiting perhaps behind a nightly copy: it is then the
+     * import's to delete, and a page that goes away meanwhile leaves it be.
+     */
+    @Volatile
+    var claimed = false
+}
 
 private sealed interface ImportOutcome {
     data class Merged(val summary: BackupSummary) : ImportOutcome
@@ -2113,9 +2167,16 @@ private fun AutoBackupCard(state: AutoBackupState, onToggle: (Boolean) -> Unit) 
  * restart being attempted.
  */
 internal fun closeForDatabaseChange(activity: Activity) {
+    // The pages keep the doors here shut while something writes; this is the last word on it, for a
+    // write begun after the page last looked.
+    if (somethingWriting()) return
     activity.finishAffinity()
     exitProcess(0)
 }
+
+/** Whether an import, an export or an exchange is writing, which a close would cut off halfway. */
+private fun somethingWriting(): Boolean =
+    backupImportRunning.value || backupExportRunning.value || fileImportRunning.value || healthSyncRunningState.value
 
 /**
  * A database waiting beside the one in use ([SetAside]): what it is, and the two things that can be done
@@ -2190,7 +2251,7 @@ internal fun SetAsideCard(
 
 /** The document copied into the cache, where a transaction can read it without the network. */
 private fun stageDocument(context: Context, uri: Uri): File {
-    val staged = File.createTempFile("backup", ".bak", context.cacheDir)
+    val staged = File.createTempFile("backup", STAGED_IMPORT_SUFFIX, context.cacheDir)
     // A provider that will not open, or a copy that breaks off, leaves no half-file in the cache. One
     // that answers with no stream at all is said in words: a bare NullPointerException would carry none.
     val _ = runCatching {
@@ -2219,13 +2280,21 @@ internal val backupImportRunning = MutableStateFlow(false)
  * document cut off halfway is a backup that is not one, and nothing would say so. Counted, as two
  * exports can overlap and the first to end must not open the doors under the second.
  */
-private val backupExportRunning = MutableStateFlow(false)
+internal val backupExportRunning = MutableStateFlow(false)
 private val backupExportsInFlight = InFlightFlag { backupExportRunning.value = it }
 
-private inline fun <T> whileExporting(block: () -> T): T {
+/**
+ * Held by every export, the nightly one's included, and by every import for the whole of its run. An
+ * import commits its rows before its photographs take their names, and a copy read in between would
+ * hold rows whose pictures it never found — and would still be counted a good copy and prune an
+ * older one that had them.
+ */
+private val backupSnapshot = Mutex()
+
+internal suspend fun <T> whileExporting(block: suspend () -> T): T {
     backupExportsInFlight.move(1)
     return try {
-        block()
+        backupSnapshot.withLock { block() }
     } finally {
         backupExportsInFlight.move(-1)
     }
@@ -2247,7 +2316,7 @@ private inline fun <T> whileExporting(block: () -> T): T {
 internal suspend fun asOnlyBackupImport(block: suspend () -> Unit) {
     if (!backupImportRunning.compareAndSet(expect = false, update = true)) return
     try {
-        block()
+        backupSnapshot.withLock { block() }
     } finally {
         backupImportRunning.value = false
     }

@@ -76,16 +76,17 @@ PWN.Health 可以计步、记录步行路线，记下饮食、身体、睡眠、
 
 ## 从源代码构建
 
-你需要 JDK 21，以及装有 `platforms;android-37.1` 和 `build-tools;37.0.0` 的 Android SDK，并通过 `ANDROID_HOME` 或 `local.properties` 中的 `sdk.dir` 指明其位置。其余的一切——Gradle、各个库、ONNX Runtime、模型和地图——要么已经包含在仓库里，要么通过 Gradle Wrapper 获取。
+你需要 JDK 21，以及装有 `platforms;android-37.1`、`build-tools;37.0.0` 和 `ndk;28.2.13676358` 的 Android SDK，并通过 `ANDROID_HOME` 或 `local.properties` 中的 `sdk.dir` 指明其位置。ONNX Runtime 由 `tools/onnxruntime-android/build.sh` 从源代码构建，每个克隆只需一次，可在 Linux x86_64 或 Apple 芯片的 Mac 上运行：它需要 git、curl 和 Python 3，会自行下载 JDK 17、cmake 和 ninja，耗时约半小时到一小时。在它运行之前，应用的构建会停止，并给出指明该脚本的提示。其余的一切——Gradle、各个库、模型和地图——要么已经包含在仓库里，要么通过 Gradle Wrapper 获取。
 
 ```sh
 git clone https://github.com/pwn-all/PWN.Health.git
 cd PWN.Health
-./gradlew assembleSideloadDebug   # installable debug APKs, one per ABI
-./gradlew check                   # Android Lint, detekt, ktlint and the unit tests
+tools/onnxruntime-android/build.sh   # ONNX Runtime from source, once per clone
+./gradlew assembleSideloadDebug      # installable debug APKs, one per ABI
+./gradlew check                      # Android Lint, detekt, ktlint and the unit tests
 ```
 
-第一条命令构建可直接安装的调试版 APK，每个 ABI 一个；第二条运行 Android Lint、detekt、ktlint 和单元测试。发布版构建、依赖校验、签名以及版本的发布方式，见 [docs/BUILDING.md](docs/BUILDING.md)。
+第一条命令从源代码构建 ONNX Runtime（每个克隆一次）；第二条构建可直接安装的调试版 APK，每个 ABI 一个；第三条运行 Android Lint、detekt、ktlint 和单元测试。发布版构建、依赖校验、签名以及版本的发布方式，见 [docs/BUILDING.md](docs/BUILDING.md)。
 
 ## 文档
 
@@ -117,5 +118,6 @@ PWN.Health 是自由软件：本仓库中的代码依据 GNU 通用公共许可�
 | 化验单位：UCUM | UCUM licence |
 | 诊所和医院：官方登记名录和开放数据 | 以 `Facilities.kt` 中所列为准 |
 | 食物照片模型：PE-Core-S16 | Apache-2.0；训练所用的公开食物照片数据集各自适用其自身条款 |
+| 标尺滴答声（`app/src/main/res/raw/ruler_tick.wav`） | GPL-3.0-or-later：为本项目制作 |
 
 本节为译文，一切以英文 README 的 [Licence](README.md#licence) 一节为准。

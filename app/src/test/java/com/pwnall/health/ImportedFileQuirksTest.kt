@@ -211,7 +211,8 @@ class ImportedFileQuirksTest {
             true
         }
 
-        assertEquals(SCANNED_TEXT_LIMIT, value.length)
+        // The file ends inside the value: it is no value at all, and what was gathered was cut at the limit.
+        assertEquals(0, value.length)
         assertTrue(attributes in 1..64)
     }
 

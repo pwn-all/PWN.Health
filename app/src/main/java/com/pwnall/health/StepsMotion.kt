@@ -1,5 +1,6 @@
 package com.pwnall.health
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -76,7 +77,9 @@ internal fun stepsMotion(tracks: List<TrackEntity>, from: Long, now: Long): Step
     recordedMotion(routeSpans(tracks.filter { it.startedAt >= from }, now), from, now)
 
 /**
- * Reconcile within each hour, never add a route's distance to the steps that may describe it.
+ * Reconcile within each hour, never add a route's distance to the steps that may describe it. Hours a
+ * recording runs across are one stretch: it holds one distance for all of them, which spread evenly
+ * would fall short of the brisk hour's steps and still fill the hour of the pause, adding the two up.
  * Only steps exceeding the recorded distance contribute estimated extra time. Daily-only device
  * totals are reconciled against the whole day, because their overlap cannot be located in time.
  * Hourly counts cannot establish exact walking time or distinguish separate walks within an hour.
@@ -100,16 +103,20 @@ internal fun dayStepsMotion(
     var seconds = 0L
     var meters = 0.0
     var estimated = false
+    fun stepsFrom(hourStart: Long): Long {
+        val hour = Instant.ofEpochMilli(hourStart).atZone(zone).hour
+        // On a repeated DST hour the persisted bucket covers both occurrences; use it once.
+        val firstOccurrence = day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli() == hourStart
+        if (!firstOccurrence) return 0L
+        return hourly.filter { it.day == day.toString() && it.hour == hour }.sumOf { it.steps.coerceAtLeast(0) }
+    }
     var cursor = from
     while (cursor < to) {
-        val end = minOf(cursor + HOUR_MILLIS, to)
-        val hour = java.time.Instant.ofEpochMilli(cursor).atZone(zone).hour
-        // On a repeated DST hour the persisted bucket covers both occurrences; use it once.
-        val firstOccurrence = day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli() == cursor
-        val count = if (firstOccurrence) {
-            hourly.filter { it.day == day.toString() && it.hour == hour }.sumOf { it.steps.coerceAtLeast(0) }
-        } else {
-            0L
+        var count = stepsFrom(cursor)
+        var end = minOf(cursor + HOUR_MILLIS, to)
+        while (end < to && spans.any { it.start < end && it.end > end }) {
+            count += stepsFrom(end)
+            end = minOf(end + HOUR_MILLIS, to)
         }
         val recorded = recordedMotion(spans, cursor, end)
         val extraMeters = (count * stride - recorded.meters).coerceAtLeast(0.0)
@@ -134,9 +141,9 @@ private fun manualSpans(entries: List<JournalEntry>, metersPerSecond: Double, no
         if (!walking || !validDuration || entry.occurredAt > now) {
             return@mapNotNull null
         }
-        val duration = (minutes.coerceAtMost(1440.0) * 60_000).roundToLong()
-        // Manual activities end at occurredAt, matching JournalEntry.sessionInterval.
-        MotionSpan(entry.occurredAt - duration, entry.occurredAt, 1.0, metersPerSecond / 1000, true)
+        val (start, end) = entry.copy(durationMinutes = minutes.coerceAtMost(1440.0))
+            .sessionInterval(Instant.ofEpochMilli(now)) ?: return@mapNotNull null
+        MotionSpan(start.toEpochMilli(), end.toEpochMilli(), 1.0, metersPerSecond / 1000, true)
     }
 
 /**

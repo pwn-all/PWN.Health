@@ -71,6 +71,19 @@ class BluetoothMedicalParsingTest {
         assertEquals(false, oximeter.deviceClockSet)
     }
 
+    /** A float holds any magnitude: a temperature no thermometer could read is no reading. */
+    @Test
+    fun aTemperatureNoThermometerCouldReadIsNone() {
+        fun parsed(vararg temperature: Int) =
+            BluetoothHealthThermometer.parse(
+                bytes(0x00, *temperature),
+                fallbackOccurredAt = 0L,
+                zoneId = ZoneOffset.UTC,
+            )
+        assertEquals(36.4, parsed(0x6C, 0x01, 0x00, 0xFF)!!.temperatureCelsius!!, 0.001)
+        assertNull(parsed(0x01, 0x00, 0x00, 0x7F)?.temperatureCelsius)
+    }
+
     @Test
     fun aReadingWithoutATimestampCarriesNoVerdictOnTheClock() {
         val cuff = BluetoothBloodPressure.parse(

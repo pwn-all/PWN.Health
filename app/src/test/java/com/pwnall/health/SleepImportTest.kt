@@ -1,9 +1,14 @@
 package com.pwnall.health
 
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.metadata.Metadata
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -24,26 +29,40 @@ class SleepImportTest {
         measurementSource = source,
     )
 
+    /** What a session of the very hours of [night] does to the rows the day holds. */
+    private fun replacedBy(recorded: List<JournalEntry>, startMs: Long = 0, endMs: Long = 60_000) =
+        sleepGuessesToReplace(recorded, startMs, endMs)
+
+    /** The nap after lunch is filed under the same day, and is no account of the night: neither gives way. */
+    @Test
+    fun aNapAndTheNightBeforeItStandSideBySide() {
+        val lunch = 100 * 60_000L
+        val nap = night("HEALTH_CONNECT", 2).copy(sleepStartAt = lunch, sleepEndAt = lunch + 60_000)
+
+        assertEquals(emptyList<JournalEntry>(), replacedBy(listOf(night(PHONE_ESTIMATE, 1)), lunch, lunch + 60_000))
+        assertEquals(listOf(1L), replacedBy(listOf(night(PHONE_ESTIMATE, 1), nap))?.map(JournalEntry::id))
+    }
+
     @Test
     fun anEmptyNightTakesTheMeasurement() {
-        val replaced = sleepGuessesToReplace(emptyList())
+        val replaced = replacedBy(emptyList())
 
         assertTrue(replaced!!.isEmpty())
     }
 
     @Test
     fun aMeasurementReplacesTheGuessMadeFromScreenUse() {
-        val replaced = sleepGuessesToReplace(listOf(night("PHONE_USAGE_ESTIMATE", 1)))
+        val replaced = replacedBy(listOf(night("PHONE_USAGE_ESTIMATE", 1)))
 
         assertEquals(listOf(1L), replaced?.map(JournalEntry::id))
     }
 
     @Test
     fun aNightThatAlreadyHasAMeasurementIsLeftAlone() {
-        assertNull(sleepGuessesToReplace(listOf(night("HEALTH_CONNECT", 1))))
-        assertNull(sleepGuessesToReplace(listOf(night("MANUAL", 1))))
+        assertNull(replacedBy(listOf(night("HEALTH_CONNECT", 1))))
+        assertNull(replacedBy(listOf(night("MANUAL", 1))))
         assertNull(
-            sleepGuessesToReplace(listOf(night("PHONE_USAGE_ESTIMATE", 1), night("HEALTH_CONNECT", 2))),
+            replacedBy(listOf(night("PHONE_USAGE_ESTIMATE", 1), night("HEALTH_CONNECT", 2))),
         )
     }
 
@@ -83,6 +102,79 @@ class SleepImportTest {
         assertEquals(setOf(1L, 2L), replaced?.map(JournalEntry::id)?.toSet())
         // A session no longer than the one standing is a piece of it.
         assertNull(offered(listOf(early), minutes = 288))
+    }
+
+    /** The night that arrives after a nap, or as the second half after a waking, leaves the other be. */
+    @Test
+    fun anImportedSleepOfOtherHoursIsNotOutgrown() {
+        val lunch = 600 * 60_000L
+        val nap = imported(1, "Health Connect:com.example.watch:nap", 0)
+            .copy(sleepStartAt = lunch, sleepEndAt = lunch + 60 * 60_000)
+
+        assertEquals(emptyList<JournalEntry>(), offered(listOf(nap), minutes = 456))
+    }
+
+    /** The watch's own session, longer now, may have grown over the guess that stood beside it. */
+    @Test
+    fun aSessionThatGrewOverAGuessReplacesIt() {
+        val guess = night(PHONE_ESTIMATE, 2).copy(sleepStartAt = 400 * 60_000L, sleepEndAt = 460 * 60_000L)
+
+        assertEquals(listOf(2L), offered(listOf(imported(1, watchMarker, 288), guess), 456)?.map(JournalEntry::id))
+        assertNull(offered(listOf(imported(1, watchMarker, 456), guess), 456))
+        // Or over the shorter session another record brought; one longer than it stays.
+        val other = guess.copy(measurementSource = "HEALTH_CONNECT", healthConnectRecordKey = "Health Connect:a:b")
+        assertEquals(listOf(2L), offered(listOf(imported(1, watchMarker, 288), other), 456)?.map(JournalEntry::id))
+        val longer = other.copy(sleepEndAt = 1000 * 60_000L)
+        assertNull(offered(listOf(imported(1, watchMarker, 288), longer), 456))
+    }
+
+    /** A night deleted here is not brought back in pieces, nor does a deleted piece keep the night out. */
+    @Test
+    fun aPieceOfADeletedNightIsThatNight() {
+        fun at(hour: Int) = Instant.ofEpochSecond(hour * 3_600L)
+        val night = at(23) to at(31)
+        val half = at(23) to at(27)
+
+        assertTrue(mostlyWithin(night, half))
+        assertFalse(mostlyWithin(half, night))
+        assertFalse(mostlyWithin(night, at(37) to at(38)))
+    }
+
+    /** Pieces of a night go to its longest account; a second half after a waking, and the nap, are their own. */
+    @Test
+    fun everyStretchOfSleepIsTakenOnceByItsLongestAccount() {
+        fun session(from: String, to: String) = SleepSessionRecord(
+            startTime = Instant.parse("2026-08-0$from:00Z"),
+            startZoneOffset = null,
+            endTime = Instant.parse("2026-08-0$to:00Z"),
+            endZoneOffset = null,
+            metadata = Metadata.manualEntry(),
+        )
+        val first = session("1T23:00", "2T02:00")
+        val second = session("2T02:10", "2T07:00")
+        val piece = session("2T03:00", "2T05:00")
+        val nap = session("2T13:00", "2T14:00")
+
+        fun offered(vararg sessions: SleepSessionRecord, store: (SleepSessionRecord) -> Boolean?) = buildSet {
+            val _ = runBlocking {
+                takeLongestFirst(sessions.toList()) { session -> store(session).also { if (it != null) add(session) } }
+            }
+        }
+        assertEquals(setOf(first, second, nap), offered(first, piece, second, nap) { true })
+        val whole = session("1T22:50", "2T07:05")
+        assertEquals(setOf(whole, nap), offered(first, piece, second, nap, whole) { true })
+        // Its first hours typed in by hand, the whole night is refused, and the second half still comes.
+        val typedTill = Instant.parse("2026-08-02T02:05:00Z")
+        val beside = offered(first, piece, second, nap, whole) { if (it.startTime < typedTill) null else false }
+        assertEquals(setOf(second, nap), beside)
+    }
+
+    /** What no reader takes for a sleep, a session of days an early version let in, holds no hours. */
+    @Test
+    fun aBrokenRowKeepsNoNightOut() {
+        val days = night("HEALTH_CONNECT", 1).copy(sleepEndAt = 26 * 3_600_000L)
+
+        assertEquals(emptyList<JournalEntry>(), offered(listOf(days), minutes = 456))
     }
 
     /** A night typed in, corrected by hand or restored as this app's own is the person's, whatever arrives. */

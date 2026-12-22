@@ -200,6 +200,9 @@ fun List<MedicalHistoryRow>.ofHistoryKind(kind: HistoryKind): List<MedicalHistor
     filter { it.kind == kind.name }
         .sortedWith(
             compareByDescending<MedicalHistoryRow> { if (kind.current) it.standingFrom() else it.startDay }
+                // For a state, the later answer and not the later edit: a note added to an older answer
+                // does not make it the current one again.
+                .thenByDescending { if (kind.current) it.answeredAt else it.updatedAt }
                 .thenByDescending { it.updatedAt },
         )
 

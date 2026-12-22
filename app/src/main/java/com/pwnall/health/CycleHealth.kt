@@ -298,7 +298,41 @@ internal suspend fun importCycleRecords(
             record.startZoneOffset ?: zone,
             record.endZoneOffset ?: zone,
         ) ?: return@readEach emptyList()
-        if (!importedPeriodFits(seen, start, end, marker, today)) return@readEach emptyList()
+        // Left behind by the window, or deleted here under its own id, it is not placed, and must not
+        // stand in the next one's way either.
+        val endMarker = periodEndMarker(marker)
+        if (imports.leftBehind(record.startTime.toEpochMilli()) || db.dao().isTombstoned(marker) ||
+            db.dao().isTombstoned(endMarker)
+        ) {
+            return@readEach emptyList()
+        }
+        // A period a person has corrected here is theirs: its app moving it moves neither boundary,
+        // for moving one alone would leave the other a stray.
+        if (seen.any {
+                (it.healthConnectRecordKey == marker || it.healthConnectRecordKey == endMarker) &&
+                    it.editedAt != null
+            }
+        ) {
+            return@readEach emptyList()
+        }
+        // A day deleted here stays deleted whichever app states it, and under whatever id: its start
+        // or its end refused, the record is left out whole, as one that does not fit is.
+        val deleted = db.dao().isTombstoned(periodTombstoneKey(KIND_CYCLE, start.toString()).orEmpty()) ||
+            db.dao().isTombstoned(periodTombstoneKey(KIND_CYCLE_END, end.toString()).orEmpty())
+        if (deleted) return@readEach emptyList()
+        // A record its app deletes further on in the same feed does not stand in the way: a period
+        // corrected by deleting it and writing it anew would otherwise be refused by its own old copy.
+        // Of a period a person corrected a boundary of, neither boundary goes with its record.
+        val corrected = seen.filter {
+            it.editedAt != null
+        }.mapNotNullTo(HashSet()) { markedRecordId(it.healthConnectRecordKey) }
+        val standing = seen.filterNot {
+            imports.deletedInThisFeed(it) &&
+                markedRecordId(it.healthConnectRecordKey) !in corrected
+        }
+        if (!importedPeriodFits(standing, start, end, marker, today)) {
+            return@readEach emptyList()
+        }
         listOf(
             cycleEntry(resources, start.toString()).copy(
                 occurredAt = record.startTime.toEpochMilli(),
@@ -312,7 +346,13 @@ internal suspend fun importCycleRecords(
                 healthConnectRecordKey = periodEndMarker(marker),
                 zoneOffsetSeconds = record.endZoneOffset?.totalSeconds,
             ),
-        ).also { seen += it }
+        ).also { rows ->
+            // Moved, its old days are free again for the rest of the feed.
+            seen.removeAll {
+                it.healthConnectRecordKey == marker || it.healthConnectRecordKey == periodEndMarker(marker)
+            }
+            seen += rows
+        }
     }
 
     fun logged(log: CycleLog, time: Instant, offset: ZoneOffset?, marker: String) =

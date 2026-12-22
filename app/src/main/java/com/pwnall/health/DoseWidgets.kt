@@ -25,6 +25,7 @@ import androidx.glance.layout.padding
 import androidx.glance.text.Text
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -57,6 +58,14 @@ internal fun nextDose(doses: List<PlannedDose>): PlannedDose? =
 internal fun tappedDoseDay(drawnFor: String?, today: LocalDate): LocalDate? =
     drawnFor.toLocalDateOrNull()?.takeIf { it == today || it == today.minusDays(1) }
 
+/**
+ * Of the day before's [doses], the earliest still unmarked and still within its grace at [nowMinute]
+ * of today: a late evening dose a person can still take after midnight.
+ */
+internal fun lingeringDose(doses: List<PlannedDose>, nowMinute: Int): PlannedDose? = doses
+    .filter { !it.taken && it.minuteOfDay + MED_GRACE_MINUTES >= nowMinute + MINUTES_IN_A_DAY }
+    .minByOrNull(PlannedDose::minuteOfDay)
+
 /** What the dose widget has to say today. */
 internal sealed interface DoseFace {
     /** No course asks for anything today. */
@@ -82,11 +91,20 @@ internal suspend fun todaysDoses(db: StepsDb, today: LocalDate): List<PlannedDos
 
 class DoseWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val db = StepsDb.get(context)
+        val db = StepsDb.getOffMain(context)
         // Read inside the content ([provideReading]), the day with the doses read for it: a Taken
         // tapped while Glance still held the face would leave the same dose and its button standing.
         provideReading(
-            read = { LocalDate.now().let { today -> doseFace(todaysDoses(db, today)) to today } },
+            read = {
+                val now = LocalDateTime.now()
+                val today = now.toLocalDate()
+                // Past midnight a dose of the evening before is still due until its grace runs out:
+                // it comes first, drawn for its own day, so that its Taken marks it and not the
+                // first of today's.
+                lingeringDose(todaysDoses(db, today.minusDays(1)), now.hour * 60 + now.minute)
+                    ?.let { DoseFace.Next(it) to today.minusDays(1) }
+                    ?: (doseFace(todaysDoses(db, today)) to today)
+            },
         ) { (face, today) ->
             GlanceTheme {
                 Row(
@@ -98,7 +116,9 @@ class DoseWidget : GlanceAppWidget() {
                         .clickable(actionStartActivity(openAppIntent(context, WidgetRoute.MEDICINE))),
                     verticalAlignment = Alignment.Vertical.CenterVertically,
                 ) {
-                    Column(GlanceModifier.defaultWeight()) { DoseLines(context.resources, face) }
+                    Column(GlanceModifier.defaultWeight()) {
+                        DoseLines(context.resources, face, yesterdays = today != LocalDate.now())
+                    }
                     if (face is DoseFace.Next) TakenButton(context, face.dose, today)
                 }
             }
@@ -125,7 +145,7 @@ internal fun doseTimeText(resources: Resources, dose: PlannedDose): String =
 
 /** The two lines: what to take next and when, or that there is nothing to. */
 @Composable
-private fun DoseLines(resources: Resources, face: DoseFace) {
+private fun DoseLines(resources: Resources, face: DoseFace, yesterdays: Boolean = false) {
     when (face) {
         DoseFace.NoCourses, DoseFace.AllTaken -> {
             Text(resources.getString(R.string.med_title), style = valueStyle(size = 18))
@@ -143,8 +163,13 @@ private fun DoseLines(resources: Resources, face: DoseFace) {
                 style = valueStyle(size = 18),
                 maxLines = 1,
             )
+            // The evening before's dose says so: after it is marked, the same course's dose of tonight
+            // comes up with the same name, amount and time, and would read as the first tap not taken.
+            val time = doseTimeText(resources, face.dose).let { at ->
+                if (yesterdays) "${resources.getString(R.string.pain_onset_yesterday)} $at" else at
+            }
             Text(
-                doseCaption(resources, face.dose.dose, doseTimeText(resources, face.dose)),
+                doseCaption(resources, face.dose.dose, time),
                 style = captionStyle(),
                 maxLines = 1,
             )
@@ -192,8 +217,18 @@ class MarkDoseTakenAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val medicationId = parameters[DOSE_MEDICATION_KEY] ?: return
         val slot = parameters[DOSE_SLOT_KEY] ?: return
-        markTappedDose(StepsDb.get(context), medicationId, slot, parameters[DOSE_DAY_KEY], LocalDate.now())
-        refreshWidgets(context, KIND_MED)
+        // A written dose redraws the face from its own write; a tap on a stale face that wrote nothing
+        // redraws it here, to show what there is to mark.
+        if (!markTappedDose(
+                StepsDb.getOffMain(context),
+                medicationId,
+                slot,
+                parameters[DOSE_DAY_KEY],
+                LocalDate.now(),
+            )
+        ) {
+            refreshWidgets(context, KIND_MED)
+        }
     }
 }
 
@@ -261,7 +296,7 @@ internal fun cycleLines(
 
 class CycleWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val dao = StepsDb.get(context).dao()
+        val dao = StepsDb.getOffMain(context).dao()
         provideReading(
             read = {
                 val today = LocalDate.now()

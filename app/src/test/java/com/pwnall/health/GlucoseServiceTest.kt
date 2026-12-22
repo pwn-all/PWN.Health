@@ -50,6 +50,25 @@ class GlucoseServiceTest {
         (1..10).forEach { bit -> assertTrue("bit $bit", record(1 shl bit).flaggedInvalid) }
     }
 
+    /** A concentration below nought is no reading, whatever the packet says. */
+    @Test
+    fun aNegativeConcentrationIsNoReading() {
+        val arrival = LocalDateTime.of(2026, 9, 4, 12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        fun parsed(low: Int, high: Int) = BluetoothGlucose.parse(
+            byteArrayOf(
+                0x06, // concentration, in mol/L
+                0x01, 0x00,
+                0xEA.toByte(), 0x07, 0x09, 0x04, 0x0B, 0x00, 0x00,
+                low.toByte(), high.toByte(),
+                0x11,
+            ),
+            arrivalMillis = arrival,
+            zoneId = ZoneOffset.UTC,
+        )!!
+        assertEquals(0.0055, parsed(0x37, 0xC0).concentration!!, 1e-9)
+        assertNull(parsed(0xC9, 0xCF).concentration)
+    }
+
     /** Status bit 11 is the meter's own word that its time may be wrong, and the record is dated on arrival. */
     @Test
     fun aTimeFaultTheMeterAnnouncesTakesTheAppsTrustInTheTime() {

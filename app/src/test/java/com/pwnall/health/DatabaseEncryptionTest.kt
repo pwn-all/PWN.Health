@@ -22,6 +22,16 @@ import javax.crypto.AEADBadTagException
  * is everything around the conversion that can go wrong on its own.
  */
 class DatabaseEncryptionTest {
+    /** A main-thread caller opens the file as it is; only a conversion is put off, and nothing else changes. */
+    @Test
+    fun aConversionWaitsForACallerOffTheMainThread() {
+        assertEquals(EncryptionPlan.OPEN_PLAIN, onMainThread(EncryptionPlan.ENCRYPT))
+        assertEquals(EncryptionPlan.OPEN_CIPHERED, onMainThread(EncryptionPlan.DECRYPT))
+        EncryptionPlan.entries.filter { it != EncryptionPlan.ENCRYPT && it != EncryptionPlan.DECRYPT }.forEach {
+            assertEquals(it, onMainThread(it))
+        }
+    }
+
     @get:Rule
     val folder = TemporaryFolder()
 
@@ -369,12 +379,16 @@ class DatabaseEncryptionTest {
         val now = 1_800_000_000_000L
         val interval = KEYSTORE_REFUSAL_INTERVAL_MS
 
-        assertTrue("the first refusal there has been", refusalCounts(false, 0L, now))
-        assertFalse("a second caller in the same process", refusalCounts(true, now, now))
-        assertFalse("the same process an hour later", refusalCounts(true, now - 60 * interval, now))
-        assertFalse("a process restarted five seconds on", refusalCounts(false, now - 5_000L, now))
-        assertFalse(refusalCounts(false, now - interval + 1, now))
-        assertTrue("another start, a minute on", refusalCounts(false, now - interval, now))
+        assertTrue("the first refusal there has been", refusalCounts(0L, now, inSight = true))
+        assertFalse("a second caller in the same process", refusalCounts(now, now, inSight = true))
+        assertTrue(
+            "a try again an hour later, the same process or not",
+            refusalCounts(now - 60 * interval, now, inSight = true),
+        )
+        assertFalse("a process restarted five seconds on", refusalCounts(now - 5_000L, now, inSight = true))
+        assertFalse(refusalCounts(now - interval + 1, now, inSight = true))
+        assertTrue("another start, a minute on", refusalCounts(now - interval, now, inSight = true))
+        assertFalse("a start nobody saw", refusalCounts(now - interval, now, inSight = false))
     }
 
     /**
@@ -387,10 +401,10 @@ class DatabaseEncryptionTest {
     fun aRefusalStampTheClockCannotVouchForIsNotWaitedOut() {
         val now = 1_800_000_000_000L
 
-        assertFalse("the clock stepped back five seconds", refusalCounts(false, now + 5_000L, now))
-        assertTrue("the clock set back a day", refusalCounts(false, now + 86_400_000L, now))
-        assertTrue(refusalCounts(false, Long.MAX_VALUE, now))
-        assertTrue(refusalCounts(false, Long.MIN_VALUE, now))
+        assertFalse("the clock stepped back five seconds", refusalCounts(now + 5_000L, now, inSight = true))
+        assertTrue("the clock set back a day", refusalCounts(now + 86_400_000L, now, inSight = true))
+        assertTrue(refusalCounts(Long.MAX_VALUE, now, inSight = true))
+        assertTrue(refusalCounts(Long.MIN_VALUE, now, inSight = true))
     }
 
     @Test

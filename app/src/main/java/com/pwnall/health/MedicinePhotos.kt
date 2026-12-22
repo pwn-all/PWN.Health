@@ -27,9 +27,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -152,7 +154,9 @@ internal fun deleteMedicinePhoto(context: Context, name: String?) {
  * once there is, and under it the two things a picture can have done to it.
  *
  * [shown] is the file on screen — the waiting shot or the kept one — and [version] counts the shots,
- * so a retake under the same cache name is decoded again. [onTaken] is told a shot is waiting.
+ * so a retake under the same cache name is decoded again. [onTaken] is told a shot is waiting, and
+ * [onShrinking] while one is being made smaller, which the form's Save waits out: saved meanwhile, the
+ * course would keep the picture before it, and the new one land in the cache after the form had gone.
  * [content] is the name field itself.
  */
 @Composable
@@ -162,6 +166,7 @@ internal fun MedicineNameWithPhoto(
     version: Int,
     onTaken: () -> Unit,
     onRemove: () -> Unit,
+    onShrinking: (Boolean) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -170,7 +175,13 @@ internal fun MedicineNameWithPhoto(
         val shot = File(sharedCacheDir(context), MEDICINE_CAPTURE_FILE)
         FileProvider.getUriForFile(context, "${context.packageName}.photos", shot)
     }
-    val keep: (Uri) -> Unit = { source ->
+    // One shot at a time: two would write the same part file, and a Remove made under one would be
+    // undone when it landed.
+    var shrinking by remember { mutableStateOf(false) }
+    val keep: (Uri) -> Unit = keep@{ source ->
+        if (shrinking) return@keep
+        shrinking = true
+        onShrinking(true)
         scope.launch {
             // The page can close under the camera; a shot that was taken still lands in the cache,
             // where the form finds it if it comes back.
@@ -187,6 +198,10 @@ internal fun MedicineNameWithPhoto(
                 }.also { File(sharedCacheDir(context), MEDICINE_CAPTURE_FILE).delete() }.isSuccess
             }
             if (kept) onTaken()
+        }.invokeOnCompletion {
+            // Also when the page went meanwhile: the form outlives it, and its Save would stay grey.
+            shrinking = false
+            onShrinking(false)
         }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
@@ -197,7 +212,9 @@ internal fun MedicineNameWithPhoto(
     }
     // A tablet without a camera app throws on launch; the gallery is the same picture one step
     // later, so it stands in rather than the tap doing nothing — as on the progress page.
-    val take: () -> Unit = {
+    // Not while a shot is being shrunk: a second one would be written over the file it is read from.
+    val take: () -> Unit = take@{
+        if (shrinking) return@take
         runCatching { camera.launch(capture) }.onFailure { _ ->
             gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
@@ -225,13 +242,16 @@ internal fun MedicineNameWithPhoto(
 
                 shown != null && image == null -> PhotoPlaceholder(FORM_PHOTO_SIZE)
 
+                // The first shot on its way: where it will stand, rather than a camera to take another.
+                shrinking -> PhotoPlaceholder(FORM_PHOTO_SIZE)
+
                 else -> TakePhotoButton(take)
             }
         }
         if (image?.isSuccess == true) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = take) { Text(stringResource(R.string.med_photo_retake)) }
-                TextButton(onClick = onRemove) { Text(stringResource(R.string.med_photo_remove)) }
+                TextButton(onClick = take, enabled = !shrinking) { Text(stringResource(R.string.med_photo_retake)) }
+                TextButton(onClick = onRemove, enabled = !shrinking) { Text(stringResource(R.string.med_photo_remove)) }
             }
         }
     }
@@ -341,9 +361,15 @@ private fun TakePhotoButton(onClick: () -> Unit) {
     }
 }
 
-/** Full-size in whatever the phone views pictures with, as a progress photograph opens. */
+/**
+ * Full-size in whatever the phone views pictures with, as a progress photograph opens. Only a course's
+ * own, saved one: the shot still waiting for its course to be saved lives in the cache, which the
+ * provider serves none of — and gets no way out of it — so a tap on that one opens nothing rather
+ * than ending the app.
+ */
 private fun Context.openMedicinePhoto(file: File) {
-    openAttachment(FileProvider.getUriForFile(this, "$packageName.photos", file).toString())
+    val uri = runCatching { FileProvider.getUriForFile(this, "$packageName.photos", file) }.getOrNull() ?: return
+    openAttachment(uri.toString())
 }
 
 private const val MEDICINE_PHOTO_DIR = "medicines"

@@ -43,7 +43,9 @@ each export.
 - **The automatic daily copy** (`AutoBackup.kt`) is plain JSON with the photographs, the seven
   newest kept, in a folder the person chose. It cannot be sealed: no password is stored to seal it
   with. A folder that a cloud app watches is uploaded with the whole record in it every day, as
-  §8.2 of the policy warns.
+  §8.2 of the policy warns. Copies written by versions whose file names did not carry the
+  installation are never removed by a newer installation's rotation beyond their own newest seven:
+  nothing says whose record they hold, and they stay until the person deletes them.
 - **Android's backup** (`res/xml/data_extraction_rules.xml`): every domain is excluded from cloud
   backup; a device-to-device transfer copies the database, the settings and the photograph folders,
   and nothing else. The installation's own name, which signs its backups (`installId`), is kept in

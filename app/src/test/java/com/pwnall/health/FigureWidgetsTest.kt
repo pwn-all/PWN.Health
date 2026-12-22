@@ -13,6 +13,29 @@ import java.time.format.DateTimeFormatter
 
 /** The readings the figure, dose and cycle widgets paint, apart from the widgets that paint them. */
 class FigureWidgetsTest {
+    /**
+     * Past midnight the evening's unmarked dose is still due until its grace runs out, and comes first;
+     * one taken, or past its grace, does not.
+     */
+    @Test
+    fun anEveningDoseStillWithinItsGraceComesFirstAfterMidnight() {
+        fun dose(minute: Int, takenAt: Long? = null) = PlannedDose(
+            medicationId = minute.toLong(),
+            name = "Course",
+            dose = "1",
+            food = MedFood.ANY,
+            slot = minute.toString(),
+            minuteOfDay = minute,
+            onWaking = false,
+            takenAtMs = takenAt,
+        )
+        val evening = listOf(dose(23 * 60 + 30), dose(21 * 60, takenAt = 1L))
+
+        assertEquals(23 * 60 + 30, lingeringDose(evening, 60)?.minuteOfDay)
+        assertNull(lingeringDose(evening, 4 * 60))
+        assertNull(lingeringDose(listOf(dose(21 * 60, takenAt = 1L)), 60))
+    }
+
     private val hour = 3_600_000L
     private val today = LocalDate.of(2026, 11, 8)
 
@@ -37,14 +60,18 @@ class FigureWidgetsTest {
     )
 
     @Test
-    fun `a measured night beats the phone's estimate, and of two measured the longer wins`() {
+    fun `a measured night beats the phone's estimate, and the nap after it is not the night`() {
         val estimate = sleep(0, 8 * hour, PHONE_ESTIMATE)
         val nap = sleep(14 * hour, 15 * hour)
         val night = sleep(hour, 7 * hour)
-        assertEquals(Night(hour, 7 * hour, measured = true), lastNight(listOf(estimate, nap, night)))
-        assertEquals(Night(0, 8 * hour, measured = false), lastNight(listOf(estimate)))
+        assertEquals(Night(hour, 7 * hour, 360), lastNight(listOf(estimate, nap, night)))
+        assertEquals(Night(0, 8 * hour, 480), lastNight(listOf(estimate)))
         assertNull(lastNight(listOf(weighing(70.0, hour))))
-        assertEquals(360, Night(hour, 7 * hour, measured = true).minutes)
+        // A nap measured after a night only the phone accounts for is not the night.
+        assertEquals(Night(0, 8 * hour, 480), lastNight(listOf(estimate, nap)))
+        // A night broken by half an hour awake is one, from going to bed to getting up.
+        val secondHalf = sleep(7 * hour + hour / 2, 9 * hour)
+        assertEquals(Night(hour, 9 * hour, 450), lastNight(listOf(secondHalf, nap, night)))
     }
 
     @Test

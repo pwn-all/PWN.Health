@@ -100,6 +100,24 @@ class DatabaseQuarantineTest {
         assertEquals("rows", db.readText())
     }
 
+    /**
+     * A database whose log will not follow it is not set aside at all: moved without the log it has
+     * lost the writes the log holds, and Room would delete the log left under the name. The file goes
+     * back, and the answer says nothing moved.
+     */
+    @Test
+    fun aDatabaseWhoseLogWillNotFollowStaysWholeUnderItsName() {
+        val db = folder.newFile("steps.db").apply { writeText("rows") }
+        val wal = folder.newFile("steps.db-wal").apply { writeText("writes not yet merged") }
+        folder.newFolder("steps.db.corrupt-wal").resolve("in the way").writeText("the rename cannot pass")
+
+        assertFalse(quarantineDatabaseFiles(db.path))
+
+        assertEquals("rows", db.readText())
+        assertEquals("writes not yet merged", wal.readText())
+        assertFalse(folder.root.resolve("steps.db.corrupt").exists())
+    }
+
     /** What "Save a copy" writes: every piece under its own name, since a log is read only beside its database. */
     @Test
     fun theDamagedCopyIsSavedOutWithItsLog() {

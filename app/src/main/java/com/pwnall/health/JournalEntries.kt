@@ -72,10 +72,14 @@ internal fun dayInstant(day: String, today: LocalDate = LocalDate.now()): Long {
  * than thrown over.
  */
 internal fun String?.toLocalDateOrNull(): LocalDate? = try {
-    this?.let(LocalDate::parse)
+    // Four-digit years only: ISO reads "+900000000-01-01" too, and its noon overflows the milliseconds
+    // every caller turns a day into — one cell of a damaged file would fail the whole import.
+    this?.let(LocalDate::parse)?.takeIf { it.year in 1..MAX_READ_YEAR }
 } catch (_: DateTimeParseException) {
     null
 }
+
+private const val MAX_READ_YEAR = 9999
 
 /** The kinds whose every row the app names itself, and by one name. */
 private val KIND_TITLES = mapOf(

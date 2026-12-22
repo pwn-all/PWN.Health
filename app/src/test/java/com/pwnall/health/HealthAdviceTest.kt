@@ -514,9 +514,9 @@ class BaselineTest {
      */
     @Test
     fun theSleepBaselineCountsADayOnceHoweverManyRowsItHolds() {
-        fun sleep(daysAgo: Long, minutes: Int): JournalEntry {
+        fun sleep(daysAgo: Long, minutes: Int, hour: Int = 1): JournalEntry {
             val day = today.minusDays(daysAgo)
-            val start = day.atTime(23, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+            val start = day.atTime(hour, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
             return JournalEntry(
                 day = day.toString(),
                 occurredAt = start,
@@ -527,7 +527,7 @@ class BaselineTest {
                 sleepEndAt = start + minutes * 60_000L,
             )
         }
-        val journal = (0L until 10L).map { sleep(it, 450) } + (0L until 5L).map { sleep(it, 60) }
+        val journal = (0L until 10L).map { sleep(it, 450) } + (0L until 5L).map { sleep(it, 60, hour = 14) }
 
         val baseline = personalBaseline(emptyList(), journal, today)
 

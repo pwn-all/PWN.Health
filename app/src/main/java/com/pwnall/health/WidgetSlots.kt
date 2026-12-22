@@ -86,7 +86,7 @@ internal fun widgetSlotsOf(stored: String?, offered: List<WidgetSlot> = WidgetSl
  * on the home screen when a restored backup changed whose profile this is.
  */
 suspend fun logWidgetCigarette(context: Context): Boolean {
-    val db = StepsDb.get(context)
+    val db = StepsDb.getOffMain(context)
     val today = LocalDate.now()
     if (!habitsOffered(db.dao().profileNow()?.birthDate, today)) return false
     return db.logSmoking(smokingEntry(context.resources, TobaccoProduct.CIGARETTE, today))

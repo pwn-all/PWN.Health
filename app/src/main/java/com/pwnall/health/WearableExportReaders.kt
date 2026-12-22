@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Locale
 
 /*
@@ -117,14 +118,15 @@ private val FITBIT_TABLES: List<Pair<List<String>, FitbitFile>> = listOf(
 /**
  * A key that appears in one of Fitbit's JSON files and in none of the others.
  *
- * The resting pulse comes first because its `"error"` is the only one of these that could also turn
- * up beside another; the rest are each a name only their own file uses.
+ * The resting pulse comes last because its `"error"` is the only one of these that could also turn
+ * up beside another — a workout's or a meal's `"error": null` — and the rest are each a name only
+ * their own file uses: asked first, it would take a file of workouts for a file of pulses.
  */
 private val FITBIT_DOCUMENTS: List<Pair<String, FitbitFile>> = listOf(
-    "\"error\"" to FitbitFile.RESTING_PULSE,
     "\"activityTypeId\"" to FitbitFile.EXERCISE,
     "\"loggedFood\"" to FitbitFile.FOOD,
     "\"waterAmount\"" to FitbitFile.WATER,
+    "\"error\"" to FitbitFile.RESTING_PULSE,
 )
 
 /**
@@ -233,7 +235,7 @@ private fun fitbitOffsetMs(text: String): Long? = text.trim()
     ?.let { runCatching { java.time.OffsetDateTime.parse(it, FITBIT_OFFSET).toInstant().toEpochMilli() }.getOrNull() }
 
 private val FITBIT_OFFSET: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssZ", Locale.ROOT)
+    DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ssZ", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 
 /**
  * The nightly oxygen saturation.
@@ -399,8 +401,14 @@ private fun fitbitStampMs(text: String?, context: HealthReadContext?): Long? {
         }.getOrNull()
 }
 
-private val FITBIT_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/dd/yy HH:mm:ss", Locale.ROOT)
-private val FITBIT_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/dd/yy", Locale.ROOT)
+private val FITBIT_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern(
+    "MM/dd/uu HH:mm:ss",
+    Locale.ROOT,
+).withResolverStyle(ResolverStyle.STRICT)
+private val FITBIT_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern(
+    "MM/dd/uu",
+    Locale.ROOT,
+).withResolverStyle(ResolverStyle.STRICT)
 private const val MS_IN_A_SECOND = 1_000.0
 
 // ─── Oura ───────────────────────────────────────────────────────────────────────────────────────
@@ -496,7 +504,7 @@ private enum class WithingsFile { WEIGHT, PRESSURE, SLEEP, STEPS, OTHER }
  * the shape as well, so a file called `weight.csv` that is not Withings' does not get read as one.
  */
 private fun ExportTable.withingsFile(): WithingsFile? {
-    val leaf = name.substringAfterLast('/').lowercase(Locale.ROOT)
+    val leaf = name.substringAfterLast('/').substringAfterLast('\\').lowercase(Locale.ROOT)
     return when {
         leaf == "weight.csv" && columns.size >= WITHINGS_WEIGHT_COLUMNS -> WithingsFile.WEIGHT
         leaf == "bp.csv" && columns.size >= WITHINGS_PRESSURE_COLUMNS -> WithingsFile.PRESSURE
@@ -700,15 +708,17 @@ private fun ExportTable.samsungSteps(): List<HealthRecord> {
     // are the answer and the per-device rows beside them are their parts; where they do not, the
     // per-device rows are all there is. Several merged rows can still share one day — a real export
     // carries three for most of them — so the day is still reduced to its highest single count.
-    val merged = rows.filter { it.int("sourcetype") == SAMSUNG_MERGED_SOURCE }
-    val counted = merged.ifEmpty { rows }
-    val perDay = HashMap<LocalDate, Long>()
-    counted.forEach { row ->
+    // Decided day by day: a day the merge never reached keeps its per-device rows, whatever the
+    // other days of the file carry.
+    val merged = HashMap<LocalDate, Long>()
+    val perDevice = HashMap<LocalDate, Long>()
+    rows.forEach { row ->
         val day = samsungDay(row["daytime"]) ?: return@forEach
-        val count = row.number("count")?.toLong() ?: return@forEach
-        if (count > 0) perDay[day] = maxOf(perDay[day] ?: 0L, count)
+        val count = row.number("count")?.toLong()?.takeIf { it > 0 } ?: return@forEach
+        val into = if (row.int("sourcetype") == SAMSUNG_MERGED_SOURCE) merged else perDevice
+        into[day] = maxOf(into[day] ?: 0L, count)
     }
-    return perDay.map { (day, steps) -> StepDayRecord(day, steps) }
+    return (perDevice + merged).map { (day, steps) -> StepDayRecord(day, steps) }
 }
 
 /** What Samsung marks the row it has already deduplicated across the account's own devices. */
@@ -732,7 +742,7 @@ private fun samsungDay(text: String): LocalDate? {
 private const val SAMSUNG_EPOCH_FLOOR = 1_000_000_000_000L
 
 private val SAMSUNG_STAMP: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+    DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 
 private fun ExportTable.samsungSleep(context: HealthReadContext): List<HealthRecord> = rows.mapNotNull { row ->
     val offset = row["comsamsunghealthsleeptimeoffset"].ifBlank { row["timeoffset"] }
@@ -876,6 +886,7 @@ private fun samsungInstant(text: String, offset: String, context: HealthReadCont
     val cleaned = text.trim().substringBefore('.')
     val local = cleaned.takeIf(String::isNotBlank)
         ?.let { runCatching { LocalDateTime.parse(it, SAMSUNG_STAMP) }.getOrNull() }
+        ?.takeIf { it.year in 1..MAX_STAMP_YEAR }
     val stated = runCatching { ZoneOffset.of(offset.trim().removePrefix("UTC")) }.getOrNull()
     return local?.let { at ->
         SamsungInstant(at.atZone(stated ?: context.zone).toInstant().toEpochMilli(), wallClock = stated == null)

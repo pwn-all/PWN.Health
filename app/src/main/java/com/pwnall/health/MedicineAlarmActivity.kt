@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -41,6 +42,22 @@ class MedicineAlarmActivity : ComponentActivity() {
         setTurnScreenOn(true)
         val body = intent.getStringExtra(MedicineAlarmNotification.EXTRA_BODY).orEmpty()
         onBackPressedDispatcher.addCallback(this) { dismiss() }
+        // Answered in the shade — Later or Taken — the page has nothing left to ask: whether that came
+        // before the page opened (or was made again) or while it stands.
+        intent.getStringExtra(MedicineAlarmNotification.EXTRA_KEY)?.let { key ->
+            val rangAt = intent.getLongExtra(
+                MedicineAlarmNotification.EXTRA_EXPIRES,
+                System.currentTimeMillis() + MedicineAlarmNotification.RING_MS,
+            ) - MedicineAlarmNotification.RING_MS
+            // Listening before looking: an answer between the two would otherwise be heard by neither.
+            lifecycleScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                MedicineAlarmNotification.withdrawn.collect { if (it == key) finish() }
+            }
+            if (MedicineAlarmNotification.withdrawnSince(key, rangAt)) {
+                finish()
+                return
+            }
+        }
         lifecycleScope.launch {
             val expires = intent.getLongExtra(MedicineAlarmNotification.EXTRA_EXPIRES, System.currentTimeMillis())
             delay((expires - System.currentTimeMillis()).coerceIn(0, MedicineAlarmNotification.RING_MS))

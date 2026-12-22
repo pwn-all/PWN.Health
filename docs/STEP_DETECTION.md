@@ -56,7 +56,9 @@ How an increase of the counter is processed (the `StepVerdict` in brackets):
    boot), the state takes a fresh baseline from the incoming event, and nothing is credited;
 6. the delta goes through the cumulative rate limiter (`IMPOSSIBLE_RATE`);
 7. accelerometer evidence against gait (section 3) rejects the delta (`NO_GAIT`), except for a
-   "doubtful" window inside an already confirmed bout;
+   "doubtful" window inside an already confirmed bout, and for a walk the phone slept through: more
+   than 31 steps in one reading, more than 30 seconds after the last event. The six-second window
+   cannot hold that many, so it speaks for the end of the walk only; such a delta is credited at once;
 8. a new bout waits for confirmation by the bout filter (`BOUT_PENDING`);
 9. a confirmed bout credits further deltas immediately (`CREDITED`).
 
@@ -119,8 +121,8 @@ eventEpoch = deliveryEpoch - (deliveryElapsedRealtime - eventTimestamp)
 If the first pending steps happened before midnight and the bout was confirmed after it,
 `creditedByDay` splits them across the two corresponding days in one transaction.
 
-The hourly rows file a credit under the hour it was delivered in; the earlier day of a bout that
-straddles midnight gets its share in its last hour. The day total stays the figure of record.
+The hourly rows file a credit under the hour of the event that brought it, however late it was
+delivered; the earlier day of a bout that straddles midnight gets its share in its last hour. The day total stays the figure of record.
 
 `TYPE_STEP_COUNTER` itself has a limitation: if one callback brought `rawDelta > 1`, the app has no
 timestamps for each step inside that delta. In a rare batch across midnight, the whole delta is
@@ -278,7 +280,8 @@ The barometer does not change the number of steps. Besides the route's altitude 
 accumulates climbing on foot in whole floors of 3 m all day, not only while recording
 (`FloorTracker` in `Barometer.kt`): a rise counts only if it is at least 3 m, completes within
 60 seconds, is no faster than 1 m/s, and the motion gate saw walking in at least half of its
-samples.
+samples. The time, the speed and the samples are taken from the moment the rise passes 0.5 m, so
+that a minute spent at the foot of the stairs is not counted into it.
 
 Sources:
 

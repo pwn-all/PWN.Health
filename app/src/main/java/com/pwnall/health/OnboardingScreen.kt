@@ -80,6 +80,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -542,6 +544,7 @@ private fun HelloScreen(onNext: () -> Unit) {
     val greetings = remember(language) { greetingsFor(language) }
     var index by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     LaunchedEffect(greetings) {
         // With animations switched off in the system settings the word does not change at all.
         if (animationsOff(context)) return@LaunchedEffect
@@ -551,9 +554,13 @@ private fun HelloScreen(onNext: () -> Unit) {
         }
     }
     val hint = stringResource(R.string.onboarding_tap_to_continue)
-    // Read once, as the profile reads it: the files are looked for, not watched.
-    val waiting = remember(context) { DatabaseEncryption.setAside(context) }
-    val lastError = remember(context) { DatabaseEncryption.lastError(context) }
+    // Read once, as the profile reads it, and off the main thread: the files are looked for, not watched.
+    var waiting by remember { mutableStateOf<SetAside?>(null) }
+    LaunchedEffect(context) { waiting = withContext(Dispatchers.IO) { DatabaseEncryption.setAside(context) } }
+    var lastError by remember(context) { mutableStateOf(DatabaseEncryption.lastError(context)) }
+    // The nightly copy may be writing as this page stands; the close is not to cut it off.
+    val exporting by backupExportRunning.collectAsStateWithLifecycle()
+    val resources = LocalResources.current
 
     Box(
         Modifier.fillMaxSize()
@@ -561,7 +568,7 @@ private fun HelloScreen(onNext: () -> Unit) {
             .padding(horizontal = ONBOARDING_SIDE_PADDING),
         contentAlignment = Alignment.Center,
     ) {
-        if (waiting != null) {
+        waiting?.let { kind ->
             Column(
                 Modifier.align(Alignment.TopCenter).padding(top = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -570,13 +577,19 @@ private fun HelloScreen(onNext: () -> Unit) {
                 // anything holds either open, so the app closes. The other kinds are answered on the
                 // profile, and only named here.
                 val bringBack: () -> Unit = {
-                    DatabaseEncryption.requestReturn(context)
-                    activity?.let(::closeForDatabaseChange)
+                    scope.launch {
+                        if (DatabaseEncryption.requestReturn(context)) {
+                            activity?.let(::closeForDatabaseChange)
+                        } else {
+                            lastError = resources.getString(EncryptionFailure.STORAGE.text)
+                        }
+                    }
                 }
                 SetAsideCard(
-                    kind = waiting,
-                    onAction = bringBack.takeIf { waiting == SetAside.OWN },
+                    kind = kind,
+                    onAction = bringBack.takeIf { kind == SetAside.OWN },
                     onForget = null,
+                    actionEnabled = !exporting,
                 )
                 lastError?.let {
                     Text(
@@ -878,8 +891,8 @@ internal fun birthWheelOrder(locale: Locale): List<Char> =
         runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMd") }.getOrDefault(""),
     )
 
-/** As far back as the field will go. Nobody using a step counter was born before it. */
-private const val EARLIEST_BIRTH_YEAR = 1900
+/** As far back as the field will go: past it the age gate reads a birth date as a stand-in ([ageOn]). */
+private const val OLDEST_AGE_OFFERED = 120
 
 /** The row every birth-date wheel opens on, where no day, month or year has been turned to yet. */
 internal const val BIRTH_UNSET = 0
@@ -888,11 +901,11 @@ internal const val BIRTH_UNSET = 0
 private const val BIRTH_UNSET_ROW = "—"
 
 /**
- * The year wheel's rows: every year back to [EARLIEST_BIRTH_YEAR], then the blank one it opens on.
+ * The year wheel's rows: every year back [OLDEST_AGE_OFFERED] years, then the blank one it opens on.
  * The blank stands after this year rather than before the first, so the rows a careless flick lands
  * on are the youngest ages — the ones the age gate opens nothing for.
  */
-internal fun birthYears(today: LocalDate): List<Int> = (EARLIEST_BIRTH_YEAR..today.year) + BIRTH_UNSET
+internal fun birthYears(today: LocalDate): List<Int> = (today.year - OLDEST_AGE_OFFERED..today.year) + BIRTH_UNSET
 
 /**
  * The last day the day wheel offers: today's in the month that is still running, since nobody was

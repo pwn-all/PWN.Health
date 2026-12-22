@@ -52,4 +52,18 @@ class AgeGateTest {
         assertFalse(habitsOffered("2014-03-02", today))
         assertFalse(sexLogOffered("2014-03-02", today))
     }
+
+    /**
+     * The `0000-12-31` a legacy birth year of 0 migrates to, or a restore carries, is no birthday: it
+     * reads as unreadable, an age of nought, and every gate stays shut.
+     */
+    @Test
+    fun aStandInBirthDateKeepsTheGatesShut() {
+        val today = LocalDate.parse("2026-08-25")
+        assertEquals(0, ageOn(today.toString(), "0000-12-31"))
+        assertEquals(0, ageOn(today.toString(), "1800-01-01"))
+        assertFalse(sexLogOffered("0000-12-31", today))
+        assertFalse(habitsOffered("0000-12-31", today))
+        assertEquals(106, ageOn(today.toString(), "1920-01-01"))
+    }
 }

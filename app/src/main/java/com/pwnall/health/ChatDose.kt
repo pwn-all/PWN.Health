@@ -1694,7 +1694,8 @@ private fun alreadyMarkedAt(view: DoseView): Long? {
         ?: return null
     val day = slotDay(view)
     val own = view.journal.firstOrNull { it.day == day.toString() && medSlotOf(it) == (course.id to slot) }
-    val settled = plannedDoses(listOf(course), view.journal, day).firstOrNull { it.slot == slot }?.takenAtMs
+    val settled = plannedDoses(listOf(course), view.journal, day, wakeMinuteOf(view.journal, day, view.zone))
+        .firstOrNull { it.slot == slot }?.takenAtMs
     return own?.occurredAt ?: settled
 }
 

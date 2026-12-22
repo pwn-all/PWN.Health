@@ -2,10 +2,14 @@ package com.pwnall.health
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 /**
  * A whole record through a real export and a real import, for the orchestration no merge test on
@@ -24,6 +29,37 @@ import java.io.ByteArrayOutputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class BackupEndToEndTest {
+    /**
+     * A database moved aside and its name forgotten are one step: a process that dies after the move
+     * leaves its marker, and the next start forgets the name before the fresh database opens under
+     * it. A move that did not happen — refused, or a death before it — forgets nothing.
+     */
+    @Test
+    fun aRecordSetAsideTakesItsNameWithItAcrossADeath() {
+        val aside = File(context.cacheDir, "steps.db.aside").apply { delete() }
+        val name = installId(context)
+        assertEquals(false, startOver(context, aside.path) { false })
+        assertEquals(name, installId(context))
+
+        val _ = runCatching { startOver(context, aside.path) { error("died before the move") } }
+        finishStartingOver(context)
+        assertEquals("a record that never moved keeps its name", name, installId(context))
+
+        val _ = runCatching {
+            startOver(context, aside.path) {
+                aside.writeText("rows")
+                error("died after the move")
+            }
+        }
+        assertEquals(name, installId(context))
+        finishStartingOver(context)
+        val fresh = installId(context)
+        assertNotEquals(name, fresh)
+        finishStartingOver(context)
+        assertEquals("the marker went with the forgetting", fresh, installId(context))
+        aside.delete()
+    }
+
     private val context: Context = RuntimeEnvironment.getApplication()
     private lateinit var source: StepsDb
     private lateinit var target: StepsDb
@@ -205,5 +241,472 @@ class BackupEndToEndTest {
         const val AT = 1_795_000_000_000L
         const val MINUTE = 60_000L
         const val DAY_MS = 24 * 60 * MINUTE
+    }
+
+    /**
+     * A record holding a number no clock or scale reads — infinite calories on a meal, an infinite
+     * accuracy on a fix — still goes out whole and comes back, with those cells as nothing.
+     */
+    @Test
+    fun aNonFiniteNumberDoesNotStopTheBackup() = runBlocking {
+        val dao = source.dao()
+        dao.insertJournalEntries(
+            listOf(entry(KIND_EAT, "Soup", AT, "").copy(calories = Double.POSITIVE_INFINITY, fiberG = Double.NaN)),
+        )
+        val walk = dao.insertTrack(TrackEntity(startedAt = AT, endedAt = AT + MINUTE, points = 1))
+        val point = fix(walk, AT).copy(accuracyM = Float.POSITIVE_INFINITY, altitudeM = Double.NEGATIVE_INFINITY)
+        dao.insertPoints(listOf(point))
+
+        target.restore(exported(), TARGET)
+
+        val meal = target.dao().allJournal().single { it.title == "Soup" }
+        assertEquals(0.0, meal.calories, 0.0)
+        assertEquals(null, meal.fiberG)
+        val restored = target.dao().trackPointsNow(target.dao().allTracks().single().id).single()
+        assertEquals(null, restored.accuracyM)
+        assertEquals(null, restored.altitudeM)
+    }
+
+    /** A route a file leaves open arrives closed, at its start, with no pause standing: nothing records into it. */
+    @Test
+    fun aRouteAFileLeavesOpenArrivesClosed() = runBlocking {
+        val file = """{"schema":11,"tracks":[{"id":7,"startedAt":$AT,"endedAt":null,"pausedAt":$AT}]}"""
+
+        target.restore(file.toByteArray(), TARGET)
+
+        val walk = target.dao().allTracks().single()
+        assertEquals(AT, walk.endedAt)
+        assertEquals(null, walk.pausedAt)
+        assertEquals(null, target.dao().activeTrackNow())
+    }
+
+    /** A profile restored with another body counts every activity's calories again from it. */
+    @Test
+    fun aRestoredProfileOfAnotherBodyCountsTheActivitiesAgain() = runBlocking {
+        val dao = target.dao()
+        dao.saveProfile(UserProfile(sex = "MALE", weightKg = 70.0, heightCm = 180, birthDate = "1996-06-15"))
+        val walk = entry(
+            KIND_ACTIVITY,
+            "Walk",
+            AT,
+            "",
+        ).copy(activityCode = "WALKING", met = 4.0, durationMinutes = 60.0)
+        dao.insertJournalEntries(listOf(walk))
+        target.recalculateJournal()
+        val before = dao.allJournal().single().calories
+        val file = """{"schema":11,"profile":{"sex":"MALE","weightKg":90.0,"heightCm":180,"birthDate":"1996-06-15"}}"""
+
+        assertEquals(true, LocalBackup.importProfile(target, file.byteInputStream()))
+
+        assertTrue(dao.allJournal().single().calories > before)
+    }
+
+    /**
+     * A period day deleted and marked again: the mark is live, its day's tombstone gone, and on
+     * another phone the restored mark stays. A file that carries a tombstone beside a live row of
+     * the same name — written before tombstones were taken back — brings the row too: the tombstone
+     * is for files that come after it.
+     */
+    @Test
+    fun aRowWrittenAgainAfterItsDeletionIsLiveEverywhere() = runBlocking {
+        val start = entry(KIND_CYCLE, "Period", AT, "")
+        source.deleteJournalEvent(source.saveJournalEvent(start))
+        source.saveJournalEvent(start)
+        assertEquals(
+            emptyList<JournalTombstone>(),
+            source.dao().allTombstones().filter {
+                it.recordKey.startsWith("period:")
+            },
+        )
+
+        target.restore(exported(), TARGET)
+        assertEquals(1, target.dao().allJournal().count { it.kind == KIND_CYCLE })
+
+        val elsewhere = Room.inMemoryDatabaseBuilder(context, StepsDb::class.java).build()
+        try {
+            val file = """{"schema":11,"journalTombstones":[{"recordKey":"chat:K","deletedAt":1},""" +
+                """{"recordKey":"period:$DAY","deletedAt":1}],""" +
+                """"chats":[{"key":"K","day":"$DAY","startedAt":$AT,"updatedAt":$AT,"payload":"[]"}],""" +
+                """"journal":[{"id":9,"day":"$DAY","occurredAt":$AT,"kind":"$KIND_CYCLE",""" +
+                """"title":"Period","calories":0.0}]}"""
+            elsewhere.restore(file.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+            assertEquals(listOf("K"), elsewhere.dao().allChats().map { it.key })
+            assertEquals(1, elsewhere.dao().allJournal().count { it.kind == KIND_CYCLE })
+            // The file's tombstones of rows live here are not kept: a later file's newer copy of the
+            // chat would be held back by them.
+            assertEquals(emptyList<JournalTombstone>(), elsewhere.dao().allTombstones())
+            // Deleted here on purpose, the same file is held back by this phone's own tombstone.
+            elsewhere.dao().deleteChatRow("K")
+            elsewhere.restore(file.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+            assertEquals(emptyList<ChatRow>(), elsewhere.dao().allChats())
+        } finally {
+            elsewhere.close()
+        }
+    }
+
+    /**
+     * A progress photograph's file already on the disk with no row here — this record's before it
+     * began again, or a record set aside: the same picture is named again, never copied; another
+     * picture of that moment is never written over, and the restored one takes the next free moment,
+     * as a picture taken here would. A second import of the file adds nothing.
+     */
+    @Test
+    fun aPhotographOnTheDiskIsNeverWrittenOver() = runBlocking {
+        val dir = File(context.filesDir, "progress-test").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val encode = { text: String -> java.util.Base64.getEncoder().encodeToString(text.toByteArray()) }
+        File(dir, progressPhotoName(AT)).writeText("mine")
+        File(dir, progressPhotoName(AT + DAY_MS)).writeText("same")
+        val file = """{"schema":11,"progressPhotos":[""" +
+            """{"day":"$DAY","takenAt":$AT,"file":"x","jpeg":"${encode("theirs")}"},""" +
+            """{"day":"$DAY","takenAt":${AT + DAY_MS},"file":"x","jpeg":"${encode("same")}"}]}"""
+
+        repeat(2) { LocalBackup.import(target, file.toByteArray().inputStream(), dir, null, null, TARGET) }
+
+        assertEquals("mine", File(dir, progressPhotoName(AT)).readText())
+        assertEquals("theirs", File(dir, progressPhotoName(AT + 1)).readText())
+        assertEquals(
+            listOf(progressPhotoName(AT + 1), progressPhotoName(AT + DAY_MS)),
+            target.dao().allProgressPhotos().map { it.file }.sorted(),
+        )
+        assertEquals(3, dir.listFiles().orEmpty().size)
+        val _ = dir.deleteRecursively()
+    }
+
+    /**
+     * A course out of a file too old to carry its moment, given one when it was next saved, then
+     * deleted: the old file does not bring it back.
+     */
+    @Test
+    fun aLegacyCourseDeletedAfterAnEditStaysDeleted() = runBlocking {
+        val old = """{"schema":11,"medications":[{"id":3,"name":"Metformin","startDay":"$DAY","dose":"500 mg"}]}"""
+        target.restore(old.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+        val dao = target.dao()
+        val course = dao.allMedications().single()
+        assertEquals(0L, course.createdAt)
+        dao.saveMedication(course.copy(createdAt = AT))
+        target.withTransaction { dao.deleteCourse(course.copy(createdAt = AT)) }
+
+        target.restore(old.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+
+        assertEquals(emptyList<Medication>(), dao.allMedications())
+    }
+
+    /**
+     * A course out of a file too old to carry its moment, deleted here; another phone gave the same
+     * course a moment and backed it up: its file does not bring it back. A live course of the same
+     * name and day is matched to its own copy as before, and keeps the tombstone of the deleted one.
+     */
+    @Test
+    fun aCourseDeletedUnderItsOldNameStaysDeletedUnderItsNewOne() = runBlocking {
+        val old = """{"schema":11,"medications":[{"id":3,"name":"Metformin","startDay":"$DAY"}]}"""
+        target.restore(old.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+        val dao = target.dao()
+        target.withTransaction { dao.deleteCourse(dao.allMedications().single()) }
+        val renamed = """{"schema":11,"medications":[{"id":3,"name":"Metformin","startDay":"$DAY","createdAt":$AT}]}"""
+
+        target.restore(renamed.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+        target.restore(old.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+
+        assertEquals(emptyList<Medication>(), dao.allMedications())
+    }
+
+    /**
+     * A course entered by mistake and deleted, then entered again with the same name and first day:
+     * the second is another course with a moment of its own, and the first one's tombstones do not
+     * keep it out of a restore on another phone.
+     */
+    @Test
+    fun aCourseEnteredAgainAfterADeletedOneIsRestored() = runBlocking {
+        val first = Medication(name = "Metformin", startDay = DAY, createdAt = AT)
+        target.dao().insertMedication(first)
+        target.withTransaction { target.dao().deleteCourse(target.dao().allMedications().single()) }
+        val second = """{"schema":11,"medications":""" +
+            """[{"id":4,"name":"Metformin","startDay":"$DAY","createdAt":${AT + 1}}]}"""
+
+        target.restore(second.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+
+        assertEquals(listOf(AT + 1), target.dao().allMedications().map { it.createdAt })
+    }
+
+    /**
+     * A course here with a moment, beside the tombstone of a deleted course of the same name and day
+     * that had none: the file's copy of the live course is matched to it, and its dose follows it.
+     */
+    @Test
+    fun aLiveCourseIsMatchedDespiteAnOldNamesakesTombstone() = runBlocking {
+        val dao = target.dao()
+        dao.insertMedication(Medication(name = "Metformin", startDay = DAY, createdAt = AT))
+        val live = dao.allMedications().single()
+        dao.saveTombstones(
+            listOf(
+                JournalTombstone(
+                    courseTombstoneKey(Medication(name = "Metformin", startDay = DAY, createdAt = 0)),
+                    deletedAt = 1,
+                ),
+            ),
+        )
+        val file = """{"schema":11,"medications":[{"id":40,"name":"Metformin","startDay":"$DAY","createdAt":$AT}],""" +
+            """"journal":[{"id":9,"day":"$DAY","occurredAt":$AT,"kind":"$KIND_MED","title":"Metformin",""" +
+            """"calories":0.0,"measurementPayloadJson":"{\"$MED_COURSE_KEY\":40,\"slot\":\"WAKE\"}"}]}"""
+
+        target.restore(file.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+
+        assertEquals(listOf(live.id), dao.allMedications().map { it.id })
+        val dose = JSONObject(checkNotNull(dao.allJournal().single { it.kind == KIND_MED }.measurementPayloadJson))
+        assertEquals(live.id, dose.getLong(MED_COURSE_KEY))
+    }
+
+    /** A template renamed here after a restore is the file's template: the same file again adds none. */
+    @Test
+    fun aTemplateRenamedAfterARestoreIsNotRestoredTwice() = runBlocking {
+        fillSource()
+        target.restore(exported(), TARGET)
+        val dao = target.dao()
+        val legs = dao.allRoutinesNow().single { it.name == "Legs" }
+        dao.updateRoutine(legs.copy(name = "Lower body"))
+
+        target.restore(exported(), TARGET)
+
+        assertEquals(listOf("Lower body"), dao.allRoutinesNow().map { it.name })
+    }
+
+    /** A record another app wrote, deleted on another phone and live here: its tombstone is not kept. */
+    @Test
+    fun anImportedRecordLiveHereDropsAnotherPhonesTombstone() = runBlocking {
+        val marker = "${HEALTH_IMPORT_MARKER_PREFIX}com.example:abc"
+        val file = """{"schema":11,"journalTombstones":[{"recordKey":"$marker","deletedAt":1}]}"""
+        target.dao().insertJournalEntries(
+            listOf(entry(KIND_WATER, "Water", AT, "").copy(healthConnectRecordKey = marker)),
+        )
+
+        target.restore(file.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+
+        assertEquals(emptyList<JournalTombstone>(), target.dao().allTombstones())
+    }
+
+    /** A line of the history kept here while another phone deleted it stays open to that line's newer copies. */
+    @Test
+    fun aHistoryLineLiveHereTakesTheNewerCopyDespiteAnotherPhonesTombstone() = runBlocking {
+        val line = { at: Long, text: String ->
+            """{"key":"h1","kind":"DIAGNOSIS","title":"$text","createdAt":$AT,"updatedAt":$at}"""
+        }
+        val first = """{"schema":11,"journalTombstones":[{"recordKey":"history:h1","deletedAt":1}],""" +
+            """"medicalHistory":[${line(AT, "Asthma")}]}"""
+        target.restore(first.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+        val newer = """{"schema":11,"medicalHistory":[${line(AT + 1, "Asthma, mild")}]}"""
+
+        target.restore(newer.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+
+        assertEquals(listOf("Asthma, mild"), target.dao().allMedicalHistory().map { it.title })
+    }
+
+    /**
+     * Two glasses at one moment, 200 ml and 250 ml, onto a phone that holds the 250: the 200 comes in
+     * beside it, and the 250 is matched to its own, not taken by the 200 and put in again.
+     */
+    @Test
+    fun aGlassIsMatchedToItsOwnPortionBeforeAnyOther() = runBlocking {
+        val glass = { ml: Double -> entry(KIND_WATER, "Water", AT, "").copy(servingG = ml) }
+        source.dao().insertJournalEntries(listOf(glass(200.0), glass(250.0)))
+        target.dao().insertJournalEntries(listOf(glass(250.0)))
+
+        target.restore(exported(), TARGET)
+
+        assertEquals(listOf(200.0, 250.0), target.dao().allJournal().map { it.servingG }.sorted())
+    }
+
+    /** A course renamed here after it was restored is the same course: the same file again adds none. */
+    @Test
+    fun aCourseRenamedAfterARestoreIsNotRestoredTwice() = runBlocking {
+        fillSource()
+        target.restore(exported(), TARGET)
+        val dao = target.dao()
+        val course = dao.allMedications().single { it.name == "Metformin" }
+        dao.saveMedication(course.copy(name = "Metformin XR", startDay = "2026-12-01"))
+
+        target.restore(exported(), TARGET)
+
+        assertEquals(listOf("Metformin XR"), dao.allMedications().map { it.name })
+    }
+
+    /** An id at the top of the range out of a file of this installation's own leaves the table room to number on. */
+    @Test
+    fun anOwnRowAtTheTopOfTheRangeIsNumberedAfresh() = runBlocking {
+        val file = """{"schema":11,"installId":"$TARGET","appointments":[""" +
+            """{"id":${Long.MAX_VALUE},"specialty":"Dentist","atMs":$AT}]}"""
+
+        target.restore(file.toByteArray(), TARGET)
+        target.dao().insertAppointment(Appointment(specialty = "GP", atMs = AT + DAY_MS))
+
+        assertEquals(2, target.dao().allAppointments().size)
+        assertTrue(target.dao().allAppointments().all { it.id < Long.MAX_VALUE })
+    }
+
+    /**
+     * A course out of a file too old to carry its moment, edited here — which gives it one — is the
+     * same course to that file: a second restore of the file adds no second course beside it.
+     */
+    @Test
+    fun anEditedLegacyCourseIsNotRestoredTwice() = runBlocking {
+        val old = """{"schema":11,"medications":[{"id":3,"name":"Metformin","startDay":"$DAY","dose":"500 mg"}]}"""
+        target.restore(old.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+        val dao = target.dao()
+        dao.saveMedication(dao.allMedications().single().copy(dose = "850 mg", createdAt = AT))
+
+        target.restore(old.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+
+        assertEquals(listOf("850 mg"), dao.allMedications().map { it.dose })
+    }
+
+    /**
+     * One dose, marked on two phones a few minutes apart: after the merge it is one mark, so that an
+     * Undo of it leaves the dose open rather than still taken.
+     */
+    @Test
+    fun aDoseMarkedOnTwoPhonesIsOneMarkAfterTheMerge() = runBlocking {
+        val course = Medication(name = "Metformin", startDay = DAY, createdAt = AT, times = "480")
+        source.dao().insertMedication(course)
+        target.dao().insertMedication(course)
+        val there = source.dao().allMedications().single().id
+        val here = target.dao().allMedications().single().id
+        val dose = { courseId: Long, at: Long ->
+            entry(KIND_MED, "Metformin", at, """{"$MED_COURSE_KEY":$courseId,"$MED_SLOT_KEY":"480"}""")
+        }
+        source.dao().insertJournalEntries(listOf(dose(there, AT + 5 * MINUTE)))
+        target.dao().insertJournalEntries(listOf(dose(here, AT + 3 * MINUTE)))
+
+        target.restore(exported(), TARGET)
+
+        assertEquals(1, target.dao().allJournal().count { it.kind == KIND_MED })
+    }
+
+    /** A visit moved to another day is the same visit: this phone's own older file puts no copy of it back. */
+    @Test
+    fun aVisitMovedToAnotherDayIsNotPutBackBesideItself() = runBlocking {
+        val dao = source.dao()
+        dao.insertAppointment(Appointment(specialty = "Dentist", atMs = AT))
+        val id = dao.allAppointments().single().id
+        val before = exported()
+        dao.saveAppointment(dao.allAppointments().single().copy(atMs = AT + 3 * DAY_MS))
+
+        source.restore(before, SOURCE)
+
+        assertEquals(listOf(id to AT + 3 * DAY_MS), dao.allAppointments().map { it.id to it.atMs })
+    }
+
+    /**
+     * A visit deleted on purpose stays deleted: an older file of this phone's, or one from another phone
+     * that carries the visit, puts back neither it nor its reminder; a visit that is another one is let in.
+     */
+    @Test
+    fun aDeletedVisitStaysDeleted() = runBlocking {
+        val dao = source.dao()
+        dao.insertAppointment(Appointment(specialty = "Dentist", atMs = AT))
+        val before = exported()
+        source.deleteVisit(context, dao.allAppointments().single())
+
+        source.restore(before, SOURCE)
+        target.restore(before, TARGET)
+        assertEquals(emptyList<Appointment>(), dao.allAppointments())
+        assertEquals(1, target.dao().allAppointments().size)
+
+        // The tombstone travels: the phone that still had it takes the deletion from the next file.
+        target.dao().deleteAppointment(target.dao().allAppointments().single().id)
+        target.restore(exported(), TARGET)
+        target.restore(before, TARGET)
+        assertEquals(emptyList<Appointment>(), target.dao().allAppointments())
+
+        // Moved before it was deleted, the copy of it as it was is no other visit either; a note added
+        // leaves a reminder in the shade standing, a move takes it down.
+        dao.insertAppointment(Appointment(specialty = "GP", atMs = AT, remindedAt = AT - DAY_MS))
+        val booked = dao.allAppointments().single()
+        val beforeMove = exported()
+        assertFalse(source.saveVisit(booked.copy(note = "bring the letter")))
+        assertTrue(source.saveVisit(booked.copy(atMs = AT + 2 * DAY_MS)))
+        source.deleteVisit(context, dao.allAppointments().single())
+        source.restore(beforeMove, SOURCE)
+        assertEquals(emptyList<Appointment>(), dao.allAppointments())
+
+        // Another visit at another hour is another visit.
+        dao.insertAppointment(Appointment(specialty = "Dentist", atMs = AT + DAY_MS))
+        val later = exported()
+        dao.deleteAppointment(dao.allAppointments().single().id)
+        source.restore(later, SOURCE)
+        assertEquals(listOf(AT + DAY_MS), dao.allAppointments().map { it.atMs })
+    }
+
+    /** A count no day holds, out of a hand-edited file, stays out: the merge keeps the larger figure for good. */
+    @Test
+    fun anImpossibleStepCountStaysOut() = runBlocking {
+        val file = """{"schema":11,"days":[{"day":"$DAY","steps":9000000000},{"day":"2026-01-02","steps":4000}],""" +
+            """"hourlySteps":[{"day":"$DAY","hour":25,"steps":10},{"day":"$DAY","hour":9,"steps":-5},""" +
+            """{"day":"2026-01-02","hour":9,"steps":4000},{"day":"2026-01-02","hour":4294967305,"steps":10},""" +
+            """{"day":"2026-01-03","hour":9,"steps":900000},{"day":"2026-01-03","hour":9.75,"steps":10}],""" +
+            """"directBleStepDays":[{"sourceId":"ring","day":"$DAY","steps":50000000,"updatedAt":1}]}"""
+        val withDay = file.replace(""""days":[""", """"days":[{"day":"2026-01-03","steps":4000},""")
+
+        target.restore(withDay.toByteArray(), TARGET)
+
+        // An hour no person walks raises nothing, nor does an hour that is no whole hour.
+        assertEquals(
+            listOf("2026-01-02" to 4000L, "2026-01-03" to 4000L),
+            target.dao().allLocalDays().map { it.day to it.steps },
+        )
+        // Every hour as it stands: none out of range, none fractional, none negative, none past an hour's walking.
+        assertEquals(
+            listOf(Triple("2026-01-02", 9, 4000L)),
+            target.dao().allHourSteps().map { Triple(it.day, it.hour, it.steps) },
+        )
+        assertEquals(emptyList<DirectBleDaySteps>(), target.dao().allDirectBleDays())
+    }
+
+    /** Two identical glasses of water back-dated to one day: a phone holding one takes the second from the file. */
+    @Test
+    fun twoIdenticalRowsAreTwoRowsInTheMerge() = runBlocking {
+        val water = entry(KIND_WATER, "Water", AT, "")
+        source.dao().insertJournalEntries(listOf(water, water))
+        target.dao().insertJournalEntries(listOf(water))
+
+        target.restore(exported(), TARGET)
+
+        assertEquals(2, target.dao().allJournal().count { it.kind == KIND_WATER })
+        target.restore(exported(), TARGET)
+        assertEquals(2, target.dao().allJournal().count { it.kind == KIND_WATER })
+    }
+
+    /**
+     * A course and a chat deleted on this phone, then an older backup that still holds them
+     * restored: neither comes back, and on another phone the file's tombstones keep them out too.
+     */
+    @Test
+    fun aDeletedCourseAndChatStayDeletedThroughAnOlderBackup() = runBlocking {
+        fillSource()
+        val older = exported()
+        target.restore(older, SOURCE)
+        val dao = target.dao()
+        val course = dao.allMedications().single { it.name == "Metformin" }
+        target.withTransaction {
+            dao.deleteCourse(course)
+            dao.deleteChatRow("chat-1")
+        }
+
+        target.restore(older, SOURCE)
+
+        assertEquals(emptyList<Medication>(), dao.allMedications().filter { it.name == "Metformin" })
+        assertEquals(emptyList<ChatRow>(), dao.allChats())
+
+        val elsewhere = Room.inMemoryDatabaseBuilder(context, StepsDb::class.java).build()
+        try {
+            val now = ByteArrayOutputStream().also { LocalBackup.export(target, it, null, null, null, TARGET) }
+            elsewhere.restore(now.toByteArray(), "00000000-0000-0000-0000-0000000000ee")
+            elsewhere.restore(older, "00000000-0000-0000-0000-0000000000ee")
+            assertEquals(emptyList<Medication>(), elsewhere.dao().allMedications().filter { it.name == "Metformin" })
+            assertEquals(emptyList<ChatRow>(), elsewhere.dao().allChats())
+        } finally {
+            elsewhere.close()
+        }
     }
 }

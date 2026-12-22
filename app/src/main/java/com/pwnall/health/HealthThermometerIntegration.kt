@@ -53,6 +53,9 @@ object BluetoothHealthThermometer {
     private const val FLAG_TEMPERATURE_TYPE = 0x04
     private const val FLAG_RFU = 0xF8
 
+    // Wider than any body: a thermometer that also reads a bath or a room is still answered.
+    private val PLAUSIBLE_CELSIUS = -50.0..150.0
+
     fun parse(
         payload: ByteArray,
         fallbackOccurredAt: Long = System.currentTimeMillis(),
@@ -68,9 +71,10 @@ object BluetoothHealthThermometer {
             TemperatureUnit.CELSIUS
         }
         val sourceTemperature = packet.float()
+        // A float holds any magnitude; a figure no thermometer could read is no reading.
         val temperatureCelsius = sourceTemperature?.let {
             if (sourceUnit == TemperatureUnit.FAHRENHEIT) (it - 32.0) * 5.0 / 9.0 else it
-        }
+        }?.takeIf { it in PLAUSIBLE_CELSIUS }
         val timestamped = flags and FLAG_TIMESTAMP != 0
         val deviceTime = if (timestamped) {
             packet.deviceDateTimeEpochMillis(fallbackOccurredAt, zoneId)

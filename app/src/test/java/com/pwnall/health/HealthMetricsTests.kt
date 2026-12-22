@@ -211,6 +211,50 @@ class SleepScoreTest {
         assertTrue("${scattered.score} vs ${steady.score}", scattered.score < steady.score)
     }
 
+    /** 23:00 to 04:00 and 03:00 to 07:00 are eight hours asleep, whatever two records add up to. */
+    @Test
+    fun hoursRecordedTwiceAreSleptOnce() {
+        val first = night("2026-07-28", 1, 300)
+        val second = night("2026-07-28", 5, 240)
+
+        assertEquals(480, sleepSummary(listOf(first, second), ZoneOffset.UTC).averageMinutes)
+        assertEquals(480, nightMinutesByDay(listOf(first, second)).values.single())
+    }
+
+    /** Up for ten minutes at four and asleep again: the waking is the one that ended the night. */
+    @Test
+    fun aNightBrokenByAWakingEndsAtItsLastOne() {
+        val whole = night("2026-07-29", 1, 480)
+        val broken = listOf(
+            night("2026-07-28", 1, 180),
+            night("2026-07-28", 1, 480).let { it.copy(sleepStartAt = it.sleepStartAt!! + 190 * 60_000L) },
+        )
+
+        val summary = sleepSummary(broken + whole, ZoneOffset.UTC)
+
+        assertEquals(0, summary.wakeSpreadMinutes)
+        assertEquals((470 + 480) / 2, summary.averageMinutes)
+    }
+
+    /** Somebody on nights goes to bed around noon, and twenty minutes there are twenty minutes. */
+    @Test
+    fun aBedtimeAroundNoonIsAsRegularAsOneAroundMidnight() {
+        fun around(hour: Int) = listOf(
+            night("2026-07-28", hour, 480).let {
+                it.copy(sleepStartAt = it.sleepStartAt!! - 600_000, sleepEndAt = it.sleepEndAt!! - 600_000)
+            },
+            night("2026-07-29", hour, 480).let {
+                it.copy(sleepStartAt = it.sleepStartAt!! + 600_000, sleepEndAt = it.sleepEndAt!! + 600_000)
+            },
+        )
+
+        listOf(0, 6, 12, 18, 23).forEach { hour ->
+            val summary = sleepSummary(around(hour), ZoneOffset.UTC)
+            assertEquals("bed around $hour", 10, summary.bedtimeSpreadMinutes)
+            assertEquals("bed around $hour", 10, summary.wakeSpreadMinutes)
+        }
+    }
+
     @Test
     fun midnightIsNotTwentyThreeHoursFromElevenFifty() {
         assertEquals(20, bedtimeDriftMinutes(23 * 60 + 50, 10))

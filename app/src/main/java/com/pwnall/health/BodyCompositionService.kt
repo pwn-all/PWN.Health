@@ -118,7 +118,8 @@ object BluetoothBodyComposition {
 
         val imperial = flags has FLAG_IMPERIAL
         return BodyCompositionMeasurement(
-            bodyFatPercent = rawBodyFat.takeUnless { it == FAILED_MEASUREMENT }?.times(0.1),
+            // A share past the whole body is a failed measurement however the scale flagged it.
+            bodyFatPercent = rawBodyFat.takeUnless { it == FAILED_MEASUREMENT }?.times(0.1)?.takeIf { it <= 100.0 },
             timestamp = timestamp,
             userId = userId,
             userIdPresent = userIdPresent,
@@ -129,8 +130,10 @@ object BluetoothBodyComposition {
             softLeanMassKg = softLeanMass.value?.toKilograms(imperial),
             bodyWaterMassKg = bodyWaterMass.value?.toKilograms(imperial),
             impedanceOhms = impedance.value?.times(0.1),
-            weightKg = weight.value?.toKilograms(imperial),
-            heightCm = height.value?.toCentimetres(imperial),
+            // The range a weighing is kept within ([BluetoothWeightScale]): a zeroed slot is no weight.
+            weightKg = weight.value?.toKilograms(imperial)?.takeIf { it in 2.0..MAX_PLAUSIBLE_KG },
+            // The user's height as the scale was told it: one no person has is none.
+            heightCm = height.value?.toCentimetres(imperial)?.takeIf { it in 50.0..250.0 },
             imperialSource = imperial,
             multiplePacket = flags has FLAG_MULTIPLE_PACKET,
             deviceClockSet = if (flags has FLAG_TIMESTAMP) timestamp != null else null,

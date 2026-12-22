@@ -301,6 +301,56 @@ class MedicineReminderActionsTest {
         assertEquals(0, dosesWritten())
     }
 
+    /**
+     * A "Later" that ends while notifications are off: the dose is still owed its word once they are
+     * back, not an hour after the word said before the "Later" began.
+     */
+    @Test
+    fun aDosePutOffIsStillOwedItsWordWhenNotificationsComeBackAfterItsEnd() = runBlocking {
+        // A card, not a ring: no quiet card is owed after it for the ring's place.
+        MedicineAlarmNotification.setAlarmEnabled(context, false)
+        val notice = aDoseComesDue()
+        assertTrue(MedicineAlarms.snooze(context, notice.tag, db))
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+        SystemClock.setCurrentTimeMillis(NOW + MedicineAlarms.SNOOZE_MS)
+        MedicineAlarms.refresh(context, db)
+        assertEquals(emptyList<StatusBarNotification>(), doseNotices())
+
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        SystemClock.setCurrentTimeMillis(NOW + MedicineAlarms.SNOOZE_MS + 60_000)
+        MedicineAlarms.refresh(context, db)
+        assertEquals(listOf(notice.tag), doseNotices().map { it.tag })
+        assertEquals(0, dosesWritten())
+    }
+
+    /**
+     * A "Later" whose dose is taken only after it ran out, the phone asleep through its end: the
+     * course written down meanwhile and announced then is not announced again a few minutes on.
+     */
+    @Test
+    fun aLaterOverWhoseDoseWasTakenDoesNotRingTheCourseAddedMeanwhile() = runBlocking {
+        val notice = aDoseComesDue()
+        assertTrue(MedicineAlarms.snooze(context, notice.tag, db))
+        val first = db.dao().allMedications().single()
+        SystemClock.setCurrentTimeMillis(NOW + 5 * 60_000L)
+        db.dao().saveMedication(first.copy(id = 987_660, createdAt = NOW + 5 * 60_000L))
+        MedicineAlarms.refresh(context, db)
+        // Its ring over, the quiet card that takes the ring's place.
+        SystemClock.setCurrentTimeMillis(NOW + 7 * 60_000L)
+        MedicineAlarms.refresh(context, db)
+        val prefs = context.getSharedPreferences("medicine_alarms", Context.MODE_PRIVATE)
+        val said = prefs.getString(notice.tag, null)
+        assertTrue("$said", said?.endsWith("|987660") == true)
+
+        SystemClock.setCurrentTimeMillis(NOW + MedicineAlarms.SNOOZE_MS + 60_000L)
+        val dose = plannedDoses(listOf(first), emptyList(), DAY).single()
+        assertEquals(1, db.markDosesTaken(listOf(medTakenEntry(dose, DAY, NOW + MedicineAlarms.SNOOZE_MS + 60_000L))))
+        MedicineAlarms.refresh(context, db)
+
+        assertEquals(said, prefs.getString(notice.tag, null))
+    }
+
     /** "I took it" at ten past midnight on the 23:50 dose files it under the evening it belonged to. */
     @Test
     fun takingYesterdaysLateDoseAfterMidnightFilesItUnderYesterday() = runBlocking {
@@ -345,6 +395,37 @@ class MedicineReminderActionsTest {
         listOf(twoDaysBack, today.toString()).forEach { day ->
             assertEquals(day, 0, db.dao().journalOnNow(day).count { it.kind == KIND_MED })
         }
+    }
+
+    /**
+     * A card still up after its dose's grace ran out — the check that takes it down not yet come
+     * round — still means the dose was taken: the tap writes it, and the card goes.
+     */
+    @Test
+    fun takenOnACardPastItsGraceStillWritesTheDose() = runBlocking {
+        val notice = aDoseLate(230)
+        SystemClock.setCurrentTimeMillis(NOW + 15 * 60_000L)
+
+        assertTrue(MedicineAlarms.markTaken(context, notice.tag, db))
+
+        assertEquals(1, dosesWritten())
+        assertTrue(doseNotices().isEmpty())
+    }
+
+    /** A course written into the same slot after the card went up was not on it, and its dose stays open. */
+    @Test
+    fun takenMarksOnlyTheCoursesTheCardWasShownFor() = runBlocking {
+        val notice = aDoseLate(10)
+        val shown = db.dao().allMedications().single()
+        db.dao().saveMedication(shown.copy(id = 987_656, name = "Added after", createdAt = NOW + 30_000L))
+        SystemClock.setCurrentTimeMillis(NOW + 60_000L)
+
+        assertTrue(MedicineAlarms.markTaken(context, notice.tag, db))
+
+        val marked = listOf(DAY, DAY.minusDays(1)).flatMap { day ->
+            db.dao().journalOnNow(day.toString()).mapNotNull(::medSlotOf).map { it.first }
+        }
+        assertEquals(listOf(shown.id), marked)
     }
 
     private companion object {

@@ -124,6 +124,8 @@ internal fun SleepDial(
 ) {
     val start by rememberUpdatedState(startMinute)
     val end by rememberUpdatedState(endMinute)
+    val setStart by rememberUpdatedState(onStart)
+    val setEnd by rememberUpdatedState(onEnd)
     // True while the moon handle is held, false for the sun, null between drags.
     var holdingStart by remember { mutableStateOf<Boolean?>(null) }
     val accent = MaterialTheme.colorScheme.primary
@@ -177,7 +179,7 @@ internal fun SleepDial(
         // duration in the middle are one instrument, and the box above describes and drives all
         // of it. A description here would be the same night read out a second time.
         Canvas(
-            Modifier.fillMaxSize().pointerInput(Unit) {
+            Modifier.fillMaxSize().pointerInput(ringRadius) {
                 detectDragGestures(
                     onDragStart = { pos ->
                         holdingStart = grabbedHandle(
@@ -199,8 +201,8 @@ internal fun SleepDial(
                         dy = change.position.y - size.height / 2f,
                     )
                     when (holdingStart) {
-                        true -> onStart(minute)
-                        false -> onEnd(minute)
+                        true -> setStart(minute)
+                        false -> setEnd(minute)
                         null -> Unit
                     }
                 }

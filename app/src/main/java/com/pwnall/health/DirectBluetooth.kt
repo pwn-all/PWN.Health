@@ -71,6 +71,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.Year
 import java.time.ZoneId
 import java.util.UUID
@@ -178,6 +179,12 @@ internal class DirectBluetoothManager(
     private val bluetoothManager = appContext.getSystemService(BluetoothManager::class.java)
     private val adapter get() = bluetoothManager?.adapter
     private val results = linkedMapOf<String, ScanResult>()
+
+    /** The local name each address last advertised, as it advertised it ([handleResult]). */
+    private val advertisedNames = HashMap<String, String>()
+
+    /** The stack's name for each address, asked once a search: a binder call per packet is too many. */
+    private val stackNames = HashMap<String, String>()
     private val devices = linkedMapOf<String, DirectDevice>()
     private var gatt: BluetoothGatt? = null
     private var connected: DirectDevice? = null
@@ -336,6 +343,14 @@ internal class DirectBluetoothManager(
      */
     private fun letGoOfTheRadio() {
         val held = gatt != null || watchedAdvertiser != null
+        // What a meter had sent before the radio went is the meter's still, as after a dropped link; and
+        // a ring's today, once yesterday was asked for.
+        if (!hangingUp && connected?.kind == DirectDeviceKind.GLUCOSE_METER) deliverBufferedGlucoseRecords()
+        if (!hangingUp) {
+            colmiSession?.settle()?.let { snapshot ->
+                main.post { onProfileMeasurement(DirectProfileMeasurement.ColmiHistory(snapshot)) }
+            }
+        }
         gatt?.let(::release)
         watchedAdvertiser = null
         connected = null
@@ -383,6 +398,11 @@ internal class DirectBluetoothManager(
 
         override fun onScanFailed(errorCode: Int) {
             scanning = false
+            // For a watched advertiser the search was the link, and it has ended.
+            if (watchedAdvertiser != null) {
+                watchedAdvertiser = null
+                connected = null
+            }
             main.post {
                 onScanningChanged(false)
                 // Beside an open link the search answers for itself, and the link is left alone.
@@ -416,9 +436,25 @@ internal class DirectBluetoothManager(
 
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     val name = connected?.name
+                    val hungUp = hangingUp
+                    // A device that hangs up once it has sent what it holds — a cuff, a meter — ends a link
+                    // that was working, and that is no error.
+                    val peerDone = connectionReady && status == PEER_HUNG_UP
+                    // A meter that dropped the link mid-transfer has still sent what was parsed, as a
+                    // transfer that timed out has; one the person hung up on is let go of whole.
+                    if (!hungUp && connected?.kind == DirectDeviceKind.GLUCOSE_METER) deliverBufferedGlucoseRecords()
+                    // A ring that gave today and dropped the link at yesterday's request has given today.
+                    val settled = colmiSession?.takeIf { !hungUp }?.settle()
+                    // A ring that gave its history and then went has finished, as a device ending a link it used.
+                    val endedWell = peerDone || settled != null
+                    settled?.let { snapshot ->
+                        main.post { onProfileMeasurement(DirectProfileMeasurement.ColmiHistory(snapshot)) }
+                    }
                     release(gatt)
                     main.post {
-                        if (status == BluetoothGatt.GATT_SUCCESS) {
+                        // A hang-up ends with whatever status the stack gives it — 22, the local host
+                        // ending the link, on many — and is still the end the person asked for.
+                        if (status == BluetoothGatt.GATT_SUCCESS || hungUp || endedWell) {
                             onConnectionChanged(DirectConnectionState.DISCONNECTED, name)
                         } else {
                             onConnectionChanged(DirectConnectionState.ERROR, "link:$status")
@@ -548,6 +584,10 @@ internal class DirectBluetoothManager(
             characteristics.distinctBy(BluetoothGattCharacteristic::getUuid),
         )
         subscribing = null
+        // Registered at once, every one: a bonded device that kept its subscription from the last
+        // connection indicates its memory as soon as the link is encrypted, and what reaches a
+        // characteristic nobody registered yet is acknowledged and dropped. Local, not a GATT request.
+        subscriptionQueue.forEach { val _ = gatt.setCharacteristicNotification(it, true) }
         mtuHandled = false
         // Android keeps the link at the default 23-octet MTU unless the client asks for more,
         // and a body-composition measurement does not fit in what that leaves for a payload.
@@ -563,12 +603,14 @@ internal class DirectBluetoothManager(
             onConnectionChanged(DirectConnectionState.ERROR, "permission")
             return
         }
-        val scanner = adapter?.bluetoothLeScanner
+        val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
         if (scanner == null) {
             onConnectionChanged(DirectConnectionState.ERROR, "bluetooth_off")
             return
         }
         results.clear()
+        advertisedNames.clear()
+        stackNames.clear()
         devices.clear()
         onDevicesChanged(emptyList())
         val serviceUuids = listOf(
@@ -606,13 +648,15 @@ internal class DirectBluetoothManager(
         // exposes only the three allow-listed names; GATT discovery and a valid battery response
         // are still mandatory before the connection becomes ready.
         val candidateFilters = filters + ScanFilter.Builder().build()
-        scanner.startScan(
-            candidateFilters,
-            ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                .build(),
-            scanCallback,
-        )
+        // The radio can go off between the look above and this call, which then throws on the main
+        // thread rather than answering through onScanFailed.
+        val started = runCatching {
+            scanner.startScan(candidateFilters, LOW_LATENCY_SCAN, scanCallback)
+        }
+        if (started.isFailure) {
+            onConnectionChanged(DirectConnectionState.ERROR, "bluetooth_off")
+            return
+        }
         scanning = true
         onScanningChanged(true)
         cancelScanTimeout()
@@ -720,11 +764,27 @@ internal class DirectBluetoothManager(
             onConnectionChanged(DirectConnectionState.DISCONNECTED, name)
             return
         }
-        hangingUp = gatt != null
-        gatt?.disconnect() ?: run {
+        val held = gatt ?: run {
             connected = null
             scaleAdapter = null
+            return
         }
+        hangingUp = true
+        // Nothing the link was waiting for is waited for now: a watchdog firing would call the hang-up a failure.
+        cancelGlucoseRacpTimeout()
+        cancelColmiTimeout()
+        val name = connected?.name
+        held.disconnect()
+        // A connection still being made has no link to end: cancelling it brings no callback on many
+        // stacks, and the thirty seconds it was given would end in an error the person never caused.
+        // A link that never says it ended is let go of the same way, a moment later.
+        val ended = Runnable {
+            if (gatt === held) {
+                release(held)
+                onConnectionChanged(DirectConnectionState.DISCONNECTED, name)
+            }
+        }
+        if (connectionReady) main.postDelayed(ended, DISCONNECT_TIMEOUT_MS) else ended.run()
     }
 
     fun close() {
@@ -906,6 +966,8 @@ internal class DirectBluetoothManager(
     private fun onSubscriptionsReady(gatt: BluetoothGatt) {
         when (connected?.kind) {
             DirectDeviceKind.GLUCOSE_METER -> {
+                // A meter's whole memory, a record a notification: the shorter interval is its speed.
+                val _ = gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
                 val racp = gatt.getService(BluetoothGlucose.serviceUuid)
                     ?.getCharacteristic(BluetoothGlucose.racpUuid)
                 if (racp == null || !beginWrite(
@@ -999,6 +1061,15 @@ internal class DirectBluetoothManager(
             }
             return
         }
+        // Yesterday's history asked for and refused: today's, already in, is the sync.
+        if (pending.purpose == DirectWritePurpose.COLMI_HISTORY) {
+            colmiSession?.settle()?.let {
+                pendingWrite = null
+                cancelColmiTimeout()
+                deliverColmiSnapshot(gatt, it)
+                return
+            }
+        }
         fail(gatt, "write:$status")
     }
 
@@ -1074,7 +1145,10 @@ internal class DirectBluetoothManager(
     ) {
         cancelReadyTimeout()
         val timeout = Runnable {
-            if (this.gatt === gatt && !connectionReady) fail(gatt, detail)
+            if (this.gatt === gatt && !connectionReady) {
+                // A ring that has given today has given the sync, whatever is still owed of yesterday.
+                colmiSession?.settle()?.let { deliverColmiSnapshot(gatt, it) } ?: fail(gatt, detail)
+            }
         }
         readyTimeout = timeout
         main.postDelayed(timeout, delayMs)
@@ -1089,7 +1163,8 @@ internal class DirectBluetoothManager(
         cancelColmiTimeout()
         val timeout = Runnable {
             if (this.gatt === gatt && connected?.kind == DirectDeviceKind.COLMI_RING) {
-                fail(gatt, detail)
+                // A ring that gave today and will not give yesterday has still given today.
+                colmiSession?.settle()?.let { deliverColmiSnapshot(gatt, it) } ?: fail(gatt, detail)
             }
         }
         colmiTimeout = timeout
@@ -1149,6 +1224,10 @@ internal class DirectBluetoothManager(
         readQueue.clear()
         readQueue.addAll(
             listOf(
+                // First: a thermometer indicates what it holds the moment it is subscribed, and every
+                // reading waits on its card for the site this names.
+                gatt.getService(BluetoothHealthThermometer.serviceUuid)
+                    ?.getCharacteristic(BluetoothHealthThermometer.temperatureTypeUuid),
                 information?.getCharacteristic(MANUFACTURER_NAME_UUID),
                 information?.getCharacteristic(MODEL_NUMBER_UUID),
                 information?.getCharacteristic(SERIAL_NUMBER_UUID),
@@ -1158,8 +1237,6 @@ internal class DirectBluetoothManager(
                 battery?.getCharacteristic(BATTERY_LEVEL_UUID),
                 gatt.getService(BluetoothGlucose.serviceUuid)
                     ?.getCharacteristic(BluetoothGlucose.featureUuid),
-                gatt.getService(BluetoothHealthThermometer.serviceUuid)
-                    ?.getCharacteristic(BluetoothHealthThermometer.temperatureTypeUuid),
                 concept2Information?.getCharacteristic(BluetoothConcept2Pm5.manufacturerNameUuid),
                 concept2Information?.getCharacteristic(BluetoothConcept2Pm5.modelNumberUuid),
                 concept2Information?.getCharacteristic(BluetoothConcept2Pm5.serialNumberUuid),
@@ -1288,7 +1365,10 @@ internal class DirectBluetoothManager(
             record.serviceUuids?.map(ParcelUuid::getUuid),
             record.serviceData?.keys?.map(ParcelUuid::getUuid),
         )
-        val advertisedName = record.deviceName
+        // A packet whose scan response was lost on the air carries no name: the one this address
+        // advertised before stands, or a Mi Scale would turn into a standard scale with a Connect
+        // button. Remembered as it was sent, apart from the label the list shows.
+        val advertisedName = record.deviceName ?: advertisedNames[result.device.address]
         val scale = BLUETOOTH_MEASUREMENT_ADAPTERS.firstOrNull {
             it.supports(advertisedName, serviceUuids)
         }
@@ -1299,15 +1379,21 @@ internal class DirectBluetoothManager(
         val keiser = BluetoothKeiserM3i.isBroadcast(keiserPayload)
         val bangleJs = BangleJsOfflineProtocol.isAdvertisedName(advertisedName)
         val kind = directDeviceKind(serviceUuids, scale, colmiModel, keiser, bangleJs) ?: return
+        // Only for what this app collects: the room's other advertisers are not kept a name for.
+        record.deviceName?.let { advertisedNames[result.device.address] = it }
         // getName() is a synchronous binder round trip into the Bluetooth process, and this
         // callback runs on the main looper for every advertisement of every advertiser in range.
         // The parsed packet already carries the local name; the stack's cached copy is worth the
         // round trip only for a packet that has already matched something this app collects.
-        val deviceName = advertisedName ?: runCatching { result.device.name }.getOrNull()
+        val deviceName = advertisedName ?: stackNames.getOrPut(result.device.address) {
+            runCatching { result.device.name }.getOrNull().orEmpty()
+        }.ifEmpty { null }
 
+        // Every console in a studio advertises one name; the number it was given tells them apart.
+        val bike = BluetoothKeiserM3i.equipmentNumber(keiserPayload)?.takeIf { keiser }?.let { " #$it" }.orEmpty()
         val direct = DirectDevice(
             address = result.device.address,
-            name = deviceName ?: kind.defaultName(appContext),
+            name = (deviceName ?: kind.defaultName(appContext)) + bike,
             kind = kind,
             adapterId = scale?.id ?: colmiModel?.let { "colmi_${it.name.lowercase()}" },
             // The Keiser console is a transmit-only advertiser: there is nothing to connect to, and
@@ -1324,7 +1410,12 @@ internal class DirectBluetoothManager(
             if (previous != direct) main.post { onDevicesChanged(devices.values.toList()) }
         }
 
-        if (scale?.parsesAdvertisementData == true && takesBroadcastWeighing(direct.address, watchedAdvertiser)) {
+        // Not beside a scale's open link either: that scale is the one whose readings the page holds.
+        val scaleLinked = gatt != null &&
+            (connected?.kind == DirectDeviceKind.SCALE || connected?.kind == DirectDeviceKind.BODY_COMPOSITION)
+        if (scale?.parsesAdvertisementData == true && !scaleLinked &&
+            takesBroadcastWeighing(direct.address, watchedAdvertiser)
+        ) {
             scale.advertisedServiceUuids.forEach { uuid ->
                 record.getServiceData(ParcelUuid(uuid))?.let { payload ->
                     scale.parse(payload)?.takeIf { it.isStable }?.let { measurement ->
@@ -1447,6 +1538,13 @@ internal class DirectBluetoothManager(
         const val BANGLE_RESPONSE_TIMEOUT_MS = 5_000L
         const val GLUCOSE_RACP_TIMEOUT_MS = 30_000L
         const val READY_TIMEOUT_MS = 30_000L
+        const val DISCONNECT_TIMEOUT_MS = 5_000L
+
+        /** GATT_CONN_TERMINATE_PEER_USER: the device ended the link itself. */
+        const val PEER_HUNG_UP = 19
+        val LOW_LATENCY_SCAN: ScanSettings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build()
         const val BOND_TIMEOUT_MS = 90_000L
 
         /** A whole day of history: one header frame and up to 96 quarter-hour records. */
@@ -1517,23 +1615,31 @@ internal class DirectBluetoothManager(
                         DirectWritePurpose.COLMI_HISTORY,
                     )
                 ) {
-                    fail(activeGatt, "colmi_history_request")
+                    session.settle()?.let { deliverColmiSnapshot(activeGatt, it) }
+                        ?: fail(activeGatt, "colmi_history_request")
                 }
             }
 
-            is ColmiSyncResult.Complete -> {
-                metadata = metadata.copy(batteryPercent = result.snapshot.battery.percent)
-                main.post {
-                    onMetadataChanged(metadata)
-                    onProfileMeasurement(DirectProfileMeasurement.ColmiHistory(result.snapshot))
-                }
-                markConnected()
-                enqueueStandardMetadataReads(activeGatt)
-            }
+            is ColmiSyncResult.Complete -> deliverColmiSnapshot(activeGatt, result.snapshot)
 
             is ColmiSyncResult.Rejected -> fail(activeGatt, result.detail)
         }
         return true
+    }
+
+    private fun deliverColmiSnapshot(gatt: BluetoothGatt, snapshot: ColmiHistorySnapshot) {
+        // The exchange is over, whatever of it was still outstanding: a late write callback must not
+        // start its watchdog again on a link that is now ready.
+        pendingWrite = null
+        deferredColmiNotifications.clear()
+        cancelColmiTimeout()
+        metadata = metadata.copy(batteryPercent = snapshot.battery.percent)
+        main.post {
+            onMetadataChanged(metadata)
+            onProfileMeasurement(DirectProfileMeasurement.ColmiHistory(snapshot))
+        }
+        markConnected()
+        enqueueStandardMetadataReads(gatt)
     }
 
     /** The watch's one answer, however the notifications split it; the link is let go of once it is in. */
@@ -1952,6 +2058,16 @@ private class DirectBluetoothSession {
     val deviceMetadata = mutableStateOf(DirectDeviceMetadata())
     val workoutStartedAt = mutableStateOf<Long?>(null)
 
+    /**
+     * When the device last spoke during the workout. A phone-timed workout ends there: a pod that
+     * went quiet as the run ended, and Finish tapped on the walk home, is not twenty more minutes run.
+     */
+    var workoutLastAt: Long? = null
+
+    /** A pod's packets this workout that said the wearer was moving, and of those, running ([podRunMet]). */
+    var podMovingPackets = 0
+    var podRunningPackets = 0
+
     /** A foot pod's Total Distance in the first packet of the connection — see [RunningMeasurement.sinceStart]. */
     var runningStartMeters: Double? = null
     var manager: DirectBluetoothManager? = null
@@ -1973,6 +2089,9 @@ private class DirectBluetoothSession {
     fun finishWorkout() {
         workoutFinished = true
         workoutStartedAt.value = null
+        workoutLastAt = null
+        podMovingPackets = 0
+        podRunningPackets = 0
         manager?.disconnect()
     }
 
@@ -2030,6 +2149,18 @@ internal fun <T : Any> storedReadingsAfter(
     sameReading: (T, T) -> Boolean,
 ): List<T> = (stored.filterNot { sameReading(it, arrived) } + listOfNotNull(arrived.takeIf { keep }))
     .takeLast(MAX_STORED_READINGS)
+
+/**
+ * A pod's session as a walk or a run, by most of the packets it sent while moving; a pod that sent
+ * none moving is taken at its last word.
+ */
+internal fun podRunMet(moving: Int, running: Int, lastRunning: Boolean): Double {
+    val ran = if (moving > 0) running * 2 > moving else lastRunning
+    return if (ran) RUNNING_MET else WALKING_MET
+}
+
+/** The span a Bangle.js 2 averages its pulse over ([BangleJsSync]). */
+private const val BANGLE_PULSE_WINDOW_MS = 10L * 60 * 1_000
 
 /** More than a home device holds for one person; past it the oldest go. */
 private const val MAX_STORED_READINGS = 256
@@ -2108,11 +2239,15 @@ internal fun isSameClinicalReading(one: DirectProfileMeasurement, other: DirectP
  * Connect, would be written again; [sameDirectReading] is how the glucose batch knows one too. A
  * reading dated on arrival has no twin, and is always written.
  */
-private suspend fun StepsDb.saveReadingsNotHeld(entries: List<JournalEntry>) {
-    entries.forEach { entry ->
-        val around = dao().journalAround(entry.kind, entry.occurredAt - 1_000L, entry.occurredAt + 1_000L)
-        if (around.none { standsForReading(it, entry) }) saveJournalEvent(entry)
+private suspend fun StepsDb.saveReadingsNotHeld(entries: List<JournalEntry>): Int = entries.count { entry ->
+    val around = dao().journalAround(entry.kind, entry.occurredAt - 1_000L, entry.occurredAt + 1_000L)
+    // Nor one deleted here: the device sends it again at the next connection, as it sent it before.
+    val deleted = dao().deviceReadingDeleted(entry)
+    val new = around.none { standsForReading(it, entry) } && !deleted
+    if (new) {
+        val _ = saveJournalEvent(entry)
     }
+    new
 }
 
 /**
@@ -2139,7 +2274,7 @@ internal fun readingDateToShow(occurredAt: Long, now: Long, zone: ZoneId): Long?
 
 /** The date line of a reading's card; nothing for a reading of today. */
 @Composable
-private fun ReadingDate(occurredAt: Long) {
+internal fun ReadingDate(occurredAt: Long) {
     val shown = readingDateToShow(occurredAt, System.currentTimeMillis(), ZoneId.systemDefault()) ?: return
     DirectMetric(
         stringResource(R.string.visit_when),
@@ -2346,6 +2481,11 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                 // and taking it as the name attributes a saved measurement to "bond_timeout".
                 if (state != DirectConnectionState.ERROR && detail != null) connectionName = detail
                 connectionDetail = detail
+                // A pulse is the strap's while it is on the skin and linked: one left on the card after the
+                // link ended would be saved, later, as the pulse of whenever Save was tapped.
+                if (state == DirectConnectionState.DISCONNECTED || state == DirectConnectionState.ERROR) {
+                    heartRateMeasurement = null
+                }
                 if (state == DirectConnectionState.CONNECTING) {
                     scaleMeasurement = null
                     scaleSourceId = null
@@ -2364,40 +2504,61 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                     glucoseUnreadable = 0
                     deviceMetadata = DirectDeviceMetadata()
                     workoutStartedAt = null
+                    session.workoutLastAt = null
                     session.runningStartMeters = null
+                    session.podMovingPackets = 0
+                    session.podRunningPackets = 0
                     session.workoutFinished = false
                 }
             },
             onScaleMeasurement = { measurement, sourceId ->
                 // A rebroadcast of the weighing just saved must not resurrect it as unsaved.
                 if (!session.isAlreadySavedWeighing(measurement, sourceId)) {
-                    val pending = (clinicalMeasurement as? DirectProfileMeasurement.BodyComposition)?.value
-                    val folded = foldWeighingIntoComposition(measurement, pending)
-                    if (folded != null) {
+                    // The composition it belongs to, on the card or among those the scale sent out of
+                    // its memory: a scale sends its memory a service at a time.
+                    // Only the connected scale's: a scale broadcasting nearby is another scale.
+                    val compositions = (session.storedClinical.value + listOfNotNull(clinicalMeasurement))
+                        .filterIsInstance<DirectProfileMeasurement.BodyComposition>()
+                        .takeIf { sourceId != null && sourceId == connectionSourceId }.orEmpty()
+                    val pending = compositions.closestWeighing { measurement to it.value }
+                    val folded = pending?.let { foldWeighingIntoComposition(measurement, it.value) }
+                    if (pending != null && folded != null) {
                         val shown = DirectProfileMeasurement.BodyComposition(folded)
+                        session.storedClinical.value = session.storedClinical.value.filterNot { it === pending }
                         session.rememberClinical(shown)
-                        clinicalMeasurement = shown
+                        if (clinicalMeasurement === pending || clinicalMeasurement == null) clinicalMeasurement = shown
                     } else {
                         // Only the scale this page is connected to hands over a memory. One that
                         // broadcasts sends the weighing somebody is standing on, and the next
                         // person's must not be saved beside it.
                         val stored = sourceId != null && sourceId == connectionSourceId &&
                             isFromDeviceMemory(measurement.deviceTime(), System.currentTimeMillis())
+                        val sameScale = sourceId == scaleSourceId
+                        // A scale broadcasting nearby does not take the card from a connected one whose
+                        // memory waits to be saved: that memory would go with it.
+                        if (!sameScale && session.storedWeighings.value.isNotEmpty()) return@DirectBluetoothManager
                         session.storedWeighings.value = storedReadingsAfter(
-                            session.storedWeighings.value.takeIf { sourceId == scaleSourceId }.orEmpty(),
+                            session.storedWeighings.value.takeIf { sameScale }.orEmpty(),
                             measurement,
                             stored,
                             ::isSameWeighing,
                         )
-                        scaleMeasurement = measurement
-                        scaleSourceId = sourceId
+                        // A scale that sends its memory newest first sends today's weighing before the
+                        // older ones: those join the memory, and the newest by the scale's own clock —
+                        // right or wrong, it is the only one there is — keeps the card.
+                        val held = scaleMeasurement?.takeIf { sameScale }?.deviceTime()
+                        if (!passedOverByTheCard(measurement.deviceTime(), own = held, other = null)) {
+                            scaleMeasurement = measurement
+                            scaleSourceId = sourceId
+                        }
                     }
                 }
             },
             onFitnessMeasurement = {
                 if (!session.workoutFinished) {
                     fitnessMeasurement = it
-                    if (workoutStartedAt == null) workoutStartedAt = System.currentTimeMillis()
+                    session.workoutLastAt = System.currentTimeMillis()
+                    if (workoutStartedAt == null) workoutStartedAt = session.workoutLastAt
                 }
             },
             onHeartRate = {
@@ -2406,7 +2567,14 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                 // so a strap left connected for an afternoon cannot grow the list without end —
                 // and the cap drops the oldest, because what variability is asked about is the
                 // stretch of beats the person is sitting through now.
-                session.rrIntervalsMs.addAll(it.rrIntervalsMs)
+                // A strap off the skin times noise, not beats: the run starts again once it is back on.
+                if (it.contact ==
+                    false
+                ) {
+                    session.rrIntervalsMs.clear()
+                } else {
+                    session.rrIntervalsMs.addAll(it.rrIntervalsMs)
+                }
                 while (session.rrIntervalsMs.size > MAX_RR_INTERVALS) session.rrIntervalsMs.removeAt(0)
             },
             onRunning = {
@@ -2423,7 +2591,14 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                         session.runningStartMeters = 0.0
                     }
                     runningMeasurement = it.sinceStart(session.runningStartMeters)
-                    if (workoutStartedAt == null) workoutStartedAt = System.currentTimeMillis()
+                    // Walk or run is the session's, not the last packet's: a runner who stops to tap
+                    // Finish sends "walking" at the end of every run.
+                    if (it.speedMps > 0.0) {
+                        session.podMovingPackets += 1
+                        if (it.running) session.podRunningPackets += 1
+                    }
+                    session.workoutLastAt = System.currentTimeMillis()
+                    if (workoutStartedAt == null) workoutStartedAt = session.workoutLastAt
                 }
             },
             onMetadataChanged = { deviceMetadata = it },
@@ -2431,9 +2606,8 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                 when (measurement) {
                     is DirectProfileMeasurement.Cycling -> if (!session.workoutFinished) {
                         cyclingMeasurement = measurement.value
-                        if (workoutStartedAt == null) {
-                            workoutStartedAt = System.currentTimeMillis()
-                        }
+                        session.workoutLastAt = System.currentTimeMillis()
+                        if (workoutStartedAt == null) workoutStartedAt = session.workoutLastAt
                     }
 
                     is DirectProfileMeasurement.ColmiHistory -> colmiHistory = measurement.value
@@ -2446,23 +2620,39 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                     }
 
                     is DirectProfileMeasurement.BodyComposition -> {
-                        val weighing = scaleMeasurement
+                        // The weighing it belongs to, on the card or among those out of the scale's memory.
+                        val weighing = (session.storedWeighings.value + listOfNotNull(scaleMeasurement))
+                            .takeIf { scaleSourceId == connectionSourceId }.orEmpty()
+                            .closestWeighing { it to measurement.value }
                         val folded = foldWeighingIntoComposition(weighing, measurement.value)
                         if (weighing != null && folded != null) {
-                            // The weighing now rides with the composition, out of memory or not.
-                            session.storedWeighings.value =
-                                session.storedWeighings.value.filterNot { isSameWeighing(it, weighing) }
-                            scaleMeasurement = null
-                            scaleSourceId = null
+                            // The weighing now rides with the composition, out of memory or not. What
+                            // else the scale sent out of its memory keeps a card, and its source.
+                            val left = session.storedWeighings.value.filterNot { isSameWeighing(it, weighing) }
+                            session.storedWeighings.value = left
+                            val onCard = scaleMeasurement?.takeUnless { isSameWeighing(it, weighing) }
+                            // The newest left, by the scale's clock: a memory sent newest first ends on its oldest.
+                            scaleMeasurement = onCard ?: left.maxByOrNull { it.deviceTime() ?: Long.MAX_VALUE }
+                            if (scaleMeasurement == null) scaleSourceId = null
                         }
                         val shown = folded?.let(DirectProfileMeasurement::BodyComposition) ?: measurement
                         session.rememberClinical(shown)
-                        clinicalMeasurement = shown
+                        // Newest first, as with a weighing: an older composition does not take the card.
+                        val held = (clinicalMeasurement as? DirectProfileMeasurement.BodyComposition)?.deviceTime()
+                        if (!passedOverByTheCard(shown.deviceTime(), own = held, other = null)) {
+                            clinicalMeasurement =
+                                shown
+                        }
                     }
 
                     else -> {
                         session.rememberClinical(measurement)
-                        clinicalMeasurement = measurement
+                        // A cuff's or a thermometer's memory, newest first, leaves the newest on the card;
+                        // a reading sent again at its own moment — a site learnt since — replaces it.
+                        val held = clinicalMeasurement?.takeIf { it::class == measurement::class }?.deviceTime()
+                        if (!passedOverByTheCard(measurement.deviceTime(), own = held, other = null)) {
+                            clinicalMeasurement = measurement
+                        }
                     }
                 }
             },
@@ -2684,6 +2874,14 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            // A connection still being made can be called off too: a wrong device, or one switched off,
+            // would otherwise hold the page for the thirty seconds it is given.
+            if (connection == DirectConnectionState.CONNECTING) {
+                OutlinedButton(
+                    onClick = manager::disconnect,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.direct_bluetooth_disconnect)) }
+            }
             if (connection == DirectConnectionState.CONNECTED) {
                 // The waiting text goes away once something arrives; the way out of the connection
                 // must not. Gating the button on "no measurement yet" would leave a heart-rate strap
@@ -2736,8 +2934,13 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                         session.lastSavedScaleSourceId = sourceId
                         session.storedWeighings.value = emptyList()
                         scope.launch {
-                            db.saveReadingsNotHeld((earlier + measurement).map { weighingEntry(it, sourceId) })
-                            onSaved(scaleSavedText)
+                            val written = db.saveReadingsNotHeld(
+                                (earlier + measurement).map {
+                                    weighingEntry(it, sourceId)
+                                },
+                            )
+                            // Nothing new — every one here or deleted here — is not said to be saved.
+                            onSaved(resources.getString(glucoseSavedRes(written)))
                             writeLocalHealthIfAvailable(context, db)
                         }
                     },
@@ -2770,7 +2973,8 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                 // printed here.
                 DirectMetric(
                     stringResource(R.string.direct_bluetooth_glucose),
-                    glucoseRecords.readingsToSave().lastOrNull()?.let { glucoseText(it.measurement) },
+                    glucoseRecords.readingsToSave().maxByOrNull { it.measurement.sequenceNumber }
+                        ?.let { glucoseText(it.measurement) },
                 )
                 // The batch does not go through ClinicalMeasurementCard, so a transfer with nothing
                 // in it to save needs its own word on why Save is grey.
@@ -2825,8 +3029,8 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                             if (session.clinicalMeasurement.takeReading() == null) return@ClinicalMeasurementCard
                             session.storedClinical.value = emptyList()
                             scope.launch {
-                                db.saveReadingsNotHeld(entries)
-                                onSaved(scaleSavedText)
+                                val written = db.saveReadingsNotHeld(entries)
+                                onSaved(resources.getString(glucoseSavedRes(written)))
                                 writeLocalHealthIfAvailable(context, db)
                             }
                         },
@@ -2834,8 +3038,11 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                 }
 
             colmiHistory?.let { snapshot ->
-                val totalSteps = snapshot.samples.sumOf { it.steps.toLong() }
-                val totalDistance = snapshot.samples.sumOf { it.distanceMeters.toLong() }
+                // The card is today's; yesterday's history rides along to complete its day.
+                val today = Instant.ofEpochMilli(snapshot.syncedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                val todays = snapshot.samples.filter { it.startedAtLocal.toLocalDate() == today }
+                val totalSteps = todays.sumOf { it.steps.toLong() }
+                val totalDistance = todays.sumOf { it.distanceMeters.toLong() }
                 DeviceCardDivider()
                 MeasurementHeading(stringResource(R.string.direct_bluetooth_colmi_history_title))
                 DirectMetric(
@@ -2861,6 +3068,8 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                 )
                 Button(
                     onClick = {
+                        // Taken off the page inside the tap, as a card's reading is (takeReading).
+                        if (session.colmiHistory.takeReading() == null) return@Button
                         val label = "COLMI ${snapshot.model.name} · ${connectionName.orEmpty()}"
                         val rows = snapshot.toDirectBleDays(label)
                         val payload = snapshot.toJournalPayload()
@@ -2881,7 +3090,6 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                                     note = label,
                                 ),
                             )
-                            colmiHistory = null
                             onSaved(scaleSavedText)
                         }
                     },
@@ -2924,15 +3132,18 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                                 calories = 0.0,
                                 measurementHeartRateBpm = bpm,
                                 measurementSource = "BLUETOOTH_BANGLEJS",
+                                // The watch's pulse is its average over the ten minutes running: a second
+                                // sync inside them sends it again, and it is one reading.
+                                measurementPayloadJson = JSONObject()
+                                    .put("schema", 1)
+                                    .put("watch", sync.sourceId)
+                                    .put("tenMinutes", sync.health.timestampMillis / BANGLE_PULSE_WINDOW_MS)
+                                    .toString(),
                                 note = directMeasurementNote(connectionName, sync.sourceId),
                             )
                         }
                         scope.launch {
-                            if (heartRate != null) {
-                                db.saveDirectBleStepSync(listOf(steps), heartRate)
-                            } else {
-                                db.dao().putDirectBleDays(listOf(steps))
-                            }
+                            db.saveDirectBleStepSync(listOf(steps), heartRate)
                             onSaved(scaleSavedText)
                         }
                     },
@@ -3024,11 +3235,11 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                 Button(
                     onClick = {
                         if (session.runningMeasurement.takeReading() == null) return@Button
-                        val now = System.currentTimeMillis()
+                        val now = session.workoutLastAt ?: System.currentTimeMillis()
                         val started = workoutStartedAt ?: now
                         val minutes = ((now - started) / 60_000.0).coerceAtLeast(1.0)
                         // The pod itself says whether this is a walk or a run; the MET follows.
-                        val met = if (measurement.running) RUNNING_MET else WALKING_MET
+                        val met = podRunMet(session.podMovingPackets, session.podRunningPackets, measurement.running)
                         session.finishWorkout()
                         scope.launch {
                             db.saveJournalEvent(
@@ -3083,7 +3294,7 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                 Button(
                     onClick = {
                         if (session.cyclingMeasurement.takeReading() == null) return@Button
-                        val now = System.currentTimeMillis()
+                        val now = session.workoutLastAt ?: System.currentTimeMillis()
                         val started = workoutStartedAt ?: now
                         val minutes = ((now - started) / 60_000.0).coerceAtLeast(1.0)
                         session.finishWorkout()
@@ -3156,7 +3367,7 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                 Button(
                     onClick = {
                         if (session.fitnessMeasurement.takeReading() == null) return@Button
-                        val now = System.currentTimeMillis()
+                        val now = session.workoutLastAt ?: System.currentTimeMillis()
                         val elapsedSeconds = measurement.elapsedSeconds?.takeIf { it > 0 }
                         val seconds = elapsedSeconds?.toLong()
                             ?: ((now - (workoutStartedAt ?: now)) / 1_000).coerceAtLeast(60)
@@ -3165,7 +3376,8 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                             ?: workoutStartedAt
                             ?: now
                         val minutes = seconds / 60.0
-                        val calories = measurement.totalEnergyKcal?.toDouble()
+                        // A console that counts no energy may send nought rather than "not available".
+                        val calories = measurement.totalEnergyKcal?.takeIf { it > 0 }?.toDouble()
                             ?: netActivityCalories(5.0, profile.restingKcalPerHour(), minutes)
                         val concept2 = connectionKind == DirectDeviceKind.CONCEPT2_PM5
                         val source = if (concept2) "BLUETOOTH_CONCEPT2_PM5" else "BLUETOOTH_FTMS"
@@ -3192,7 +3404,8 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
                             measurement.heartRateBpm?.takeIf { it in 30..250 }?.let { bpm ->
                                 db.saveJournalEvent(
                                     JournalEntry(
-                                        day = LocalDate.now().toString(),
+                                        day = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+                                            .toString(),
                                         occurredAt = now,
                                         kind = KIND_MEASUREMENT,
                                         title = heartRateTitle,
@@ -3687,13 +3900,56 @@ internal fun foldWeighingIntoComposition(
     composition: BodyCompositionMeasurement?,
 ): BodyCompositionMeasurement? {
     if (scale == null || composition == null || !composition.successful) return null
-    val own = composition.weightKg
-    if (own != null && abs(own - scale.weightKg) > SAME_WEIGHING_TOLERANCE_KG) return null
+    if (!sameWeighing(scale, composition)) return null
+    // What the weighing knows and the composition left out — whose it is, and when the scale dated
+    // it — rides along, or the two people of a shared scale would meet under one card.
+    val weighed = scale.deviceTime()
     return composition.copy(
-        weightKg = own ?: scale.weightKg,
+        weightKg = composition.weightKg ?: scale.weightKg,
         heightCm = composition.heightCm ?: scale.heightCm?.toDouble(),
+        userId = composition.userId ?: scale.userId,
+        userIdPresent = composition.userIdPresent || scale.userId != null,
+        timestamp = composition.timestamp
+            ?: weighed?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()) },
+        deviceClockSet = composition.deviceClockSet ?: scale.deviceClockSet.takeIf { weighed != null },
     )
 }
+
+/**
+ * Whether a weighing and a composition can be one weighing: the same weight where both carry one, and
+ * — a scale's memory is sent a service at a time, and a household's at that — the same user and the
+ * same moment where both say.
+ */
+private fun sameWeighing(scale: StandardScaleMeasurement, composition: BodyCompositionMeasurement): Boolean {
+    val own = composition.weightKg
+    val weighed = scale.deviceTime()
+    val composed = composition.timestamp?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+    return (own == null || abs(own - scale.weightKg) <= SAME_WEIGHING_TOLERANCE_KG) &&
+        (scale.userId == null || composition.userId == null || scale.userId == composition.userId) &&
+        (weighed == null || composed == null || abs(weighed - composed) <= SAME_WEIGHING_CLOCK_MS)
+}
+
+/**
+ * Of the readings that can make one weighing with the other half, the one the scale dated nearest
+ * it — two people weighed a minute apart are two pairs — and the latest of those it cannot tell apart.
+ */
+internal fun <T> List<T>.closestWeighing(
+    halves: (T) -> Pair<StandardScaleMeasurement, BodyCompositionMeasurement>,
+): T? = withIndex()
+    .filter { (_, item) -> halves(item).let { (scale, body) -> foldWeighingIntoComposition(scale, body) != null } }
+    .minWithOrNull(compareBy({ (_, item) -> halves(item).let { (scale, body) -> apart(scale, body) } }, { -it.index }))
+    ?.value
+
+/** How far apart the scale dated the two halves, or the most there is where either is undated. */
+private fun apart(scale: StandardScaleMeasurement, composition: BodyCompositionMeasurement): Long {
+    val weighed = scale.deviceTime() ?: return Long.MAX_VALUE
+    val composed = composition.timestamp?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+        ?: return Long.MAX_VALUE
+    return abs(weighed - composed)
+}
+
+/** How far apart a scale's two services may date one weighing. */
+private const val SAME_WEIGHING_CLOCK_MS = 60_000L
 
 /** Both services resolve weight to 5 g; two readings of one weighing agree to far less than this. */
 private const val SAME_WEIGHING_TOLERANCE_KG = 0.05

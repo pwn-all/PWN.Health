@@ -133,6 +133,7 @@
     <string name="home_peak_hour" translatable="false">%1$s %2$s</string>
     <string name="steps_unit">steps</string>
     <string name="delete_record_title">Delete record?</string>
+    <string name="history_delete_body">The line leaves the medical history and the doctor’s report.</string>
     <string name="entry_energy">%1$.0f kcal</string>
     <string name="entry_energy_burned">−%1$.0f kcal</string>
     <string name="entry_food_details">P %1$s · F %2$s · C %3$s g</string>
@@ -1842,6 +1843,7 @@
     <string name="db_encrypt_restart">Close the app</string>
     <string name="db_encrypt_error">The last change could not be applied: %1$s.</string>
     <string name="db_failure_keystore">this phone’s keystore did not answer</string>
+    <string name="db_open_failed">Your record could not be opened just now. Try again in a minute.</string>
     <string name="db_failure_no_key">no key on this phone opens the database that was set aside</string>
     <string name="db_failure_storage">the phone’s storage is full</string>
     <string name="db_failure_files">the database files could not be read, copied or moved</string>
