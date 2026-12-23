@@ -614,4 +614,44 @@ class CycleVisualisationTest {
         val estimate = CycleSeries(CycleScale.MUCUS, CycleSeriesRole.ESTIMATE, listOf(0.2, 1.0), listOf(false, false))
         assertNull("nobody recorded the estimate, and its peak is no mucus", estimate.spokenReading())
     }
+
+    private fun ring(on: String, today: String = on): CycleRing {
+        val journal = regularJournal().filter { it.day <= today }
+        val now = day(today)
+        return CycleFacts(journal, cycleSummary(journal, now), now).ringOf(day(on))
+    }
+
+    /** The ring is the cycle the day stands in: the running one, and a finished one as it was. */
+    @Test
+    fun theRingIsTheCycleTheDayStandsIn() {
+        val running = ring(on = "2026-11-20")
+        assertTrue(running.placed)
+        assertEquals(day("2026-11-09"), running.days.first())
+        assertEquals(28, running.days.size)
+        assertEquals(12, running.dayOfCycle(day("2026-11-20")))
+        assertEquals(List(5) { RingDay.PERIOD }, running.marks.take(5))
+        assertEquals(1, running.marks.count { it == RingDay.OVULATION })
+
+        val finished = ring(on = "2026-11-08", today = "2026-11-10")
+        assertEquals(day("2026-10-12"), finished.days.first())
+        assertEquals(28, finished.dayOfCycle(day("2026-11-08")))
+    }
+
+    /** Past its usual end the running cycle goes on, and holds no forecast of a period that has not come. */
+    @Test
+    fun aLateCycleGrowsRatherThanBeginsAgain() {
+        val late = ring(on = "2026-12-10")
+        assertEquals(32, late.days.size)
+        assertEquals(32, late.dayOfCycle(day("2026-12-10")))
+    }
+
+    /** A record gone quiet places no day of a cycle: the ring is the four weeks to today, unnumbered. */
+    @Test
+    fun aQuietRecordHasNoDayOfTheCycle() {
+        val quiet = ring(on = "2027-03-01")
+        assertFalse(quiet.placed)
+        assertEquals(DEFAULT_CYCLE_DAYS, quiet.days.size)
+        assertEquals(day("2027-03-01"), quiet.days.last())
+        assertNull(quiet.dayOfCycle(day("2027-03-01")))
+    }
 }

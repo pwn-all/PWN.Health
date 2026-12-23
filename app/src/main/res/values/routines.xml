@@ -39,8 +39,6 @@
         <item quantity="one">%1$d exercise</item>
         <item quantity="other">%1$d exercises</item>
     </plurals>
-    <!-- Spoken label of the round “⋯” over the photo that opens Share, Edit and Delete. -->
-    <string name="routines_menu">Template actions</string>
     <!-- The player: over the bar of the whole session done so far, with its percentage beside it. -->
     <string name="routines_overall">Overall progress</string>
     <!-- The player's tiles: the time left of the stretch under way… -->
@@ -59,8 +57,6 @@
     <string name="routines_leave_title">Leave the workout?</string>
     <string name="routines_leave_body">What you have done so far will not be saved. To keep it, tap Finish.</string>
     <string name="routines_pick_title">Choose an exercise</string>
-    <string name="routines_pick_lead">Find the exercise you need</string>
-    <string name="routines_setup_lead">Exercise setup</string>
     <string name="routines_sets_count">Number of sets</string>
     <string name="routines_sets_count_lead">Choose how many times to do this exercise</string>
     <string name="routines_not_done">Not done</string>

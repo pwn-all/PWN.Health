@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">Больше точка — больше шагов</string>
+    <string name="cal_dots_filtered">Крупные точки: дни, где есть «%1$s»</string>
+    <string name="cal_one_day">Один день</string>
+    <string name="cal_whole_month">Весь месяц</string>
+    <string name="cal_to_today">Вернуться к сегодняшнему дню</string>
+    <string name="cal_filter_clear">Убрать фильтр</string>
+    <string name="cal_steps_in_hour">%1$s, шаги за час</string>
+    <string name="prize_day_part">шагов, %1$s цели</string>
+    <string name="prize_day_done">шагов, цель выполнена</string>
+    <string name="prize_month">шагов за месяц</string>
+    <string name="prize_year">шагов за год</string>
+    <string name="prize_average">в среднем за день</string>
+    <string name="prize_goal_days">дней с целью</string>
+    <string name="prize_best_day">лучший день</string>
+    <string name="prize_best_month">лучший месяц</string>
+    <string name="poster_title">Фото достижения</string>
+    <string name="poster_note">На картинке нет имени и других данных: только то, что видно.</string>
+    <string name="poster_open">Поделиться фото</string>
+    <string name="poster_send">Отправить</string>
+    <string name="poster_saved">Картинка сохранена</string>
+    <string name="level_dots">Каждая точка — день года</string>
+    <string name="level_step_medals">Медали за шаги</string>
+    <string name="level_rule_opens">1 XP в день; 2 с седьмого дня серии, 3 с тридцатого</string>
+    <string name="level_rule_steps">1 XP за каждую тысячу шагов</string>
+    <string name="level_rule_meals">1 XP за каждую запись</string>
+    <string name="level_rule_workouts">2 XP за день</string>
+    <string name="level_rule_visits">2 XP за визит к врачу</string>
+    <string name="level_rule_medals">50 XP за медаль</string>
+    <string name="medal_left">Осталось шагов: %1$s</string>
+</resources>

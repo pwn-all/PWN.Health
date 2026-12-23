@@ -10,22 +10,12 @@ import android.os.CancellationSignal
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,12 +25,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -288,37 +275,28 @@ internal fun LockScreen(onUnlock: () -> Unit) {
 }
 
 @Composable
-private fun LockFace(onUnlock: () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
-        // Same skeleton as the other window-filling screen, HealthRationale: the dialog is added
-        // with decorFitsSystemWindows = false, so the bars are ours to keep clear of, and a
-        // compact landscape window at 200% font asks for ~424dp of icon, title, body and button
-        // where a half-screen split leaves ~381dp. fillMaxSize sits before verticalScroll so the
-        // fixed minimum height still reaches the Column: CenterVertically keeps the face centred
-        // whenever it fits, and only the overflowing case scrolls.
-        // The display cutout as well as the bars: the window is edge to edge in landscape too, where
-        // a side cutout would otherwise sit over the edge of the face.
-        Column(
-            Modifier.fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-                .panelVerticalScroll(rememberScrollState())
-                .padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(Icons.Outlined.Lock, contentDescription = null, tint = PwnMuted)
-            Text(
-                stringResource(R.string.lock_title),
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
+internal fun LockFace(onUnlock: () -> Unit) {
+    PwnWindow(PwnGround.SLATE) {
+        Column(Modifier.fillMaxSize()) {
+            PwnHero(
+                stringResource(R.string.app_name),
+                sub = stringResource(R.string.lock_title),
+                scene = LockScene(open = false),
+                share = 0.62f,
             )
+            // A compact landscape window at a large font holds less than the words and the button:
+            // the words scroll, and the button stands under them wherever they are.
             Text(
                 stringResource(R.string.lock_body),
-                style = MaterialTheme.typography.bodyMedium,
+                Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .panelVerticalScroll(rememberScrollState())
+                    .padding(horizontal = 28.dp),
+                style = MaterialTheme.typography.bodyLarge,
                 color = PwnMuted,
                 textAlign = TextAlign.Center,
             )
-            Button(onUnlock) { Text(stringResource(R.string.lock_unlock)) }
+            FootButton(stringResource(R.string.lock_unlock), onClick = onUnlock)
         }
     }
 }

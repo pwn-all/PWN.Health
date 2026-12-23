@@ -25,7 +25,6 @@
         <item quantity="one">%1$d egzersiz</item>
         <item quantity="other">%1$d egzersiz</item>
     </plurals>
-    <string name="routines_menu">Şablon işlemleri</string>
     <string name="routines_overall">Genel ilerleme</string>
     <string name="routines_left">Kalan</string>
     <string name="routines_set">Set</string>
@@ -37,8 +36,6 @@
     <string name="routines_leave_title">Antrenmandan çıkılsın mı?</string>
     <string name="routines_leave_body">Şimdiye kadar yaptıklarınız kaydedilmeyecek. Kaydetmek için “Bitir” düğmesine dokunun.</string>
     <string name="routines_pick_title">Egzersiz seçimi</string>
-    <string name="routines_pick_lead">İhtiyacınız olan egzersizi bulun</string>
-    <string name="routines_setup_lead">Egzersiz ayarları</string>
     <string name="routines_sets_count">Set sayısı</string>
     <string name="routines_sets_count_lead">Bu egzersizin kaç kez yapılacağını seçin</string>
     <string name="routines_not_done">Yapılmadı</string>

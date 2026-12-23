@@ -1,6 +1,5 @@
 package com.pwnall.health
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,10 +9,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,12 +74,9 @@ private fun OutcomeAnswers(onYes: () -> Unit, onNo: () -> Unit) {
         Button(onClick = onYes, modifier = Modifier.weight(1f).focusRequester(yes)) {
             Text(stringResource(R.string.answer_yes))
         }
-        // An outline edge rather than Material's default tonal hairline, which all but vanishes
-        // on this card's ground.
-        OutlinedButton(
+        PwnOutlinedButton(
             onClick = onNo,
             modifier = Modifier.weight(1f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) {
             Text(stringResource(R.string.answer_no))
         }
@@ -97,7 +92,7 @@ private fun RepsCorrection(actual: String, onActual: (String) -> Unit, onSave: (
     val field = remember { FocusRequester() }
     LaunchedEffect(Unit) { field.requestFocus() }
     val valid = actual.toIntOrNull() != null
-    OutlinedTextField(
+    TextField(
         value = actual,
         onValueChange = { onActual(it.filter(Char::isDigit).take(4)) },
         label = { Text(stringResource(R.string.editor_reps)) },
@@ -105,6 +100,8 @@ private fun RepsCorrection(actual: String, onActual: (String) -> Unit, onSave: (
         keyboardActions = KeyboardActions(onDone = { if (valid) onSave() }),
         singleLine = true,
         modifier = Modifier.fillMaxWidth().focusRequester(field),
+        shape = SheetFieldShape,
+        colors = sheetFieldColors(),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
         TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }

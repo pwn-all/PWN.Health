@@ -25,7 +25,6 @@
         <item quantity="one">%1$d Übung</item>
         <item quantity="other">%1$d Übungen</item>
     </plurals>
-    <string name="routines_menu">Aktionen für die Vorlage</string>
     <string name="routines_overall">Gesamtfortschritt</string>
     <string name="routines_left">Noch</string>
     <string name="routines_set">Satz</string>
@@ -37,8 +36,6 @@
     <string name="routines_leave_title">Training verlassen?</string>
     <string name="routines_leave_body">Was Sie bisher geschafft haben, wird nicht gespeichert. Tippen Sie auf „Beenden“, um es zu behalten.</string>
     <string name="routines_pick_title">Übung wählen</string>
-    <string name="routines_pick_lead">Finden Sie die passende Übung</string>
-    <string name="routines_setup_lead">Übung einrichten</string>
     <string name="routines_sets_count">Anzahl der Sätze</string>
     <string name="routines_sets_count_lead">Wählen Sie, wie oft die Übung ausgeführt wird</string>
     <string name="routines_not_done">Nicht gemacht</string>

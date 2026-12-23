@@ -6,50 +6,33 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.Female
+import androidx.compose.material.icons.outlined.Height
 import androidx.compose.material.icons.outlined.Male
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -62,16 +45,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -81,7 +63,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -91,9 +72,6 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
-
-/** The side margin every page of onboarding keeps, and the one thing on page one that escapes it. */
-private val ONBOARDING_SIDE_PADDING = 28.dp
 
 @Composable
 fun OnboardingScreen(onComplete: suspend (UserProfile) -> Unit) {
@@ -166,164 +144,142 @@ fun OnboardingScreen(onComplete: suspend (UserProfile) -> Unit) {
         today = today,
     )
 
+    val reached by animateFloatAsState(page.toFloat(), PwnMotion.spatial(), label = "progress")
     androidx.activity.compose.BackHandler(enabled = page > 0 && !finishing) { page = pageBefore(page) }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        // The bars and a display cutout both: edge to edge, a landscape window reaches under a side
-        // cutout, and the back button stands close to that edge. Not safeDrawing, which would add
-        // the keyboard to a window that already resizes for it.
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
-            val asking = page in 1 until READY_PAGE
-            val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-            // The header stands outside the pages, so its line is seen to move rather than being
-            // carried off with one page and brought back with the next.
-            androidx.compose.animation.AnimatedVisibility(
-                visible = asking,
-                enter = fadeIn(PwnMotion.effects()) + slideInVertically(PwnMotion.spatial()) { -it / 2 },
-                exit = fadeOut(PwnMotion.effects()),
-                label = "onboarding header",
-            ) {
-                Column {
-                    // The arrow outlives its page: it is still under the finger while this header fades
-                    // out over the greeting, so what it does is clamped — see [pageBefore].
-                    OnboardingHeader(
-                        step = (page - 1).coerceIn(0, ONBOARDING_STEPS - 1),
-                        onBack = { page = pageBefore(page) },
+    PwnWindow(ONBOARDING_GROUNDS.getOrElse(page) { PwnGround.BLUE }) {
+        val at = OnboardingStep(
+            step = page.coerceIn(1, ONBOARDING_STEPS),
+            reached = { reached },
+            facts = facts,
+            onBack = { page = pageBefore(page) },
+        )
+        CompositionLocalProvider(LocalOnboardingStep provides at) {
+            // Each page is a page of its own over the one field, whose dots go from drawing to drawing.
+            key(page) {
+                when (page) {
+                    0 -> HelloScreen(onNext = { page = 1 })
+
+                    1 -> PermissionsAheadScreen(onNext = { page = 2 })
+
+                    2 -> AgeScreen(
+                        birthDate = birthDate,
+                        onBirthDate = { birthDate = it },
+                        onNext = { page = 3 },
                     )
-                    OnboardingFacts(facts, Modifier.padding(top = 10.dp))
-                }
-            }
-            AnimatedContent(
-                targetState = page,
-                modifier = Modifier.weight(1f),
-                transitionSpec = {
-                    // Material's shared X axis: forward comes in from the end and leaves to the
-                    // start, Back the other way round, so the direction of travel says which way the
-                    // person went. Offsets are a fraction of the width, not all of it: the page
-                    // arrives rather than being pushed across the whole screen.
-                    val forward = targetState > initialState
-                    val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
-                    val sign = if (forward != rtl) 1 else -1
-                    (
-                        slideInHorizontally(PwnMotion.spatial()) { sign * it / 5 } +
-                            fadeIn(tween(PAGE_FADE_MS, delayMillis = PAGE_FADE_MS / 2))
-                        ).togetherWith(
-                        slideOutHorizontally(PwnMotion.spatial()) { -sign * it / 5 } + fadeOut(tween(PAGE_FADE_MS / 2)),
-                    ).using(androidx.compose.animation.SizeTransform(clip = false))
-                },
-                label = "onboarding page",
-            ) { shownPage ->
-                androidx.compose.runtime.CompositionLocalProvider(LocalRulerActive provides (shownPage == page)) {
-                    when (shownPage) {
-                        0 -> HelloScreen(onNext = { page = 1 })
 
-                        1 -> PermissionsAheadScreen(onNext = { page = 2 })
+                    3 -> SexScreen(sex = sex, onSex = { sex = it }, onNext = { page = 4 })
 
-                        2 -> AgeScreen(
-                            birthDate = birthDate,
-                            onBirthDate = { birthDate = it },
-                            onNext = { page = 3 },
-                        )
+                    4 -> HeightScreen(
+                        heightCm = heightCm,
+                        imperial = imperial,
+                        onImperial = onImperial,
+                        onHeightCm = {
+                            heightCm = it
+                            heightSet = true
+                        },
+                        onNext = { page = 5 },
+                    )
 
-                        3 -> SexScreen(sex = sex, onSex = { sex = it }, onNext = { page = 4 })
+                    5 -> WeightScreen(
+                        weightKg = weightKg,
+                        heightCm = heightCm,
+                        birthDate = birthDate,
+                        imperial = imperial,
+                        onImperial = onImperial,
+                        onWeightKg = {
+                            weightKg = it
+                            weightSet = true
+                        },
+                        onNext = { page = 6 },
+                    )
 
-                        4 -> HeightScreen(
-                            heightCm = heightCm,
-                            imperial = imperial,
-                            onImperial = onImperial,
-                            onHeightCm = {
-                                heightCm = it
-                                heightSet = true
-                            },
-                            onNext = { page = 5 },
-                        )
+                    6 -> AllergyScreen(
+                        answer = allergyAnswerOf(allergies),
+                        onAnswer = { allergies = it.stored() },
+                        onNext = { page = 7 },
+                    )
 
-                        5 -> WeightScreen(
-                            weightKg = weightKg,
-                            heightCm = heightCm,
-                            birthDate = birthDate,
-                            imperial = imperial,
-                            onImperial = onImperial,
-                            onWeightKg = {
-                                weightKg = it
-                                weightSet = true
-                            },
-                            onNext = { page = 6 },
-                        )
+                    7 -> StepGoalScreen(
+                        goal = stepGoal ?: suggestedSteps,
+                        suggested = suggestedSteps,
+                        heightCm = heightCm,
+                        imperial = imperial,
+                        onGoal = { stepGoal = it },
+                        onNext = {
+                            if (stepGoal == null) stepGoal = suggestedSteps
+                            page = 8
+                        },
+                    )
 
-                        6 -> AllergyScreen(
-                            answer = allergyAnswerOf(allergies),
-                            onAnswer = { allergies = it.stored() },
-                            onNext = { page = 7 },
-                        )
+                    8 -> OnboardingAccessScreen(onNext = requestHealthAccess)
 
-                        7 -> StepGoalScreen(
-                            goal = stepGoal ?: suggestedSteps,
-                            suggested = suggestedSteps,
-                            heightCm = heightCm,
-                            imperial = imperial,
-                            onGoal = { stepGoal = it },
-                            onNext = {
-                                if (stepGoal == null) stepGoal = suggestedSteps
-                                page = 8
-                            },
-                        )
-
-                        8 -> OnboardingAccessScreen(onNext = requestHealthAccess)
-
-                        READY_PAGE -> key(refused) {
-                            OnboardingReadyScreen(
-                                summary = readySummary(draft.copy(dailyStepGoal = stepGoal ?: suggestedSteps), today),
-                                onBack = { page = READY_PAGE - 1 },
-                                onStart = {
-                                    // Once: the screen stays up until the saved profile emits, and a second tap
-                                    // would record the body measurement all over again.
-                                    if (finishing) return@OnboardingReadyScreen
-                                    // The age page is the only road here and it does not open until a date is
-                                    // entered, so this is unreachable — and it is the profile's one required
-                                    // field, which makes "unreachable" the wrong thing to prove with a default.
-                                    val born = birthDate ?: return@OnboardingReadyScreen
-                                    finishing = true
-                                    // The goal the person chose on the steps page, which starts on the age
-                                    // band's suggestion: a goal they set themselves is the one the ENGAGE
-                                    // trial found people keep walking to.
-                                    val profile = draft.copy(
-                                        sex = sex,
-                                        birthDate = born,
-                                        dailyStepGoal = stepGoal ?: suggestedSteps,
-                                    )
-                                    val weight = weightKg.takeIf { weightSet }
-                                    val height = heightCm.takeIf { heightSet }
-                                    val prefill = HealthConnectBody(prefillWeightKg, prefillHeightCm)
-                                    scope.launch {
-                                        val written = runCatchingCancellable {
-                                            finishOnboarding(
-                                                saveProfile = { onComplete(profile) },
-                                                logBody = { logInitialBody(context, weight, height, prefill) },
-                                            )
-                                        }
-                                        if (written.isFailure) {
-                                            finishing = false
-                                            refused++
-                                            Toast.makeText(
-                                                context,
-                                                R.string.quick_log_not_saved,
-                                                Toast.LENGTH_LONG,
-                                            ).show()
-                                        }
+                    READY_PAGE -> key(refused) {
+                        OnboardingReadyScreen(
+                            summary = readySummary(draft.copy(dailyStepGoal = stepGoal ?: suggestedSteps), today),
+                            onBack = { page = READY_PAGE - 1 },
+                            onStart = {
+                                // Once: the screen stays up until the saved profile emits, and a second tap
+                                // would record the body measurement all over again.
+                                if (finishing) return@OnboardingReadyScreen
+                                // The age page is the only road here and it does not open until a date is
+                                // entered, so this is unreachable — and it is the profile's one required
+                                // field, which makes "unreachable" the wrong thing to prove with a default.
+                                val born = birthDate ?: return@OnboardingReadyScreen
+                                finishing = true
+                                // The goal the person chose on the steps page, which starts on the age
+                                // band's suggestion: a goal they set themselves is the one the ENGAGE
+                                // trial found people keep walking to.
+                                val profile = draft.copy(
+                                    sex = sex,
+                                    birthDate = born,
+                                    dailyStepGoal = stepGoal ?: suggestedSteps,
+                                )
+                                val weight = weightKg.takeIf { weightSet }
+                                val height = heightCm.takeIf { heightSet }
+                                val prefill = HealthConnectBody(prefillWeightKg, prefillHeightCm)
+                                scope.launch {
+                                    val written = runCatchingCancellable {
+                                        finishOnboarding(
+                                            saveProfile = { onComplete(profile) },
+                                            logBody = { logInitialBody(context, weight, height, prefill) },
+                                        )
                                     }
-                                },
-                            )
-                        }
-
-                        // The finish is the page that saves, so it is drawn for its own number and for
-                        // no other: a number nobody meant lands on the greeting, where nothing is kept.
-                        else -> HelloScreen(onNext = { page = 1 })
+                                    if (written.isFailure) {
+                                        finishing = false
+                                        refused++
+                                        Toast.makeText(
+                                            context,
+                                            R.string.quick_log_not_saved,
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                }
+                            },
+                        )
                     }
+
+                    // The finish is the page that saves, so it is drawn for its own number and for
+                    // no other: a number nobody meant lands on the greeting, where nothing is kept.
+                    else -> HelloScreen(onNext = { page = 1 })
                 }
             }
         }
     }
 }
+
+/** The ground of each page, from the greeting to the finish. */
+private val ONBOARDING_GROUNDS = listOf(
+    PwnGround.BLUE,
+    PwnGround.BLUE,
+    PwnGround.INDIGO,
+    PwnGround.VIOLET,
+    PwnGround.TEAL,
+    PwnGround.TEAL,
+    PwnGround.FOREST,
+    PwnGround.BLUE,
+    PwnGround.AZURE,
+    PwnGround.BLUE,
+)
 
 /**
  * What the answers come to, as the finish reads it out: the step goal the person chose, the resting
@@ -368,14 +324,10 @@ internal suspend fun finishOnboarding(saveProfile: suspend () -> Unit, logBody: 
 private const val READY_PAGE = ONBOARDING_STEPS + 1
 
 /**
- * The page Back leads to, and never one before the greeting. The header's arrow can still be tapped
- * while the header fades out over the greeting: counted down unchecked, a second tap there would make
- * page −1, which is drawn as the finish — Start, with none of the questions asked.
+ * The page Back leads to, and never one before the greeting: two taps on the arrow can land before the
+ * page has changed, and counted down unchecked the second would leave the questions altogether.
  */
 internal fun pageBefore(page: Int): Int = (page - 1).coerceAtLeast(0)
-
-/** How long a page takes to fade in; it fades out in half of it, and fades in after that half. */
-private const val PAGE_FADE_MS = 360
 
 /**
  * The answers already behind the person, as the tags under the progress line show them: each one
@@ -392,21 +344,21 @@ private fun onboardingFacts(
     stepGoal: Long?,
     imperial: Boolean,
     today: LocalDate,
-): List<Pair<String, String>> {
+): List<String> {
     val locale = LocalLocale.current.platformLocale
     val resources = LocalResources.current
     return buildList {
         if (page > 2 && birthDate != null) {
             val age = ageOn(today.toString(), birthDate)
-            add("age" to resources.getQuantityString(R.plurals.labs_years, age, age))
+            add(resources.getQuantityString(R.plurals.labs_years, age, age))
         }
         if (page > 3 && sex.isNotEmpty()) {
-            add("sex" to resources.getString(if (sex == "MALE") R.string.sex_male else R.string.sex_female))
+            add(resources.getString(if (sex == "MALE") R.string.sex_male else R.string.sex_female))
         }
         if (page > 4) {
             val inches = (heightCm / CENTIMETRES_IN_AN_INCH).roundToInt()
             add(
-                "height" to if (imperial) {
+                if (imperial) {
                     "${inches / 12}′ ${inches % 12}″"
                 } else {
                     "${String.format(locale, "%d", heightCm)} ${resources.getString(R.string.unit_cm)}"
@@ -416,11 +368,11 @@ private fun onboardingFacts(
         if (page > 5) {
             val shown = if (imperial) weightKg * POUNDS_IN_A_KILOGRAM else weightKg
             val unit = resources.getString(if (imperial) R.string.unit_lb else R.string.unit_kg)
-            add("weight" to "${String.format(locale, "%.1f", shown)} $unit")
+            add("${String.format(locale, "%.1f", shown)} $unit")
         }
         if (page > 7 && stepGoal != null) {
             val count = stepGoal.toInt()
-            add("steps" to resources.getQuantityString(R.plurals.track_steps, count, count))
+            add(resources.getQuantityString(R.plurals.track_steps, count, count))
         }
     }
 }
@@ -535,12 +487,11 @@ internal fun greetingsFor(language: String): List<String> {
 }
 
 /**
- * The first screen: one word, changing, and nothing else on the page.
+ * The first screen: one word in dots, changing, over the app's name and what it is.
  *
- * The word does not cut to the next one — it rises and fades out while the next rises into the
- * place it left, which is the whole of the animation and the reason there is no button, no
- * illustration and no paragraph anywhere near it. It keeps going round all sixteen for as long as
- * the page is open — a welcome, decorative and carrying no figure. A tap anywhere goes on.
+ * The word does not cut to the next one: its dots go over into it. It keeps going round all sixteen for
+ * as long as the page is open — a welcome, decorative and carrying no figure. A tap anywhere goes on,
+ * as the button does.
  *
  * One thing may stand over it, on a phone whose keystore would not answer for the key of an
  * encrypted record ([SetAside.OWN]). The record was set aside whole and the app began an empty
@@ -570,7 +521,6 @@ private fun HelloScreen(onNext: () -> Unit) {
             index = (index + 1) % greetings.size
         }
     }
-    val hint = stringResource(R.string.onboarding_tap_to_continue)
     // Read once, as the profile reads it, and off the main thread: the files are looked for, not watched.
     var waiting by remember { mutableStateOf<SetAside?>(null) }
     LaunchedEffect(context) { waiting = withContext(Dispatchers.IO) { DatabaseEncryption.setAside(context) } }
@@ -579,17 +529,16 @@ private fun HelloScreen(onNext: () -> Unit) {
     val exporting by backupExportRunning.collectAsStateWithLifecycle()
     val resources = LocalResources.current
 
-    Box(
-        Modifier.fillMaxSize()
-            .clickable(role = Role.Button, onClickLabel = hint, onClick = onNext)
-            .padding(horizontal = ONBOARDING_SIDE_PADDING),
-        contentAlignment = Alignment.Center,
-    ) {
-        waiting?.let { kind ->
-            Column(
-                Modifier.align(Alignment.TopCenter).padding(top = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+    Column(Modifier.fillMaxSize().pointerInput(onNext) { detectTapGestures { onNext() } }) {
+        // A word every second and a half is a word a screen reader would talk over for ever,
+        // and none of the sixteen is information anybody needs: the drawing says nothing to it.
+        PwnHero("", scene = LettersScene(greetings[index]), share = 0.5f)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            waiting?.let { kind ->
                 // A wish for the next start, as on the profile: the two files change places before
                 // anything holds either open, so the app closes. The other kinds are answered on the
                 // profile, and only named here.
@@ -615,54 +564,28 @@ private fun HelloScreen(onNext: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                Spacer(Modifier.height(20.dp))
             }
-        }
-        AnimatedContent(
-            targetState = index,
-            // A word every second and a half is a word a screen reader would talk over for ever,
-            // and none of the sixteen is information anybody needs. The tap is what the screen is
-            // for, and the clickable above carries its label.
-            modifier = Modifier.clearAndSetSemantics {},
-            // The rise is movement and springs; the fade is an effect and settles without overshoot.
-            transitionSpec = {
-                (fadeIn(PwnMotion.effects()) + slideInVertically(PwnMotion.spatial()) { it / 4 })
-                    .togetherWith(
-                        fadeOut(PwnMotion.effects()) +
-                            slideOutVertically(PwnMotion.spatial()) { -it / 4 },
-                    )
-            },
-            label = "greeting",
-        ) { shown ->
             Text(
-                greetings[shown],
-                style = MaterialTheme.typography.displayLarge,
+                stringResource(R.string.app_name),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                color = PwnAccentInk,
-                textAlign = TextAlign.Center,
-                // One word with no space in it cannot wrap, and the longest of the sixteen —
-                // Merhaba, こんにちは, 안녕하세요 — is wider than a 360dp screen at displayLarge. It
-                // shrinks to fit instead of being cut off in the middle.
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 57.sp),
             )
-        }
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
             Text(
-                hint,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                stringResource(R.string.onboarding_tagline),
+                Modifier.padding(top = 8.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
             )
             PolicyLine(R.string.onboarding_policy_consent)
         }
+        FootButton(stringResource(R.string.onboarding_tap_to_continue), onClick = onNext)
     }
 }
 
 /** Whether the system's animator duration scale is off, which is how "remove animations" is set. */
-private fun animationsOff(context: Context): Boolean =
+internal fun animationsOff(context: Context): Boolean =
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
 /**
@@ -707,9 +630,9 @@ private fun PolicyLine(@StringRes sentence: Int) {
 
 /** The three questions the wheels ask, each beside the one thing its answer is used for. */
 private val PERMISSIONS_AHEAD = listOf(
-    Triple(R.drawable.ic_art_birth_date, R.string.age_title, R.string.onboarding_ahead_age_why),
-    Triple(R.drawable.ic_art_height, R.string.height, R.string.onboarding_ahead_height_why),
-    Triple(R.drawable.ic_art_weight, R.string.weight, R.string.onboarding_ahead_weight_why),
+    Triple(Icons.Outlined.Cake, R.string.age_title, R.string.onboarding_ahead_age_why),
+    Triple(Icons.Outlined.Height, R.string.height, R.string.onboarding_ahead_height_why),
+    Triple(Icons.Outlined.MonitorWeight, R.string.weight, R.string.onboarding_ahead_weight_why),
 )
 
 /**
@@ -725,31 +648,15 @@ private val PERMISSIONS_AHEAD = listOf(
 private fun PermissionsAheadScreen(onNext: () -> Unit) {
     OnboardingPage(
         title = stringResource(R.string.onboarding_ahead_title),
+        scene = HeartScene(1f),
+        share = 0.34f,
         lead = stringResource(R.string.onboarding_ahead_body),
         action = {
-            OnboardingAction(
-                stringResource(R.string.common_next),
-                Icons.AutoMirrored.Outlined.ArrowForward,
-                onNext,
-            )
+            FootButton(stringResource(R.string.common_next), onClick = onNext)
         },
     ) {
-        PERMISSIONS_AHEAD.forEach { (art, name, why) ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(themePainterResource(art), contentDescription = null, modifier = Modifier.size(40.dp))
-                Column {
-                    Text(stringResource(name), fontWeight = FontWeight.SemiBold)
-                    Text(
-                        stringResource(why),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PwnMuted,
-                    )
-                }
-            }
+        PERMISSIONS_AHEAD.forEach { (icon, name, why) ->
+            PwnRow(stringResource(name), sub = stringResource(why), icon = icon)
         }
         Spacer(Modifier.height(10.dp))
         Text(
@@ -788,20 +695,17 @@ private fun AgeScreen(
     val tick = rememberRulerTick()
     OnboardingPage(
         title = stringResource(R.string.age_title),
+        scene = if (year == BIRTH_UNSET) IconScene(Icons.Outlined.Cake) else LettersScene(year.toString()),
+        share = 0.35f,
         lead = stringResource(R.string.age_body),
         action = {
             // Next waits for a whole date, as it waits for a card on the sex page.
-            OnboardingAction(
-                stringResource(R.string.common_next),
-                Icons.AutoMirrored.Outlined.ArrowForward,
-                {
-                    if (picked != null) {
-                        onBirthDate(picked.toString())
-                        onNext()
-                    }
-                },
-                enabled = picked != null,
-            )
+            FootButton(stringResource(R.string.common_next), enabled = picked != null) {
+                if (picked != null) {
+                    onBirthDate(picked.toString())
+                    onNext()
+                }
+            }
         },
     ) {
         // The date the wheels add up to, spoken rather than printed. A wheel shows its choice by
@@ -813,20 +717,13 @@ private fun AgeScreen(
         val spoken = picked?.format(spokenFormat)
             ?: stringResource(R.string.visit_not_set)
         val order = remember(locale) { birthWheelOrder(locale) }
-        Surface(
-            Modifier.semantics { contentDescription = spoken },
-            shape = RoundedCornerShape(PwnCorners.extraLarge),
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Row(
-                Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+        Box(Modifier.semantics { contentDescription = spoken }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Recreate a shortened wheel so February cannot retain a centred 31st. The key is also
                 // the last row [keptBirthRow] is told about, so a wheel never outlives the one it knows.
                 order.forEach { field ->
                     when (field) {
-                        'd' -> Box(Modifier.weight(0.8f)) {
+                        'd' -> Box(Modifier.weight(0.8f).heightIn(max = WHEEL_HEIGHT)) {
                             androidx.compose.runtime.key(lastDay) {
                                 Wheel(
                                     listOf(BIRTH_UNSET) + (1..lastDay),
@@ -838,7 +735,7 @@ private fun AgeScreen(
                             }
                         }
 
-                        'M' -> Box(Modifier.weight(1.2f)) {
+                        'M' -> Box(Modifier.weight(1.2f).heightIn(max = WHEEL_HEIGHT)) {
                             androidx.compose.runtime.key(lastMonth) {
                                 Wheel(
                                     listOf(BIRTH_UNSET) + (1..lastMonth),
@@ -857,7 +754,7 @@ private fun AgeScreen(
                             }
                         }
 
-                        else -> Box(Modifier.weight(1f)) {
+                        else -> Box(Modifier.weight(1f).heightIn(max = WHEEL_HEIGHT)) {
                             Wheel(
                                 birthYears(today),
                                 year,
@@ -875,17 +772,20 @@ private fun AgeScreen(
         // they add up to a date: an age under blank wheels would be an answer nobody has given.
         if (picked != null) {
             val age = ageOn(today.toString(), picked.toString())
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
             RollingFigure(
                 pluralStringResource(R.plurals.labs_years, age, age),
                 age.toDouble(),
-                MaterialTheme.typography.headlineMedium
+                MaterialTheme.typography.headlineSmall
                     .copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                 Modifier.align(Alignment.CenterHorizontally),
             )
         }
     }
 }
+
+/** Three rows of a wheel, the chosen one in the middle: what the page has room for under its drawing. */
+private val WHEEL_HEIGHT = 156.dp
 
 /**
  * The order the day ('d'), month ('M') and year ('y') wheels stand in: the order [pattern], the
@@ -999,58 +899,22 @@ private fun SexScreen(sex: String, onSex: (String) -> Unit, onNext: () -> Unit) 
     val female = stringResource(R.string.sex_female)
     OnboardingPage(
         title = stringResource(R.string.sex),
+        scene = TwoScene(),
+        share = 0.5f,
         action = {
             // Nothing is chosen for the person: the page opens with both cards empty and Next waits.
-            OnboardingAction(
-                stringResource(R.string.common_next),
-                Icons.AutoMirrored.Outlined.ArrowForward,
-                onNext,
-                enabled = sex.isNotEmpty(),
-            )
+            FootButton(stringResource(R.string.common_next), enabled = sex.isNotEmpty(), onClick = onNext)
         },
     ) {
-        // Two answers of which one is chosen: a radio group to a screen reader, which then says which
-        // of the two it is on and that it is selected.
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            SEXES.forEach { choice ->
-                val chosen = sex == choice
-                Surface(
-                    onClick = { onSex(choice) },
-                    modifier = Modifier.weight(1f).semantics {
-                        selected = chosen
-                        role = Role.RadioButton
-                    },
-                    shape = RoundedCornerShape(PwnCorners.extraLarge),
-                    color = if (chosen) PwnIndigoSoft else MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(2.dp, choiceEdge(chosen)),
-                ) {
-                    Column(
-                        Modifier.padding(horizontal = 12.dp, vertical = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        Icon(
-                            if (chosen) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                            null,
-                            Modifier.align(Alignment.End),
-                            tint = if (chosen) PwnIndigo else PwnMuted,
-                        )
-                        Icon(
-                            if (choice == "MALE") Icons.Outlined.Male else Icons.Outlined.Female,
-                            null,
-                            Modifier.size(80.dp),
-                            // The chosen card's symbol wears the accent, the other the resting ink,
-                            // as the navigation bar's stops do.
-                            tint = if (chosen) PwnIndigo else PwnMuted,
-                        )
-                        Text(
-                            if (choice == "MALE") male else female,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
+        PwnTileGrid(SEXES.size, Modifier.selectableGroup(), columns = SEXES.size) { index ->
+            val choice = SEXES[index]
+            PwnTile(
+                art = null,
+                title = if (choice == "MALE") male else female,
+                detail = null,
+                icon = if (choice == "MALE") Icons.Outlined.Male else Icons.Outlined.Female,
+                selected = sex == choice,
+            ) { onSex(choice) }
         }
     }
 }
@@ -1080,94 +944,16 @@ private fun AllergyScreen(
 ) {
     OnboardingPage(
         title = stringResource(R.string.allergy_title),
+        scene = allergyScene(answer.allergens()),
         lead = stringResource(R.string.allergy_body),
         action = {
-            OnboardingAction(
-                stringResource(if (answer == AllergyAnswer.Unanswered) R.string.common_skip else R.string.common_next),
-                Icons.AutoMirrored.Outlined.ArrowForward,
-                onNext,
-            )
+            val label = if (answer == AllergyAnswer.Unanswered) R.string.common_skip else R.string.common_next
+            FootButton(stringResource(label), onClick = onNext)
         },
     ) {
-        // The two answers that are not a list, and only while the list is empty. Once somebody has
-        // named an allergen, "none that I know of" and "never been tested" are answers to a
-        // question they have already answered otherwise — and tapping one would silently throw the
-        // names away. Unticking the last one brings them back.
-        if (answer.allergens().isEmpty()) {
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AllergyChoiceCard(
-                    label = stringResource(R.string.allergy_not_tested),
-                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                    chosen = answer == AllergyAnswer.NotTested,
-                    modifier = Modifier.weight(1f),
-                ) { onAnswer(AllergyAnswer.NotTested) }
-                // Not a tick: a tick is what a chosen card wears, and this answer wearing one while
-                // unchosen would look as if it had already been picked.
-                AllergyChoiceCard(
-                    label = stringResource(R.string.allergy_none_known),
-                    icon = Icons.Outlined.Block,
-                    chosen = answer == AllergyAnswer.NoneKnown,
-                    modifier = Modifier.weight(1f),
-                ) { onAnswer(AllergyAnswer.NoneKnown) }
-            }
-            Spacer(Modifier.height(18.dp))
-        }
-        var picking by rememberSaveable { mutableStateOf(false) }
-        PwnCard(Modifier.fillMaxWidth()) {
-            AllergyPickerRow(answer) { picking = true }
-        }
-        if (picking) {
-            AllergyPickerSheet(answer = answer, onAnswer = onAnswer, onDismiss = { picking = false })
-        }
+        AllergyChoice(answer, onAnswer)
     }
 }
-
-/**
- * One of the two answers that is not a list: a card that reads as chosen or not at a glance. The
- * mark in its corner is the sex cards' own, so the choice is shown by a shape and not by two tints.
- */
-@Composable
-private fun AllergyChoiceCard(
-    label: String,
-    icon: ImageVector,
-    chosen: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.semantics {
-            selected = chosen
-            role = Role.RadioButton
-        },
-        shape = RoundedCornerShape(PwnCorners.largeIncreased),
-        color = if (chosen) PwnIndigoSoft else MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(2.dp, choiceEdge(chosen)),
-    ) {
-        Column(
-            Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(
-                if (chosen) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                null,
-                Modifier.align(Alignment.End),
-                tint = if (chosen) PwnIndigo else PwnMuted,
-            )
-            Icon(icon, null, Modifier.size(34.dp), tint = if (chosen) PwnIndigo else PwnMuted)
-            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-/**
- * The edge of an answer card. Unchosen it is the outline role, Material's colour for the boundary of
- * something that can be tapped; the outline-variant role is meant for decoration and stands under
- * the 3:1 a control's edge owes the page.
- */
-@Composable
-private fun choiceEdge(chosen: Boolean): Color = if (chosen) PwnIndigo else PwnControlEdge
 
 @Composable
 private fun HeightScreen(
@@ -1184,19 +970,16 @@ private fun HeightScreen(
     val tick: (Int) -> String = { if (imperial) "${it / 12}′ ${it % 12}″" else it.toString() }
     OnboardingPage(
         title = stringResource(R.string.height),
+        scene = LettersScene(tick(value)),
         action = {
-            OnboardingAction(
-                stringResource(R.string.common_next),
-                Icons.AutoMirrored.Outlined.ArrowForward,
-                onNext,
-            )
+            FootButton(stringResource(R.string.common_next), onClick = onNext)
         },
     ) {
         // The app's own control, not a second one that measures the same thing differently: the
         // vertical tick ruler the height card in the editor is built on, dragged the same way and
         // reading the same numbers. Vertical because height is.
         UnitSwitch(imperial, onImperial)
-        RulerReadout(if (imperial) tick(value) else "$value $unit")
+        if (!heroFits()) RulerReadout(if (imperial) tick(value) else "$value $unit")
         VerticalRulerPicker(
             // Remembered, not rebuilt: 200 boxed Ints, and the ruler recomposes on every frame of
             // a drag. Only the unit system can change what is in the list.
@@ -1227,14 +1010,17 @@ private fun WeightScreen(
     // Tenths, on the ruler as in the profile: a whole kilogram is too coarse a step for a number
     // people watch, and the ruler counts in whichever unit the page is printed in.
     val value = if (imperial) (weightKg * POUNDS_IN_A_KILOGRAM * 10).roundToInt() else (weightKg * 10).roundToInt()
+    val today = rememberToday()
+    val index = bmi(weightKg, heightCm)
+    val label = bmiLabelRes(index, birthDate.orEmpty(), today)
+    val verdict = stringResource(label)
     OnboardingPage(
         title = stringResource(R.string.weight),
+        scene = bmiScene(index, graded = label in BMI_VERDICTS),
+        share = 0.44f,
+        over = { BmiFigure(index, verdict) },
         action = {
-            OnboardingAction(
-                stringResource(R.string.common_next),
-                Icons.AutoMirrored.Outlined.ArrowForward,
-                onNext,
-            )
+            FootButton(stringResource(R.string.common_next), onClick = onNext)
         },
     ) {
         UnitSwitch(imperial, onImperial)
@@ -1251,20 +1037,16 @@ private fun WeightScreen(
             spacing = ONBOARDING_TICK_SPACING,
             name = stringResource(R.string.weight),
         )
-        Spacer(Modifier.height(36.dp))
-        val today = rememberToday()
-        val index = bmi(weightKg, heightCm)
-        val label = bmiLabelRes(index, birthDate.orEmpty(), today)
-        BmiScale(
-            bmi = index,
-            labelRes = label,
-            graded = label in GRADED_BMI_LABELS,
+        val source = stringResource(R.string.onboarding_bmi_source)
+        Text(
+            // Where the window is too short for the dial, its reading is said here.
+            if (heroFits()) source else "${"%.1f".format(locale, shownBmi(index))} · $verdict · $source",
+            Modifier.padding(top = 20.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = PwnMuted,
         )
     }
 }
-
-/** The four verdicts that are a place on WHO's adult line; anything else is no verdict at all. */
-private val GRADED_BMI_LABELS = setOf(R.string.bmi_under, R.string.bmi_normal, R.string.bmi_over, R.string.bmi_high)
 
 /**
  * The daily step goal, chosen rather than handed out.
@@ -1288,16 +1070,14 @@ private fun StepGoalScreen(
     val grouped = { steps: Long -> String.format(locale, "%,d", steps) }
     OnboardingPage(
         title = stringResource(R.string.onboarding_steps_title),
+        scene = LettersScene(grouped(goal)),
+        share = 0.4f,
         lead = stringResource(R.string.onboarding_steps_body),
         action = {
-            OnboardingAction(stringResource(R.string.common_next), Icons.AutoMirrored.Outlined.ArrowForward, onNext)
+            FootButton(stringResource(R.string.common_next), onClick = onNext)
         },
     ) {
-        RollingFigure(
-            grouped(goal),
-            goal.toDouble(),
-            MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-        )
+        if (!heroFits()) RulerReadout(grouped(goal))
         val distance = formatDistance(LocalResources.current, goal * strideLengthM(heightCm), imperial)
         Text(
             stringResource(R.string.onboarding_steps_distance, distance),
@@ -1381,7 +1161,7 @@ internal fun NumberField(
 ) {
     val separator = rememberDecimalSeparator()
     val text = rememberSyncedText(value, onValueChange)
-    androidx.compose.material3.OutlinedTextField(
+    androidx.compose.material3.TextField(
         state = text.state,
         inputTransformation = text.handOff,
         modifier = modifier.fillMaxWidth(),
@@ -1398,6 +1178,8 @@ internal fun NumberField(
                 androidx.compose.ui.text.input.KeyboardType.Number
             },
         ),
+        shape = SheetFieldShape,
+        colors = sheetFieldColors(),
     )
 }
 

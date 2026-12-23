@@ -10,12 +10,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
@@ -23,24 +21,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -357,39 +351,17 @@ internal fun AttachmentsField(
             val uri = file.uri
             val name = labFileName(uri)
             val describing = editing.editingUri == uri
-            // The tap hands the file to another app, which a bare clickable never says: the role
-            // and the action's name are what a screen reader announces before it happens. The
-            // floor keeps the row a whole target even where its two lines are short.
-            Row(
-                Modifier.fillMaxWidth()
-                    .heightIn(min = PwnDimensions.minimumTarget)
-                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.history_open)) {
-                        context.openAttachment(uri)
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            val open = stringResource(R.string.history_open)
+            // The tap hands the file to another app, which a bare clickable never says: the action's name
+            // is what a screen reader announces before it happens.
+            PwnRow(
+                name,
+                Modifier.semantics { onClick(label = open, action = null) },
+                sub = file.summary(),
+                icon = Icons.Outlined.AttachFile,
+                rule = !describing,
+                onClick = { context.openAttachment(uri) },
             ) {
-                Icon(
-                    Icons.Outlined.AttachFile,
-                    contentDescription = null,
-                    tint = PwnMuted,
-                    modifier = Modifier.size(20.dp),
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        listOf(stringResource(file.kind.titleRes), file.studyDay, file.description)
-                            .filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PwnMuted,
-                    )
-                }
                 // No size of their own on these two: a size given to an IconButton replaces the
                 // 48dp target it carries, and at 32dp the two would sit so close that a miss on the
                 // pencil could land on the cross, which drops the file at once. Each names its
@@ -447,7 +419,7 @@ internal fun AttachmentsField(
             }
             onImportLabs?.let { import ->
                 val spoken = stringResource(R.string.m3_editor_attachment_read_result, name)
-                OutlinedButton(
+                PwnOutlinedButton(
                     onClick = { import(uri) },
                     modifier = Modifier.semantics { contentDescription = spoken },
                 ) {
@@ -455,19 +427,43 @@ internal fun AttachmentsField(
                 }
             }
         }
+        val hint = stringResource(R.string.attachments_hint)
         if (showAddButton) {
-            OutlinedButton(onClick = editing.onAdd, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.AttachFile, null, Modifier.size(18.dp))
-                Text(
-                    stringResource(R.string.attachments_add),
-                    modifier = Modifier.padding(start = 8.dp),
+            PwnRow(
+                stringResource(R.string.attachments_add),
+                sub = hint,
+                icon = Icons.Outlined.Add,
+                rule = false,
+                onClick = editing.onAdd,
+            )
+        } else {
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
+        }
+    }
+}
+
+/** The kind of a file, its day and what it shows, as far as any of it is known. */
+@Composable
+private fun MedicalAttachment.summary(): String =
+    listOf(stringResource(kind.titleRes), studyDay, description).filter { it.isNotBlank() }.joinToString(" · ")
+
+/** The files of a saved record, to be read: each opens in whatever the phone shows it with. */
+@Composable
+internal fun AttachmentList(value: String) {
+    val files = medicalAttachments(value)
+    if (files.isEmpty()) return
+    val context = LocalContext.current
+    MedSection(stringResource(R.string.attachments_title)) {
+        Column {
+            files.forEachIndexed { index, file ->
+                PwnRow(
+                    labFileName(file.uri),
+                    sub = file.summary(),
+                    icon = Icons.Outlined.AttachFile,
+                    rule = index != files.lastIndex,
+                    onClick = { context.openAttachment(file.uri) },
                 )
             }
         }
-        Text(
-            stringResource(R.string.attachments_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = PwnMuted,
-        )
     }
 }

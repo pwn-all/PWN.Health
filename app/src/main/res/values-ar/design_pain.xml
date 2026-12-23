@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pain_last_days">آخر 30 يومًا</string>
+    <string name="pain_around_title">ما رافق الألم</string>
+    <string name="symptom_chat_new">محادثة جديدة</string>
+</resources>

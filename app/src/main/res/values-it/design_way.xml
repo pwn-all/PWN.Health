@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">Sorvola</string>
+    <string name="track_map_flat">Vista dall’alto</string>
+    <string name="track_map_tilted">Vista inclinata</string>
+    <string name="track_map_north">Orienta la mappa a nord</string>
+    <string name="track_map_turn">Ruota la mappa con il telefono</string>
+    <string name="walk_open_route">Apri il percorso</string>
+    <string name="walk_from_start">a %1$s dalla partenza, %2$s</string>
+    <string name="walk_month_distance">%1$s questo mese</string>
+    <string name="walk_figure_time">tempo</string>
+    <string name="walk_figure_distance">distanza</string>
+    <string name="walk_figure_speed">velocità</string>
+    <string name="walk_figure_energy">bruciate</string>
+    <plurals name="device_nearby">
+        <item quantity="one">Vicino: %1$d dispositivo</item>
+        <item quantity="many">Vicino: %1$d di dispositivi</item>
+        <item quantity="other">Vicino: %1$d dispositivi</item>
+    </plurals>
+    <string name="device_looking">Cerco dispositivi…</string>
+    <string name="device_search_hint">Nome o tipo di dispositivo</string>
+    <string name="device_filter">Filtra per tipo</string>
+    <string name="device_filter_clear">Rimuovi filtro: %1$s</string>
+    <string name="device_group_scale">Bilance</string>
+    <string name="device_group_vital">Pressione, battito, glicemia</string>
+    <string name="device_group_sport">Sport</string>
+    <string name="device_group_wearable">Anelli e orologi</string>
+    <string name="device_state_connecting">Connessione…</string>
+    <string name="device_state_waiting">In attesa dei dati…</string>
+    <string name="device_state_received">Dati ricevuti</string>
+    <string name="device_state_failed">Nessuna connessione</string>
+    <string name="device_state_connected">Connesso</string>
+    <string name="device_state_nearby">Vicino</string>
+    <string name="device_sends">Cosa invia</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

@@ -24,7 +24,6 @@
     <plurals name="routines_exercises">
         <item quantity="other">운동 %1$d개</item>
     </plurals>
-    <string name="routines_menu">템플릿 작업</string>
     <string name="routines_overall">전체 진행률</string>
     <string name="routines_left">남은 시간</string>
     <string name="routines_set">세트</string>
@@ -36,8 +35,6 @@
     <string name="routines_leave_title">운동을 닫을까요?</string>
     <string name="routines_leave_body">지금까지 한 내용은 저장되지 않습니다. 저장하려면 「종료」를 누르세요.</string>
     <string name="routines_pick_title">운동 선택</string>
-    <string name="routines_pick_lead">필요한 운동을 찾아보세요</string>
-    <string name="routines_setup_lead">운동 설정</string>
     <string name="routines_sets_count">세트 수</string>
     <string name="routines_sets_count_lead">이 운동을 몇 번 할지 선택하세요</string>
     <string name="routines_not_done">하지 않음</string>

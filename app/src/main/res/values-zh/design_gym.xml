@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>仰卧，屈膝，双脚踩地。双手放在头侧，肘部外展。</item>
+        <item>呼气，肩部向髋部卷起，下背保持贴地。</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>髋部靠在垫上，双脚置于滚轴下。背部挺直，身体前俯。</item>
+        <item>抬起上身至与双腿成一直线，不要再往后仰。</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>直臂支撑身体，肩部下沉，双腿自然下垂。</item>
+        <item>呼气，将伸直的双腿抬至水平。慢慢放下，不要摆动。</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>背部挺直前俯，膝盖微屈，杠铃垂于伸直的手臂下。</item>
+        <item>肘部沿身体向后，将杠铃拉向腰部，再有控制地放下。</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>屈膝，重心在前脚掌。在体侧运球，目视前方。</item>
+        <item>向侧面跨步，在身前换手运球，用身体护球。</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>双脚踩地，肩胛骨收紧。将杠铃放至胸部中央。</item>
+        <item>呼气，在胸部上方伸直手臂。髋部和肩胛骨不离开凳面。</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>站直，肘部贴近身体，哑铃置于大腿旁。</item>
+        <item>肘部不动，将哑铃举至肩部，再慢慢放下。</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>肩胛骨离地。一侧肘部靠近对侧膝盖，另一条腿伸直。</item>
+        <item>平稳换腿并转动上身，下背保持贴地。</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>站直，双脚与肩同宽。</item>
+        <item>下蹲，双手撑在身前地面。</item>
+        <item>双脚向后跳，身体成一直线。</item>
+        <item>双脚跳回手边，双臂举过头顶向上跳起。</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>站在滑轮之间，向前一步。肘部微屈，挺胸。</item>
+        <item>保持肘部角度，沿弧线将把手合拢，再慢慢还原。</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>前脚掌踩在踏板边缘，脚跟下沉。</item>
+        <item>尽量踮高，停一秒，再平稳放下。</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>背部贴紧靠垫，把手在胸前，肘部略低于肩。</item>
+        <item>呼气，向前推至手臂几乎伸直。肩胛骨不离开靠垫。</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>杠铃位于脚掌中部上方。髋部后移，背部和手臂伸直。</item>
+        <item>双脚蹬地，杠铃贴着双腿上移，直到站直。</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>直臂支撑身体，肩部下沉，上身略前倾。</item>
+        <item>屈肘至大约直角，再把身体撑起。</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>坐到底，背部靠紧，滚轴在膝盖外侧。</item>
+        <item>平稳地向外推开，停一下，再轻轻还原。</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>坐到底，双腿分开，滚轴在膝盖内侧。</item>
+        <item>呼气，并拢膝盖，再慢慢放开。</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>肩胛骨靠在凳上，杠铃放在髋部，双脚位于膝盖下方。</item>
+        <item>脚跟发力，直到上身与大腿成一直线。下巴收向胸口。</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>肘部贴近身体，跳绳在身后触地。</item>
+        <item>用手腕摇绳，前脚掌低跳，轻轻落地。</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>站直，双脚并拢，手臂放在体侧。</item>
+        <item>跳起分开双脚，宽于肩，手臂从两侧上举，再跳回。</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>握距宽于肩，大腿压在滚轴下，手臂向上伸直。</item>
+        <item>肘部向下，将横杆拉至上胸，身体不要晃动。</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>握住窄把手，掌心相对，手臂向上伸直。</item>
+        <item>肘部沿身体下移，将把手拉至胸前，再慢慢放开。</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>站直，肘部微屈，哑铃置于大腿旁。</item>
+        <item>手臂向两侧抬起，不高于肩，再平稳放下。</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>俯卧，滚轴位于脚跟上方，髋部贴紧垫子。</item>
+        <item>髋部不抬起，将滚轴拉向臀部，再慢慢放下。</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>坐到底，滚轴在脚踝上方的小腿处。</item>
+        <item>伸直双腿，停一秒，再平稳放下。</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>双脚与肩同宽。放下踏板，膝盖靠向胸部，髋部不离座。</item>
+        <item>用整个脚掌蹬。顶端膝盖保持微屈。</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>迈出一大步。上身挺直，目视前方，重心在两腿之间。</item>
+        <item>下蹲至后膝几乎触地，用前脚跟发力站起。</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>杠铃在锁骨高度，肘部在其下方，收紧腹部和臀部。</item>
+        <item>杠铃贴近面部上移，在头顶伸直手臂。不要塌腰。</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>背部靠紧，双臂张开，肘部与肩同高。</item>
+        <item>将把手合拢，停一秒，再平稳还原。</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>前臂撑地，肘部在肩部下方，双脚并拢。</item>
+        <item>从头到脚跟保持一直线，均匀呼吸。</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>直臂悬垂，握距略宽于肩。</item>
+        <item>肘部下拉，直到下巴过杠，再有控制地下降。</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>双手在肩部下方，从头到脚跟成一直线。</item>
+        <item>屈肘至胸部几乎触地，呼气撑起。</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>面向靠垫坐好，把手在身前与肩同高。</item>
+        <item>手臂向两侧后方打开，收紧肩胛骨，不要耸肩。</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>屈膝，手臂前伸，上身略前倾。</item>
+        <item>先蹬腿，再带动上身，最后手拉向腹部。按相反顺序还原。</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>双脚踩在踏板上，膝盖微屈，背部挺直，向前伸展。</item>
+        <item>肘部向后，将把手拉向腹部，上身保持不动。</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>背部贴紧靠垫，把手在肩旁，肘部在其下方。</item>
+        <item>呼气，伸直手臂。放下时把手到耳朵高度。</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>杠铃放在上背部，双脚与肩同宽，脚尖略外展。</item>
+        <item>髋部后移下蹲，膝盖顺着脚尖方向。用整个脚掌站起。</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>脚跟先着地，目视前方，肩部放松。</item>
+        <item>过渡到整个脚掌，后脚离开台阶。</item>
+        <item>重心在一条腿上，另一条腿经过。上身挺直。</item>
+        <item>后脚脚尖蹬地，手臂与双腿反向摆动。</item>
+        <item>另一只脚脚跟着地，均匀呼吸。</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>一臂前伸，另一臂在水面上移过。侧头吸气。</item>
+        <item>手在肩前入水，另一只手在身体下方划水。双腿从髋部发力打水。</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>双手撑在身后凳子边缘，手臂伸直，髋部靠近凳子。</item>
+        <item>肘部向后弯曲至大约直角，再把身体撑起。</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>坐直，哑铃置于头后，肘部朝上。</item>
+        <item>将哑铃举过头顶，肘部不要外展。</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>站在滑轮前，肘部贴近身体，把手在胸前。</item>
+        <item>完全伸直手臂，只有前臂移动，再慢慢还原。</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>下犬式：髋部向上向后推，手臂与背部成一直线，脚跟靠向地面。</item>
+        <item>眼镜蛇式：髋部贴地，打开胸部。肩部下沉，目视前方。</item>
+    </string-array>
+    <string name="gym_history">历史与纪录</string>
+    <string name="gym_history_sub">12 周，每条为一周</string>
+    <string name="gym_history_empty">最近 12 周没有训练。完成的第一次训练会显示在这里。</string>
+    <string name="gym_week_empty">这一周没有训练。</string>
+    <string name="gym_week_from">%1$s 起的一周</string>
+    <string name="gym_records">个人纪录</string>
+    <string name="gym_today_plan">今日计划：%1$s</string>
+    <string name="gym_no_templates">还没有模板。把动作、组数和休息组合一次，之后一点即可开始。</string>
+    <string name="gym_choose">选择此动作</string>
+    <string name="gym_muscle_filter">按肌肉群筛选</string>
+    <string name="gym_filter_off">取消筛选：%1$s</string>
+    <string name="gym_details">动作详情</string>
+    <plurals name="gym_sets">
+        <item quantity="other">%1$d 组</item>
+    </plurals>
+</resources>

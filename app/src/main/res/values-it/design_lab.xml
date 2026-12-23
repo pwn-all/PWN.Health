@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="labs_latest">Ultimi: %1$s</string>
+    <string name="cycle_ahead">Cosa ti aspetta</string>
+    <string name="cycle_day_caption">giorno del ciclo</string>
+</resources>

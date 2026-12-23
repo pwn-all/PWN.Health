@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">这个聊天记下的是你自己的状况，其中的记录会存入你自己的日志。如果是别人可能需要紧急帮助，请拨打急救电话。</string>
     <string name="symptom_chat_queued">感谢你。我们先把这件事说完，再来谈那件事。</string>
     <string name="symptom_chat_title">聊天</string>
-    <string name="symptom_chat_add_body">疼痛、心情、药物，或任何让你困扰的事</string>
     <string name="symptom_chat_carry_on">继续上次的聊天</string>
     <string name="symptom_chat_for_day">你在这里记下的所有内容，都会保存为 %1$s 的记录。</string>
     <string name="symptom_chat_that_is_all">暂时就这些</string>

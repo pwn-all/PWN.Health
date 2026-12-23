@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="labs_latest">En son: %1$s</string>
+    <string name="cycle_ahead">Sırada ne var</string>
+    <string name="cycle_day_caption">döngü günü</string>
+</resources>

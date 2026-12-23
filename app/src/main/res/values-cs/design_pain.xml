@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pain_last_days">Posledních 30 dní</string>
+    <string name="pain_around_title">Co se dělo kolem bolesti</string>
+    <string name="symptom_chat_new">Nový chat</string>
+</resources>

@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import android.content.res.Resources
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,13 +60,16 @@ import kotlin.math.min
 /**
  * The frame every chart here is drawn in: [axis] — the top figure and the floor's — up the left side,
  * the weeks' last days under the plot at a stride the width can print without collisions, and
- * [draw] over the plot. The drawing says nothing to a screen reader; [spoken] says all of it.
+ * [draw] over the plot. The drawing says nothing to a screen reader; [spoken] says all of it. With a
+ * [pick] the page has one week chosen for all its charts: it stands on a tint here, and a tap in the
+ * plot chooses the week under it.
  */
 @Composable
 internal fun WeekChart(
     weeks: List<ClosedRange<LocalDate>>,
     spoken: String,
     axis: List<String>,
+    pick: WeekPick? = null,
     draw: DrawScope.(WeekPlot) -> Unit,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = MEASURER_CACHE)
@@ -71,7 +78,21 @@ internal fun WeekChart(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = PwnMuted)
     val grid = PwnBorder
     val dates = remember(weeks, dateFormat) { weeks.map { it.endInclusive.format(dateFormat) } }
-    Box(Modifier.fillMaxWidth().height(CHART_HEIGHT).clearAndSetSemantics { contentDescription = spoken }) {
+    val tint = MaterialTheme.colorScheme.primaryContainer
+    val onChosen by rememberUpdatedState(pick?.onChosen)
+    // Where the plot was last drawn: worked out only while drawing, and needed only under a finger.
+    val room = remember { arrayOfNulls<WeekPlot>(1) }
+    val touch = if (pick == null) {
+        Modifier
+    } else {
+        Modifier.pointerInput(Unit) {
+            detectTapGestures { at -> room[0]?.let { onChosen?.invoke(it.index(at.x)) } }
+        }
+    }
+    Box(
+        Modifier.fillMaxWidth().height(CHART_HEIGHT).then(touch)
+            .clearAndSetSemantics { contentDescription = spoken },
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             val gap = AXIS_GAP.toPx()
             val side = axis.map { measurer.measure(it, labelStyle) }
@@ -83,6 +104,11 @@ internal fun WeekChart(
             val rect = Rect(gutter, crown, size.width, size.height - footer)
             if (rect.width <= 0f || rect.height <= 0f) return@Canvas
             val plot = WeekPlot(rect, weeks.size)
+            room[0] = plot
+            if (pick != null && pick.chosen in weeks.indices) {
+                val left = plot.x(pick.chosen) - plot.slot / 2f
+                drawRoundRect(tint, Offset(left, rect.top), Size(plot.slot, rect.height), CornerRadius(4.dp.toPx()))
+            }
             drawLine(grid, Offset(rect.left, rect.top), Offset(rect.right, rect.top), 1f)
             drawLine(grid, Offset(rect.left, rect.bottom), Offset(rect.right, rect.bottom), 1f)
             drawSideLabel(side.first(), rect.top, rect, gap)
@@ -98,7 +124,12 @@ internal class WeekPlot(val rect: Rect, val count: Int) {
     val slot: Float get() = rect.width / count
 
     fun x(index: Int): Float = rect.left + slot * (index + 0.5f)
+
+    fun index(x: Float): Int = ((x - rect.left) / slot).toInt().coerceIn(0, count - 1)
 }
+
+/** The week chosen on a page, and what choosing another does. */
+internal class WeekPick(val chosen: Int, val onChosen: (Int) -> Unit)
 
 /**
  * One comparison: a figure a week as a bar from the floor, scaled to [top] and printed up the side
@@ -122,6 +153,7 @@ internal fun WeekPairChart(
     minSwing: Double,
     barName: String,
     lineName: String,
+    pick: WeekPick? = null,
 ) {
     // The bars in the secondary ink, thinned until the body still clears 3:1 on the card (WCAG 1.4.11)
     // and the line, in the card's own ink, still clears 3:1 where it crosses a bar; both held by
@@ -130,7 +162,7 @@ internal fun WeekPairChart(
     val bar = weekBarFill()
     val ink = PwnInk
     val centre = PwnMuted
-    WeekChart(weeks, spoken, axis) { plot ->
+    WeekChart(weeks, spoken, axis, pick) { plot ->
         drawWeekBars(plot, bars.map { it?.let { value -> (value / top).toFloat() } }, bar, barEdge)
         val middle = plot.rect.center.y
         drawCentreLine(plot.rect, middle, centre)

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">Sobrevoar</string>
+    <string name="track_map_flat">Ver de cima</string>
+    <string name="track_map_tilted">Ver em perspectiva</string>
+    <string name="track_map_north">Girar o mapa para o norte</string>
+    <string name="track_map_turn">Girar o mapa com o telefone</string>
+    <string name="walk_open_route">Abrir a rota</string>
+    <string name="walk_from_start">a %1$s do início, %2$s</string>
+    <string name="walk_month_distance">%1$s neste mês</string>
+    <string name="walk_figure_time">tempo</string>
+    <string name="walk_figure_distance">distância</string>
+    <string name="walk_figure_speed">velocidade</string>
+    <string name="walk_figure_energy">gastas</string>
+    <plurals name="device_nearby">
+        <item quantity="one">Por perto: %1$d dispositivo</item>
+        <item quantity="many">Por perto: %1$d de dispositivos</item>
+        <item quantity="other">Por perto: %1$d dispositivos</item>
+    </plurals>
+    <string name="device_looking">Procurando dispositivos…</string>
+    <string name="device_search_hint">Nome ou tipo de dispositivo</string>
+    <string name="device_filter">Filtrar por tipo</string>
+    <string name="device_filter_clear">Remover filtro: %1$s</string>
+    <string name="device_group_scale">Balanças</string>
+    <string name="device_group_vital">Pressão, pulso, glicose</string>
+    <string name="device_group_sport">Esporte</string>
+    <string name="device_group_wearable">Anéis e relógios</string>
+    <string name="device_state_connecting">Conectando…</string>
+    <string name="device_state_waiting">Aguardando dados…</string>
+    <string name="device_state_received">Dados recebidos</string>
+    <string name="device_state_failed">Sem conexão</string>
+    <string name="device_state_connected">Conectado</string>
+    <string name="device_state_nearby">Por perto</string>
+    <string name="device_sends">O que ele envia</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

@@ -5,18 +5,15 @@ import android.provider.OpenableColumns
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.NavigateNext
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -163,41 +159,6 @@ private val IMPORTED_KIND_TITLES: Map<String, Int> = mapOf(
 internal fun importedKindTitle(kind: String): Int = IMPORTED_KIND_TITLES[kind] ?: R.string.sources_metric_other
 
 /**
- * The way into the wizard, on the import page under the Health Connect card.
- *
- * Drawn only where Health Connect is available: the page behind it opens on a permission request
- * and a live client, neither of which a phone without the provider can produce, and the card above
- * already says in words what that phone is missing.
- */
-@Composable
-internal fun ImportWizardDoor(onClick: () -> Unit) {
-    PwnCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(13.dp),
-        ) {
-            PwnGlyph(
-                R.drawable.ic_art_history,
-                Icons.Outlined.History,
-                PwnBlueSoft,
-                null,
-                Modifier.size(46.dp),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.import_title), fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.import_door_body),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Icon(Icons.AutoMirrored.Outlined.NavigateNext, null, tint = PwnMuted)
-        }
-    }
-}
-
-/**
  * The import wizard: what the exchange does, what it may read, a button that runs it now, and a
  * mirror of what it has brought in so far.
  *
@@ -212,7 +173,7 @@ internal fun ImportWizardDoor(onClick: () -> Unit) {
  * over a running import.
  */
 @Composable
-internal fun ImportWizardPage(profile: UserProfile, syncRunning: Boolean) {
+internal fun ColumnScope.ImportWizardPage(profile: UserProfile, syncRunning: Boolean, scroll: ScrollState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val client = remember { HealthConnectClient.getOrCreate(context.applicationContext) }
@@ -223,7 +184,7 @@ internal fun ImportWizardPage(profile: UserProfile, syncRunning: Boolean) {
     val launcher = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract(),
     ) { permissions -> granted = Result.success(permissions) }
-    // Asked again at every return to the foreground, as the card above does: Health Connect's own
+    // Asked again at every return to the foreground, as the page before does: Health Connect's own
     // settings page is the other place the grant changes, and its dialog is a trip out and back.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(client, lifecycle) {
@@ -244,28 +205,39 @@ internal fun ImportWizardPage(profile: UserProfile, syncRunning: Boolean) {
     var starting by remember { mutableStateOf(false) }
     val running = starting || syncRunning
 
-    ImportAccessCard(
-        access = access,
-        unreadable = granted?.isFailure == true,
-        onAllow = { launcher.launch(requested) },
-    )
-    ImportRunCard(
-        status = status,
-        running = running,
-        ready = importReady(access, running),
-        nothingAllowed = access != null && access.readable == 0,
-        onImport = {
-            starting = true
-            scope.launch {
-                val db = StepsDb.get(context)
-                // The saved profile is what the exchange exports under; the one the screen was
-                // opened with is the fallback for a database that has none yet.
-                autoSyncHealthConnectIfDue(context, db, db.dao().profileNow() ?: profile, force = true)
-                starting = false
-            }
-        },
-    )
-    ImportedRecordsCard(count = importedCount, oldestDay = oldestDay, kinds = kinds)
+    Column(
+        Modifier.weight(1f)
+            .fillMaxWidth()
+            .panelVerticalScroll(scroll)
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 16.dp),
+    ) {
+        ImportRun(status = status, running = running)
+        ImportAccessLines(
+            access = access,
+            unreadable = granted?.isFailure == true,
+            onAllow = { launcher.launch(requested) },
+        )
+        ImportedRecords(count = importedCount, oldestDay = oldestDay, kinds = kinds)
+    }
+    if (access != null && access.readable == 0) {
+        Text(
+            stringResource(R.string.import_needs_access),
+            Modifier.padding(horizontal = 20.dp),
+            color = PwnMuted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    FootButton(stringResource(R.string.import_now), enabled = importReady(access, running)) {
+        starting = true
+        scope.launch {
+            val db = StepsDb.get(context)
+            // The saved profile is what the exchange exports under; the one the screen was
+            // opened with is the fallback for a database that has none yet.
+            autoSyncHealthConnectIfDue(context, db, db.dao().profileNow() ?: profile, force = true)
+            starting = false
+        }
+    }
 }
 
 /**
@@ -286,45 +258,34 @@ internal fun ImportExplained() {
  * is: a request for grants already held is a dialog that closes itself.
  */
 @Composable
-private fun ImportAccessCard(access: ImportAccess?, unreadable: Boolean, onAllow: () -> Unit) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                stringResource(R.string.import_access_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            when {
-                unreadable -> Text(
-                    stringResource(R.string.sync_health_permissions_unreadable),
-                    color = MaterialTheme.colorScheme.error,
-                )
-
-                access != null -> {
-                    Text(
-                        stringResource(R.string.sync_health_allowed, access.allowed, access.requested),
-                        color = PwnMuted,
-                    )
-                    Text(
-                        stringResource(historyText(access.history)),
-                        color = if (access.history == HistoryGrant.MISSING) PwnWarn else PwnMuted,
-                    )
-                    // The one line of what is lost without it, in the words the rationale screen
-                    // already uses for the same grant.
-                    if (access.history == HistoryGrant.MISSING) {
-                        Text(
-                            stringResource(R.string.health_rationale_purpose_history),
-                            color = PwnMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
-            if (access != null && !access.complete) {
-                Button(onClick = onAllow, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.import_allow))
-                }
-            }
+private fun ImportAccessLines(access: ImportAccess?, unreadable: Boolean, onAllow: () -> Unit) {
+    SheetSection(
+        stringResource(R.string.import_access_title),
+        trailing = access?.let { "${it.allowed.toLong().formatted()} / ${it.requested.toLong().formatted()}" },
+    )
+    if (unreadable) {
+        Text(stringResource(R.string.sync_health_permissions_unreadable), color = MaterialTheme.colorScheme.error)
+        return
+    }
+    if (access == null) return
+    PwnMeter(access.allowed / access.requested.coerceAtLeast(1).toFloat())
+    Text(
+        stringResource(historyText(access.history)),
+        Modifier.padding(top = 10.dp),
+        color = if (access.history == HistoryGrant.MISSING) PwnWarn else PwnMuted,
+    )
+    // The one line of what is lost without it, in the words the rationale screen
+    // already uses for the same grant.
+    if (access.history == HistoryGrant.MISSING) {
+        Text(
+            stringResource(R.string.health_rationale_purpose_history),
+            color = PwnMuted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    if (!access.complete) {
+        PwnOutlinedButton(onClick = onAllow, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            Text(stringResource(R.string.import_allow))
         }
     }
 }
@@ -336,75 +297,61 @@ private fun historyText(history: HistoryGrant): Int = when (history) {
 }
 
 /**
- * The button, and what the last exchange left to say. The line is the card's own status line —
+ * What the last exchange left to say. The line is Health Connect's own status line on the page before —
  * when, how much crossed each way, or the error in words — because the exchange writes one record
  * of itself and two screens reading it differently would disagree about the same run.
  */
 @Composable
-private fun ImportRunCard(
-    status: HealthSyncStatus,
-    running: Boolean,
-    ready: Boolean,
-    nothingAllowed: Boolean,
-    onImport: () -> Unit,
-) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            when {
-                running -> Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text(stringResource(R.string.import_running), Modifier.politeLiveRegion(), color = PwnMuted)
-                }
+private fun ImportRun(status: HealthSyncStatus, running: Boolean) {
+    when {
+        running -> ImportWorking(stringResource(R.string.import_running))
 
-                // The reason in the person's language, as the Devices card gives it, not the exception's.
-                status.error != null -> Text(
-                    stringResource(R.string.sync_health_last_failed, stringResource(status.errorKind.reasonRes())),
-                    Modifier.politeLiveRegion(),
-                    color = MaterialTheme.colorScheme.error,
-                )
+        // The reason in the person's language, as the page before gives it, not the exception's.
+        status.error != null -> Text(
+            stringResource(R.string.sync_health_last_failed, stringResource(status.errorKind.reasonRes())),
+            Modifier.politeLiveRegion(),
+            color = MaterialTheme.colorScheme.error,
+        )
 
-                status.lastSuccessMs > 0L -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(
-                            R.string.sync_health_last_exchange,
-                            DateUtils.getRelativeTimeSpanString(
-                                status.lastSuccessMs,
-                                System.currentTimeMillis(),
-                                DateUtils.MINUTE_IN_MILLIS,
-                            ),
-                            status.imported,
-                            status.exported,
-                        ),
-                        color = PwnMuted,
-                    )
-                    Text(
-                        stringResource(
-                            R.string.import_last_breakdown,
-                            status.records,
-                            status.workouts,
-                            status.stepDays,
-                        ),
-                        color = PwnMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-
-                else -> Text(stringResource(R.string.sync_health_not_synced), color = PwnMuted)
-            }
-            if (nothingAllowed) {
-                Text(
-                    stringResource(R.string.import_needs_access),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Button(onClick = onImport, enabled = ready, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.import_now))
-            }
+        status.lastSuccessMs > 0L -> {
+            Text(
+                stringResource(
+                    R.string.sync_health_last_exchange,
+                    DateUtils.getRelativeTimeSpanString(
+                        status.lastSuccessMs,
+                        System.currentTimeMillis(),
+                        DateUtils.MINUTE_IN_MILLIS,
+                    ),
+                    status.imported,
+                    status.exported,
+                ),
+            )
+            Text(
+                stringResource(
+                    R.string.import_last_breakdown,
+                    status.records,
+                    status.workouts,
+                    status.stepDays,
+                ),
+                color = PwnMuted,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
+
+        else -> Text(stringResource(R.string.sync_health_not_synced), color = PwnMuted)
+    }
+}
+
+/** An import that is running, said in words and announced. */
+@Composable
+private fun ImportWorking(text: String) {
+    Row(
+        Modifier.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Text(text, Modifier.politeLiveRegion(), color = PwnMuted)
     }
 }
 
@@ -415,45 +362,32 @@ private fun ImportRunCard(
  * as it writes them.
  */
 @Composable
-private fun ImportedRecordsCard(count: Int, oldestDay: String?, kinds: List<ImportedKindCount>) {
+private fun ImportedRecords(count: Int, oldestDay: String?, kinds: List<ImportedKindCount>) {
     val locale = LocalLocale.current.platformLocale
     val format = remember(locale) { localizedDatePattern(locale, "yMMMd", "d MMM yyyy") }
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                stringResource(R.string.import_mirror_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            if (count == 0) {
-                Text(stringResource(R.string.import_mirror_empty), color = PwnMuted)
-            } else {
-                Text(pluralStringResource(R.plurals.backup_records, count, count))
-                oldestDay?.let {
-                    Text(
-                        stringResource(R.string.import_mirror_since, dayLabel(it, format)),
-                        color = PwnMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                kinds.forEach { KindRow(it) }
-            }
-        }
+    SheetSection(
+        stringResource(R.string.import_mirror_title),
+        trailing = if (count == 0) null else pluralStringResource(R.plurals.backup_records, count, count),
+    )
+    if (count == 0) {
+        Text(stringResource(R.string.import_mirror_empty), color = PwnMuted)
+        return
     }
-}
-
-@Composable
-private fun KindRow(row: ImportedKindCount) {
-    val visual = remember(row.kind) { kindVisual(row.kind) }
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PwnGlyph(visual.art, visual.icon, visual.background, null, Modifier.size(38.dp))
-        Text(stringResource(importedKindTitle(row.kind)), Modifier.weight(1f))
-        // In the reader's own digits, as the total above it is: toString() writes ASCII in every language.
-        Text(row.count.toLong().formatted(), color = PwnMuted)
+    oldestDay?.let {
+        Text(
+            stringResource(R.string.import_mirror_since, dayLabel(it, format)),
+            color = PwnMuted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    kinds.forEach { row ->
+        val visual = remember(row.kind) { kindVisual(row.kind) }
+        PwnRow(
+            stringResource(importedKindTitle(row.kind)),
+            icon = visual.icon,
+            // In the reader's own digits, as the total above it is: toString() writes ASCII in every language.
+            trailing = { RowFigure(row.count.toLong().formatted()) },
+        )
     }
 }
 
@@ -470,23 +404,21 @@ internal fun dayLabel(day: String, format: DateTimeFormatter): String =
 /**
  * The other road into the journal: a file another logger exported, read off the phone's storage.
  *
- * A sibling of [ImportWizardDoor] and deliberately not behind it. Health Connect is how a history
+ * Beside the way to the wizard and deliberately not behind it. Health Connect is how a history
  * arrives from an app that publishes to it; this reads the exports themselves — those of five
  * training loggers, which publish nothing, and of twelve health services — and on a phone with no
  * Health Connect provider at all — a de-Googled ROM, which this app supports — the wizard behind
- * that door cannot open and this card is the only way in. So it sits on the import page itself, and
+ * that door cannot open and this file is the only way in. So it sits on the import page itself, and
  * asks for no permission: the picker hands over one file the person chose, and nothing else on the
  * phone is readable through it.
  *
- * The report is a line in the card rather than the centre flash a logged event gets. A flash is for
+ * The report is a line on the page rather than the centre flash a logged event gets. A flash is for
  * a confirmation that can be read in a glance and forgotten; this is a result with numbers in it,
  * and one of its outcomes is a paragraph explaining that the file was not an export it knows.
  */
 @Composable
-internal fun WorkoutFileImportCard(profile: UserProfile) {
+internal fun rememberExportPicker(profile: UserProfile): () -> Unit {
     val context = LocalContext.current
-    val running by fileImportRunning.collectAsStateWithLifecycle()
-    val status by fileImportReport.collectAsStateWithLifecycle()
     val titles = rememberImportTitles()
     // A second tap in the moment before the picker covers the screen would open a second picker,
     // and its answer would start a second import beside the first.
@@ -499,7 +431,7 @@ internal fun WorkoutFileImportCard(profile: UserProfile) {
         fileImportReport.value = null
         fileImportScope.launch {
             // Everything that can fail is in here, the cache copy's own creation on a full disk
-            // included: a failure outside it would end the process and leave the card spinning.
+            // included: a failure outside it would end the process and leave the page spinning.
             val report = runCatchingCancellable {
                 // Copied into the cache first, then streamed from there: a decade of lifting is a few
                 // megabytes of CSV, an Apple Health archive hundreds of them, and neither is held
@@ -541,74 +473,50 @@ internal fun WorkoutFileImportCard(profile: UserProfile) {
             fileImportRunning.value = false
         }
     }
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Which file to give, and what a file brings with it, behind the question mark before
-            // it is picked: a watch's recordings land as daily figures, not the stream; wger's
-            // training cannot be read at all; and two training logs and MyFitnessPal's weighings
-            // write bare numbers, read in this profile's unit — an assumption to see before it
-            // multiplies a whole history by 2.2.
-            HelpTitle(
-                stringResource(R.string.file_import_title),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            ) {
-                Text(stringResource(R.string.file_import_body))
-                Text(stringResource(R.string.file_import_summarised))
-                Text(stringResource(R.string.file_import_wger))
-                Text(
-                    stringResource(
-                        R.string.file_import_units,
-                        stringResource(if (profile.imperial) R.string.unit_lb else R.string.unit_kg),
-                    ),
-                )
-            }
-            Text(
-                stringResource(R.string.file_import_apps),
-                color = PwnMuted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (running) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text(stringResource(R.string.file_import_working), Modifier.politeLiveRegion(), color = PwnMuted)
-                }
-            } else {
-                Button(
-                    // A Files app hands the same CSV out under any of four types and an archive
-                    // under three more, and a picker that greyed out the very file somebody came
-                    // here to open would be worse than one that also shows a text file.
-                    onClick = {
-                        if (!picking) {
-                            picking = true
-                            open.launch(PICKABLE_EXPORT_TYPES)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.file_import_pick))
-                }
-            }
-            // The picker button the person pressed is gone while the file is read, and with it the
-            // screen reader's focus, so the result is announced where it lands rather than found.
-            status?.let {
-                Text(
-                    it,
-                    Modifier.politeLiveRegion(),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+    // A Files app hands the same CSV out under any of four types and an archive
+    // under three more, and a picker that greyed out the very file somebody came
+    // here to open would be worse than one that also shows a text file.
+    return {
+        if (!picking) {
+            picking = true
+            open.launch(PICKABLE_EXPORT_TYPES)
         }
     }
 }
 
+/** What a file may be and what comes of it, the running import and the last one's report. */
+@Composable
+internal fun FileImportSection(profile: UserProfile) {
+    val running by fileImportRunning.collectAsStateWithLifecycle()
+    val status by fileImportReport.collectAsStateWithLifecycle()
+    // Which file to give, and what a file brings with it, behind the question mark before
+    // it is picked: a watch's recordings land as daily figures, not the stream; wger's
+    // training cannot be read at all; and two training logs and MyFitnessPal's weighings
+    // write bare numbers, read in this profile's unit — an assumption to see before it
+    // multiplies a whole history by 2.2.
+    SheetSection(
+        stringResource(R.string.file_import_title),
+        help = listOf(
+            stringResource(R.string.file_import_body),
+            stringResource(R.string.file_import_summarised),
+            stringResource(R.string.file_import_wger),
+            stringResource(
+                R.string.file_import_units,
+                stringResource(if (profile.imperial) R.string.unit_lb else R.string.unit_kg),
+            ),
+        ).joinToString("\n\n"),
+    )
+    if (running) ImportWorking(stringResource(R.string.file_import_working))
+    // The picker button the person pressed is greyed while the file is read, and the
+    // screen reader's focus with it, so the result is announced where it lands rather than found.
+    status?.let { Text(it, Modifier.padding(bottom = 10.dp).politeLiveRegion()) }
+    Text(stringResource(R.string.file_import_apps), color = PwnMuted, style = MaterialTheme.typography.bodyMedium)
+}
+
 /**
- * Where a file import runs: not the card's own scope, which a rotation ends — and with it a
+ * Where a file import runs: not the page's own scope, which a rotation ends — and with it a
  * two-minute Apple import halfway, with nothing said — but one that lives with the process, as the
- * Health Connect exchange's does. The card only watches the two states.
+ * Health Connect exchange's does. The page only watches the two states.
  */
 private val fileImportScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 internal val fileImportRunning = MutableStateFlow(false)

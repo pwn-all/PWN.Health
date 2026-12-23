@@ -1,13 +1,13 @@
 package com.pwnall.health
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material3.Button
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,9 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
@@ -135,84 +137,108 @@ fun AllergyAnswer.toggled(allergen: Allergen): AllergyAnswer {
     return if (next.isEmpty()) AllergyAnswer.Unanswered else AllergyAnswer.Known(next)
 }
 
-/**
- * The fourteen, behind a panel rather than standing open on the page.
- *
- * A wall of fourteen tick boxes would be what the question looks like to everybody who reacts to
- * none of them — which is most people — with the two answers that are not a list above it,
- * competing with it. The list lives where the report's own long choices live, in
- * [PwnPickerSheet], and the page holds one row saying what has been chosen.
- *
- * Ticking writes through immediately rather than into a draft: this is one answer about one
- * person, not a set of sections being assembled, and the button under it is a way out rather than
- * a commitment. Unticking the last one puts the question back to unanswered, which is how somebody
- * who ticked by mistake gets back to saying "none that I know of".
- */
+/** The fourteen as a list to tick, and what being on no list means. */
 @Composable
-internal fun AllergyPickerSheet(answer: AllergyAnswer, onAnswer: (AllergyAnswer) -> Unit, onDismiss: () -> Unit) {
-    // Kept here as well as written through, from the answer the panel opened on: the profile writes
+private fun AllergenTicks(answer: AllergyAnswer, onAnswer: (AllergyAnswer) -> Unit) {
+    // Kept here as well as written through, from the answer the list opened on: the profile writes
     // what it is handed whole, and a second tick before the database has handed the first one back
     // would be worked out from an answer without it, and write it away.
     var ticked by remember { mutableStateOf(answer) }
-    PwnPickerSheet(
-        title = stringResource(R.string.allergy_title),
-        subtitle = stringResource(R.string.allergy_pick),
-        onDismiss = onDismiss,
-        action = {
-            Button(
-                onClick = onDismiss,
-                // A floor rather than a height: at a large font size the word outgrows 52 dp, and a
-                // fixed height would cut it in half.
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shape = RoundedCornerShape(PwnCorners.extraLarge),
-            ) { Text(stringResource(R.string.common_done)) }
-        },
-    ) {
-        Column {
-            Allergen.entries.forEach { allergen ->
-                PwnTickRow(
-                    label = stringResource(allergen.titleRes),
-                    checked = allergen in ticked.allergens(),
-                    onToggle = {
-                        ticked = ticked.toggled(allergen)
-                        onAnswer(ticked)
-                    },
-                )
-            }
+    val line = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    Allergen.entries.forEach { allergen ->
+        val checked = allergen in ticked.allergens()
+        Row(
+            Modifier.fillMaxWidth()
+                .toggleable(checked, role = Role.Checkbox) {
+                    ticked = ticked.toggled(allergen)
+                    onAnswer(ticked)
+                }
+                .heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(
-                stringResource(R.string.allergy_not_exhaustive),
-                color = PwnMuted,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 10.dp),
+                stringResource(allergen.titleRes),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
             )
+            Checkbox(checked, onCheckedChange = null)
         }
+        HorizontalDivider(color = line)
     }
+    Text(
+        stringResource(R.string.allergy_not_exhaustive),
+        color = PwnMuted,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(top = 10.dp),
+    )
+}
+
+/** A dot an allergen, in the order of the list under it; the ones named are large and yellow. */
+@Composable
+internal fun allergyScene(named: Set<Allergen>): DotScene = remember(named) {
+    CellsScene(
+        "allergens",
+        columns = 7,
+        Allergen.entries.map { if (it in named) DotCell(0.75f, 1f, DotTone.SUN) else DotCell(0.35f, 0.6f) },
+        CellMargins(largest = 56f),
+        strength = 0.8f,
+    )
+}
+
+@Composable
+internal fun AllergyHero(answer: AllergyAnswer, onBack: () -> Unit) {
+    val named = answer.allergens()
+    PwnTopBar(
+        stringResource(R.string.allergy_title),
+        onBack,
+        sub = allergyAnswerText(answer) ?: stringResource(R.string.allergy_pick),
+        scene = allergyScene(named),
+        share = 0.4f,
+    )
 }
 
 /**
- * The row that opens it, and the whole of what the page shows about the fourteen.
- *
- * What it says is the answer itself — the allergens in the order the regulation lists them, or the
- * invitation where there are none — because a row that said "Allergens ›" would make a person open
- * a panel to find out what they had already told it.
+ * The allergy answer, where it can be changed: the two that are not a list as a pair of chips, and the
+ * fourteen underneath. Unticking the last one leaves the question unanswered, which is the state it
+ * starts in.
  */
 @Composable
-internal fun AllergyPickerRow(answer: AllergyAnswer, onOpen: () -> Unit) {
-    val chosen = answer.allergens()
-    // map, not joinToString: the transform of a non-inline call cannot hold a composable, and an
-    // allergen's own name is one.
-    val names = Allergen.entries.filter { it in chosen }.map { stringResource(it.titleRes) }
-    ProfileMenuRow(
-        art = null,
-        icon = Icons.Outlined.Checklist,
-        background = PwnBlueSoft,
-        title = names.joinToString().ifEmpty { stringResource(R.string.allergy_pick) },
-        subtitle = if (chosen.isEmpty()) {
-            null
-        } else {
-            pluralStringResource(R.plurals.allergy_chosen_count, chosen.size, chosen.size)
-        },
-        divider = false,
-        onClick = onOpen,
-    )
+internal fun AllergyChoice(answer: AllergyAnswer, onAnswer: (AllergyAnswer) -> Unit) {
+    // Hidden once an allergen is named: the
+    // two of them answer a question that has been answered another way, and choosing
+    // one would drop the names without saying so. Unticking the last one brings them back.
+    if (answer.allergens().isEmpty()) {
+        PwnSegmentedControl(
+            options = listOf(
+                stringResource(R.string.allergy_not_tested) to null,
+                stringResource(R.string.allergy_none_known) to null,
+            ),
+            selected = when (answer) {
+                AllergyAnswer.NotTested -> 0
+                AllergyAnswer.NoneKnown -> 1
+                else -> -1
+            },
+            onSelected = { onAnswer(if (it == 0) AllergyAnswer.NotTested else AllergyAnswer.NoneKnown) },
+        )
+    }
+    SheetSection(stringResource(R.string.allergy_pick))
+    AllergenTicks(answer, onAnswer)
+}
+
+/** The answer in a line: the allergens named, or which of the two others it is; null while it is not given. */
+@Composable
+internal fun allergyAnswerText(answer: AllergyAnswer): String? = when (answer) {
+    AllergyAnswer.NotTested -> stringResource(R.string.allergy_not_tested)
+
+    AllergyAnswer.NoneKnown -> stringResource(R.string.allergy_none_known)
+
+    else -> {
+        val chosen = answer.allergens()
+        // map, not joinToString: the transform of a non-inline call cannot hold a composable, and an
+        // allergen's own name is one.
+        val names = Allergen.entries.filter { it in chosen }.map { stringResource(it.titleRes) }
+        names.joinToString().ifEmpty { null }
+    }
 }

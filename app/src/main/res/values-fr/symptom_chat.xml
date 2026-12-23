@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">Ce chat note comment vous allez, vous-même, et ses entrées vont dans votre propre journal. Si quelqu’un d’autre a peut-être besoin d’une aide urgente, appelez les services d’urgence.</string>
     <string name="symptom_chat_queued">Merci. Terminons d’abord ceci, puis nous passerons à cela.</string>
     <string name="symptom_chat_title">Conversation</string>
-    <string name="symptom_chat_add_body">Une douleur, votre humeur, un médicament, ou tout ce qui vous préoccupe</string>
     <string name="symptom_chat_carry_on">Reprendre la dernière conversation</string>
     <string name="symptom_chat_for_day">Tout ce que vous noterez ici sera enregistré à la date du %1$s.</string>
     <string name="symptom_chat_that_is_all">C’est tout pour l’instant</string>

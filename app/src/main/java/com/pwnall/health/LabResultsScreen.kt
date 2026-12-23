@@ -8,27 +8,28 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material.icons.outlined.ZoomOut
@@ -38,41 +39,52 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconToggleButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -82,6 +94,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * What the blood work says, as opposed to where it is typed in.
@@ -89,9 +104,10 @@ import kotlinx.coroutines.withContext
  * Reading a panel and entering one are two different visits: a person copies a sheet across once
  * and then comes back to this page for months afterwards to see whether a figure is moving. On one
  * screen, the form — twenty-odd fields behind seven folds — would stand between the results and
- * everything under them, so the form has a page of its own, reached from the button at the foot of
- * this one; this page is a card per marker, its own chart on each, and the bell that
- * says a result landed outside its band.
+ * everything under them, so the form has a page of its own, reached from the plus in the title and
+ * the button at the foot. This page is a drop filled with the share of the results that are inside
+ * their range, a row per marker under it, and the bell that says a result landed outside; a marker's
+ * own page holds its line, its range and what was drawn before.
  */
 @Composable
 fun LabResultsScreen(modifier: Modifier, profile: UserProfile, onBack: () -> Unit, onAdd: () -> Unit) {
@@ -138,101 +154,152 @@ fun LabResultsScreen(modifier: Modifier, profile: UserProfile, onBack: () -> Uni
     var library by rememberSaveable { mutableStateOf(false) }
     val unread = unreadLabNotices(labs.notices, seenUntil)
 
-    Box(modifier.fillMaxSize()) {
-        // While the notice shade is down the page behind it is scenery for a screen reader.
-        Column(Modifier.fillMaxSize().then(if (shade) Modifier.clearAndSetSemantics { } else Modifier)) {
-            PwnTopBar(stringResource(R.string.labs_title), onBack) {
-                NoticeBell(
-                    unread = unread > 0,
-                    contentDescription = stringResource(
-                        if (unread > 0) R.string.labs_notices_unread else R.string.labs_notices_open,
-                    ),
-                ) {
-                    shade = true
-                    // The row the shade is about to show, not the clock: the mark is compared against
-                    // journal row ids, and a wall-clock time is a number so large it would read as
-                    // "everything, for ever" and put the dot out permanently.
-                    val mark = labNoticeMark(labs.notices)
-                    LabNoticeLog.markSeen(context, mark)
-                    seenUntil = maxOf(seenUntil, mark)
-                }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                Column(
-                    Modifier.fillMaxSize()
-                        .panelVerticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = LocalBottomBarInset.current),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.labs_results_subtitle), color = PwnMuted)
-                    if (labs.history.isEmpty()) {
-                        // An ultrasound or an MRI is no figure, but it is a result: kept alone, it is
-                        // the shelf of sheets that stands where the empty card would.
-                        AllergyPanelsCard(labs.panels)
-                        if (labs.sheets.isEmpty()) {
-                            PwnCard(Modifier.fillMaxWidth()) {
-                                Text(
-                                    stringResource(R.string.labs_empty),
-                                    Modifier.padding(PwnDimensions.cardPadding),
-                                    color = PwnMuted,
-                                )
-                            }
-                        } else {
-                            SavedLabSheets(labs.sheets)
-                        }
-                    } else {
-                        labs.history.forEach { (marker, readings) ->
-                            LabMarkerCard(marker, readings, profile.sex, imperial, labs.journal) {
-                                openMarker = marker.name
-                            }
-                        }
-                        // Under the figures rather than over them: the cards are what the page is
-                        // for, and three paragraphs of advice standing in front of them is a wall to
-                        // scroll past on every visit.
-                        labs.advice.forEach { one -> AdviceCard(one) { hiddenTopics = AdviceLog.hidden(context) } }
-                        LabSummaryCards(labs.readings, ageOn(today.toString(), profile.birthDate))
-                        AllergyPanelsCard(labs.panels)
-                        SavedLabSheets(labs.sheets)
-                        if (labs.egfrNotCalculated) {
-                            Text(
-                                stringResource(R.string.labs_egfr_pediatric),
-                                color = PwnMuted,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
+    val marker = LabMarker.entries.firstOrNull { it.name == openMarker }
+    val series = marker?.let { labs.history[it] }.orEmpty()
+    // The list stays where it was read to while a page opened from it stands in its place.
+    val pages = rememberSaveableStateHolder()
+    when {
+        library -> PwnSheetPage(onClose = { library = false }, modifier = modifier) {
+            LabLibraryPage { library = false }
+        }
+
+        marker != null && series.isNotEmpty() -> PwnSheetPage(onClose = { openMarker = null }, modifier = modifier) {
+            LabMarkerPage(marker, series, profile.sex, imperial, labs.journal) { openMarker = null }
+        }
+
+        else -> pages.SaveableStateProvider("list") {
+            Box(modifier.fillMaxSize()) {
+                // While the notice shade is down the page behind it is scenery for a screen reader.
+                Column(Modifier.fillMaxSize().then(if (shade) Modifier.clearAndSetSemantics { } else Modifier)) {
+                    LabResultsBar(labs, unread > 0, onBack, onAdd) {
+                        shade = true
+                        // The row the shade is about to show, not the clock: the mark is compared against
+                        // journal row ids, and a wall-clock time is a number so large it would read as
+                        // "everything, for ever" and put the dot out permanently.
+                        val mark = labNoticeMark(labs.notices)
+                        LabNoticeLog.markSeen(context, mark)
+                        seenUntil = maxOf(seenUntil, mark)
                     }
+                    LabResultsList(
+                        labs = labs,
+                        profile = profile,
+                        ageNow = ageOn(today.toString(), profile.birthDate),
+                        onOpen = { openMarker = it.name },
+                        onHidden = { hiddenTopics = AdviceLog.hidden(context) },
+                        onLibrary = { library = true },
+                        modifier = Modifier.weight(1f),
+                    )
                     Button(
                         onClick = onAdd,
                         // A floor rather than a height, so a label that wraps at a large text size
                         // makes the button taller instead of being cut off.
-                        modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 8.dp, bottom = 12.dp + LocalBottomBarInset.current)
+                            .heightIn(min = PwnDimensions.mediumButtonHeight),
                     ) { Text(stringResource(R.string.labs_add_title)) }
-                    // The way into the reference reading, and the only way: it is never opened by
-                    // a result, because a page of what-happens-next triggered by somebody's own
-                    // figure is a different kind of software from this one. See [LAB_LIBRARY].
-                    androidx.compose.material3.TextButton(
-                        onClick = { library = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.lab_library_open)) }
-                    DataNoteLink(R.string.labs_disclaimer)
-                    Spacer(Modifier.height(12.dp))
+                }
+                LabNoticeShade(labs.notices, profile.sex, imperial, shade) { shade = false }
+            }
+        }
+    }
+}
+
+/** The title, the way to add a sheet, the bell, and the drop: as full as the results are inside their ranges. */
+@Composable
+private fun LabResultsBar(
+    labs: LabResultsView,
+    unread: Boolean,
+    onBack: () -> Unit,
+    onAdd: () -> Unit,
+    onNotices: () -> Unit,
+) {
+    val tally = labBandTally(labs.readings)
+    val latest = labs.readings.maxOfOrNull(LabReading::day)
+    PwnTopBar(
+        title = stringResource(R.string.labs_title),
+        onBack = onBack,
+        sub = latest?.let { stringResource(R.string.labs_latest, labDayText(it)) }
+            ?: stringResource(R.string.labs_empty),
+        scene = VesselScene(Vessel.DROP, if (tally.graded == 0) 0f else tally.inside.toFloat() / tally.graded),
+    ) {
+        NoticeBell(
+            unread = unread,
+            contentDescription = stringResource(
+                if (unread) R.string.labs_notices_unread else R.string.labs_notices_open,
+            ),
+            onOpen = onNotices,
+        )
+        IconButton(onClick = onAdd) { Icon(Icons.Outlined.Add, stringResource(R.string.labs_add_title)) }
+    }
+}
+
+/** Everything under the drop: the count, a row per marker, and what else the page keeps. */
+@Composable
+private fun LabResultsList(
+    labs: LabResultsView,
+    profile: UserProfile,
+    ageNow: Int,
+    onOpen: (LabMarker) -> Unit,
+    onHidden: () -> Unit,
+    onLibrary: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(
+        modifier.fillMaxWidth()
+            .panelVerticalScroll(rememberScrollState())
+            // The tint under every other row runs a little past the text, so the rows bring the rest.
+            .padding(horizontal = PAGE_SIDE - ROW_SIDE),
+    ) {
+        if (labs.history.isEmpty()) {
+            // An ultrasound or an MRI is no figure, but it is a result: kept alone, it is
+            // the shelf of sheets that stands where the empty line would.
+            if (labs.sheets.isEmpty() && labs.panels.isEmpty()) {
+                Text(
+                    stringResource(R.string.labs_subtitle),
+                    Modifier.padding(horizontal = ROW_SIDE, vertical = 12.dp),
+                    color = PwnMuted,
+                )
+            }
+        } else {
+            LabCountRow(labBandTally(labs.readings), ageNow)
+            // What fell outside of its range first: that is what the page is opened for.
+            val rows = labs.history.entries.sortedByDescending { it.value.last().outside }
+            rows.forEachIndexed { index, (marker, readings) ->
+                key(marker) {
+                    LabMarkerRow(marker, readings, profile.sex, profile.imperial, tinted = index % 2 == 1) {
+                        onOpen(marker)
+                    }
                 }
             }
         }
-        LabNoticeShade(labs.notices, profile.sex, imperial, shade) { shade = false }
-    }
-
-    if (library) {
-        LabLibraryPage { library = false }
-    }
-
-    openMarker?.let { name ->
-        val marker = LabMarker.entries.firstOrNull { it.name == name }
-        val readings = marker?.let { labs.history[it] }.orEmpty()
-        if (marker != null && readings.isNotEmpty()) {
-            LabChartPage(marker, readings, profile.sex, imperial) { openMarker = null }
+        Column(
+            Modifier.padding(horizontal = ROW_SIDE).padding(top = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (labs.egfrNotCalculated) {
+                Text(
+                    stringResource(R.string.labs_egfr_pediatric),
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            // Under the figures rather than over them: the rows are what the page is
+            // for, and three paragraphs of advice standing in front of them is a wall to
+            // scroll past on every visit.
+            labs.advice.forEach { one -> AdviceCard(one) { onHidden() } }
+            AllergyPanelsCard(labs.panels)
+            SavedLabSheets(labs.sheets)
+            // The way into the reference reading, and the only way: it is never opened by
+            // a result, because a page of what-happens-next triggered by somebody's own
+            // figure is a different kind of software from this one. See [LAB_LIBRARY].
+            PwnRow(
+                title = stringResource(R.string.lab_library_open),
+                icon = Icons.AutoMirrored.Outlined.MenuBook,
+                rule = false,
+                onClick = onLibrary,
+            )
+            DataNoteLink(R.string.labs_disclaimer)
         }
     }
 }
@@ -252,122 +319,413 @@ private data class LabResultsView(
 )
 
 /**
- * One marker: what it is, where the last reading fell, the figure itself, and the line it sits on.
+ * How many of the results are inside their ranges, and the age they were read at.
  *
- * The whole card opens the chart, rather than a chevron somewhere on it: the drawing is the thing
- * being tapped, and the card answers one tap anywhere on it.
+ * Over the readings that had a band, not over all of them: an insulin drawn after breakfast
+ * passes nothing. With none graded at all — a urinalysis on its own — there is nothing to count,
+ * and "0 of 0" would be a pass for figures nobody had judged.
  */
 @Composable
-private fun LabMarkerCard(
+private fun LabCountRow(tally: LabBandTally, ageNow: Int) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = ROW_SIDE),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (tally.graded == 0) {
+                stringResource(R.string.labs_norm_status)
+            } else {
+                pluralStringResource(R.plurals.labs_in_band, tally.inside, tally.inside, tally.graded)
+            },
+            Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Text(
+            stringResource(R.string.labs_age, pluralStringResource(R.plurals.labs_years, ageNow, ageNow)),
+            color = PwnMuted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        // Why the ranges move with age, behind the circle beside the age it is about.
+        HelpDot(stringResource(R.string.labs_age_note_title)) {
+            Text(stringResource(R.string.labs_age_note_body))
+            Text(stringResource(R.string.labs_results_subtitle))
+        }
+    }
+}
+
+/**
+ * One marker: its name and last figure, where that figure stands in the usual range, and what it
+ * comes to in words. The whole row opens the marker's page.
+ */
+@Composable
+private fun LabMarkerRow(
+    marker: LabMarker,
+    readings: List<LabReading>,
+    sex: String,
+    imperial: Boolean,
+    tinted: Boolean,
+    onOpen: () -> Unit,
+) {
+    val newest = readings.last()
+    val band = marker.bandFor(sex, newest.ageYears, newest.fasting)
+    val places = remember(readings, sex, imperial) { marker.printPlaces(readings, sex, imperial) }
+    val fill = if (tinted) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(PwnCorners.extraLarge))
+            .background(fill)
+            // Named, so a screen reader says what the tap on the row does rather than a bare "activate".
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.m3_labs_open_chart),
+                onClick = onOpen,
+            )
+            .padding(horizontal = ROW_SIDE, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                stringResource(marker.titleRes),
+                Modifier.weight(1f).alignByBaseline(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            val type = MaterialTheme.typography.titleMedium
+            LabFigure(marker, newest, sex, imperial, places, type, Modifier.alignByBaseline())
+        }
+        band?.let { labStrip(it, newest) }?.let { (low, high, at) -> PwnRangeStrip(low, high, at) }
+        LabVerdict(newest, band)
+    }
+}
+
+/** A reading's figure with its unit, the unit a step quieter. */
+@Composable
+private fun LabFigure(
+    marker: LabMarker,
+    reading: LabReading,
+    sex: String,
+    imperial: Boolean,
+    places: Int,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    // A pH or a specific gravity has no unit, and a dash beside it would read as one.
+    val unit = if (marker.unitless) null else stringResource(marker.unitLabelRes(imperial))
+    val quiet = SpanStyle(
+        color = PwnMuted,
+        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
+        fontWeight = FontWeight.Normal,
+    )
+    Text(
+        buildAnnotatedString {
+            append(shownFigure(marker.printed(reading, sex, imperial, places)))
+            unit?.let { withStyle(quiet) { append("\u00A0$it") } }
+        },
+        modifier,
+        style = style,
+        fontWeight = FontWeight.Bold,
+    )
+}
+
+/**
+ * Where the reading fell, in the words the exported report uses, and when it was drawn. Outside of
+ * the range the words take the warning's colour; inside they take none, since most markers have one
+ * edge and "not above" is half a statement, never painted as a pass.
+ */
+@Composable
+private fun LabVerdict(reading: LabReading, band: LabBand?, modifier: Modifier = Modifier) {
+    val verdict = reading.status.reportVerdictRes(band)?.let { stringResource(it) }
+    Text(
+        listOfNotNull(verdict, reading.fastingRes?.let { stringResource(it) }, labDayText(reading.day))
+            .joinToString(" · "),
+        modifier,
+        color = if (reading.outside) MaterialTheme.colorScheme.error else PwnMuted,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+/**
+ * Where [reading] stands on a strip that holds its [band] with some room around it: the ends of the
+ * range and the reading, each a share of the strip. A range with one edge runs to the strip's own
+ * end on the other side. Null where the band has no edge at all.
+ */
+internal fun labStrip(band: LabBand, reading: LabReading): Triple<Float, Float, Float>? {
+    val low = band.low ?: band.veryLow
+    val high = band.high ?: band.veryHigh
+    val value = reading.value
+    if (low == null && high == null) return null
+    val from = if (low != null && high != null) max(0.0, minOf(low - (high - low) * STRIP_AIR, value)) else 0.0
+    val to = if (high != null) maxOf(high * STRIP_TOP, value * 1.05) else max(value, low ?: value) * 1.35
+    if (to <= from) return null
+    fun share(at: Double) = ((at - from) / (to - from)).toFloat().coerceIn(0f, 1f)
+    val bottom = low?.let(::share) ?: 0f
+    val top = high?.let(::share) ?: 1f
+    return Triple(bottom, top, reading.status.placed(share(value), bottom, top))
+}
+
+/** An edge itself can be the first value outside, and the point has to stand where the words say. */
+private fun LabStatus?.placed(at: Float, bottom: Float, top: Float): Float = when (this) {
+    LabStatus.ABOVE, LabStatus.FAR_ABOVE -> max(at, top + STRIP_STEP)
+    LabStatus.BELOW, LabStatus.FAR_BELOW -> minOf(at, bottom - STRIP_STEP)
+    else -> at.coerceIn(bottom, top)
+}
+
+/**
+ * One marker's own page: its line on the field with the range behind it, the reading chosen on it,
+ * the same line against its dates, the range it is read against, and every reading before it.
+ */
+@Composable
+private fun LabMarkerPage(
     marker: LabMarker,
     readings: List<LabReading>,
     sex: String,
     imperial: Boolean,
     journal: List<JournalEntry>,
-    onOpen: () -> Unit,
+    onClose: () -> Unit,
 ) {
+    // The last ones, as many as the field marks each by a dot: a year of a sensor's readings is a
+    // hundred thousand of them, and the chart that opens out has room for all.
+    val shown = remember(readings) { readings.takeLast(FIELD_READINGS) }
+    // By its moment, so a turn of the phone keeps the reading that was picked.
+    var pickedAt by rememberSaveable { mutableLongStateOf(shown.last().occurredAt) }
+    val picked = shown.indexOfLast { it.occurredAt == pickedAt }.takeIf { it >= 0 } ?: shown.lastIndex
+    val chosen = shown[picked]
     val newest = readings.last()
     val band = marker.bandFor(sex, newest.ageYears, newest.fasting)
     // One precision for the figure, the band and the chart under them, so none of them is rounded
     // across an edge another prints — see [printPlaces].
     val places = remember(readings, sex, imperial) { marker.printPlaces(readings, sex, imperial) }
-    val bounds = remember(readings) { labChartBounds(readings.map(LabReading::occurredAt)) }
-    val window = remember(bounds) { LabChartWindow(bounds.startMs, bounds.endMs) }
-    val openChart = stringResource(R.string.m3_labs_open_chart)
-    PwnCard(
-        // Named, so a screen reader says what the tap on the card does rather than a bare "activate".
-        Modifier.fillMaxWidth().semantics {
-            onClick(label = openChart) {
-                onOpen()
-                true
-            }
-        },
-        onClick = onOpen,
-    ) {
-        Column(
-            Modifier.padding(PwnDimensions.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+    val chosenBand = marker.bandFor(sex, chosen.ageYears, chosen.fasting)
+    val verdict = chosen.status.reportVerdictRes(chosenBand)?.let { stringResource(it) }
+    var full by rememberSaveable { mutableStateOf(false) }
+    val at = remember(shown) { labFieldPlaces(shown.map(LabReading::occurredAt)) }
+    val scene = remember(marker, shown, picked, imperial, band) { labTrail(marker, shown, picked, at, band, imperial) }
+    val spoken = stringResource(
+        R.string.labs_notice_line,
+        shownFigure(marker.printed(chosen, sex, imperial, places)),
+        if (marker.unitless) "" else stringResource(marker.unitLabelRes(imperial)),
+        listOfNotNull(verdict, labDayText(chosen.day)).joinToString(),
+    )
+
+    Column(Modifier.fillMaxSize()) {
+        PwnTopBar(
+            title = stringResource(marker.titleRes),
+            onBack = onClose,
+            sub = verdict,
+            scene = scene,
+            share = MARKER_SHARE,
+            over = {
+                if (shown.size > 1) {
+                    TrailFinger(at, picked, "${stringResource(marker.titleRes)}: $spoken") {
+                        pickedAt = shown[it].occurredAt
+                    }
+                }
+            },
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(marker.titleRes),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                LabStatusBadge(newest.status, band)
+            IconButton(onClick = { full = true }) {
+                Icon(Icons.Outlined.Fullscreen, stringResource(R.string.m3_labs_open_chart))
             }
-            // The unit stands on the figure's baseline, which holds at every text size where a fixed
-            // nudge up from the bottom would line the two up at one size only.
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    shownFigure(marker.printed(newest, sex, imperial, places)),
-                    Modifier.alignByBaseline(),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                // A pH or a specific gravity has no unit, and a dash beside it would read as one.
-                if (!marker.unitless) {
-                    Text(
-                        stringResource(marker.unitLabelRes(imperial)),
+        }
+        Column(
+            Modifier.weight(1f)
+                .fillMaxWidth()
+                .panelVerticalScroll(rememberScrollState())
+                .padding(horizontal = PAGE_SIDE - ROW_SIDE)
+                .padding(bottom = 16.dp),
+        ) {
+            Column(Modifier.padding(horizontal = ROW_SIDE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LabVerdict(chosen, chosenBand, Modifier.weight(1f).alignByBaseline())
+                    LabFigure(
+                        marker,
+                        chosen,
+                        sex,
+                        imperial,
+                        places,
+                        MaterialTheme.typography.headlineMedium,
                         Modifier.alignByBaseline(),
-                        color = PwnMuted,
-                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
-            }
-            // A marker with no band has nothing to print on this line, and printing an empty range
-            // under the figure reads as a range nobody filled in rather than as one nobody draws.
-            if (band != null) {
-                Text(
-                    stringResource(R.string.labs_norm, bandText(marker, band, imperial, places)),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
+                val bounds = remember(readings) { labChartBounds(readings.map(LabReading::occurredAt)) }
+                LabSeriesChart(
+                    marker = marker,
+                    readings = readings,
+                    band = band,
+                    sex = sex,
+                    imperial = imperial,
+                    places = places,
+                    window = remember(bounds) { LabChartWindow(bounds.startMs, bounds.endMs) },
+                    chosen = chosen,
+                    modifier = Modifier.fillMaxWidth().height(PAGE_CHART_HEIGHT),
                 )
+                LabRangeRows(marker, newest, band, imperial, places)
+                LabDietNote(marker, readings, journal)
             }
-            // And a figure with no band says why: insulin is graded by nothing, and a child's figure
-            // is not held to an adult band.
-            if (band == null) {
-                Text(
-                    stringResource(marker.withoutBandRes),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            LabSectionHead(stringResource(R.string.measurement_history), wholeNumber(readings.size))
+            shown.indices.reversed().forEach { index ->
+                val reading = shown[index]
+                val tinted = (shown.lastIndex - index) % 2 == 1
+                LabReadingRow(marker, reading, sex, imperial, places, index == picked, tinted) {
+                    pickedAt = reading.occurredAt
+                }
             }
-            // The laboratory's own range under the app's band, where the sheet printed one and it
-            // was typed in: the two can disagree, and which of them a reading is outside is the
-            // thing worth seeing.
-            newest.reported?.let { reported ->
-                Text(
-                    stringResource(R.string.labs_reported_value, reportedText(marker, reported, imperial, places)),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            // Which band the figure above was read against, since that is the one thing about it
-            // a reader cannot work out from the numbers — the circle beside the age under the cards
-            // says how it is worked out.
-            Text(
-                stringResource(
-                    R.string.labs_age,
-                    pluralStringResource(R.plurals.labs_years, newest.ageYears, newest.ageYears),
-                ),
-                color = PwnMuted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            LabSeriesChart(
-                marker = marker,
-                readings = readings,
-                band = band,
-                sex = sex,
-                imperial = imperial,
-                places = places,
-                window = window,
-                modifier = Modifier.fillMaxWidth().height(CARD_CHART_HEIGHT),
-            )
-            LabDietNote(marker, readings, journal)
+            Column(Modifier.padding(horizontal = ROW_SIDE)) { DataNoteLink(R.string.labs_disclaimer) }
         }
     }
+
+    if (full) LabChartPage(marker, readings, sex, imperial) { full = false }
+}
+
+/** A figure in the reader's own digits, for a count beside a heading. */
+@Composable
+private fun wholeNumber(count: Int): String = wholeNumber(count.toDouble(), LocalLocale.current.platformLocale)
+
+/** A section's name inside the page's rows, with its count at the end. */
+@Composable
+private fun LabSectionHead(title: String, count: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = ROW_SIDE).padding(top = 20.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        Text(count, color = PwnMuted, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** The range the marker is read against, or why it has none, and the laboratory's own beside it. */
+@Composable
+private fun LabRangeRows(marker: LabMarker, newest: LabReading, band: LabBand?, imperial: Boolean, places: Int) {
+    val unit = if (marker.unitless) "" else "\u00A0" + stringResource(marker.unitLabelRes(imperial))
+    val figure: @Composable RowScope.(String) -> Unit = {
+        Text(
+            it,
+            Modifier.widthIn(max = RANGE_WIDTH),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.End,
+        )
+    }
+    // Which band the figure was read against, since that is the one thing about it a reader cannot
+    // work out from the numbers. A marker with no band says why: insulin is graded by nothing, and a
+    // child's figure is not held to an adult band.
+    PwnRow(
+        title = stringResource(R.string.labs_typical_range),
+        sub = listOfNotNull(
+            stringResource(marker.withoutBandRes).takeIf { band == null },
+            marker.bandSourceRes?.takeIf { band != null }?.let { stringResource(it) },
+            stringResource(
+                R.string.labs_age,
+                pluralStringResource(R.plurals.labs_years, newest.ageYears, newest.ageYears),
+            ),
+        ).joinToString("\n"),
+        trailing = band?.let { { figure(bandText(marker, it, imperial, places) + unit) } },
+    )
+    // The laboratory's own range under the app's band, where the sheet printed one and it
+    // was typed in: the two can disagree, and which of them a reading is outside is the
+    // thing worth seeing.
+    newest.reported?.let { reported ->
+        PwnRow(
+            title = stringResource(R.string.labs_reported_range),
+            trailing = { figure(reportedText(marker, reported, imperial, places) + unit) },
+        )
+    }
+}
+
+/** One reading of the page's list: a tap puts it on the line above. */
+@Composable
+@Suppress("LongParameterList")
+private fun LabReadingRow(
+    marker: LabMarker,
+    reading: LabReading,
+    sex: String,
+    imperial: Boolean,
+    places: Int,
+    selected: Boolean,
+    tinted: Boolean,
+    onPick: () -> Unit,
+) {
+    val fill = if (tinted) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(PwnCorners.largeIncreased))
+            .background(fill)
+            .selectable(selected, role = Role.RadioButton, onClick = onPick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = ROW_SIDE, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val dot = if (selected) PwnSun else MaterialTheme.colorScheme.outlineVariant
+        Box(Modifier.size(12.dp).background(dot, CircleShape))
+        LabVerdict(reading, marker.bandFor(sex, reading.ageYears, reading.fasting), Modifier.weight(1f))
+        LabFigure(marker, reading, sex, imperial, places, MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** Where along the line each of the moments stands, 0 to 1: by its date, and in the middle when it is alone. */
+internal fun labFieldPlaces(moments: List<Long>): List<Float> {
+    val first = moments.first()
+    val span = moments.last() - first
+    return moments.map { if (span == 0L) 0.5f else ((it - first).toDouble() / span).toFloat() }
+}
+
+/** The [readings] as the field draws them, on the profile's scale, with the band they all share. */
+private fun labTrail(
+    marker: LabMarker,
+    readings: List<LabReading>,
+    picked: Int,
+    places: List<Float>,
+    band: LabBand?,
+    imperial: Boolean,
+): DotScene {
+    val values = readings.map { marker.onScale(it.value, imperial) }
+    val low = (band?.low ?: band?.veryLow)?.let { marker.onScale(it, imperial) }
+    val high = (band?.high ?: band?.veryHigh)?.let { marker.onScale(it, imperial) }
+    val (floor, ceiling) = labValueScale(values, low, high)
+    // A range with one edge is drawn to the end of the room on its other side.
+    val strip = if (low == null && high == null) {
+        null
+    } else {
+        (low ?: floor).toFloat()..(high ?: ceiling).toFloat()
+    }
+    return TrailScene(
+        key = marker.name,
+        values = values.map(Double::toFloat),
+        low = floor.toFloat(),
+        high = ceiling.toFloat(),
+        chosen = picked,
+        band = strip,
+        places = places,
+    )
+}
+
+/**
+ * The finger over a [TrailScene]: a tap or a sideways drag picks the reading nearest to it, and a
+ * screen reader steps through them as through a slider's stops, hearing [spoken].
+ */
+@Composable
+private fun BoxScope.TrailFinger(places: List<Float>, selected: Int, spoken: String, onSelected: (Int) -> Unit) {
+    val pick by rememberUpdatedState(onSelected)
+    Box(
+        Modifier.matchParentSize()
+            .semantics {
+                contentDescription = spoken
+                progressBarRangeInfo =
+                    ProgressBarRangeInfo(selected.toFloat(), 0f..places.lastIndex.toFloat(), places.size - 2)
+                setProgress { to ->
+                    pick(to.roundToInt().coerceIn(places.indices))
+                    true
+                }
+            }
+            .pointerInput(places) {
+                fun at(x: Float): Int {
+                    val side = TRAIL_SIDE.toPx()
+                    val share = (x - side) / (size.width - 2 * side)
+                    return places.indices.minBy { abs(places[it] - share) }
+                }
+                pickAcross { pick(at(it)) }
+            },
+    )
 }
 
 /**
@@ -379,8 +737,7 @@ private fun LabMarkerCard(
  *
  * The figures are printed on the card; what they cannot say — that food written down beside a
  * result is not its cause — stands behind the question mark beside their heading, as every
- * explanation in the app does. The mark is a target of its own, drawn as one, so a tap on it does
- * not also open the chart the rest of the card opens.
+ * explanation in the app does.
  */
 @Composable
 private fun LabDietNote(marker: LabMarker, readings: List<LabReading>, journal: List<JournalEntry>) {
@@ -447,81 +804,6 @@ private fun LabDietNote(marker: LabMarker, readings: List<LabReading>, journal: 
     }
 }
 
-/** The two figures under the cards: how old, and how many readings are inside. */
-@Composable
-private fun LabSummaryCards(readings: List<LabReading>, ageNow: Int) {
-    // One height for the two, whichever of them the circle made taller.
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        PwnCard(Modifier.weight(1f).fillMaxHeight()) {
-            Column(Modifier.padding(PwnDimensions.cardPadding)) {
-                // Why the bands move with age sits behind the circle beside the age it is about,
-                // rather than as a card of its own at the foot of the page on every visit.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.labs_current_age), Modifier.weight(1f), color = PwnMuted)
-                    HelpDot(stringResource(R.string.labs_age_note_title)) {
-                        Text(stringResource(R.string.labs_age_note_body))
-                    }
-                }
-                Text(pluralStringResource(R.plurals.labs_years, ageNow, ageNow), fontWeight = FontWeight.Bold)
-            }
-        }
-        // Over the readings that had a band, not over all of them: an insulin drawn after breakfast
-        // passes nothing, and the card beside this one is asking for a fasting sample. With none
-        // graded at all — a urinalysis on its own — there is nothing to count, and "0 of 0" in
-        // green would be a pass for figures nobody had judged.
-        val tally = labBandTally(readings)
-        if (tally.graded == 0) return@Row
-        PwnCard(Modifier.weight(1f).fillMaxHeight()) {
-            Column(Modifier.padding(PwnDimensions.cardPadding)) {
-                Text(stringResource(R.string.labs_norm_status), color = PwnMuted)
-                Text(
-                    pluralStringResource(R.plurals.labs_in_band, tally.inside, tally.inside, tally.graded),
-                    fontWeight = FontWeight.Bold,
-                    // 16sp bold on the card's surfaceContainerHigh, so this is text at 4.5:1, not a
-                    // graphic at 3:1. The palette's green measures 4.70:1 there and the warning ink
-                    // 5.13:1; their night halves 5.62:1 and 7.03:1 on the night card.
-                    color = if (tally.inside == tally.graded) PwnGreen else PwnWarn,
-                )
-            }
-        }
-    }
-}
-
-/** Where the reading fell, in the words the exported report uses and in its verdict's colour. */
-@Composable
-private fun LabStatusBadge(status: LabStatus?, band: LabBand?) {
-    val verdict = status.reportVerdictRes(band) ?: return
-    val ink = when (status) {
-        LabStatus.FAR_ABOVE, LabStatus.FAR_BELOW -> PwnWarn
-
-        LabStatus.ABOVE, LabStatus.BELOW -> PwnBlueInk
-
-        // Green is a pass, and only a band closed on both sides can award one. Twenty of the
-        // twenty-two markers have one edge, where the verdict reads "not above" — half a
-        // statement, never painted as a pass, in the neutral ink.
-        else -> if (band?.twoEdged == true) PwnGreen else PwnMuted
-    }
-    Text(
-        stringResource(verdict),
-        // Bounded, because the row's other half is the marker's name: unbounded, "Far above the
-        // band" beside "Не-ЛПВП холестерин" takes what it likes and the name is squeezed to a
-        // column of single letters.
-        Modifier.widthIn(max = BADGE_MAX_WIDTH)
-            .clip(RoundedCornerShape(50))
-            .background(ink)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        // The page colour on a solid pill of the ink, the pairing the chart's newest-figure chip
-        // uses. The ink on a pale tint of itself reads under 4.5:1 for every verdict in daylight;
-        // solid, each of the four clears it in both themes.
-        color = MaterialTheme.colorScheme.background,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-    )
-}
-
 /**
  * The reference articles, one per panel, on a page of their own.
  *
@@ -530,44 +812,28 @@ private fun LabStatusBadge(status: LabStatus?, band: LabBand?) {
  */
 @Composable
 private fun LabLibraryPage(onBack: () -> Unit) {
-    // A Dialog rather than [PwnSheetPage], which is the shell a page wears when the navigation host
-    // puts it in the slot: composed inline inside this screen it draws *within* the page rather than
-    // over it, and nothing appears. The chart beside this one reaches over the page the same way.
-    Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                PwnTopBar(stringResource(R.string.lab_library_title), onBack)
-                Column(
-                    Modifier.fillMaxSize()
-                        .panelVerticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Text(stringResource(R.string.lab_library_intro), color = PwnMuted)
-                    LAB_LIBRARY.forEach { article ->
-                        PwnCard(Modifier.fillMaxWidth()) {
-                            Column(
-                                Modifier.padding(PwnDimensions.cardPadding),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    stringResource(article.panel.titleRes),
-                                    Modifier.semantics { heading() },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(stringResource(article.bodyRes))
-                                Text(
-                                    stringResource(article.sourceRes),
-                                    color = PwnMuted,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
+    Column(Modifier.fillMaxSize()) {
+        PwnTopBar(stringResource(R.string.lab_library_title), onBack, scene = PaperScene(7), share = LIBRARY_SHARE)
+        Column(
+            Modifier.fillMaxSize()
+                .panelVerticalScroll(rememberScrollState())
+                .padding(horizontal = PAGE_SIDE)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.lab_library_intro), color = PwnMuted)
+            LAB_LIBRARY.forEach { article ->
+                Text(
+                    stringResource(article.panel.titleRes),
+                    Modifier.padding(top = 16.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(stringResource(article.bodyRes))
+                Text(
+                    stringResource(article.sourceRes),
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }
@@ -665,52 +931,32 @@ private fun LabChartPage(
     var sideways by rememberSaveable { mutableStateOf(false) }
     val turns = labChartTurns(Build.VERSION.SDK_INT, LocalConfiguration.current.smallestScreenWidthDp)
     val title = stringResource(marker.titleRes)
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val line = if (marker.unitless) {
+        stringResource(
+            R.string.labs_notice_line_bare,
+            shownFigure(marker.printed(newest, sex, imperial, places)),
+            labDayText(newest.day),
+        )
+    } else {
+        stringResource(
+            R.string.labs_notice_line,
+            shownFigure(marker.printed(newest, sex, imperial, places)),
+            stringResource(marker.unitLabelRes(imperial)),
+            labDayText(newest.day),
+        )
+    }
+    val properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    Dialog(onDismissRequest = onClose, properties = properties) {
         SidewaysWhileAsked(sideways)
-        Surface(
+        PwnWindow(LocalPwnGround.current) {
             // A window of its own, so it is announced by its name as it opens.
-            Modifier.fillMaxSize().semantics { paneTitle = title },
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            title,
-                            Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            if (marker.unitless) {
-                                stringResource(
-                                    R.string.labs_notice_line_bare,
-                                    shownFigure(marker.printed(newest, sex, imperial, places)),
-                                    labDayText(newest.day),
-                                )
-                            } else {
-                                stringResource(
-                                    R.string.labs_notice_line,
-                                    shownFigure(marker.printed(newest, sex, imperial, places)),
-                                    LocalResources.current.getString(marker.unitLabelRes(imperial)),
-                                    labDayText(newest.day),
-                                )
-                            },
-                            color = PwnMuted,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+            Column(Modifier.fillMaxSize().semantics { paneTitle = title }) {
+                PwnTopBar(title, onClose, sub = line) {
                     if (turns) {
                         // Filled while it holds the phone sideways, outlined while it does not.
                         OutlinedIconToggleButton(checked = sideways, onCheckedChange = { sideways = it }) {
                             Icon(Icons.Outlined.ScreenRotation, stringResource(R.string.m3_labs_chart_sideways))
                         }
-                    }
-                    IconButton(
-                        onClick = onClose,
-                        colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-                    ) {
-                        Icon(Icons.Outlined.Close, stringResource(R.string.common_close))
                     }
                 }
                 LabSeriesChart(
@@ -724,6 +970,7 @@ private fun LabChartPage(
                     detailed = true,
                     modifier = Modifier.weight(1f)
                         .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
                         .onSizeChanged { width = it.width.coerceAtLeast(1) }
                         .pointerInput(bounds, width) {
                             // Measured against the whole page rather than the plot inside it: the
@@ -881,51 +1128,21 @@ internal fun reportedText(marker: LabMarker, reported: ReportedRange, imperial: 
 private fun SavedLabSheets(sheets: List<Pair<String, MedicalAttachment>>) {
     val context = LocalContext.current
     if (sheets.isEmpty()) return
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                stringResource(R.string.attachments_title),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
+    Column {
+        PwnSectionTitle(stringResource(R.string.attachments_title))
+        sheets.forEachIndexed { index, (day, file) ->
+            PwnRow(
+                title = labFileName(file.uri),
+                sub = listOf(
+                    stringResource(file.kind.titleRes),
+                    file.studyDay.ifBlank { labDayText(day) },
+                    file.description,
+                )
+                    .filter { it.isNotBlank() }.joinToString(" · "),
+                icon = Icons.Outlined.AttachFile,
+                rule = index != sheets.lastIndex,
+                onClick = { context.openAttachment(file.uri) },
             )
-            sheets.forEach { (day, file) ->
-                val uri = file.uri
-                Row(
-                    // The row is as tall as its 20dp paper-clip, which is 42% of the 48dp minimum,
-                    // and the 10dp between rows is dead space rather than target. Nothing moves; the
-                    // container is simply given the height a finger needs. A button to a screen
-                    // reader, since it hands the file to another app.
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = PwnDimensions.minimumTarget)
-                        .clickable(role = Role.Button) { context.openAttachment(uri) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        Icons.Outlined.AttachFile,
-                        contentDescription = null,
-                        tint = PwnMuted,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        // Two lines before it gives up: the name is the one thing telling two sheets
-                        // apart, and at a large text size one line of it says almost nothing.
-                        Text(
-                            labFileName(uri),
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            listOf(stringResource(file.kind.titleRes), file.studyDay, file.description)
-                                .filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PwnMuted,
-                        )
-                    }
-                    Text(labDayText(day), color = PwnMuted, style = MaterialTheme.typography.bodySmall)
-                }
-            }
         }
     }
 }
@@ -934,8 +1151,28 @@ private fun SavedLabSheets(sheets: List<Pair<String, MedicalAttachment>>) {
 private const val CHART_ZOOM_STEP = 1.5f
 private const val CHART_ZOOM_FOCUS = 0.5f
 
-/** How wide a badge may grow beside the marker's name. */
-private val BADGE_MAX_WIDTH = 170.dp
+/** The page's own margin, and the part of it a row on a tint keeps for itself. */
+private val PAGE_SIDE = 20.dp
+private val ROW_SIDE = 12.dp
 
-/** Room for the card's chart: about a third of the card. */
-private val CARD_CHART_HEIGHT = 150.dp
+/** How much of the window a marker's line and the reference page's sheet take. */
+private const val MARKER_SHARE = 0.46f
+private const val LIBRARY_SHARE = 0.34f
+
+/** Where a [TrailScene]'s first and last readings stand from the edges, as [TrailRoom] draws them. */
+private val TRAIL_SIDE = 30.dp
+
+/** As many readings as the field marks each by a dot. */
+private const val FIELD_READINGS = 40
+
+private val PAGE_CHART_HEIGHT = 160.dp
+
+/** How wide a range may grow beside its name before it wraps. */
+private val RANGE_WIDTH = 180.dp
+
+/** The air under a range's lower edge, as a share of the range, and how far over its upper edge the strip goes. */
+private const val STRIP_AIR = 0.35
+private const val STRIP_TOP = 1.3
+
+/** How far past an edge a point stands that is outside by the edge itself. */
+private const val STRIP_STEP = 0.02f

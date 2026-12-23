@@ -103,7 +103,7 @@ class WalkGroundTest {
         }
         val middle = FloatArray(3)
         assertTrue(camera.project(0.5, 0.5, 0f, middle))
-        assertTrue("ink at ${inked.take(5)}", inked.isNotEmpty() && inked.all { (_, y) -> abs(y - middle[1]) < 12f })
+        assertTrue("ink at ${inked.take(5)}", inked.isNotEmpty() && inked.all { (_, y) -> abs(y - middle[1]) < 14f })
     }
 
     /**

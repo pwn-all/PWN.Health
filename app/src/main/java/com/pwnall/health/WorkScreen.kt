@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,16 +23,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -221,13 +222,12 @@ fun WorkScreen(
         // dimmed strip of the first.
         Box(modifier.fillMaxSize()) {
             when (page) {
-                WorkPage.CHARTS -> Column(Modifier.fillMaxSize()) {
-                    PwnTopBar(stringResource(R.string.intimate_charts_title), back)
+                WorkPage.CHARTS -> {
                     val open = remember(session, today, clock.zone) { session.openDays(clock.zone) }
-                    WorkChartsPage(Modifier.weight(1f), clock.daysOff, clock.longDayMinutes, alcohol, open)
+                    WorkChartsPage(back, clock.daysOff, clock.longDayMinutes, alcohol, open)
                 }
 
-                WorkPage.HISTORY -> WorkHistoryPage(work, since, historyScroll, status, back, openSession)
+                WorkPage.HISTORY -> WorkHistoryPage(work, since, today, historyScroll, status, back, openSession)
 
                 WorkPage.SETTINGS -> WorkSettingsPage(
                     clock = clock,
@@ -264,45 +264,31 @@ fun WorkScreen(
     val dayFormat = remember(locale) { localizedDatePattern(locale, "EEEMMMd", "EEE d MMM") }
 
     Column(modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(R.string.work_title), onBack) {
-            IconButton(
-                onClick = { page = WorkPage.CHARTS },
-                colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.ShowChart, stringResource(R.string.intimate_charts_title))
-            }
-            IconButton(
-                onClick = {
-                    historyVisit++
-                    page = WorkPage.HISTORY
-                },
-                colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-            ) {
-                Icon(
-                    Icons.Outlined.History,
-                    stringResource(R.string.work_history_title),
-                )
-            }
-            IconButton(onClick = {
-                page = WorkPage.SETTINGS
-            }, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(
-                    Icons.Outlined.Settings,
-                    stringResource(R.string.work_settings_title),
-                )
-            }
+        WorkTop(
+            session = session,
+            now = now,
+            clock = clock,
+            todayMinutes = (byDay[today] ?: 0.0).toInt(),
+            onBack = onBack,
+        ) { to ->
+            if (to == WorkPage.HISTORY) historyVisit++
+            page = to
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(
-                Modifier.fillMaxSize().panelVerticalScroll(mainScroll).padding(20.dp),
+                Modifier.fillMaxSize().panelVerticalScroll(mainScroll).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                WorkStatusCard(session, now, clock.zone)
                 capped.forEach { row ->
                     WorkCappedCard(row, dayFormat, zone) { openSession(row.id) }
                 }
-                WorkWeekCard(byDay, today, locale, clock)
-                Spacer(Modifier.height(8.dp))
+                WorkWeek(byDay, recent, today, clock, zone, openSession)
+                PwnRow(
+                    title = stringResource(R.string.work_add_past),
+                    icon = Icons.Outlined.Add,
+                    rule = false,
+                    onClick = { openSession(null) },
+                )
             }
             PwnActionFlash(status)
         }
@@ -316,52 +302,87 @@ fun WorkScreen(
     }
 }
 
+/**
+ * The timer on the field: a dial that a long day fills, with the running session's time in its middle,
+ * or today's while nothing runs. The page's other pages are the icons at its corner.
+ */
 @Composable
-private fun WorkStatusCard(session: WorkSession, now: Long, zone: ZoneId) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(workStateWord(session.state)),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (session.state == WorkState.RUNNING) MaterialTheme.colorScheme.primary else PwnMuted,
+private fun WorkTop(
+    session: WorkSession,
+    now: Long,
+    clock: WorkClockState,
+    todayMinutes: Int,
+    onBack: () -> Unit,
+    onPage: (WorkPage) -> Unit,
+) {
+    val resources = LocalResources.current
+    val running = session.state == WorkState.RUNNING
+    val scene = remember(todayMinutes, clock.longDayMinutes, running) {
+        DialScene("work", (todayMinutes / clock.longDayMinutes.toFloat()).coerceIn(0f, 1f), running)
+    }
+    // Every closed segment ended in a pause: the ones since resumed, and the one standing.
+    val pauses = session.closed.size
+    val timer = if (session.state == WorkState.IDLE) {
+        null
+    } else {
+        stopwatchText(session.liveSegments(now).sumOf { it.length })
+    }
+    PwnTopBar(
+        title = stringResource(R.string.work_title),
+        onBack = onBack,
+        sub = listOfNotNull(
+            stringResource(workStateWord(session.state)),
+            // On a window with no room for the dial the time stands here, and nowhere else.
+            timer.takeUnless { heroStands() },
+            pluralStringResource(R.plurals.work_pauses, pauses, pauses).takeIf { pauses > 0 },
+        ).joinToString(" \u00b7 "),
+        scene = scene,
+        share = WORK_DIAL_SHARE,
+        over = {
+            if (timer != null) {
+                val started = Instant.ofEpochMilli(session.sessionStart).atZone(clock.zone).toLocalTime()
+                HeroFigure(
+                    timer,
+                    stringResource(R.string.work_since, clockText(started.hour * 60 + started.minute)),
                 )
-                // What the timer counts, in every state: it is the running figure it explains.
-                HelpDot(stringResource(R.string.work_title)) {
-                    Text(stringResource(R.string.work_idle_hint))
-                    // The one thing the timer does that no button says: a pause as long as a night
-                    // is not carried on, so the Resume after it reads Started and counts from nothing.
-                    Text(stringResource(R.string.work_pause_hint, WORK_PAUSE_MAX_MS / 3_600_000L))
-                }
+            } else {
+                val spoken = stringResource(R.string.work_today, workDurationText(resources, todayMinutes))
+                HeroFigure(
+                    String.format(Locale.ROOT, "%d:%02d", todayMinutes / 60, todayMinutes % 60),
+                    stringResource(R.string.home_today),
+                    // Said in words: hours and minutes with a colon can be read as a time of day.
+                    Modifier.clearAndSetSemantics { contentDescription = spoken },
+                )
             }
-            if (session.state != WorkState.IDLE) {
-                Text(
-                    stopwatchText(session.liveSegments(now).sumOf { it.length }),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                val started = Instant.ofEpochMilli(session.sessionStart).atZone(zone).toLocalTime()
-                // Every closed segment ended in a pause: the ones since resumed, and the one standing.
-                val pauses = session.closed.size
-                Text(
-                    listOfNotNull(
-                        stringResource(R.string.work_since, clockText(started.hour * 60 + started.minute)),
-                        pluralStringResource(R.plurals.work_pauses, pauses, pauses).takeIf { pauses > 0 },
-                    ).joinToString(" · "),
-                    color = PwnMuted,
-                )
-            }
+        },
+    ) {
+        // What the timer counts, in every state: it is the running figure it explains.
+        HelpDot(stringResource(R.string.work_title)) {
+            Text(stringResource(R.string.work_idle_hint))
+            // The one thing the timer does that no button says: a pause as long as a night
+            // is not carried on, so the Resume after it reads Started and counts from nothing.
+            Text(stringResource(R.string.work_pause_hint, WORK_PAUSE_MAX_MS / 3_600_000L))
+        }
+        IconButton(onClick = { onPage(WorkPage.CHARTS) }) {
+            Icon(Icons.AutoMirrored.Outlined.ShowChart, stringResource(R.string.intimate_charts_title))
+        }
+        IconButton(onClick = { onPage(WorkPage.HISTORY) }) {
+            Icon(Icons.Outlined.History, stringResource(R.string.work_history_title))
+        }
+        IconButton(onClick = { onPage(WorkPage.SETTINGS) }) {
+            Icon(Icons.Outlined.Settings, stringResource(R.string.work_settings_title))
         }
     }
 }
+
+/** How much of the window the dial takes. */
+private const val WORK_DIAL_SHARE = 0.5f
 
 /** A session the timer stopped by itself, until its real end is set. */
 @Composable
 internal fun WorkCappedCard(entry: JournalEntry, dayFormat: DateTimeFormatter, zone: ZoneId, onOpen: () -> Unit) {
     val day = Instant.ofEpochMilli(entry.occurredAt).atZone(entry.clockZone(zone)).format(dayFormat)
-    PwnCard(Modifier.fillMaxWidth(), onClick = onOpen) {
+    PwnCard(Modifier.fillMaxWidth(), containerColor = PwnIndigoSoft, onClick = onOpen) {
         Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.work_capped_card, WORK_CAP_MS / 3_600_000L, day))
             Text(
@@ -373,32 +394,55 @@ internal fun WorkCappedCard(entry: JournalEntry, dayFormat: DateTimeFormatter, z
     }
 }
 
+/**
+ * Today, this week and the last one, and this week a bar a day. The day under the finger is named over
+ * the bars with its time, today until another is tapped, and its sessions stand under them.
+ */
 @Composable
-private fun WorkWeekCard(byDay: Map<LocalDate, Double>, today: LocalDate, locale: Locale, clock: WorkClockState) {
+private fun WorkWeek(
+    byDay: Map<LocalDate, Double>,
+    sessions: List<JournalEntry>,
+    today: LocalDate,
+    clock: WorkClockState,
+    zone: ZoneId,
+    onOpen: (Long?) -> Unit,
+) {
     val resources = LocalResources.current
+    val locale = LocalLocale.current.platformLocale
     val weekStart = today.with(TemporalAdjusters.previousOrSame(WeekFields.of(locale).firstDayOfWeek))
     val days = (0L..6L).map { weekStart.plusDays(it) }
-    val todayMinutes = (byDay[today] ?: 0.0).toInt()
-    val weekMinutes = days.sumOf { byDay[it] ?: 0.0 }.toInt()
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding)) {
+    fun sum(from: LocalDate) = (0L..6L).sumOf { byDay[from.plusDays(it)] ?: 0.0 }.toInt()
+    StatRow(
+        listOf(
+            workShortDuration(resources, (byDay[today] ?: 0.0).toInt()) to stringResource(R.string.home_today),
+            workShortDuration(resources, sum(weekStart)) to stringResource(R.string.work_this_week),
+            workShortDuration(resources, sum(weekStart.minusWeeks(1))) to stringResource(R.string.work_last_week),
+        ),
+    )
+    var picked by remember(today) { mutableStateOf(today) }
+    val nameFormat = remember(locale) { localizedDatePattern(locale, "EEEEdMMMM", "EEEE, d MMMM") }
+    SheetPart(
+        title = picked.format(nameFormat).replaceFirstChar { it.titlecase(locale) },
+        trailing = {
             Text(
-                stringResource(R.string.work_today, workDurationText(resources, todayMinutes)),
+                workDurationText(resources, (byDay[picked] ?: 0.0).toInt()),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
             )
-            Text(stringResource(R.string.work_week, workDurationText(resources, weekMinutes)), color = PwnMuted)
-            Spacer(Modifier.height(8.dp))
-            WorkWeekBars(days, byDay, today, clock, locale)
+        },
+    ) {
+        WorkWeekBars(days, byDay, today, clock, locale, picked) { picked = it }
+        val rowFormat = remember(locale) { localizedDatePattern(locale, "EEEMMMd", "EEE d MMM") }
+        val own = remember(sessions, picked) {
+            sessions.filter { it.day == picked.toString() }.sortedByDescending { it.occurredAt }
         }
+        own.forEach { row -> WorkSessionRow(row, rowFormat, zone) { onOpen(row.id) } }
     }
 }
 
 /**
- * This week, a bar a day. Scaled to the long day or the longest day, whichever is more, so a short
- * week is drawn as short rather than stretched to fill the card. Days off are named in the muted
- * colour and in italics, and said to be days off in the spoken description; nothing is coloured as
- * good or bad.
+ * This week, a bar a day, with a dashed rule where a long day starts. Days off are named in the muted
+ * colour and in italics, and said to be days off in the spoken description; nothing is coloured as good
+ * or bad.
  */
 @Composable
 private fun WorkWeekBars(
@@ -407,10 +451,10 @@ private fun WorkWeekBars(
     today: LocalDate,
     clock: WorkClockState,
     locale: Locale,
+    picked: LocalDate,
+    onPick: (LocalDate) -> Unit,
 ) {
     val resources = LocalResources.current
-    val peak = maxOf(days.maxOf { byDay[it] ?: 0.0 }, clock.longDayMinutes.toDouble(), 1.0)
-    val accent = MaterialTheme.colorScheme.primary
     val spoken = days.joinToString(resources.getString(R.string.list_comma)) { day ->
         val name = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
         val worked = workDurationText(resources, (byDay[day] ?: 0.0).toInt())
@@ -420,63 +464,20 @@ private fun WorkWeekBars(
             "$name $worked"
         }
     }
-    // A tapped bar says what it stands for; tapped again, it lets go. The screen reader has every
-    // day's figure in the description already, so this is for the eye only.
-    var picked by remember { mutableStateOf<LocalDate?>(null) }
-    val dayFormat = remember(locale) { localizedDatePattern(locale, "EEEMMMd", "EEE d MMM") }
-    Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) {
-        Text(
-            picked?.let {
-                stringResource(
-                    R.string.work_bar_value,
-                    it.format(dayFormat),
-                    workDurationText(
-                        resources,
-                        (
-                            byDay[it]
-                                ?: 0.0
-                            ).toInt(),
-                    ),
-                )
-            }.orEmpty(),
-            // At least a line's height, so the bars do not jump when a pick fills it, and taller when
-            // the font is: a fixed 24dp would cut the readout off once a large font makes its line
-            // taller.
-            Modifier.fillMaxWidth().heightIn(min = 24.dp),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-        )
-        PickableBarRow(
-            count = days.size,
-            picked = days.indexOf(picked).takeIf { it >= 0 },
-            onPick = { index -> picked = index?.let(days::get) },
-            gap = WORK_DAY_GAP,
-            modifier = Modifier.fillMaxWidth().height(96.dp),
-        ) {
-            days.forEach { day ->
-                val minutes = byDay[day] ?: 0.0
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                    ChartBar(
-                        fraction = (minutes / peak).toFloat(),
-                        // A day with nothing in it keeps a stub, so the week still reads as seven.
-                        stub = 0.04f,
-                        // The empty day's stub in the outline colour, which clears 3:1 on the card,
-                        // rather than a pale wash of the bars' blue, which does not.
-                        color = if (minutes > 0.0) accent else MaterialTheme.colorScheme.outline,
-                        picked = picked == day,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+    DayBars(
+        values = days.map { byDay[it] ?: 0.0 },
+        picked = days.indexOf(picked),
+        onPick = { onPick(days[it]) },
+        spoken = spoken,
+        goal = clock.longDayMinutes.toDouble(),
+    ) {
         WorkDayLabels(days, today, clock.daysOff, locale)
     }
 }
 
 /**
  * The days' names under the bars: abbreviated, and cut to a letter only where an abbreviation does not
- * fit its seventh of the card — a large font or a long locale — rather than clipped mid-name. The
+ * fit its seventh of the page — a large font or a long locale — rather than clipped mid-name. The
  * full names are in the chart's spoken description and in the tap readout. A usual day off is set
  * in italics as well as in the muted colour, so it is not told by colour alone.
  */
@@ -486,7 +487,7 @@ private fun WorkDayLabels(days: List<LocalDate>, today: LocalDate, daysOff: Set<
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val column = with(density) { ((maxWidth - WORK_DAY_GAP * (days.size - 1)) / days.size).roundToPx() }
+        val column = with(density) { ((maxWidth - DAY_GAP * (days.size - 1)) / days.size).roundToPx() }
         val short = days.map { it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, locale) }
         // Measured in bold, the weight today's name is set in, so every name is held to the widest.
         val fits = remember(short, style, column, density) {
@@ -497,7 +498,7 @@ private fun WorkDayLabels(days: List<LocalDate>, today: LocalDate, daysOff: Set<
         } else {
             days.map { it.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE, locale) }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(WORK_DAY_GAP)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DAY_GAP)) {
             days.forEachIndexed { index, day ->
                 val off = day.dayOfWeek in daysOff
                 Text(
@@ -515,9 +516,6 @@ private fun WorkDayLabels(days: List<LocalDate>, today: LocalDate, daysOff: Set<
     }
 }
 
-/** The space between two days, the same under the bars and under their names. */
-private val WORK_DAY_GAP = 8.dp
-
 @Composable
 private fun WorkSessionRow(entry: JournalEntry, dayFormat: DateTimeFormatter, zone: ZoneId, onOpen: () -> Unit) {
     val segments = workSegmentsOf(entry)
@@ -534,35 +532,26 @@ private fun WorkSessionRow(entry: JournalEntry, dayFormat: DateTimeFormatter, zo
         stringResource(R.string.work_session_typed).takeIf { workFlag(entry, WORK_TYPED) },
         stringResource(R.string.work_session_capped).takeIf { workFlag(entry, WORK_CAPPED) },
     ).joinToString(" · ")
-    PwnCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-        Row(
-            Modifier.fillMaxWidth().padding(PwnDimensions.cardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("${start.format(dayFormat)} · $range", style = MaterialTheme.typography.titleSmall)
-                Text(details, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-            }
-            Text(
-                "›",
-                style = MaterialTheme.typography.headlineSmall,
-                color = PwnMuted,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
-    }
+    PwnRow(
+        title = range,
+        sub = "${start.format(dayFormat)} \u00b7 $details",
+        icon = Icons.Outlined.WorkOutline,
+        onClick = onOpen,
+    )
 }
 
 /**
  * Every session of the last [WORK_HISTORY_WEEKS] weeks, newest first under a heading a week that
- * carries the week's net time, and the way to type in a session that was never timed. A row opens
- * the session's own page; nothing unfolds in the list. Sessions older than the window are not read,
- * and the page says it stops there only when there are some.
+ * carries the week's net time, and the way to type in a session that was never timed. The newest
+ * weeks stand on the field as bars: one tapped is named under the title and the list goes to it. A row
+ * opens the session's own page; nothing unfolds in the list. Sessions older than the window are not
+ * read, and the page says it stops there only when there are some.
  */
 @Composable
 private fun WorkHistoryPage(
     work: List<JournalEntry>,
     since: LocalDate,
+    today: LocalDate,
     scroll: LazyListState,
     status: String?,
     onBack: () -> Unit,
@@ -577,24 +566,51 @@ private fun WorkHistoryPage(
     val weeks = remember(work, locale) { workHistoryWeeks(work, WeekFields.of(locale).firstDayOfWeek) }
     val dayFormat = remember(locale) { localizedDatePattern(locale, "EEEMMMd", "EEE d MMM") }
     val weekFormat = remember(locale) { localizedDatePattern(locale, "dMMM", "d MMM") }
+    val bars = remember(weeks, today, locale) {
+        val first = workHistorySince(today, WeekFields.of(locale).firstDayOfWeek, WORK_HISTORY_BARS)
+        val minutes = weeks.associate { it.start to it.netMinutes }
+        (0L until WORK_HISTORY_BARS).map { first.plusWeeks(it) }.map { it to (minutes[it] ?: 0) }
+    }
+    var picked by rememberSaveable { mutableIntStateOf(bars.lastIndex) }
+    val chosen = picked.coerceIn(0, bars.lastIndex)
+    val scope = rememberCoroutineScope()
+    val scene = remember(bars, chosen) {
+        StackScene("workhist", bars.map { it.second.toFloat() }, chosen, side = WORK_BARS_SIDE)
+    }
+    val reading = stringResource(R.string.work_history_week, bars[chosen].first.format(weekFormat)) + " \u00b7 " +
+        workDurationText(LocalResources.current, bars[chosen].second)
     // Only the rows in view are drawn, as on the pain history's page: half a year of them at once is a wait.
     RegisterPanelScroll(scroll)
     Column(Modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(R.string.work_history_title), onBack)
+        PwnTopBar(
+            title = stringResource(R.string.work_history_title),
+            onBack = onBack,
+            sub = reading.takeIf { weeks.isNotEmpty() },
+            scene = scene,
+            share = WORK_HISTORY_SHARE,
+            over = {
+                HeroBars(
+                    count = bars.size,
+                    selected = chosen,
+                    labels = bars.indices.step(WORK_BAR_LABELS).map { it to bars[it].first.format(weekFormat) },
+                    spoken = reading,
+                    onSelected = { to ->
+                        picked = to
+                        val at = weeks.takeWhile { it.start != bars[to].first }
+                        // Each week is its heading and its rows; one with no sessions has neither.
+                        if (at.size < weeks.size) {
+                            scope.launch { scroll.animateScrollToItem(at.sumOf { it.sessions.size + 1 }) }
+                        }
+                    },
+                )
+            },
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = scroll,
-                contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 42.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
             ) {
-                // Above the weeks rather than under them: half a year of rows would put it a long
-                // scroll away from the page it is on.
-                item {
-                    OutlinedButton(onClick = { onOpen(null) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.work_add_past))
-                    }
-                }
                 // Only when there are none at all: with older ones out of the window, the line under
                 // the list says where it stops, and "no sessions yet" would be untrue.
                 if (weeks.isEmpty() && !older) {
@@ -610,6 +626,7 @@ private fun WorkHistoryPage(
                     item {
                         Text(
                             pluralStringResource(R.plurals.work_history_window, WORK_HISTORY_WEEKS, WORK_HISTORY_WEEKS),
+                            Modifier.padding(top = 14.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = PwnMuted,
                         )
@@ -618,14 +635,21 @@ private fun WorkHistoryPage(
             }
             PwnActionFlash(status)
         }
+        PageFoot { PwnWideButton(Icons.Outlined.Add, stringResource(R.string.work_add_past), { onOpen(null) }) }
     }
 }
+
+/** The weeks standing on the field over the history, every which one of them is named, and their share. */
+private const val WORK_HISTORY_BARS = 13
+private const val WORK_BAR_LABELS = 4
+private const val WORK_BARS_SIDE = 24f
+private const val WORK_HISTORY_SHARE = 0.36f
 
 /** "Week of 14 Sep" and the week's net time, read out as one heading. */
 @Composable
 private fun WorkHistoryHeading(week: WorkHistoryWeek, format: DateTimeFormatter) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 6.dp).semantics(mergeDescendants = true) { heading() },
+        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp).semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -642,19 +666,17 @@ private fun WorkHistoryHeading(week: WorkHistoryWeek, format: DateTimeFormatter)
 }
 
 /**
- * The two settings the later comparisons read, on a page of their own, in numbered blocks as booking
- * a visit is ([StepCard]). Both are the app's own defaults and are said to be: weekends differ by
- * country, and a "long day" is a line the person draws, not a limit anybody set.
+ * The two settings the later comparisons read, on a page of their own. Both are the app's own defaults
+ * and are said to be: weekends differ by country, and a "long day" is a line the person draws, not a
+ * limit anybody set.
  *
  * The days off are the seven circles a workout template's days are picked on ([DayCircles]). The long
- * day is the page's one measured value, so its ruler is the large one the period length uses — the
- * number big over it, the strip tall and its ticks far enough apart to aim at — rather than the
- * default one, on which eleven hours would be a strip a hundred dp wide in the middle of the card,
- * each hour under a fingertip's width.
+ * day is on the large ruler: its ticks are far enough apart to aim at.
  *
  * Under them, in a build that declares location all the time, the automatic start by location
  * (WorkPlaceSettings.kt), which is off until it is switched on and confirms what it saves with the
- * page's own centre flash.
+ * page's own centre flash. There the field draws the circle that counts as being at work; elsewhere
+ * the dial the long day fills.
  */
 @Composable
 private fun WorkSettingsPage(
@@ -670,29 +692,40 @@ private fun WorkSettingsPage(
     // Only a build that declares location all the time offers the automatic start.
     val context = LocalContext.current
     val placeAvailable = remember { workPlaceAvailable(context) }
+    val place = if (placeAvailable) rememberWorkPlace().place else null
+    var locating by remember { mutableStateOf(false) }
+    val scene = remember(placeAvailable, place?.radiusM, locating, hours) {
+        if (placeAvailable) {
+            ZoneScene(workRadiusShare(place?.radiusM ?: 0), known = place != null, searching = locating)
+        } else {
+            DialScene("worklong", hours / 24f)
+        }
+    }
     Column(Modifier.fillMaxSize()) {
-        // What the two settings are for is said once, for both, beside the page's name.
-        PwnTopBar(title, onBack) { HelpDot(title) { Text(stringResource(R.string.work_settings_note)) } }
+        PwnTopBar(
+            title = title,
+            onBack = onBack,
+            sub = place?.let {
+                stringResource(R.string.work_place_point) + " \u00b7 " +
+                    stringResource(R.string.work_place_radius_value, it.radiusM)
+            },
+            scene = scene,
+            share = WORK_SETTINGS_SHARE,
+        ) {
+            // What the two settings are for is said once, for both, beside the page's name.
+            HelpDot(title) { Text(stringResource(R.string.work_settings_note)) }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(
-                Modifier.fillMaxSize()
-                    .panelVerticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                Modifier.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                StepCard(1, stringResource(R.string.work_days_off)) {
+                SheetPart(stringResource(R.string.work_days_off)) {
                     DayCircles(clock.daysOff.sumOf { it.routineBit() }) { mask ->
                         onDaysOff(DayOfWeek.entries.filterTo(mutableSetOf()) { mask and it.routineBit() != 0 })
                     }
                 }
-                StepCard(2, stringResource(R.string.work_long_day)) {
-                    Text(
-                        stringResource(R.string.work_long_day_value, hours),
-                        Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    )
+                SheetPart(stringResource(R.string.work_long_day)) {
                     RulerPicker(
                         values = WORK_LONG_DAY_HOURS,
                         value = hours,
@@ -706,8 +739,8 @@ private fun WorkSettingsPage(
                     )
                 }
                 if (placeAvailable) {
-                    StepCard(3, stringResource(R.string.work_place_title), help = { WorkPlaceHelp() }) {
-                        WorkPlaceSection(onFlash = { status = it })
+                    SheetPart(stringResource(R.string.work_place_title), help = { WorkPlaceHelp() }) {
+                        WorkPlaceSection(locating, onLocating = { locating = it }, onFlash = { status = it })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -716,6 +749,9 @@ private fun WorkSettingsPage(
         }
     }
 }
+
+/** How much of the window the place or the long day takes on the settings. */
+private const val WORK_SETTINGS_SHARE = 0.36f
 
 /**
  * idle [Start]; running [Pause][Stop]; paused [Resume][Stop]. Stop keeps its place in both.
@@ -852,6 +888,7 @@ private fun WorkSessionForm(
         PwnTopBar(
             title,
             onBack,
+            sub = day.format(dayFormat),
             content = original?.let { entry ->
                 {
                     IconButton(
@@ -871,64 +908,63 @@ private fun WorkSessionForm(
             },
         )
         Column(
-            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState()).padding(20.dp),
+            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(stringResource(R.string.work_day_label), style = MaterialTheme.typography.labelLarge, color = PwnMuted)
-            // One day to a session, so the chips are a group of radio buttons to a screen reader
-            // rather than a row of boxes to tick.
-            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                offered.forEach { option ->
-                    PwnFilterChip(
-                        selected = option == day,
-                        onClick = { dayText = option.toString() },
-                        label = option.format(dayFormat),
-                        modifier = Modifier.semantics { role = Role.RadioButton },
-                    )
-                }
-            }
-            PwnCard(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(PwnDimensions.cardPadding).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    SleepDial(
-                        startMinute = startMinute,
-                        endMinute = endMinute,
-                        onStart = { startMinute = it },
-                        onEnd = { endMinute = it },
-                        words = DialWords(
-                            caption = stringResource(R.string.work_dial_caption),
-                            startLater = stringResource(R.string.work_dial_start_later),
-                            startEarlier = stringResource(R.string.work_dial_start_earlier),
-                            endLater = stringResource(R.string.work_dial_end_later),
-                            endEarlier = stringResource(R.string.work_dial_end_earlier),
-                        ),
-                        startIcon = ImageVector.vectorResource(R.drawable.ic_work_play),
-                        endIcon = ImageVector.vectorResource(R.drawable.ic_work_stop),
-                        // The night the clocks change is an hour longer or shorter than the dial's own sum.
-                        endDay = if (endMinute < startMinute) day.plusDays(1) else day,
-                    )
-                    // The dial is the gesture, not the only door: it snaps to five minutes, a screen
-                    // reader moves it a quarter of an hour at a time and a keyboard not at all, so both
-                    // clocks are also set to the minute here, as the sleep form's wheels set a night.
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        ClockTimePickerCard(
-                            label = stringResource(R.string.work_session_start),
-                            minuteOfDay = startMinute,
-                            onValue = { startMinute = it },
-                            modifier = Modifier.weight(1f),
-                        )
-                        ClockTimePickerCard(
-                            label = stringResource(R.string.work_session_end),
-                            minuteOfDay = endMinute,
-                            onValue = { endMinute = it },
-                            modifier = Modifier.weight(1f),
+            SheetPart(stringResource(R.string.work_day_label)) {
+                // One day to a session, so the chips are a group of radio buttons to a screen reader
+                // rather than a row of boxes to tick.
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    offered.forEach { option ->
+                        PwnFilterChip(
+                            selected = option == day,
+                            onClick = { dayText = option.toString() },
+                            label = option.format(dayFormat),
+                            modifier = Modifier.semantics { role = Role.RadioButton },
                         )
                     }
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SleepDial(
+                    startMinute = startMinute,
+                    endMinute = endMinute,
+                    onStart = { startMinute = it },
+                    onEnd = { endMinute = it },
+                    words = DialWords(
+                        caption = stringResource(R.string.work_dial_caption),
+                        startLater = stringResource(R.string.work_dial_start_later),
+                        startEarlier = stringResource(R.string.work_dial_start_earlier),
+                        endLater = stringResource(R.string.work_dial_end_later),
+                        endEarlier = stringResource(R.string.work_dial_end_earlier),
+                    ),
+                    startIcon = ImageVector.vectorResource(R.drawable.ic_work_play),
+                    endIcon = ImageVector.vectorResource(R.drawable.ic_work_stop),
+                    // The night the clocks change is an hour longer or shorter than the dial's own sum.
+                    endDay = if (endMinute < startMinute) day.plusDays(1) else day,
+                )
+                // The dial is the gesture, not the only door: it snaps to five minutes, a screen
+                // reader moves it a quarter of an hour at a time and a keyboard not at all, so both
+                // clocks are also set to the minute here, as the sleep form's wheels set a night.
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ClockTimePickerCard(
+                        label = stringResource(R.string.work_session_start),
+                        minuteOfDay = startMinute,
+                        onValue = { startMinute = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ClockTimePickerCard(
+                        label = stringResource(R.string.work_session_end),
+                        minuteOfDay = endMinute,
+                        onValue = { endMinute = it },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
             Text(
@@ -959,7 +995,11 @@ private fun WorkSessionForm(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Button(
+        }
+        PageFoot {
+            PwnWideButton(
+                icon = Icons.Outlined.Check,
+                label = stringResource(R.string.common_save),
                 enabled = !busy && net >= WORK_MIN_ROW_MS && near != null && problem == null,
                 onClick = {
                     busy = true
@@ -975,8 +1015,7 @@ private fun WorkSessionForm(
                         onDone(resources.getString(R.string.work_flash_saved))
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.common_save)) }
+            )
         }
     }
 }

@@ -1,54 +1,26 @@
 package com.pwnall.health
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 
 /**
  * The picture for an exercise: the how-to panel's own opening pose where the exercise has a panel,
@@ -77,7 +49,7 @@ internal fun ActivitySpec.heroArt(): Int = drawn()?.hero ?: generalArt()
  * for them rather than a gap waiting to be filled.
  */
 private fun ActivitySpec.generalArt(): Int = when (code) {
-    in OTHER_WORKOUT_CODES -> OTHER_WORKOUTS_ART
+    in OTHER_WORKOUT_CODES -> R.drawable.ic_art_running
 
     "WALK" -> R.drawable.ic_art_steps
 
@@ -93,13 +65,6 @@ private fun ActivitySpec.generalArt(): Int = when (code) {
     // and the drawing of sport in general is the honest thing to end it with.
     else -> R.drawable.ic_art_sport
 }
-
-/**
- * The one picture every workout of the clock wears, and their card with them: interval training's.
- * A dozen sports in a dozen drawings would make the card a mosaic of things nobody picks by their picture;
- * the panels some of them have still show how under "How to?".
- */
-internal val OTHER_WORKOUTS_ART = R.drawable.ic_art_running
 
 /**
  * What has been drawn for an exercise: the wide how-to panel, and the thumbnail cut out of it.
@@ -123,7 +88,7 @@ internal val OTHER_WORKOUTS_ART = R.drawable.ic_art_running
  * The two pulldowns each get a panel of their own even though the general set has one machine for
  * both of them, because the grip is precisely what a panel is good at showing.
  *
- * A workout of the clock has its panel alone: its picture is [OTHER_WORKOUTS_ART], as its card's.
+ * A workout of the clock has its panel alone: its picture is the general set's runner.
  *
  * Null is the ordinary answer rather than a fault: some rows are things a diagram cannot help with —
  * running, football, the catch-all rows, and the classes that are a hundred poses each — and a caller
@@ -335,131 +300,32 @@ internal fun Muscle.labelRes(): Int = when (this) {
     Muscle.LEGS -> R.string.muscle_legs
 }
 
-/**
- * The body panel: two anatomical figures — front and back — with everything the exercise does not
- * work drained of its colour, and everything it does work left alone.
- *
- * A drawing of a muscle is a claim about where that muscle is, and one traced by eye onto a stylised
- * figure is a weak one; the anatomical plate underneath makes the claim properly, and all this has
- * to do is say which parts of it are today's work. So the picture is never redrawn — it is drawn
- * twice, once grey and once in full colour through a mask, which is why the lit muscles keep their own
- * anatomy instead of becoming blue blobs of it.
- *
- * The masks are polygons rather than traced outlines on purpose: a straight-edged patch reads as a
- * region the app is pointing at, and does not pretend to a precision the catalogue does not have.
- * The catalogue knows "arms", so the mask covers the arm, and the pills underneath stay the written
- * answer. The exercise's own name is not among them: whatever opens this plate has already named it
- * on the row above.
- */
+/** An exercise by name and what it works beside it, as a rail of pills that scrolls when there are more than fit. */
 @Composable
-internal fun MuscleMap(muscles: Set<Muscle>, sex: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth()) {
-        Surface(shape = MaterialTheme.shapes.large, color = musclePanel()) {
-            MuscleBodies(muscles, sex, MUSCLE_MAP_HEIGHT, Modifier.padding(vertical = 14.dp, horizontal = 22.dp))
-        }
-        // The caveat about what the pills name is an explanation, so it waits behind the question
-        // mark at the end of their rail rather than standing under every map as a grey line.
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MuscleTitleRow(null, muscles, Modifier.weight(1f))
-            HelpDot(stringResource(R.string.common_what_is_this)) {
-                Text(stringResource(R.string.muscle_map_note))
-            }
-        }
-    }
-}
-
-/** The plate alone, front and back, [height] tall: what the map draws, and what a held exercise picture turns into. */
-@Composable
-internal fun MuscleBodies(muscles: Set<Muscle>, sex: String, height: Dp, modifier: Modifier = Modifier) {
-    // One group and only one is what "this is a triceps exercise" looks like in the catalogue, and
-    // it is the only case where closing in on a muscle says more than it hides.
-    val focus = muscles.singleOrNull()
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        if (focus == null) {
-            BodyView(muscles, sex, null, Modifier.weight(1f).height(height), isFront = true)
-            BodyView(muscles, sex, null, Modifier.weight(1f).height(height), isFront = false)
-        } else {
-            // One frame, the whole width. Two tall narrow columns cannot be zoomed into: whatever the
-            // crop asks for, a frame half as wide as it is high has to take the full height of the
-            // plate to fill itself, and the muscle stays small. Two all the same for arms and legs, whose
-            // triceps and hamstrings are on the back: the catalogue does not say which half is worked.
-            listOf(true, false).filter { front -> (if (front) BODY_FRONT else BODY_BACK).any { it.group == focus } }
-                .forEach { front ->
-                    BodyView(muscles, sex, focus, Modifier.weight(1f).height(height), isFront = front)
-                }
-        }
-    }
-}
-
-private val MUSCLE_MAP_HEIGHT = 230.dp
-
-/**
- * What the exercise works, as a rail of named pills.
- *
- * [title] is the exercise's own name, and it is optional because on one of the two screens showing
- * this rail the name is already up: the record screen has it in the picker at the top, and
- * repeating it under the body plate would say the same word twice with a muscle map in between. The
- * summary screen has no picker, so there it is still the only place the exercise is named.
- *
- * The pills carry no picture. Anatomy is what the plate above them is for — it lights the worked
- * groups red against a grey body, which answers "where" better than a thumbnail can — so a drawing
- * on the pill would be a second, smaller portrait of what had just been shown properly. Without it the
- * rail is words: it takes the whole width and scrolls when there are more groups than fit.
- *
- * Where it sits on that width follows the same division. Under the body plate only the question
- * mark at the end of the line shares it, and a rail packed to the left under a centred figure reads
- * as having slipped off it, so there the pills are centred; beside a title they are the second half
- * of a line the name begins, and they stay where the name leaves off.
- */
-@Composable
-internal fun MuscleTitleRow(title: String?, muscles: Set<Muscle>, modifier: Modifier = Modifier) {
+internal fun MuscleTitleRow(title: String, muscles: Set<Muscle>, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        title?.let {
-            Text(it, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
-        }
+        Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            // Centring needs a width wider than the pills to centre them in, and the rail has one:
-            // the weight above hands this row the whole line as its minimum, and a scroll only
-            // lifts the maximum, so a rail too long to fit is still one that scrolls.
-            horizontalArrangement = if (title == null) {
-                Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-            } else {
-                Arrangement.spacedBy(8.dp)
-            },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Muscle.entries.filter { it in muscles }.forEach { muscle ->
-                Surface(
-                    shape = RoundedCornerShape(PwnCorners.medium),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                ) {
-                    Text(
-                        stringResource(muscle.labelRes()),
-                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = PwnAccentInk,
-                        maxLines = 1,
-                    )
-                }
+                Text(
+                    stringResource(muscle.labelRes()),
+                    Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                )
             }
         }
     }
 }
-
-/**
- * The card the two figures stand on: the page's own quiet surface, in either theme.
- *
- * The scheme's container role rather than two fixed colours picked by the system's dark flag, so a
- * custom background or surface colour carries through to the panel instead of leaving it standing
- * in the default blue-grey on a page that is no longer that colour.
- */
-@Composable
-internal fun musclePanel(): Color = MaterialTheme.colorScheme.surfaceContainer
 
 /**
  * One muscle group's mask on one view, as a polygon in the picture's own 0..1 space.
@@ -488,8 +354,8 @@ private val BODY_FRONT = listOf(
         0.358f, 0.180f, 0.440f, 0.200f, 0.500f, 0.192f,
     ),
     // One patch from the shoulder to the wrist, not an upper arm and a forearm: the seam between
-    // two of them falls across the elbow, and at the size a focused exercise draws this, a mask
-    // with a notch in it reads as a mistake in the picture rather than as a boundary.
+    // two of them falls across the elbow, and a mask with a notch in it reads as a mistake in the
+    // picture rather than as a boundary.
     MusclePatch(
         Muscle.ARMS, true,
         0.300f, 0.166f, 0.292f, 0.222f, 0.278f, 0.280f, 0.256f, 0.336f,
@@ -555,11 +421,11 @@ private val BODY_BACK = listOf(
     ),
 )
 
-/** How much air a zoomed-in muscle keeps round it, as a share of its own size. */
-private const val MUSCLE_FOCUS_MARGIN = 0.28f
-
-/** How much colour an unworked muscle keeps. None: the whole point is that it is not today's. */
-private const val MUSCLE_IDLE_SATURATION = 0f
+/** Whether one of [groups] is at ([x], [y]) of a plate, both 0 to 1. */
+internal fun muscleAt(front: Boolean, x: Float, y: Float, groups: Set<Muscle>): Boolean =
+    (if (front) BODY_FRONT else BODY_BACK).any { patch ->
+        patch.group in groups && (inside(patch.points, x, y) || (patch.mirrored && inside(patch.points, 1 - x, y)))
+    }
 
 /** And how strongly it is still there. Faded, not deleted — the body has to stay a body. */
 internal const val MUSCLE_IDLE_ALPHA = 0.42f
@@ -577,14 +443,6 @@ internal fun bodyPlateRes(sex: String, isFront: Boolean): Int {
         else -> R.drawable.ic_body_man_back
     }
 }
-
-/**
- * The drained filter the idle body is drawn through. A function rather than a value, and called
- * inside `remember`: it wraps a platform colour filter, and a top-level value would build one the
- * moment anything in this file was first touched — a JVM test reading a label included.
- */
-internal fun bodyPlateGrey(): ColorFilter =
-    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(MUSCLE_IDLE_SATURATION) })
 
 /**
  * How a crop of a plate sits in a frame: fitted rather than stretched, and centred.
@@ -611,97 +469,6 @@ internal class PlateFit(val source: Rect, val imageWidth: Float, val imageHeight
     )
 }
 
-/** One pass of a plate: [srcSize] of it from [srcOffset], into [dstSize] at [dstOffset]. */
-internal fun DrawScope.drawPlate(
-    plate: ImageBitmap,
-    srcOffset: Offset,
-    srcSize: Size,
-    dstOffset: Offset,
-    dstSize: Size,
-    filter: ColorFilter?,
-    alpha: Float,
-) = drawImage(
-    image = plate,
-    srcOffset = IntOffset(srcOffset.x.roundToInt(), srcOffset.y.roundToInt()),
-    srcSize = IntSize(srcSize.width.roundToInt(), srcSize.height.roundToInt()),
-    dstOffset = IntOffset(dstOffset.x.roundToInt(), dstOffset.y.roundToInt()),
-    dstSize = IntSize(dstSize.width.roundToInt(), dstSize.height.roundToInt()),
-    alpha = alpha,
-    colorFilter = filter,
-    filterQuality = FilterQuality.High,
-)
-
-/**
- * The body drawn twice: [pass] once grey and faded, then once in full colour through [mask]. With no
- * mask there is nothing lit and the grey body stands alone.
- */
-internal fun DrawScope.drawLitPlate(grey: ColorFilter, mask: Path?, pass: (ColorFilter?, Float) -> Unit) {
-    pass(grey, MUSCLE_IDLE_ALPHA)
-    if (mask == null) return
-    clipPath(mask) { pass(null, 1f) }
-}
-
-/**
- * One figure, drawn twice.
- *
- * The first pass is the whole plate with its colour drained and its presence lowered; the second is
- * the same plate at full strength, clipped to the muscles this exercise works. Nothing is tinted
- * and nothing is painted over: what is lit is the photograph itself, which is the only way the
- * highlight can be more informative than a blue shape would be.
- *
- * When the exercise names exactly one group, the frame closes in on it — the same picture, cropped
- * so the muscle in question arrives large enough to look at rather than as a patch a centimetre
- * across. A group with nothing in this view leaves the view alone, whole and grey.
- */
-@Composable
-private fun BodyView(
-    muscles: Set<Muscle>,
-    sex: String,
-    focus: Muscle?,
-    modifier: Modifier,
-    isFront: Boolean,
-) {
-    val plate = ImageBitmap.imageResource(bodyPlateRes(sex, isFront))
-    val patches = if (isFront) BODY_FRONT else BODY_BACK
-    val grey = remember { bodyPlateGrey() }
-    // The pills below name the worked groups, but not which of the two figures carries them, and a
-    // muscle that has no patch on this side of the body is not lit here at all. So the plate is
-    // described from what it actually lights: this side, and the groups showing on it.
-    val side = stringResource(if (isFront) R.string.muscle_map_front else R.string.muscle_map_back)
-    val shown = Muscle.entries
-        .filter { muscle -> muscle in muscles && patches.any { it.group == muscle } }
-        .map { stringResource(it.labelRes()) }
-    val comma = stringResource(R.string.list_comma)
-    val description = if (shown.isEmpty()) side else "$side · ${shown.joinToString(comma)}"
-    Canvas(modifier.fillMaxHeight().semantics { contentDescription = description }) {
-        // A frame of no width, as an opening card has for a moment, has no crop either.
-        if (size.minDimension <= 0f) return@Canvas
-        val imageWidth = plate.width.toFloat()
-        val imageHeight = plate.height.toFloat()
-        val lit = patches.filter { it.group in muscles }
-        val source = focusRect(
-            patches.filter { it.group == focus },
-            imageWidth,
-            imageHeight,
-            size.width / size.height,
-        ) ?: Rect(0f, 0f, imageWidth, imageHeight)
-        val fit = PlateFit(source, imageWidth, imageHeight, size)
-        val mask = lit.takeIf { it.isNotEmpty() }?.let {
-            Path().apply {
-                lit.forEach { patch ->
-                    addPath(polygon(patch.points.map(fit::place)))
-                    if (patch.mirrored) {
-                        addPath(polygon(patch.points.map { fit.place(Offset(1f - it.x, it.y)) }))
-                    }
-                }
-            }
-        }
-        drawLitPlate(grey, mask) { filter, alpha ->
-            drawPlate(plate, source.topLeft, Size(source.width, source.height), fit.origin, fit.drawn, filter, alpha)
-        }
-    }
-}
-
 /** A closed straight-edged mask through its own corners. No smoothing: these are regions, not organs. */
 internal fun polygon(points: List<Offset>): Path = Path().apply {
     moveTo(points[0].x, points[0].y)
@@ -709,85 +476,15 @@ internal fun polygon(points: List<Offset>): Path = Path().apply {
     close()
 }
 
-/**
- * The crop that puts one muscle group in the middle of the frame, in image pixels, or null when the
- * group has nothing in this view and the whole plate should stand.
- *
- * Grown to the frame's own shape before it is used, so the zoom fills the panel instead of leaving
- * the muscle floating in letterboxing, and clamped so it never asks for pixels off the plate.
- */
-private fun focusRect(
-    patches: List<MusclePatch>,
-    imageWidth: Float,
-    imageHeight: Float,
-    aspect: Float,
-): Rect? {
-    if (patches.isEmpty()) return null
-    val points = patches.flatMap { patch ->
-        patch.points + if (patch.mirrored) patch.points.map { Offset(1f - it.x, it.y) } else emptyList()
-    }
-    val left = points.minOf { it.x } * imageWidth
-    val right = points.maxOf { it.x } * imageWidth
-    val top = points.minOf { it.y } * imageHeight
-    val bottom = points.maxOf { it.y } * imageHeight
-    val centre = Offset((left + right) / 2f, (top + bottom) / 2f)
-    var halfWidth = (right - left) / 2f * (1f + MUSCLE_FOCUS_MARGIN)
-    var halfHeight = (bottom - top) / 2f * (1f + MUSCLE_FOCUS_MARGIN)
-    if (halfWidth / halfHeight > aspect) halfHeight = halfWidth / aspect else halfWidth = halfHeight * aspect
-    // Slid back onto the plate rather than shrunk: a crop that loses its margin at the edge of the
-    // picture should still show the muscle at the size every other crop shows one.
-    halfWidth = minOf(halfWidth, imageWidth / 2f)
-    halfHeight = minOf(halfHeight, imageHeight / 2f)
-    val x = centre.x.coerceIn(halfWidth, imageWidth - halfWidth)
-    val y = centre.y.coerceIn(halfHeight, imageHeight - halfHeight)
-    return Rect(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight)
-}
-
-/**
- * The picker row: thumbnail, name and what it works.
- *
- * The drawings carry their own colour, so the one already chosen cannot be marked by
- * tinting its glyph — it is marked the way a chosen row usually is instead, by the row itself
- * standing on the accent's own ground with its name in the accent, and by a tick at its end. The
- * ground is one tonal step off the window it sits in and the name's accent is a change of hue, so
- * the tick is the mark that can be seen without telling colours apart.
- */
+/** The picker row: the drawing, the name, what it works, and a yellow tick on the one chosen. */
 @Composable
-internal fun ActivityRow(spec: ActivitySpec, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        // The ground and the accent-coloured name are silent to a screen reader, which would announce
-        // a chosen row exactly as an unchosen one; selectable is what says it is chosen.
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(PwnCorners.large))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(themePainterResource(spec.art()), contentDescription = null, modifier = Modifier.size(44.dp))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(
-                stringResource(spec.titleRes),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                color = if (selected) PwnIndigo else MaterialTheme.colorScheme.onSurface,
-            )
-            // joinToString takes a plain function, which cannot call stringResource; map is inline.
-            val worked = Muscle.entries.filter { it in spec.muscles }.map { stringResource(it.labelRes()) }
-            Text(
-                worked.joinToString(" · ").ifBlank { "${spec.met} MET" },
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-            )
-        }
-        if (selected) {
-            // Silent: selectable already says the row is chosen.
-            Icon(
-                Icons.Outlined.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-    }
+internal fun ActivityRow(spec: ActivitySpec, selected: Boolean, onClick: () -> Unit) = ExerciseRow(
+    spec,
+    stringResource(spec.titleRes),
+    spec.musclesLine().ifBlank { "${spec.met} MET" },
+    // The tick is silent to a screen reader; selected is what says the row is chosen.
+    Modifier.semantics { this.selected = selected },
+    onClick = onClick,
+) {
+    if (selected) ChosenTick()
 }

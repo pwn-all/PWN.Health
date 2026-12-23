@@ -206,7 +206,6 @@
     <string name="symptom_source_medicines" translatable="false">NHS, the page of each medicine named, “Paracetamol for adults” and “Ibuprofen for adults”.</string>
     <!-- The router, the saved records' cards and the history over the chats -->
     <string name="symptom_chat_title">Chat</string>
-    <string name="symptom_chat_add_body">A pain, your mood, a medicine, or anything bothering you</string>
     <string name="symptom_chat_carry_on">Carry on the last chat</string>
     <string name="symptom_chat_for_day">Everything you note here will be saved under %1$s.</string>
     <string name="symptom_chat_that_is_all">That is all for now</string>

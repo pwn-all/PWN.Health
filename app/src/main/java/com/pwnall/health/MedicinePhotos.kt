@@ -6,7 +6,6 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -226,11 +225,9 @@ internal fun MedicineNameWithPhoto(
         stringResource(R.string.med_photo_of, name.trim())
     }
     Column(Modifier.fillMaxWidth()) {
-        // Bottom-aligned: the outlined field keeps room above its border for the floating label,
-        // and it is the border box, not the label, the picture stands level with.
         Row(
             Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.weight(1f)) { content() }
@@ -336,7 +333,7 @@ private fun PhotoPlaceholder(size: Dp) {
     )
 }
 
-/** Outlined in the field's own shape and line, so it reads as part of the name field it stands by. */
+/** On the field's own tint and in its shape, so it reads as part of the name field it stands by. */
 @Composable
 private fun TakePhotoButton(onClick: () -> Unit) {
     val label = stringResource(R.string.med_photo_take)
@@ -346,15 +343,14 @@ private fun TakePhotoButton(onClick: () -> Unit) {
             role = Role.Button
             contentDescription = label
         },
-        shape = RoundedCornerShape(PwnCorners.medium),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = SheetFieldShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 Icons.Outlined.PhotoCamera,
                 contentDescription = null,
-                tint = PwnMuted,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -381,5 +377,5 @@ internal const val MEDICINE_CAPTURE_FILE = "medicine-capture.jpg"
 internal const val MEDICINE_PENDING_FILE = "medicine-photo.jpg"
 private val MEDICINE_PHOTO_NAME = Regex("""[0-9]{1,19}\.jpg""")
 
-/** The outlined field's own height, so the picture stands level with the box it names. */
+/** The field's own height, so the picture stands level with the box it names. */
 private val FORM_PHOTO_SIZE = 56.dp

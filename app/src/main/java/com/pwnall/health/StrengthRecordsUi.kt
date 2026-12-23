@@ -2,13 +2,19 @@ package com.pwnall.health
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,9 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -57,12 +63,12 @@ internal fun RecordBadge(modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.strength_record_badge),
         modifier.background(
-            PwnGreenSoft,
-            RoundedCornerShape(PwnCorners.small),
+            PwnSun,
+            CircleShape,
         ).padding(horizontal = 7.dp, vertical = 3.dp),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
-        color = PwnGreen,
+        color = PwnOnSun,
     )
 }
 
@@ -74,81 +80,84 @@ internal fun RecordBadge(modifier: Modifier = Modifier) {
 @Composable
 internal fun NewRecordsCard(broken: List<BrokenRecord>, imperial: Boolean, modifier: Modifier = Modifier) {
     if (broken.isEmpty()) return
-    PwnCard(modifier.fillMaxWidth(), containerColor = PwnGreenSoft) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                stringResource(R.string.strength_new_records),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = PwnGreen,
-            )
-            broken.forEach { record ->
-                val spec = ACTIVITY_CATALOG.firstOrNull { it.code == record.code }
-                Row(
-                    Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            spec?.let { stringResource(it.titleRes) } ?: record.code,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            stringResource(record.kind.labelRes),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PwnMuted,
-                        )
-                    }
+    Column(modifier.fillMaxWidth()) {
+        RoutineSection(stringResource(R.string.strength_new_records), trailing = broken.size.toString())
+        broken.forEach { record ->
+            val spec = ACTIVITY_CATALOG.firstOrNull { it.code == record.code }
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .padding(vertical = 8.dp)
+                    .semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(Modifier.size(44.dp).background(PwnSun, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.EmojiEvents, null, Modifier.size(22.dp), tint = PwnOnSun)
+                }
+                Column(Modifier.weight(1f)) {
                     Text(
-                        stringResource(
-                            R.string.strength_record_was,
-                            recordFigure(record.kind, record.value, imperial),
-                            recordFigure(record.kind, record.was, imperial),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
+                        spec?.let { stringResource(it.titleRes) } ?: record.code,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        stringResource(record.kind.labelRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PwnMuted,
                     )
                 }
-            }
-            if (broken.any { it.kind == RecordKind.E1RM }) {
                 Text(
-                    stringResource(R.string.strength_e1rm_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PwnMuted,
+                    stringResource(
+                        R.string.strength_record_was,
+                        recordFigure(record.kind, record.value, imperial),
+                        recordFigure(record.kind, record.was, imperial),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.End,
                 )
             }
+        }
+        if (broken.any { it.kind == RecordKind.E1RM }) {
+            Text(
+                stringResource(R.string.strength_e1rm_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = PwnMuted,
+            )
         }
     }
 }
 
-/**
- * The exercise's best under the form's "last time": the heaviest set and the one-rep estimate it
- * gives, or the most reps for an exercise done without added weight. Nothing before a first set.
- */
+/** The exercise's best under the form's "last time" ([recordLine]). Nothing before a first set. */
 @Composable
 internal fun ExerciseRecordLine(code: String, imperial: Boolean, excludeId: Long?) {
     val records = rememberRecordsBefore(listOf(code), excludeId)?.get(code) ?: return
-    val text = records.bestE1rm?.let { best ->
-        val e1rm = records.e1rmKg ?: return@let null
-        stringResource(
-            R.string.strength_record_line,
-            "${recordWeight(best.loadKg, imperial)} × ${best.reps}",
-            recordWeight(e1rm, imperial, step = 1.0),
-        )
-    } ?: records.heaviest?.let {
-        // Sets of more than a dozen reps give no estimate, and are a best all the same.
-        stringResource(R.string.strength_record_line_reps, "${recordWeight(it.loadKg, imperial)} × ${it.reps}")
-    } ?: records.mostReps?.let {
-        stringResource(
-            R.string.strength_record_line_reps,
-            pluralStringResource(R.plurals.count_repetitions, it.reps, it.reps),
-        )
-    } ?: return
+    val text = recordLine(records, imperial) ?: return
     Spacer(Modifier.height(4.dp))
     Text(text, color = PwnMuted, style = MaterialTheme.typography.bodyMedium)
+}
+
+/**
+ * An exercise's best in a line: the heaviest set and the one-rep estimate it gives, or the most reps
+ * for an exercise done without added weight.
+ */
+@Composable
+internal fun recordLine(records: ExerciseRecords, imperial: Boolean): String? = records.bestE1rm?.let { best ->
+    val e1rm = records.e1rmKg ?: return@let null
+    stringResource(
+        R.string.strength_record_line,
+        "${recordWeight(best.loadKg, imperial)} × ${best.reps}",
+        recordWeight(e1rm, imperial, step = 1.0),
+    )
+} ?: records.heaviest?.let {
+    // Sets of more than a dozen reps give no estimate, and are a best all the same.
+    stringResource(R.string.strength_record_line_reps, "${recordWeight(it.loadKg, imperial)} × ${it.reps}")
+} ?: records.mostReps?.let {
+    stringResource(
+        R.string.strength_record_line_reps,
+        pluralStringResource(R.plurals.count_repetitions, it.reps, it.reps),
+    )
 }
 
 private val RecordKind.labelRes: Int

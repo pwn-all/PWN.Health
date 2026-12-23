@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="one">raz dziennie</item>
+        <item quantity="few">razy dziennie</item>
+        <item quantity="many">razy dziennie</item>
+        <item quantity="other">razy dziennie</item>
+    </plurals>
+    <string name="visit_search">Lekarz, miejsce lub notatka</string>
+    <string name="visit_filter">Filtr</string>
+    <string name="visit_none_found">Brak pasujących wizyt.</string>
+</resources>

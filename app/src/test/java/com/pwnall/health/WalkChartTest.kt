@@ -64,6 +64,25 @@ class WalkChartTest {
         assertEquals(WALK_PROFILE_STEPS, walkSeries(long, WalkMeasure.ELEVATION, imperial = false).size)
     }
 
+    /** What the map marks for a figure of the chart: the fix it was read at, by the ground covered. */
+    @Test
+    fun eachFigureKnowsTheFixItStandsAt() {
+        // A hundred metres in a hundred seconds, a ten-minute stop, and a hundred metres more.
+        val out = (0L..100L).map { fix(it, metresNorth = it.toDouble(), altitudeM = 100.0) }
+        val stop = (101L..700L).map {
+            fix(it, metresNorth = 100.0, altitudeM = 100.0, movement = RouteMovement.STOPPED)
+        }
+        val back = (701L..800L).map { fix(it, metresNorth = it - 600.0, altitudeM = 100.0) }
+        val curve = walkCurve(out + stop + back, WalkMeasure.ELEVATION, imperial = false)
+        // Metres are credited past the receiver's noise, a few at a time.
+        assertEquals(0.0, curve.first().fix.timestamp / 1_000.0, 10.0)
+        assertEquals(800.0, curve.last().fix.timestamp / 1_000.0, 10.0)
+        assertEquals(200.0, curve.last().metres, 10.0)
+        assertEquals(50.0, curve[WALK_PROFILE_STEPS / 4].metres, 10.0)
+        assertEquals(50.0, curve[WALK_PROFILE_STEPS / 4].fix.timestamp / 1_000.0, 10.0)
+        assertEquals(curve.map { it.fix.timestamp }.sorted(), curve.map { it.fix.timestamp })
+    }
+
     @Test
     fun anEmptyStepLiesOnTheLineBetweenItsNeighbours() {
         assertEquals(listOf(10.0, 12.5, 15.0, 17.5, 20.0), bucketMeans(listOf(0.0 to 10.0, 10.0 to 20.0), 5))

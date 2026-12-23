@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">Leicht</string>
+    <string name="breathing_pace_calm">Ruhig</string>
+    <string name="breathing_pace_slow">Langsam</string>
+    <string name="breathing_pace_deep">Tief</string>
+    <string name="breathing_pace_very_deep">Sehr tief</string>
+    <string name="breathing_sound_body">Oder eine Vibration, wenn das Telefon stumm ist</string>
+    <string name="work_this_week">diese Woche</string>
+    <string name="work_last_week">letzte Woche</string>
+</resources>

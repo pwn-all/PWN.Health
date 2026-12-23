@@ -93,17 +93,13 @@
     <string name="editor_edit_title">编辑记录</string>
     <string name="add_sheet_title">添加</string>
     <string name="add_sheet_subtitle">选择你要添加的内容</string>
-    <string name="add_section_food">饮食与习惯</string>
     <string name="add_section_activity">活动</string>
-    <string name="add_section_health">健康</string>
     <string name="add_meal">餐食</string>
     <string name="add_meal_body">早餐、午餐、晚餐或加餐</string>
     <string name="add_workout">锻炼</string>
     <string name="add_workout_body">力量、有氧或其他活动</string>
     <string name="add_walk_route">步行/路线</string>
     <string name="add_walk_route_body">记录一条步行路线</string>
-    <string name="add_bathroom_body">排便与排尿，各点一下</string>
-    <string name="add_intimate_body">每次性行为、备注，以及与之相关的情况</string>
     <string name="quick_log_added">已添加</string>
     <string name="quick_log_not_saved">未保存</string>
     <string name="quick_log_added_named">%1$s · 已添加</string>
@@ -194,7 +190,6 @@
     <string name="food_add_another">再添加一项</string>
     <string name="food_add">添加食物</string>
     <string name="food_catalog_title">食物目录</string>
-    <string name="food_catalog_search">搜索食物或菜品</string>
     <string name="food_catalog_empty">没有匹配项。你仍然可以手动输入。</string>
     <string name="food_enter_manually">手动输入</string>
     <string name="food_catalog_suggestions">来自离线目录的匹配项</string>
@@ -247,7 +242,6 @@
     <string name="editor_sets">组数</string>
     <string name="editor_reps">次数</string>
     <string name="editor_reps_support">每组</string>
-    <string name="editor_count_support">次</string>
     <string name="editor_working_weight">训练重量</string>
     <string name="editor_save_changes">保存修改</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × 每小时静息能量（体重、身高、年龄）× 时长。组数和器械重量会被保存，但不能代替 MET 实测。</string>
@@ -255,9 +249,7 @@
     <string name="add_measurement">记录数据</string>
     <string name="add_measurement_body">体重、身高、心率、围度或睡眠</string>
     <string name="measurement_history">历史</string>
-    <string name="measurement_history_all">查看全部</string>
     <string name="measurement_history_empty">还没有任何记录。</string>
-    <string name="measurement_tip">提示</string>
     <string name="measurement_tip_weight">每天在同一时间称重；体重随时辰的变化往往比随周次的变化还大。</string>
     <string name="measurement_tip_height">二十岁以后身高几乎不再变化。记录一次即可，若某次测量结果不符再更正。</string>
     <string name="measurement_tip_heart_rate">静息脉搏要在安静坐着或躺着时测量，喝咖啡之前，并且先安静几分钟。</string>
@@ -276,7 +268,6 @@
     <string name="sleep_dial_end_later">醒来时间调晚</string>
     <string name="sleep_dial_end_earlier">醒来时间调早</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">睡眠时间</string>
     <string name="sleep_duration_label">睡眠时长</string>
     <string name="sleep_duration_mismatch">下方时钟显示 %1$s 分钟。要保存，请在这里填入这个时长，或拨动指针使两者一致。</string>
     <string name="measurement_source_value">来源：%1$s</string>
@@ -291,8 +282,6 @@
     <string name="measurement_source_ring">智能戒指</string>
     <string name="measurement_source_bluetooth">蓝牙设备</string>
     <string name="measurement_device_sync">从设备获取</string>
-    <string name="measurement_device_sync_body">蓝牙体重秤会把体重和身体成分直接写入日记。</string>
-    <string name="measurement_device_sync_heart_rate">心率带和血氧仪可传送心率，血氧仪还会一并传送血氧饱和度。</string>
     <string name="measurement_source_watch">手表</string>
     <string name="measurement_source_machine">健身器械</string>
     <string name="measurement_source_phone_estimate">手机静置估算</string>
@@ -365,7 +354,6 @@
     <string name="muscle_glutes">臀部</string>
     <string name="muscle_legs">腿部</string>
     <string name="editor_pick_activity">选择一项活动</string>
-    <string name="muscle_map_note">显示肌群，而非单块肌肉。</string>
     <string name="muscle_map_front">身体正面</string>
     <string name="muscle_map_back">身体背面</string>
     <string name="activity_yoga">瑜伽</string>
@@ -391,7 +379,6 @@
     <string name="profile_title">我的</string>
     <string name="profile_summary_menu">个人概况</string>
     <string name="profile_summary_menu_body">BMI、体重和每日能量</string>
-    <string name="profile_data_menu_body">导出和导入你的数据</string>
     <string name="report_menu">给医生的报告</string>
     <string name="report_menu_body">三个月、六个月或十二个月的趋势，导出为 PDF</string>
     <string name="report_intro">选择时段、医生，以及报告里要包含的数据。</string>
@@ -803,7 +790,6 @@
     <string name="profile_days">天数</string>
     <string name="profile_with_steps">有步数</string>
     <string name="profile_energy_guide">能量参考</string>
-    <string name="profile_energy_value">%1$.0f 千卡/天</string>
     <string name="profile_energy_note">静息能量（Mifflin–St Jeor，未满 18 岁用 Schofield）× 1.2（按久坐的一天计），再按所选目标调整；步数和锻炼在此之上随记录累加。这是一个估算值。</string>
     <string name="profile_settings">设置</string>
     <string name="profile_step_goal">步数目标</string>
@@ -1088,19 +1074,12 @@
     <string name="breathing_hold_hint">屏住呼吸</string>
     <string name="breathing_exhale_hint">用嘴呼气</string>
     <string name="breathing_pause_hint">停顿</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">停一停，找回平静</string>
-    <string name="breathing_subtitle">深呼吸有助于降低压力，改善专注和身心状态</string>
-    <string name="breathing_tab_practice">呼吸</string>
     <string name="breathing_tab_stats">统计</string>
     <string name="breathing_pause">屏息</string>
     <string name="breathing_duration">时长</string>
-    <string name="breathing_duration_value">%1$d 分钟</string>
     <string name="breathing_tempo">呼吸节奏</string>
-    <string name="breathing_tempo_value">%1$d 秒</string>
-    <string name="breathing_tempo_pattern">吸气 — 停顿 — 呼气 — 停顿</string>
     <string name="breathing_sound">声音提示</string>
-    <string name="breathing_info">呼吸练习</string>
     <string name="breathing_info_body">按选定的拍数吸气，屏息一半的时间，再用一倍半的时间呼气，然后再屏息一次。让脉搏和注意力安定下来的，正是那段长长的呼气。</string>
     <string name="breathing_suggestion">最近几条记录都偏低。现在做一轮缓慢的呼吸会有帮助。</string>
     <string name="breathing_suggestion_tense">最近几天比较紧绷。现在做一轮缓慢的呼吸会有帮助。</string>
@@ -1118,9 +1097,7 @@
     <string name="breathing_minutes">分钟</string>
     <string name="breathing_never">还没有练习过</string>
     <string name="add_mood">心情</string>
-    <string name="add_mood_body">你现在感觉如何</string>
     <string name="add_breathing">呼吸</string>
-    <string name="add_breathing_body">一轮缓慢的引导练习</string>
     <string name="add_labs">化验</string>
     <string name="add_labs_body">血液或尿液，从化验单上照抄</string>
 
@@ -1163,7 +1140,6 @@
     <string name="labs_panel_filled">已填写：%1$d</string>
     <string name="labs_age_note_title">参考区间随年龄和性别变化</string>
     <string name="labs_age_note_body">化验当天的年龄由化验单上的日期推算得出</string>
-    <string name="labs_norm">参考区间：%1$s</string>
     <string name="labs_diet_title">%2$s 之前 %1$s 里你的饮食</string>
     <string name="labs_diet_logged">来自这段时间里记录了饮食的 %1$s。</string>
     <string name="labs_diet_thin">这次采血之前的 %2$s 里，你有 %1$s 记录了饮食。这不足以描述你当时吃了些什么。</string>
@@ -1182,7 +1158,6 @@
     <string name="labs_norm_up_to">不超过 %1$s</string>
     <string name="labs_norm_from">不低于 %1$s</string>
     <string name="labs_age">年龄：%1$s</string>
-    <string name="labs_current_age">你的年龄</string>
     <string name="labs_norm_status">区间状态</string>
     <plurals name="labs_years">
         <item quantity="other">%1$d 岁</item>
@@ -1318,8 +1293,6 @@
     <string name="stool_loose_detail">水样，急迫</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">排尿</string>
-    <string name="urination_detail">一次</string>
-    <string name="bathroom_pick">是哪一种？</string>
     <string name="bathroom_notes_title">当时的感觉</string>
     <string name="bathroom_note_burning">灼热感</string>
     <string name="bathroom_note_tingling">刺痛感</string>
@@ -1455,12 +1428,9 @@
     <string name="editor_saturated_fat">饱和脂肪</string>
 
     <string name="achievement_year_value">今年 %1$s</string>
-    <string name="achievement_progress_value">%1$d%%</string>
-    <string name="achievement_year_section">今年</string>
     <string name="achievement_earned_value">已达成 %1$s</string>
     <string name="achievement_locked">尚未达成</string>
     <string name="achievement_share">分享</string>
-    <string name="achievement_share_title">步数奖牌</string>
 
     <string name="permission_intro_title">PWN.Health 需要几项权限</string>
     <string name="permission_intro_body">身体活动权限用于计步，位置权限用于记录路线，通知权限用于常驻的计步提示。所有内容都留在这台设备上。</string>
@@ -1626,7 +1596,6 @@
       sentence has exactly one grammatical form in every locale this app ships.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">按下“测量”，躺下，把手机屏幕朝上放在心口位置，也可以直接躺在手机上，同样有效，只是要久一些。听到 3–2–1 三声提示音后，一声较长的提示音表示开始采集，大约 %1$d 秒；两声提示音表示采集结束。正常呼吸就好，只要别动。</string>
-    <string name="pulse_measure_ready">准备好了就开始</string>
     <string name="pulse_measure_place">把手机放在心口</string>
     <string name="pulse_measure_hold">正在采集，请躺着别动</string>
     <string name="pulse_measure_done">已测得。如有需要，可用滑块调整数值。</string>
@@ -1688,9 +1657,6 @@
     <string name="cycle_mucus_egg_white">蛋清样</string>
     <string name="cycle_sex_protected">有防护</string>
     <string name="cycle_sex_unprotected">无防护</string>
-    <string name="cycle_window_week">周</string>
-    <string name="cycle_window_month">月</string>
-    <string name="cycle_window_quarter">季</string>
     <string name="cycle_section_pain">经期疼痛</string>
     <string name="cycle_section_desire">性欲</string>
     <string name="cycle_pain_none">无痛</string>
@@ -2016,7 +1982,6 @@
     <plurals name="count_readings">
         <item quantity="other">%1$d 次读数</item>
     </plurals>
-    <string name="routines_empty">还没有模板。点按 + 创建一个。</string>
     <string name="routines_name">模板名称</string>
     <string name="routines_create">创建模板</string>
     <string name="routines_add_exercise">添加动作</string>
@@ -2054,7 +2019,6 @@
     <string name="home_notices_empty">暂时没有要告诉你的事。</string>
     <string name="home_dose_missed">%1$s 尚未记录</string>
     <string name="home_dose_missed_at">应在 %1$s 服用。点一下即可记录。</string>
-    <string name="med_subtitle">服药、就诊预约，以及该做的体检。</string>
     <string name="med_disclaimer">应用只保存你填写的计划：它不开处方，不核对剂量，也不能替代开处方的人。</string>
     <string name="med_today_title">今天</string>
     <string name="med_today_all_done">全部已记录</string>
@@ -2064,7 +2028,6 @@
     <string name="med_dose_at">%1$s</string>
     <string name="med_dose_on_waking">起床后</string>
     <string name="med_dose_taken_at">%1$s 已记录</string>
-    <string name="med_dose_take">记录</string>
     <string name="med_dose_undo">撤销</string>
     <string name="med_dose_late">已过时间</string>
     <string name="med_entry_value">服药</string>
@@ -2090,13 +2053,11 @@
     <string name="med_schedule_clock">按时间</string>
     <string name="med_schedule_wake">起床后</string>
     <string name="med_schedule_wake_hint">时间取自当晚的睡眠记录。没有记录时，提醒会在 %1$s 发出；手机静置估算只在你打开应用时才会计算。</string>
-    <string name="med_times">时间</string>
     <string name="med_add_time">添加时间</string>
     <string name="med_times_empty">还没有选择时间。</string>
     <string name="med_course_until">至 %1$s</string>
     <string name="med_end_open">没有结束日期</string>
     <string name="med_end_clear">去掉结束日期</string>
-    <string name="med_step_medicine">药物</string>
     <string name="med_step_dates">用药日期</string>
     <string name="med_history">已结束的用药</string>
     <string name="med_history_empty">已结束的用药会出现在这里。</string>
@@ -2125,7 +2086,6 @@
     <string name="visit_past">日期在过去。保存后会记为已经发生的就诊。</string>
     <string name="visit_reminder_title">就诊预约</string>
     <string name="visit_reminder_body">%1$s %2$s。</string>
-    <string name="visit_details">预约信息</string>
     <string name="visit_when">日期和时间</string>
     <string name="visit_note">备注</string>
     <string name="visit_not_set">未填写</string>
@@ -2170,9 +2130,6 @@
     <plurals name="med_chart_days_ago">
         <item quantity="other">%1$d 天前</item>
     </plurals>
-    <string name="med_chart_full">全部</string>
-    <string name="med_chart_partial">部分</string>
-    <string name="med_chart_none">没有</string>
     <string name="med_course_edit_title">编辑用药</string>
     <string name="med_course_blood_tests_body">这项用药的标签所对照的各项指标，已存的结果与用药日期并列显示。这不是对这项用药的评判。</string>
     <string name="med_start_label">开始日期</string>
@@ -2349,7 +2306,6 @@
     <string name="vitals_source_waist">世卫组织 2008：男性 94 厘米、女性 80 厘米以上风险升高，超过 102 厘米和 88 厘米风险明显升高。数据来自欧洲成年人。</string>
     <string name="direct_bluetooth_hrv">变异性（RMSSD）</string>
     <string name="history_title">病史</string>
-    <string name="history_card_body">诊断、手术、疫苗接种——医生开任何药之前都会问的事。</string>
     <string name="history_open">打开</string>
     <string name="history_none">没有记录</string>
     <string name="history_caveat">这里留下的是别人告诉你的话，按你写的样子保存。应用不核实、不判读，也不添加自己的编码。</string>
@@ -2404,9 +2360,6 @@
     <string name="report_symptom_consent_note">这些是在记录性生活时勾选的，所以报告里出现症状就说明发生过性行为，但也仅此而已。</string>
     <string name="report_symptom_consent_agree">写入症状</string>
     <string name="report_caveat_sexual_symptoms">患者自述。本节不含次数、日期，也不含避孕情况。应用对独自记录和性行为使用同样的词，这里不作区分。</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="other">十四项中的 %1$d 项</item>
-    </plurals>
     <string name="nutrient_vitamin_a">维生素 A</string>
     <string name="nutrient_vitamin_c">维生素 C</string>
     <string name="nutrient_vitamin_d">维生素 D</string>
@@ -2472,7 +2425,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">暂时没有可显示的内容。某一天要有两餐或以上是从食物目录中选取的才会计入；补充剂要在用药里写明每剂所含成分并记录服用后才会计入。</string>
     <string name="work_title">工作</string>
-    <string name="work_add_body">用计时器记录开始和结束，或事后补记一个时段</string>
     <string name="work_start">开始</string>
     <string name="work_pause">暂停</string>
     <string name="work_resume">继续</string>
@@ -2486,7 +2438,6 @@
     <string name="work_widget_since">%1$s 起 · %2$s</string>
     <string name="work_hours_short">%1$d 小时 %2$02d 分</string>
     <string name="work_today">今天 %1$s</string>
-    <string name="work_week">本周 %1$s</string>
     <plurals name="work_pauses">
         <item quantity="other">%1$d 次暂停</item>
     </plurals>
@@ -2504,7 +2455,6 @@
     <string name="work_capped_card">%2$s，计时器在运行 %1$d 小时后自动停止。</string>
     <string name="work_set_end">设置实际结束时间</string>
     <string name="work_history_title">工作记录</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">%1$s 起的一周</string>
     <plurals name="work_history_window">
         <item quantity="other">显示最近 %1$d 周</item>
@@ -2535,7 +2485,6 @@
     <string name="work_settings_note">用来解读你的每一周：哪些天通常休息，以及工作多久算长工作日。这些只是本应用自设的参考值，不是健康上限。</string>
     <string name="widget_work_description">在主屏幕上开始、暂停和停止工作计时器</string>
     <string name="pain_title">疼痛</string>
-    <string name="pain_add_body">在身体图上画出疼的地方</string>
     <string name="pain_door_body">过去 30 天里哪里疼过、疼得多频繁</string>
     <string name="pain_log">记录疼痛</string>
     <string name="pain_none_today">今天没有疼痛</string>

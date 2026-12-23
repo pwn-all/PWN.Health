@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +16,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -155,6 +158,7 @@ internal val THIRD_PARTY = listOf(
         "CC BY; research only",
         R.string.about_use_photo_training,
     ),
+    ThirdParty("Geologica, The Geologisk Project Authors", "OFL-1.1", R.string.about_use_geologica),
     ThirdParty("AndroidX, Kotlin, Compose Material 3, Guava", "Apache-2.0", R.string.about_use_androidx),
 )
 
@@ -182,6 +186,7 @@ internal val LICENCE_TEXTS = listOf(
     LicenceText("SQLCipher, Zetetic LLC", "licences/sqlcipher.txt"),
     LicenceText("ONNX Runtime, Microsoft Corporation", "licences/onnxruntime.txt"),
     LicenceText("ONNX Runtime — what it is built with", "licences/onnxruntime-third-party.txt"),
+    LicenceText("Geologica — SIL Open Font License, version 1.1", "licences/geologica.txt"),
     LicenceText("The chat reader — what ships of it and what it learned from", "chat/NOTICES.md"),
     LicenceText("Multilingual-MiniLM, Microsoft", "chat/NOTICES/MIT-microsoft-unilm.txt"),
     LicenceText("XLM-R SentencePiece pieces, Meta (fairseq)", "chat/NOTICES/MIT-facebookresearch-fairseq.txt"),
@@ -199,124 +204,93 @@ internal val LICENCE_TEXTS = listOf(
  * from the package manager rather than BuildConfig: it is what is installed, whatever build put it there.
  */
 @Composable
-internal fun AboutSection(profile: UserProfile, lockEnabled: Boolean, onSensors: () -> Unit) {
+internal fun AboutSection(
+    profile: UserProfile,
+    lockEnabled: Boolean,
+    onSensors: () -> Unit,
+    onStatus: (String) -> Unit,
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val version = remember { appVersion(context) }
-    var status by rememberStatusLine()
     // Not saveable: the page is composed one branch at a time, so leaving About — for the sensor
     // view or for anywhere else — takes the count with it and the next visit costs seven again.
     var taps by remember { mutableIntStateOf(0) }
-    // The three cards are wrapped only so the confirmation can be laid over them: a "Copied" printed
-    // as a line inside the second card would be clipped, since a PwnCard clips its content to its
-    // rounded corners, so nothing centred over the page can be drawn from in there.
-    // The inner Column keeps the 12dp the profile's own column already puts between these three
-    // cards, so the page itself does not move.
-    Box(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PwnCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    // Seven taps, the way a phone's own build number opens its developer screen.
-                    // Nothing announces it: a line that said so would be a feature, and this is a
-                    // door for the one conversation that starts "it counted the wrong number".
-                    // The strip is a finger's height even though the line is not, and the words
-                    // stay centred in it.
-                    Text(
-                        stringResource(R.string.about_version, version.name, version.code),
-                        modifier = Modifier.fillMaxWidth()
-                            .heightIn(min = PwnDimensions.minimumTarget)
-                            .clickable {
-                                taps++
-                                if (taps == 7) {
-                                    taps = 0
-                                    onSensors()
-                                }
-                            }
-                            .wrapContentHeight(Alignment.CenterVertically),
-                        color = PwnMuted,
-                    )
-                    Text(
-                        stringResource(R.string.about_permissions_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PwnMuted,
-                    )
-                    // Text to select and not a link: nothing in the app opens a browser, and an
-                    // address that can be neither tapped nor copied would have to be retyped.
-                    SelectionContainer {
-                        Text(
-                            stringResource(R.string.about_free_software, SOURCE_ADDRESS),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PwnMuted,
-                        )
-                    }
+    // Seven taps, the way a phone's own build number opens its developer screen.
+    // Nothing announces it: a line that said so would be a feature, and this is a
+    // door for the one conversation that starts "it counted the wrong number".
+    // The strip is a finger's height even though the line is not, and the words
+    // stay centred in it.
+    Text(
+        stringResource(R.string.about_version, version.name, version.code),
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(min = PwnDimensions.minimumTarget)
+            .clickable {
+                taps++
+                if (taps == 7) {
+                    taps = 0
+                    onSensors()
                 }
             }
-            PwnCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { context.showPrivacyPolicy() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.about_privacy_policy)) }
-                    OutlinedButton(
-                        onClick = { context.writeToDeveloper(version.name) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.about_write_developer)) }
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                val report = collectDiagnostics(context, profile, lockEnabled).render()
-                                context.shareDiagnostics(report)
-                                status = resources.getString(R.string.about_diagnostics_copied)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.about_copy_diagnostics)) }
-                }
+            .wrapContentHeight(Alignment.CenterVertically),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    Text(
+        stringResource(R.string.about_permissions_note),
+        style = MaterialTheme.typography.bodyMedium,
+        color = PwnMuted,
+    )
+    // Text to select and not a link: nothing in the app opens a browser, and an
+    // address that can be neither tapped nor copied would have to be retyped.
+    SelectionContainer(Modifier.padding(top = 10.dp, bottom = 6.dp)) {
+        Text(
+            stringResource(R.string.about_free_software, SOURCE_ADDRESS),
+            style = MaterialTheme.typography.bodyMedium,
+            color = PwnMuted,
+        )
+    }
+    PwnRow(
+        stringResource(R.string.about_privacy_policy),
+        icon = Icons.Outlined.Shield,
+        onClick = { context.showPrivacyPolicy() },
+    )
+    // Above the list of parts, not under the last of them: the list is longer than a screen,
+    // and the texts are what several of its licences ask to be findable.
+    PwnRow(
+        stringResource(R.string.about_licence_texts),
+        icon = Icons.Outlined.Description,
+        onClick = { context.showLicenceTexts() },
+    )
+    PwnRow(
+        stringResource(R.string.about_write_developer),
+        icon = Icons.Outlined.MailOutline,
+        onClick = { context.writeToDeveloper(version.name) },
+    )
+    PwnRow(
+        stringResource(R.string.about_copy_diagnostics),
+        icon = Icons.Outlined.ContentCopy,
+        rule = false,
+        onClick = {
+            scope.launch {
+                val report = collectDiagnostics(context, profile, lockEnabled).render()
+                context.shareDiagnostics(report)
+                onStatus(resources.getString(R.string.about_diagnostics_copied))
             }
-            PwnCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.about_third_party), style = MaterialTheme.typography.titleMedium)
-                    // Above the rows, not under the last of them: the list is longer than a screen,
-                    // and the texts are what several of its licences ask to be findable.
-                    OutlinedButton(
-                        onClick = { context.showLicenceTexts() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.about_licence_texts)) }
-                    THIRD_PARTY.forEach { component ->
-                        Column {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(component.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                                Text(component.licence, color = PwnMuted, style = MaterialTheme.typography.labelMedium)
-                            }
-                            Text(
-                                stringResource(component.usedFor),
-                                color = PwnMuted,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
+        },
+    )
+    SheetSection(stringResource(R.string.about_third_party))
+    THIRD_PARTY.forEachIndexed { index, component ->
+        Column(Modifier.fillMaxWidth().striped(index).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(component.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                Text(component.licence, color = PwnMuted, style = MaterialTheme.typography.labelMedium)
             }
+            Text(stringResource(component.usedFor), color = PwnMuted, style = MaterialTheme.typography.bodySmall)
         }
-        // matchParentSize, not the fillMaxSize PwnActionFlash asks for on its own: this Box is a
-        // child of the profile's vertical scroll, so its height arrives unbounded, and fillMaxSize
-        // under an unbounded height keeps the minimum it was given rather than filling anything —
-        // the flash would wrap its own card and be placed at the section's top edge. Measured
-        // against the three cards instead, the tick lands in the middle of what it confirms, and
-        // it is outside all three PwnCards so no card's corner clips it.
-        //
-        // What that does not buy is the viewport. Three cards and eight licence rows are taller
-        // than a phone shows at once, so this tick is centred on the section and rides the scroll
-        // with it, unlike a tracker screen's, which hangs off a Box the scroll sits inside. The
-        // screen-wide Box of that shape is at the root of ProfileScreen and already flashes that
-        // screen's own status; sharing it means hoisting this section's status up to it.
-        PwnActionFlash(status, Modifier.matchParentSize())
     }
 }
 

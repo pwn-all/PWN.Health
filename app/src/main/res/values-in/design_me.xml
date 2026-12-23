@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">Keamanan</string>
+    <string name="security_body">Kunci aplikasi, tangkapan layar, enkripsi</string>
+    <string name="security_locked">Aplikasi dibuka dengan sidik jari atau wajah</string>
+    <string name="security_open">Aplikasi dibuka tanpa kunci</string>
+    <string name="backup_bring_back">Pulihkan dari file</string>
+    <string name="backup_merge_body">Menambahkan catatan dari cadangan ke yang ada di sini</string>
+    <string name="backup_profile_body">Tinggi, berat, target, dan setelan, tanpa catatan</string>
+    <string name="health_advice_title">Saran</string>
+    <string name="health_page_sub">Catatan Anda dan rentang yang diterbitkan</string>
+    <string name="onboarding_tagline">Catatan kesehatan yang hanya ada di ponsel Anda</string>
+</resources>

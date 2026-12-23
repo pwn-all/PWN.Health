@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">Waktu layar</string>
-    <string name="screen_time_add_body">Waktu di media sosial, video, pesan, dan game, dengan jeda untuk mata dan pikiran</string>
     <string name="screen_time_help">Berapa lama media sosial dan feed, video, pesan, dan game ada di layar hari ini dan minggu ini, dari riwayat penggunaan Android. Pengingat mata dan pikiran hanya memantau media sosial dan feed; berpindah di antaranya tanpa jeda dihitung sebagai satu sesi. Sisanya hanya dihitung. Tidak ada yang ditulis ke jurnal dan tidak ada yang keluar dari ponsel.</string>
     <string name="screen_time_channel">Jeda layar</string>
     <string name="screen_time_access_title">Perlu akses penggunaan</string>

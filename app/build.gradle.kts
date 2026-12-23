@@ -26,6 +26,10 @@ if (chatReaderTestAssets != null) {
     }
 }
 
+// A test release: the tag v2.1.0-test.1 builds with -PtestRelease=test.1. It is the same app under a
+// package and a name of its own, so it installs beside the usual one and never opens its record.
+val testRelease = providers.gradleProperty("testRelease").orNull
+
 // A local build without the keystore is meant to fall through to an unsigned APK. A build whose
 // output is published as the official download for a version tag is not: CI passes
 // -PrequireReleaseSigning so missing signing material fails the run instead of shipping an APK
@@ -75,8 +79,9 @@ android {
         targetSdk = 37
         // versionCode must rise for every tagged build: Android refuses to install an APK over one
         // that already carries the same code.
-        versionCode = 83
-        versionName = "2.0.5"
+        versionCode = 84
+        versionName = "2.1.0"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         // The runner for app/src/androidTest: what only a device can run, MigrationTest first among
         // it. The dependencies block says what that source set costs and why it is worth paying.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -244,6 +249,11 @@ android {
                 buildConfigField("boolean", "CHAT_MODEL_EXPERIMENTAL", "true")
                 sourceSets.getByName("release").assets.directories.add(chatReaderTestAssets.absolutePath)
             }
+            if (testRelease != null) {
+                applicationIdSuffix = ".preview"
+                versionNameSuffix = "-$testRelease"
+                manifestPlaceholders["appLabel"] = "PWN.Health Test"
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             // Default rules plus one file, and that file holds exactly three keeps — ONNX Runtime's, the
@@ -361,6 +371,8 @@ tasks.withType<Test>().configureEach {
     // Where the screen shots land when -Pscreens asks for them; absent, ScreenShots.kt skips them.
     if (providers.gradleProperty("screens").isPresent) {
         systemProperty("screens.out", rootProject.file("ScreensTest/onboarding").absolutePath)
+        // -Pscreens=HOME,WATER shoots those pages of AppShotsTest and no other.
+        systemProperty("screens.only", providers.gradleProperty("screens").get())
         // Robolectric reaches into the JDK's file descriptors to fake Android's shared memory.
         jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED", "--add-opens=java.base/java.io=ALL-UNNAMED")
     } else {

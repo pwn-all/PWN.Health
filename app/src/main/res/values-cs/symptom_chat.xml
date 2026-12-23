@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">Tento chat zapisuje, jak je právě vám, a jeho záznamy jdou do vašeho vlastního deníku. Pokud může naléhavou pomoc potřebovat někdo jiný, volejte záchrannou službu.</string>
     <string name="symptom_chat_queued">Děkuji. Nejdřív dokončíme tohle a pak se dostaneme k tamtomu.</string>
     <string name="symptom_chat_title">Chat</string>
-    <string name="symptom_chat_add_body">Bolest, nálada, lék nebo cokoli, co vás trápí</string>
     <string name="symptom_chat_carry_on">Pokračovat v posledním rozhovoru</string>
     <string name="symptom_chat_for_day">Vše, co tu zapíšete, se uloží ke dni %1$s.</string>
     <string name="symptom_chat_that_is_all">To je zatím vše</string>

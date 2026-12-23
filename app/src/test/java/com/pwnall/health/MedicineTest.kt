@@ -772,4 +772,19 @@ class MedicineTest {
             ),
         )
     }
+
+    /** The dial speaks of the examination longest past its date, then of the next to come, and of no date last. */
+    @Test
+    fun theMostPressingExaminationIsTheOneLongestPastItsDate() {
+        fun status(checkup: Checkup, daysLeft: Long?) =
+            CheckupStatus(checkup, lastDay = null, dueOn = null, elapsedShare = 0.0, daysLeft = daysLeft)
+
+        val never = status(Checkup.GP, null)
+        val late = status(Checkup.DENTIST, -12)
+        val soon = status(Checkup.EYES, 3)
+        assertEquals(late, listOf(never, soon, late).mostPressing())
+        assertEquals(soon, listOf(never, soon).mostPressing())
+        assertEquals(never, listOf(never).mostPressing())
+        assertNull(emptyList<CheckupStatus>().mostPressing())
+    }
 }

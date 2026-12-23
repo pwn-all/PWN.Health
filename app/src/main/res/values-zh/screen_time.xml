@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">屏幕时间</string>
-    <string name="screen_time_add_body">社交、视频、即时通讯和游戏的使用时间，以及眼睛和大脑的休息</string>
     <string name="screen_time_help">根据 Android 的使用记录，显示今天和本周社交与信息流应用、视频、即时通讯和游戏在屏幕上的时长。眼睛和大脑提醒只关注社交与信息流应用，不间断地在它们之间切换算作一次使用。其余仅计时。不会写入日记，也不会有任何数据离开手机。</string>
     <string name="screen_time_channel">屏幕休息</string>
     <string name="screen_time_access_title">需要使用情况访问权限</string>

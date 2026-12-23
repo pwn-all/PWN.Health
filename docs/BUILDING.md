@@ -181,3 +181,9 @@ secrets, `KEYSTORE_B64` (the `.jks`, base64) and `KEYSTORE_PASSWORD`; the `relea
 publishes the two signed sideload APKs, the packed R8 mapping and `app-play-release.aab`, the Play
 Console's upload, on a GitHub release whose text is the version's section of `CHANGELOG.md`. A tag whose version has no section
 fails before anything is published.
+
+A tag with a suffix, `v<versionName>-test.1`, is a test release. The same job builds it with
+`-PtestRelease=test.1`: the package is `com.pwnall.health.preview` and the name on the phone
+"PWN.Health Test", so it installs beside the usual app and never opens its record. It has no Play
+bundle, its notes are the section of the version it tests, and GitHub shows it as a pre-release.
+Both apps count steps and can each write to Health Connect; give that permission to one of them.

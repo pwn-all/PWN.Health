@@ -58,16 +58,14 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -986,11 +984,10 @@ internal fun WorkoutSessionInline(
  */
 @Composable
 internal fun TemplatesButton(onClick: () -> Unit, side: Dp = NOTE_BUTTON_HEIGHT) {
-    OutlinedButton(
+    PwnOutlinedButton(
         onClick = onClick,
         modifier = Modifier.size(side),
         shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         contentPadding = PaddingValues(0.dp),
     ) {
         Image(
@@ -1489,7 +1486,7 @@ internal fun ClockFields(seconds: Int, editable: Boolean, onSeconds: (Int) -> Un
     var open by rememberSaveable { mutableStateOf(false) }
     val spoken = "${stringResource(R.string.a11y_minutes)}, ${seconds / 60}, " +
         "${stringResource(R.string.a11y_seconds)}, ${seconds % 60}"
-    OutlinedButton(
+    PwnOutlinedButton(
         onClick = { open = true },
         enabled = editable,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = spoken },
@@ -1600,8 +1597,7 @@ internal fun RestPlanRow(
         // node of its own, so the Edit below still stands on its own inside the merged row.
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
             // The row is not itself a target — the Edit label carries its own 48dp through the
@@ -2013,13 +2009,11 @@ private fun SessionButton(
             content = body,
         )
     } else {
-        OutlinedButton(
+        PwnOutlinedButton(
             onClick = onClick,
             modifier = sized,
             enabled = enabled,
             shape = shape,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             interactionSource = interaction,
             content = body,
         )
@@ -2054,8 +2048,7 @@ private fun CompletedSetRow(
             )
         },
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
             Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -2367,7 +2360,7 @@ internal fun NoteField(
     if (open) {
         val field = remember { FocusRequester() }
         LaunchedEffect(asked) { if (asked) field.requestFocus() }
-        OutlinedTextField(
+        TextField(
             value = note,
             onValueChange = { onNote(it.take(NOTE_MAX_CHARS)) },
             label = { Text(stringResource(hint)) },
@@ -2380,6 +2373,8 @@ internal fun NoteField(
             },
             modifier = modifier.fillMaxWidth().focusRequester(field),
             minLines = 2,
+            shape = SheetFieldShape,
+            colors = sheetFieldColors(),
         )
     } else {
         SessionButton(

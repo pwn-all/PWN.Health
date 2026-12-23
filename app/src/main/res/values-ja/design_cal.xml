@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">点が大きいほど歩数が多い</string>
+    <string name="cal_dots_filtered">大きい点：「%1$s」がある日</string>
+    <string name="cal_one_day">1日</string>
+    <string name="cal_whole_month">1か月</string>
+    <string name="cal_to_today">今日に戻る</string>
+    <string name="cal_filter_clear">フィルターを解除</string>
+    <string name="cal_steps_in_hour">%1$s、1時間の歩数</string>
+    <string name="prize_day_part">歩、目標の%1$s</string>
+    <string name="prize_day_done">歩、目標達成</string>
+    <string name="prize_month">歩（1か月）</string>
+    <string name="prize_year">歩（1年）</string>
+    <string name="prize_average">1日平均</string>
+    <string name="prize_goal_days">目標達成日</string>
+    <string name="prize_best_day">最高の日</string>
+    <string name="prize_best_month">最高の月</string>
+    <string name="poster_title">達成カード</string>
+    <string name="poster_note">画像に名前などのデータは含まれません。見えている内容だけです。</string>
+    <string name="poster_open">画像を共有</string>
+    <string name="poster_send">送信</string>
+    <string name="poster_saved">画像を保存しました</string>
+    <string name="level_dots">点1つが1年の1日</string>
+    <string name="level_step_medals">歩数メダル</string>
+    <string name="level_rule_opens">1日1 XP、連続7日目から2、30日目から3</string>
+    <string name="level_rule_steps">1,000歩ごとに1 XP</string>
+    <string name="level_rule_meals">記録1件につき1 XP</string>
+    <string name="level_rule_workouts">1日2 XP</string>
+    <string name="level_rule_visits">受診1回につき2 XP</string>
+    <string name="level_rule_medals">メダル1個につき50 XP</string>
+    <string name="medal_left">残り%1$s歩</string>
+</resources>

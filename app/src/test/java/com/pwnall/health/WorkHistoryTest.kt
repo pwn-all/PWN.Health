@@ -196,13 +196,13 @@ class WorkHistoryTest {
      */
     @Test
     fun everyFileThatDrawsTheDialOffersTheClocksToTheMinuteToo() {
-        val call = Regex("""(?<!fun )\bSleepDial\(""")
+        val call = Regex("""(?<!fun )(?<!BoxScope\.)\b(Sleep|Night)Dial\(""")
         val drawing = File("src/main/java/com/pwnall/health").listFiles { file -> file.extension == "kt" }.orEmpty()
             .filter { call.containsMatchIn(it.readText()) }
             .map { it.name to it.readText() }
 
         val names = drawing.map { it.first }
-        assertTrue(names.toString(), names.containsAll(listOf("EntryEditorScreen.kt", "WorkScreen.kt")))
-        assertEquals(emptyList<String>(), drawing.filterNot { "ClockTimePickerCard(" in it.second }.map { it.first })
+        assertTrue(names.toString(), names.containsAll(listOf("MeasurementForm.kt", "WorkScreen.kt")))
+        assertEquals(emptyList<String>(), drawing.filterNot { "ClockTimePicker" in it.second }.map { it.first })
     }
 }

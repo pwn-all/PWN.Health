@@ -51,7 +51,6 @@ The opening dates are the `app_open_days` table, keyed by ISO date. Backups carr
 `appOpenDays`; restore merges dates without replacing newer local dates or duplicating them, and a
 backup without the field is still read. The level itself is recalculated from data.
 
-The home carousel's neighbouring cards show their value and goal, six hourly bars ending at
-that metric's latest activity, and one goal percentage. Their content is sized to the visible
-strip. The calories denominator combines the profile's daily resting estimate and active-burn
+The home page shows the figure chosen with its goal, and all three side by side under the drawing.
+The calories denominator combines the profile's daily resting estimate and active-burn
 goal, so the displayed total and goal use the same basis.

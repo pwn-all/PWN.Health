@@ -17,16 +17,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,16 +36,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,8 +63,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
@@ -207,49 +199,6 @@ internal fun shrunkSize(width: Int, height: Int, longest: Int = PROGRESS_SIDE): 
 }
 
 /**
- * The door to the gallery, standing in the weight form.
- *
- * The form asks for one number; the photographs are a record of their own, growing month by month,
- * and a horizontal strip inside a scrolling form is no place to look back through them. The card
- * says how many there are and opens the page that shows them.
- */
-@Composable
-internal fun ProgressPhotosCard(onOpen: () -> Unit) {
-    val context = LocalContext.current
-    val dao = remember(context) { StepsDb.get(context).dao() }
-    val photos by remember(dao) { dao.progressPhotoGallery() }.collectAsStateWithLifecycle(emptyList())
-    PwnCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(Icons.Outlined.PhotoLibrary, null, tint = PwnMuted, modifier = Modifier.size(24.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.progress_photo_title), style = MaterialTheme.typography.titleSmall)
-                Text(
-                    if (photos.isEmpty()) {
-                        stringResource(R.string.progress_photo_hint)
-                    } else {
-                        pluralStringResource(R.plurals.progress_photo_count, photos.size, photos.size)
-                    },
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            // A drawn chevron rather than the "›" character: the card merges its text into one
-            // spoken label, and a glyph typed as text would join it.
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = PwnMuted,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-    }
-}
-
-/**
  * The gallery: every progress photograph there is, newest first, and the way out to another app.
  *
  * Export is a share rather than a folder write. Nothing here may touch the network, and the phone
@@ -265,20 +214,29 @@ internal fun ProgressPhotosScreen(modifier: Modifier, day: String, onBack: () ->
     val dao = remember(context) { StepsDb.get(context).dao() }
     val photos by remember(dao) { dao.progressPhotoGallery() }.collectAsStateWithLifecycle(emptyList())
     val remove = rememberProgressPhotoRemover()
+    val today by remember(day, dao) { dao.progressPhotos(day) }.collectAsStateWithLifecycle(emptyList())
     val past = photos.filterNot { it.day == day }
+    val letters = rememberLetters("+", largest = PLUS_SIZE)
     Column(modifier.fillMaxSize()) {
-        // The app's own top bar, share in its trailing slot: it keeps the title centred between
-        // sides of equal width and lets a long translation at a large font take a second line,
-        // where a hand-drawn header would cut it to one.
-        PwnTopBar(stringResource(R.string.progress_photo_title), onBack) {
-            IconButton(
-                onClick = { context.shareProgressPhotos(photos) },
-                enabled = photos.isNotEmpty(),
-                colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-            ) {
-                Icon(Icons.Outlined.IosShare, stringResource(R.string.progress_photo_export))
-            }
-        }
+        PwnHero(
+            stringResource(R.string.progress_photo_title),
+            onBack = onBack,
+            sub = if (photos.isEmpty()) {
+                null
+            } else {
+                pluralStringResource(R.plurals.progress_photo_count, photos.size, photos.size)
+            },
+            // The field is for a page with nothing on it yet; the photographs themselves need the room.
+            scene = letters.takeIf { photos.isEmpty() },
+            share = if (photos.isEmpty()) PLUS_SHARE else 0f,
+            actions = {
+                if (photos.isNotEmpty()) {
+                    IconButton(onClick = { context.shareProgressPhotos(photos) }) {
+                        Icon(Icons.Outlined.IosShare, stringResource(R.string.progress_photo_export))
+                    }
+                }
+            },
+        )
         // A lazy grid, and the page's only scroller: a year of weigh-ins is hundreds of
         // photographs, and decoding every one of them at 320 px to draw the eight on screen is
         // tens of megabytes of bitmap for a page nobody has scrolled yet.
@@ -287,22 +245,21 @@ internal fun ProgressPhotosScreen(modifier: Modifier, day: String, onBack: () ->
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Adaptive(GALLERY_TILE_MIN),
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = SHEET_SIDE),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(vertical = 12.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column {
-                    ProgressPhotosField(day)
-                    if (past.isNotEmpty()) {
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            stringResource(R.string.progress_photo_earlier),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = PwnMuted,
-                        )
-                    }
+                Text(stringResource(R.string.progress_photo_hint), color = PwnMuted)
+            }
+            // The day's own pictures first, a size larger than the ones they will be held against.
+            if (today.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { ProgressPhotoStrip(today, onRemove = remove) }
+            }
+            if (past.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    FormHeading(stringResource(R.string.progress_photo_earlier))
                 }
             }
             items(past, key = ProgressPhoto::id) { photo ->
@@ -314,8 +271,13 @@ internal fun ProgressPhotosScreen(modifier: Modifier, day: String, onBack: () ->
                 )
             }
         }
+        ProgressPhotoButtons(day)
     }
 }
+
+/** How large the sign on an empty gallery's field is, and how much of the window that field takes. */
+private const val PLUS_SIZE = 90f
+private const val PLUS_SHARE = 0.3f
 
 /** How narrow a gallery tile is allowed to get before the grid drops to fewer columns. */
 private val GALLERY_TILE_MIN = 104.dp
@@ -324,9 +286,8 @@ private val GALLERY_TILE_MIN = 104.dp
  * Deleting a photograph: the question first, then the row and the file together, not cancellable
  * half way.
  *
- * The question lives here rather than at either call site, so the strip in the weight form and the
- * grid on the gallery page both get it by asking for the remover — and a photograph deleted from
- * one does not survive in the other. It is asked at all because this is the one picture the app
+ * The question lives here rather than at either call site, so the day's strip and the grid under it
+ * both get it by asking for the remover. It is asked at all because this is the one picture the app
  * keeps: the body it was of is a month older by now, and a cross tapped by mistake in the corner of
  * a thumbnail cannot be taken again.
  */
@@ -390,18 +351,16 @@ private fun Context.shareProgressPhotos(photos: List<ProgressPhoto>) {
 }
 
 /**
- * The photographs of one day and the two ways of adding one, with everything earlier beneath them.
+ * The two ways of adding a photograph, at the foot of the page.
  *
  * Writes as it goes: a photograph is kept the moment it is taken, not when the weight is saved,
- * because the picture is true whether or not the number gets typed. Only today's: everything
- * earlier is the grid below it on the same page.
+ * because the picture is true whether or not the number gets typed.
  */
 @Composable
-private fun ProgressPhotosField(day: String) {
+private fun ProgressPhotoButtons(day: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val db = remember(context) { StepsDb.get(context) }
-    val today by remember(day, db) { db.dao().progressPhotos(day) }.collectAsStateWithLifecycle(emptyList())
     val capture = remember(context) {
         val shot = File(sharedCacheDir(context), CAPTURE_FILE)
         FileProvider.getUriForFile(context, "${context.packageName}.photos", shot)
@@ -438,7 +397,6 @@ private fun ProgressPhotosField(day: String) {
             }
         }
     }
-    val remove = rememberProgressPhotoRemover()
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         if (taken) keep(capture, false)
     }
@@ -446,56 +404,21 @@ private fun ProgressPhotosField(day: String) {
         picked?.let { keep(it, true) }
     }
 
-    Column(Modifier.fillMaxWidth()) {
-        // Half a screen each, and Material's own 24dp of content padding is what these labels
-        // cannot afford: on a 360dp phone a weight(1f) button is 155dp, and 48dp of padding plus
-        // the 18dp glyph and its 8dp gap would leave only 81dp for the words. The 8dp the
-        // medicine screen's identical pair uses raises that to 113dp. A label longer than
-        // that wraps rather than being cut short — at a large font every language's is — and the
-        // intrinsic height grows the neighbour with it, so the pair still ends level.
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            OutlinedButton(
-                onClick = {
-                    // A tablet without a camera app throws on launch; the gallery is the same
-                    // feature one step later, so it stands in rather than the tap doing nothing.
-                    runCatching { camera.launch(capture) }.onFailure { _ ->
-                        gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }
-                },
-                modifier = Modifier.weight(1f).heightIn(min = PHOTO_BUTTON_HEIGHT).fillMaxHeight(),
-                contentPadding = PHOTO_BUTTON_PADDING,
-            ) {
-                Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.progress_photo_take), textAlign = TextAlign.Center)
-            }
-            OutlinedButton(
-                onClick = {
-                    gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
-                modifier = Modifier.weight(1f).heightIn(min = PHOTO_BUTTON_HEIGHT).fillMaxHeight(),
-                contentPadding = PHOTO_BUTTON_PADDING,
-            ) {
-                Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.progress_photo_pick), textAlign = TextAlign.Center)
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = SHEET_SIDE)
+            .padding(top = 8.dp, bottom = 16.dp + LocalBottomBarInset.current),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FormButton(stringResource(R.string.progress_photo_take)) {
+            // A tablet without a camera app throws on launch; the gallery is the same
+            // feature one step later, so it stands in rather than the tap doing nothing.
+            runCatching { camera.launch(capture) }.onFailure { _ ->
+                gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            stringResource(R.string.progress_photo_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = PwnMuted,
-        )
-        // The day's own pictures under the two doors and the line about them rather than over
-        // them: the pair of buttons is the one fixed thing on a page that grows a row every time
-        // it is used, so it is what everything else is found under.
-        if (today.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            ProgressPhotoStrip(today, onRemove = remove)
+        FormButton(stringResource(R.string.progress_photo_pick), tonal = true) {
+            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
     }
 }
@@ -646,15 +569,4 @@ internal const val PROGRESS_SIDE = 1_280
 private const val PROGRESS_JPEG_QUALITY = 85
 private const val THUMBNAIL_DECODE_SIDE = 320
 private const val SCRIM_ALPHA = 0.45f
-private val THUMBNAIL_SIZE = 96.dp
-
-/** Half-width buttons cannot pay Material's 24dp; see the take/pick row for what it would cost. */
-private val PHOTO_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-
-/**
- * A minimum and not a height. 48dp less the 8dp of padding above and below leaves 32dp of content
- * box, and a 14sp labelLarge line is 20dp at font scale 1.0 but 36dp at the 180% step — where a
- * fixed box clips the words and a floored one simply grows. The project's other text rows held to
- * 48dp — PwnDesign's picker row, LabsScreen's attachment row — are floored the same way.
- */
-private val PHOTO_BUTTON_HEIGHT = 48.dp
+private val THUMBNAIL_SIZE = 160.dp

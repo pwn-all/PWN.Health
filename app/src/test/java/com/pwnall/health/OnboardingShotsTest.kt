@@ -71,13 +71,21 @@ class OnboardingShotsTest {
         if (films) compose.film(dir, "$prefix-film-count", count = 16, stepMs = 70)
         compose.mainClock.advanceTimeBy(SETTLE_MS)
         compose.shoot(dir, "$prefix-10-ready")
-        compose.onNodeWithText(text(R.string.common_start)).performClick()
-        if (films) compose.film(dir, "$prefix-film-exit", count = 26, stepMs = 70)
     }
 
     @Test fun light() = walk(dark = false, prefix = "light", films = true)
 
     @Test fun dark() = walk(dark = true, prefix = "dark", films = true)
+
+    /** The shortest window a page still draws in. */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xxhdpi")
+    fun small() = walk(dark = false, prefix = "small", films = false)
+
+    /** The largest letters the system offers: nothing may be cut, only scrolled. */
+    @Test
+    @Config(fontScale = 2f)
+    fun large() = walk(dark = false, prefix = "large", films = false)
 
     /** Russian: the longest strings the app ships, so a line that clips shows here first. */
     @Test

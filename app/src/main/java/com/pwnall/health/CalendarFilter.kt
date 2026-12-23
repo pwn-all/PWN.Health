@@ -1,19 +1,29 @@
 package com.pwnall.health
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.LocalHospital
+import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.ui.graphics.vector.ImageVector
 import java.time.LocalDate
 import java.time.YearMonth
 
-internal enum class CalendarFilter(val title: Int, val art: Int) {
-    ALL(R.string.events_all, R.drawable.ic_art_schedule),
-    FOOD(R.string.home_card_food, R.drawable.ic_art_food),
-    VISITS(R.string.visit_title, R.drawable.ic_art_doctor),
-    WORKOUTS(R.string.home_workouts, R.drawable.ic_art_sport),
-    SLEEP(R.string.sleep, R.drawable.ic_art_sleep),
-    WATER(R.string.water_title, R.drawable.ic_art_water),
-    MEASUREMENTS(R.string.add_measurement, R.drawable.ic_art_height),
-    PAIN(R.string.pain_title, R.drawable.ic_art_pain),
-    SYMPTOMS(R.string.symptom_title, R.drawable.ic_art_doctor),
-    OTHER(R.string.events_other, R.drawable.ic_art_schedule),
+internal enum class CalendarFilter(val title: Int, val icon: ImageVector) {
+    ALL(R.string.events_all, Icons.Outlined.CalendarMonth),
+    FOOD(R.string.home_card_food, Icons.Outlined.Restaurant),
+    VISITS(R.string.visit_title, Icons.Outlined.LocalHospital),
+    WORKOUTS(R.string.home_workouts, Icons.Outlined.FitnessCenter),
+    SLEEP(R.string.sleep, Icons.Outlined.Bedtime),
+    WATER(R.string.water_title, Icons.Outlined.WaterDrop),
+    MEASUREMENTS(R.string.add_measurement, Icons.Outlined.MonitorHeart),
+    PAIN(R.string.pain_title, PainIcon),
+    SYMPTOMS(R.string.symptom_title, SymptomIcon),
+    OTHER(R.string.events_other, Icons.Outlined.MoreHoriz),
 }
 
 internal fun calendarEntryFilter(entry: JournalEntry): CalendarFilter = when {

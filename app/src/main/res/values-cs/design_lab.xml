@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="labs_latest">Poslední: %1$s</string>
+    <string name="cycle_ahead">Co je před vámi</string>
+    <string name="cycle_day_caption">den cyklu</string>
+</resources>

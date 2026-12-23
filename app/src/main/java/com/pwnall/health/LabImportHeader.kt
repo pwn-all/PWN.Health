@@ -20,7 +20,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -512,7 +511,7 @@ private fun LabPdfPassword(status: LabImportStatus, answer: CompletableDeferred<
         error = if (status.passwordWrong) stringResource(R.string.profile_import_wrong_password) else null,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = status::cancel, modifier = Modifier.weight(1f)) {
+        PwnOutlinedButton(onClick = status::cancel, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.common_cancel))
         }
         Button(onClick = { answer.complete(typed) }, enabled = typed.isNotEmpty(), modifier = Modifier.weight(1f)) {

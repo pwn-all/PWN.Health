@@ -96,17 +96,13 @@
     <string name="quick_log_added">Ditambahkan</string>
     <string name="quick_log_not_saved">Tidak tersimpan</string>
     <string name="quick_log_added_named">%1$s · ditambahkan</string>
-    <string name="add_section_food">Makanan dan kebiasaan</string>
     <string name="add_section_activity">Aktivitas</string>
-    <string name="add_section_health">Kesehatan</string>
     <string name="add_meal">Makan</string>
     <string name="add_meal_body">Sarapan, makan siang, makan malam atau camilan</string>
     <string name="add_workout">Latihan</string>
     <string name="add_workout_body">Kekuatan, kardio atau aktivitas lain</string>
     <string name="add_walk_route">Jalan / Rute</string>
     <string name="add_walk_route_body">Rekam rute berjalan</string>
-    <string name="add_bathroom_body">Buang air besar dan kecil, masing-masing satu ketukan</string>
-    <string name="add_intimate_body">Hubungan seksual, catatan, dan apa yang menyertainya</string>
     <string name="add_local_body">Disimpan di perangkat ini. Aplikasi ini sendiri tidak memiliki akses internet; catatan hanya keluar dari ponsel saat Anda mengekspor atau membagikannya, menyimpan salinan harian di folder yang disinkronkan, pindah ke ponsel baru, atau mengizinkan aplikasi lain membacanya melalui Health Connect.</string>
     <string name="editor_note">Catatan</string>
     <string name="editor_food_name">Makanan atau hidangan</string>
@@ -194,7 +190,6 @@
     <string name="food_add_another">Tambah lagi</string>
     <string name="food_add">Tambah makanan</string>
     <string name="food_catalog_title">Katalog makanan</string>
-    <string name="food_catalog_search">Cari makanan atau hidangan</string>
     <string name="food_catalog_empty">Tidak ada yang cocok. Anda tetap dapat memasukkan makanannya secara manual.</string>
     <string name="food_enter_manually">Masukkan manual</string>
     <string name="food_catalog_suggestions">Kecocokan dari katalog luring</string>
@@ -247,7 +242,6 @@
     <string name="editor_sets">Set</string>
     <string name="editor_reps">Repetisi</string>
     <string name="editor_reps_support">per set</string>
-    <string name="editor_count_support">jumlah</string>
     <string name="editor_working_weight">Beban kerja</string>
     <string name="editor_save_changes">Simpan perubahan</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × energi istirahat per jam (berat, tinggi, usia) × durasi. Set dan beban alat tersimpan, tetapi tidak menggantikan pengukuran MET.</string>
@@ -255,9 +249,7 @@
     <string name="add_measurement">Catat data</string>
     <string name="add_measurement_body">Berat, tinggi, detak jantung, ukuran pita, atau tidur</string>
     <string name="measurement_history">Riwayat</string>
-    <string name="measurement_history_all">Lihat semua</string>
     <string name="measurement_history_empty">Belum ada yang dicatat.</string>
-    <string name="measurement_tip">Kiat</string>
     <string name="measurement_tip_weight">Timbanglah diri pada jam yang sama setiap hari; angka timbangan lebih banyak bergerak karena jam daripada karena pekan.</string>
     <string name="measurement_tip_height">Tinggi badan nyaris tidak berubah setelah usia dua puluh. Catat sekali dan perbaiki bila ada pengukuran yang berbeda.</string>
     <string name="measurement_tip_heart_rate">Denyut nadi istirahat diukur sambil duduk atau berbaring diam, sebelum kopi dan setelah beberapa menit tenang.</string>
@@ -276,7 +268,6 @@
     <string name="sleep_dial_end_later">Bangun lebih siang</string>
     <string name="sleep_dial_end_earlier">Bangun lebih awal</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">Waktu tidur</string>
     <string name="sleep_duration_label">Durasi tidur</string>
     <string name="sleep_duration_mismatch">Jam di bawah menunjukkan %1$s mnt. Untuk menyimpan, ketik durasi itu di sini atau geser salah satu jarum sampai keduanya sama.</string>
     <string name="measurement_source_value">Sumber: %1$s</string>
@@ -291,8 +282,6 @@
     <string name="measurement_source_ring">Cincin pintar</string>
     <string name="measurement_source_bluetooth">Perangkat Bluetooth</string>
     <string name="measurement_device_sync">Ambil dari perangkat</string>
-    <string name="measurement_device_sync_body">Timbangan Bluetooth mengirim berat dan komposisi tubuh langsung ke catatan.</string>
-    <string name="measurement_device_sync_heart_rate">Sabuk dada dan oksimeter mengirim detak jantung, dan oksimeter juga SpO₂.</string>
     <string name="measurement_source_watch">Jam tangan</string>
     <string name="measurement_source_machine">Alat kebugaran</string>
     <string name="measurement_source_phone_estimate">Perkiraan dari ponsel yang tidak dipakai</string>
@@ -365,7 +354,6 @@
     <string name="muscle_glutes">Bokong</string>
     <string name="muscle_legs">Tungkai</string>
     <string name="editor_pick_activity">Pilih aktivitas</string>
-    <string name="muscle_map_note">Kelompok otot, bukan otot satuan.</string>
     <string name="muscle_map_front">Bagian depan tubuh</string>
     <string name="muscle_map_back">Bagian belakang tubuh</string>
     <string name="activity_yoga">Yoga</string>
@@ -391,7 +379,6 @@
     <string name="profile_title">Profil</string>
     <string name="profile_summary_menu">Ringkasan pribadi</string>
     <string name="profile_summary_menu_body">IMT, berat badan dan energi harian</string>
-    <string name="profile_data_menu_body">Ekspor dan impor data Anda</string>
     <string name="report_menu">Laporan untuk dokter</string>
     <string name="report_menu_body">Tren tiga, enam atau dua belas bulan dalam bentuk PDF</string>
     <string name="report_intro">Pilih periode, dokter dan data yang akan dimuat laporan.</string>
@@ -803,7 +790,6 @@
     <string name="profile_days">Hari</string>
     <string name="profile_with_steps">dengan langkah</string>
     <string name="profile_energy_guide">Panduan energi</string>
-    <string name="profile_energy_value">%1$.0f kkal / hari</string>
     <string name="profile_energy_note">Energi istirahat (Mifflin–St Jeor; Schofield di bawah 18 tahun) × 1,2 untuk hari yang banyak duduk, digeser oleh target yang dipilih; langkah dan latihan ditambahkan di atasnya saat terjadi. Ini sebuah perkiraan.</string>
     <string name="profile_settings">Pengaturan</string>
     <string name="profile_step_goal">Target langkah</string>
@@ -1088,19 +1074,12 @@
     <string name="breathing_hold_hint">Tahan napas</string>
     <string name="breathing_exhale_hint">Embuskan napas lewat mulut</string>
     <string name="breathing_pause_hint">Jeda</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">Berhenti sejenak dan pulihkan ketenangan Anda</string>
-    <string name="breathing_subtitle">Napas dalam membantu menurunkan stres serta memperbaiki fokus dan rasa nyaman</string>
-    <string name="breathing_tab_practice">Pernapasan</string>
     <string name="breathing_tab_stats">Statistik</string>
     <string name="breathing_pause">Jeda</string>
     <string name="breathing_duration">Durasi</string>
-    <string name="breathing_duration_value">%1$d mnt</string>
     <string name="breathing_tempo">Tempo napas</string>
-    <string name="breathing_tempo_value">%1$d dtk</string>
-    <string name="breathing_tempo_pattern">tarik — jeda — embus — jeda</string>
     <string name="breathing_sound">Isyarat suara</string>
-    <string name="breathing_info">Latihan pernapasan</string>
     <string name="breathing_info_body">Tarik napas sesuai hitungan yang dipilih, tahan setengahnya, embuskan satu setengah kali lebih lama, lalu tahan sekali lagi. Embusan panjang itulah bagian yang menenangkan denyut nadi dan perhatian.</string>
     <string name="breathing_suggestion">Entri terakhir menunjukkan suasana hati yang rendah. Satu putaran napas pelan dapat membantu sekarang.</string>
     <string name="breathing_suggestion_tense">Beberapa hari terakhir terasa tegang. Satu putaran napas pelan dapat membantu sekarang.</string>
@@ -1118,9 +1097,7 @@
     <string name="breathing_minutes">Menit</string>
     <string name="breathing_never">Belum ada latihan</string>
     <string name="add_mood">Suasana hati</string>
-    <string name="add_mood_body">Bagaimana perasaan Anda saat ini</string>
     <string name="add_breathing">Pernapasan</string>
-    <string name="add_breathing_body">Satu putaran terpandu yang pelan</string>
     <string name="add_labs">Pemeriksaan laboratorium</string>
     <string name="add_labs_body">Darah atau urine, disalin dari lembar laboratorium</string>
 
@@ -1163,7 +1140,6 @@
     <string name="labs_panel_filled">terisi: %1$d</string>
     <string name="labs_age_note_title">Rentang mengikuti usia dan jenis kelamin</string>
     <string name="labs_age_note_body">Usia pada hari pemeriksaan dihitung dari tanggal pada lembar hasil</string>
-    <string name="labs_norm">Rentang: %1$s</string>
     <string name="labs_diet_title">Makanan Anda dalam %1$s sebelum %2$s</string>
     <string name="labs_diet_logged">Dari %1$s pada periode itu dengan makanan tercatat.</string>
     <string name="labs_diet_thin">Anda mencatat makanan pada %1$s dari %2$s sebelum pengambilan ini. Itu tidak cukup untuk menggambarkan apa yang Anda makan saat itu.</string>
@@ -1182,7 +1158,6 @@
     <string name="labs_norm_up_to">hingga %1$s</string>
     <string name="labs_norm_from">mulai %1$s</string>
     <string name="labs_age">Usia: %1$s</string>
-    <string name="labs_current_age">Usia Anda</string>
     <string name="labs_norm_status">Status rentang</string>
     <plurals name="labs_years">
         <item quantity="other">%1$d thn</item>
@@ -1318,8 +1293,6 @@
     <string name="stool_loose_detail">cair, mendesak</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">Buang air kecil</string>
-    <string name="urination_detail">satu kali</string>
-    <string name="bathroom_pick">Yang mana tadi?</string>
     <string name="bathroom_notes_title">Bagaimana rasanya</string>
     <string name="bathroom_note_burning">Rasa terbakar</string>
     <string name="bathroom_note_tingling">Kesemutan</string>
@@ -1455,12 +1428,9 @@
     <string name="editor_saturated_fat">Lemak jenuh</string>
 
     <string name="achievement_year_value">%1$s tahun ini</string>
-    <string name="achievement_progress_value">%1$d%%</string>
-    <string name="achievement_year_section">Tahun ini</string>
     <string name="achievement_earned_value">Tercapai %1$s</string>
     <string name="achievement_locked">Belum tercapai</string>
     <string name="achievement_share">Bagikan</string>
-    <string name="achievement_share_title">Medali langkah</string>
 
     <string name="permission_intro_title">PWN.Health memerlukan beberapa izin</string>
     <string name="permission_intro_body">Aktivitas fisik untuk penghitung langkah, lokasi untuk perekaman rute, dan notifikasi untuk penghitung yang berjalan terus. Semuanya tetap di perangkat ini.</string>
@@ -1626,7 +1596,6 @@
       sehingga kalimatnya hanya punya satu bentuk gramatikal di setiap lokal yang dikirim aplikasi ini.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">Tekan Ukur, berbaringlah dan letakkan ponsel dengan layar menghadap ke atas di dada, tepat di atas jantung — atau berbaringlah di atasnya, yang juga berhasil dan memakan waktu lebih lama. Setelah bunyi bip 3–2–1, satu bip yang lebih panjang memulai penyimakan, sekitar %1$d detik; dua bip berarti selesai. Bernapaslah seperti biasa — hanya saja jangan bergerak.</string>
-    <string name="pulse_measure_ready">Siap kapan pun Anda siap</string>
     <string name="pulse_measure_place">Letakkan ponsel di dada</string>
     <string name="pulse_measure_hold">Menyimak — berbaringlah diam</string>
     <string name="pulse_measure_done">Sudah terukur. Sesuaikan nilainya dengan penggeser bila perlu.</string>
@@ -1688,9 +1657,6 @@
     <string name="cycle_mucus_egg_white">Seperti putih telur</string>
     <string name="cycle_sex_protected">Dengan pelindung</string>
     <string name="cycle_sex_unprotected">Tanpa pelindung</string>
-    <string name="cycle_window_week">mg</string>
-    <string name="cycle_window_month">bl</string>
-    <string name="cycle_window_quarter">3bl</string>
     <string name="cycle_section_pain">Nyeri haid</string>
     <string name="cycle_section_desire">Hasrat</string>
     <string name="cycle_pain_none">Tanpa nyeri</string>
@@ -2016,7 +1982,6 @@
     <plurals name="count_readings">
         <item quantity="other">%1$d pengukuran</item>
     </plurals>
-    <string name="routines_empty">Belum ada templat. Ketuk + untuk membuatnya.</string>
     <string name="routines_name">Nama templat</string>
     <string name="routines_create">Buat templat</string>
     <string name="routines_add_exercise">Tambah latihan</string>
@@ -2054,7 +2019,6 @@
     <string name="home_notices_empty">Tidak ada yang perlu disampaikan saat ini.</string>
     <string name="home_dose_missed">%1$s belum ditandai</string>
     <string name="home_dose_missed_at">Dijadwalkan %1$s. Ketuk untuk menandainya.</string>
-    <string name="med_subtitle">Jadwal obat, jadwal dokter, dan pemeriksaan yang sudah waktunya.</string>
     <string name="med_disclaimer">Aplikasi hanya menyimpan rencana yang Anda tulis: tidak meresepkan apa pun, tidak memeriksa dosis, dan tidak menggantikan orang yang menulis resep.</string>
     <string name="med_today_title">Hari ini</string>
     <string name="med_today_all_done">Semua ditandai</string>
@@ -2064,7 +2028,6 @@
     <string name="med_dose_at">Pukul %1$s</string>
     <string name="med_dose_on_waking">Saat bangun</string>
     <string name="med_dose_taken_at">Ditandai pukul %1$s</string>
-    <string name="med_dose_take">Tandai</string>
     <string name="med_dose_undo">Batalkan</string>
     <string name="med_dose_late">Sudah lewat waktu</string>
     <string name="med_entry_value">Obat diminum</string>
@@ -2090,13 +2053,11 @@
     <string name="med_schedule_clock">Menurut jam</string>
     <string name="med_schedule_wake">Saat bangun</string>
     <string name="med_schedule_wake_hint">Waktunya diambil dari catatan tidur malam itu. Selama belum ada catatan, pengingat muncul pukul %1$s; perkiraan dari ponsel yang tidak dipakai baru dihitung saat Anda membuka aplikasi.</string>
-    <string name="med_times">Waktu</string>
     <string name="med_add_time">Tambah waktu</string>
     <string name="med_times_empty">Belum ada waktu dipilih.</string>
     <string name="med_course_until">sampai %1$s</string>
     <string name="med_end_open">Tanpa tanggal akhir</string>
     <string name="med_end_clear">Hapus tanggal akhir</string>
-    <string name="med_step_medicine">Obat</string>
     <string name="med_step_dates">Tanggal pengobatan</string>
     <string name="med_history">Pengobatan selesai</string>
     <string name="med_history_empty">Pengobatan yang sudah selesai akan muncul di sini.</string>
@@ -2125,7 +2086,6 @@
     <string name="visit_past">Tanggalnya sudah lewat. Menyimpan berarti mencatat kunjungan yang sudah terjadi.</string>
     <string name="visit_reminder_title">Jadwal dokter</string>
     <string name="visit_reminder_body">%1$s pukul %2$s.</string>
-    <string name="visit_details">Detail jadwal</string>
     <string name="visit_when">Tanggal dan waktu</string>
     <string name="visit_note">Catatan</string>
     <string name="visit_not_set">Belum diisi</string>
@@ -2170,9 +2130,6 @@
     <plurals name="med_chart_days_ago">
         <item quantity="other">%1$d hari lalu</item>
     </plurals>
-    <string name="med_chart_full">Semua</string>
-    <string name="med_chart_partial">Sebagian</string>
-    <string name="med_chart_none">Tidak ada</string>
     <string name="med_course_edit_title">Ubah pengobatan</string>
     <string name="med_course_blood_tests_body">Hasil yang tersimpan untuk penanda yang dibaca terhadap label pengobatan ini, disandingkan dengan tanggalnya. Bukan penilaian atas pengobatan ini.</string>
     <string name="med_start_label">Mulai</string>
@@ -2349,7 +2306,6 @@
     <string name="vitals_source_waist">WHO 2008: risiko meningkat mulai 94 cm pada pria dan 80 cm pada wanita, dan meningkat tajam di atas 102 dan 88 cm. Angkanya berasal dari orang dewasa Eropa.</string>
     <string name="direct_bluetooth_hrv">Variabilitas (RMSSD)</string>
     <string name="history_title">Riwayat medis</string>
-    <string name="history_card_body">Diagnosis, operasi, vaksinasi — yang ditanyakan dokter sebelum meresepkan apa pun.</string>
     <string name="history_open">Buka</string>
     <string name="history_none">Belum dicatat</string>
     <string name="history_caveat">Di sini tersimpan apa yang dikatakan kepada Anda, persis seperti Anda menulisnya. Aplikasi tidak memeriksa, tidak menilai, dan tidak menambahkan kode sendiri.</string>
@@ -2404,9 +2360,6 @@
     <string name="report_symptom_consent_note">Anda mencentangnya saat mencatat hubungan seks, jadi gejala di laporan memang menyatakan bahwa hubungan itu terjadi. Tidak lebih dari itu.</string>
     <string name="report_symptom_consent_agree">Sertakan gejala</string>
     <string name="report_caveat_sexual_symptoms">Disebutkan pasien. Bagian ini tidak memuat jumlah, tanggal, atau apa pun tentang pengaman. Aplikasi mencatat kata yang sama untuk entri sendirian dan untuk hubungan seks, dan di sini tidak membedakan keduanya.</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="other">%1$d dari empat belas</item>
-    </plurals>
     <string name="nutrient_vitamin_a">Vitamin A</string>
     <string name="nutrient_vitamin_c">Vitamin C</string>
     <string name="nutrient_vitamin_d">Vitamin D</string>
@@ -2472,7 +2425,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">Belum ada yang dapat ditampilkan. Sebuah hari dihitung setelah dua atau lebih makanannya dipilih dari katalog makanan; suplemen dihitung setelah pengobatannya mencantumkan isi satu dosis dan dosisnya ditandai.</string>
     <string name="work_title">Kerja</string>
-    <string name="work_add_body">Mulai dan hentikan timer, atau tambahkan sesi sesudahnya</string>
     <string name="work_start">Mulai</string>
     <string name="work_pause">Jeda</string>
     <string name="work_resume">Lanjutkan</string>
@@ -2486,7 +2438,6 @@
     <string name="work_widget_since">sejak %1$s · %2$s</string>
     <string name="work_hours_short">%1$d j %2$02d</string>
     <string name="work_today">Hari ini %1$s</string>
-    <string name="work_week">Pekan ini %1$s</string>
     <plurals name="work_pauses">
         <item quantity="other">%1$d jeda</item>
     </plurals>
@@ -2504,7 +2455,6 @@
     <string name="work_capped_card">Timer berhenti dengan sendirinya setelah %1$d jam pada %2$s.</string>
     <string name="work_set_end">Atur waktu selesai sebenarnya</string>
     <string name="work_history_title">Riwayat kerja</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">Minggu %1$s</string>
     <plurals name="work_history_window">
         <item quantity="other">Menampilkan %1$d minggu terakhir</item>
@@ -2535,7 +2485,6 @@
     <string name="work_settings_note">Dipakai untuk membaca pekan Anda: hari mana yang biasanya libur, dan sejak berapa jam sebuah hari terhitung panjang. Ini titik acuan milik aplikasi sendiri, bukan batas kesehatan.</string>
     <string name="widget_work_description">Mulai, jeda, dan hentikan timer kerja dari layar utama</string>
     <string name="pain_title">Nyeri</string>
-    <string name="pain_add_body">Di mana sakitnya, diwarnai pada gambar tubuh</string>
     <string name="pain_door_body">Di mana sakitnya dan seberapa sering, selama 30 hari terakhir</string>
     <string name="pain_log">Catat nyeri</string>
     <string name="pain_none_today">Tanpa nyeri hari ini</string>

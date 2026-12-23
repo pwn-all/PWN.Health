@@ -24,10 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -168,7 +168,7 @@ internal fun WidgetDrinkDialog(
                                         Icon(
                                             Icons.Outlined.WaterDrop,
                                             null,
-                                            tint = PwnMuted,
+                                            tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size((16 + portion / 45).dp),
                                         )
                                         Text(
@@ -268,7 +268,7 @@ internal fun WidgetDrinkDialog(
                                             Icon(
                                                 Icons.Outlined.LocalCafe,
                                                 null,
-                                                tint = PwnMuted,
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(20.dp),
                                             )
                                             // Two lines rather than one clipped mid-letter: at a
@@ -284,10 +284,8 @@ internal fun WidgetDrinkDialog(
                                             )
                                             // The muted token keeps this line secondary to the
                                             // drink's name, which is the whole point of the pair.
-                                            // It reads 5.09:1 on this tile's primaryContainer by
-                                            // day and 5.33:1 at night, over the 4.5:1 that 11sp
-                                            // needs, so the distinction costs nothing. Both figures
-                                            // are for the standard cup the size step starts on.
+                                            // Both figures are for the standard cup the size step
+                                            // starts on.
                                             Text(
                                                 stringResource(
                                                     R.string.caffeine_drink_tile,
@@ -312,15 +310,16 @@ internal fun WidgetDrinkDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            OutlinedTextField(
+                            TextField(
                                 value = customCaffeineMg,
                                 onValueChange = { customCaffeineMg = it.filter { c -> c.isDigit() }.take(4) },
                                 label = { Text(stringResource(R.string.unit_milligrams)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 // The corner the app's other boxed fields use (PwnChoiceField).
-                                shape = RoundedCornerShape(PwnCorners.medium),
+                                shape = SheetFieldShape,
                                 modifier = Modifier.weight(1f),
+                                colors = sheetFieldColors(),
                             )
                             Button(
                                 // Enabled only for a figure above 0: drawn in the full enabled

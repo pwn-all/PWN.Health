@@ -5,8 +5,6 @@ import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -14,11 +12,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,32 +32,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +60,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -82,8 +68,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
@@ -99,9 +83,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import org.json.JSONArray
 import org.json.JSONObject
@@ -116,8 +101,8 @@ import kotlin.math.roundToInt
 /**
  * The cycle, as one page about today.
  *
- * One screen rather than tabs: a window to look at the cycle over, where she is in it, the picture,
- * the days around today, and the one or two things there are to say about today.
+ * One screen rather than tabs: the cycle as a ring of its days, where she is in it, what is ahead,
+ * and what the day chosen is asked.
  *
  * A local page rather than an [AppScreen] of its own, for the reason [MedicineScreen] keeps its own:
  * a sub-page of a detail screen is not somewhere the bottom bar or a widget can land, and putting it
@@ -132,8 +117,8 @@ private val CYCLE_PAGE_SAVER: androidx.compose.runtime.saveable.Saver<CyclePage,
     )
 
 /**
- * A day or none: the day the answers below are about — today, or a past day chosen on the week
- * strip — and the start of a period whose close is being asked about.
+ * A day or none: the day the ring points at and the answers are about — null for today — and the
+ * start of a period whose close is being asked about.
  */
 private val DAY_SAVER: androidx.compose.runtime.saveable.Saver<LocalDate?, String> =
     androidx.compose.runtime.saveable.Saver(
@@ -207,11 +192,13 @@ fun CycleScreen(modifier: Modifier, onBack: () -> Unit) {
     val deleted = stringResource(R.string.intimate_flash_deleted)
 
     BackHandler(enabled = page != CyclePage.MAIN) { page = CyclePage.MAIN }
-    // The calendar's backdrop: this page as it stood when the calendar was opened over it.
-    val behind = rememberBackdropShot()
-    // Above the pages that stand in for this one, so that back from the calendar the page is where
-    // it was left rather than at its top.
-    val scroll = rememberScrollState()
+    // Kept for the pages that stand in for this one, so that back from the calendar the page is
+    // where it was left rather than at its top.
+    val pages = rememberSaveableStateHolder()
+    // What a day is asked, on the page about today and under the calendar alike.
+    val dayBlock: @Composable (LocalDate) -> Unit = { day ->
+        CycleDayBlock(facts, day, acts, quickLog, scope)
+    }
 
     // Nothing but the ground until the journal has been read. Starting from an empty list, every
     // opening would first draw the page for a record with no period in it — with a Save that
@@ -220,25 +207,24 @@ fun CycleScreen(modifier: Modifier, onBack: () -> Unit) {
         Box(modifier.fillMaxSize())
     } else if (page == CyclePage.CALENDAR) {
         // The two pages behind this one are held open over it as panels — see [PwnPageHost].
-        PwnSheetPage(onClose = { page = CyclePage.MAIN }, modifier = modifier, backdrop = behind.backdrop) {
-            CycleCalendarPage(
-                modifier = Modifier,
-                facts = facts,
-                today = today,
-                acts = acts,
-                onBack = { page = CyclePage.MAIN },
-                onAddPast = { page = CyclePage.FIRST_RUN },
-                onPick = { day ->
-                    symptomDay = day.takeIf { it != today }
-                    page = CyclePage.MAIN
-                },
-            )
+        PwnSheetPage(onClose = { page = CyclePage.MAIN }, modifier = modifier) {
+            Box(Modifier.fillMaxSize()) {
+                CycleCalendarPage(
+                    facts = facts,
+                    today = today,
+                    acts = acts,
+                    onBack = { page = CyclePage.MAIN },
+                    onAddPast = { page = CyclePage.FIRST_RUN },
+                    dayBlock = dayBlock,
+                )
+                QuickLogFlash(quickLog, Modifier.matchParentSize())
+            }
         }
     }
     if (loaded == null || page == CyclePage.CALENDAR) return
 
     // Nothing has ever been logged: there is no day of the cycle, no length and no prediction, so
-    // there is nothing for the page above to be about. One question instead of five blanks. The
+    // there is nothing for the page below to be about. One question instead of five blanks. The
     // same page, asked for from the calendar, files a period that was missed at the time.
     if (summary.lastStart == null || page == CyclePage.FIRST_RUN) {
         // A panel where it was asked for from the page behind it; the page itself where there is
@@ -265,170 +251,39 @@ fun CycleScreen(modifier: Modifier, onBack: () -> Unit) {
         return
     }
 
-    Column(modifier.fillMaxSize().background(CycleSheet)) {
-        CycleTopBar(action, !quickLog.locked(PERIOD_KEY), onBack) { asking = true }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(Modifier.fillMaxSize().panelVerticalScroll(scroll)) {
-                // The hero: everything about today, drawn straight onto the violet, with no cards
-                // between the figures and the ground.
+    val shown = symptomDay ?: today
+    // A day still ahead can be looked at and asked nothing, so the questions stay today's.
+    val asked = minOf(shown, today)
+    val ring = remember(facts, shown) { facts.ringOf(shown) }
+    pages.SaveableStateProvider(CyclePage.MAIN.name) {
+        Box(modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                CycleBar(facts, phase, ring, shown, onBack) { page = CyclePage.CALENDAR }
                 Column(
-                    Modifier.fillMaxWidth().background(CycleViolet).padding(horizontal = 20.dp),
-                ) {
-                    CycleWindowStrip(window) { window = it }
-                    Spacer(Modifier.height(22.dp))
-                    CycleHeadline(
-                        facts = facts,
-                        phase = phase,
-                        summary = summary,
-                        today = today,
-                        ageYears = ageYears,
-                        onExplain = { explaining = true },
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    // The plot re-forms rather than cutting: a span is a change of scale, and a
-                    // chart that swaps one set of lines for another in a single frame reads as a
-                    // different chart each time. It runs once per tap and then stands still.
-                    AnimatedContent(
-                        targetState = window,
-                        transitionSpec = {
-                            (fadeIn(PwnMotion.effects()) + scaleIn(PwnMotion.spatial(), CHART_FROM))
-                                .togetherWith(
-                                    fadeOut(PwnMotion.effects()) +
-                                        scaleOut(PwnMotion.spatial(), CHART_TO),
-                                )
-                        },
-                        label = "cycle window",
-                    ) { chosen ->
-                        val chart = remember(facts, phase, chosen, acts) {
-                            facts.chart(phase, CycleWindow.entries[chosen], acts)
-                        }
-                        CycleChart(chart)
-                    }
-                    Spacer(Modifier.height(22.dp))
-                }
-                // The sheet's two corners turn over the violet rather than over what is under the
-                // sheet, so the strip they turn in has to be drawn as violet with the sheet laid on it.
-                Box(Modifier.fillMaxWidth().height(CYCLE_SHEET_RADIUS).background(CycleViolet)) {
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            CycleSheet,
-                            RoundedCornerShape(
-                                topStart = CYCLE_SHEET_RADIUS,
-                                topEnd = CYCLE_SHEET_RADIUS,
-                            ),
-                        ),
-                    )
-                }
-                Column(
-                    Modifier.fillMaxWidth().background(CycleSheet),
+                    Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState())
+                        .padding(horizontal = PAGE_INSET).padding(top = 6.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
-                    // The card stands nearer the edges than the rest of the sheet: its week is
-                    // seven targets side by side, and every dp of inset is taken from them.
-                    CyclePhaseCard(
-                        facts = facts,
-                        phase = phase,
-                        summary = summary,
-                        today = today,
-                        ageYears = ageYears,
-                        chosen = symptomDay ?: today,
-                        onOpenCalendar = { behind.open { page = CyclePage.CALENDAR } },
-                        modifier = Modifier.padding(horizontal = PHASE_CARD_INSET),
-                    ) { day ->
-                        symptomDay = day.takeIf { it != today }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CycleHeadline(facts, phase, ring, shown) { explaining = true }
+                        CycleDaySlider(ring, shown) { day -> symptomDay = day.takeIf { it != today } }
+                        CycleNotes(facts, phase, ageYears)
                     }
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(22.dp),
-                    ) {
-                        CycleTodayBlock(
-                            facts = facts,
-                            today = today,
-                            day = symptomDay ?: today,
-                            acts = acts,
-                            onPick = { section, log, day ->
-                                quickLog.log(scope, log.name, resources.getString(log.titleRes)) {
-                                    db.logCycleLog(cycleLogEntry(resources, log, day.toString()), section)
-                                }
-                            },
-                            onClear = { section, day ->
-                                quickLog.log(scope, "clear${section.name}", deleted) {
-                                    db.clearCycleSection(section, day.toString())
-                                }
-                            },
-                        )
-                        // Spotting is bleeding outside a period, so a period day does not offer it:
-                        // its flow is the question above. A button of its own rather than a rung of
-                        // that ladder — [CycleScale] says why it is a kind of bleeding, not an amount.
-                        val spottingDay = symptomDay ?: today
-                        if (facts.periodOn(spottingDay) == null) {
-                            HorizontalDivider(color = CycleCell)
-                            CycleSpottingRow(
-                                logged = remember(facts, spottingDay) { facts.spottingOn(spottingDay) },
-                                shut = quickLog.locked(CycleLog.SPOTTING.name),
-                                onLog = { confirmation ->
-                                    quickLog.log(scope, CycleLog.SPOTTING.name, confirmation) {
-                                        db.logCycleLog(
-                                            cycleLogEntry(resources, CycleLog.SPOTTING, spottingDay.toString()),
-                                            CycleSection.FLOW,
-                                        )
-                                    }
-                                },
-                                onRemove = { id ->
-                                    quickLog.log(scope, "remove$id", deleted) {
-                                        db.deleteJournalEvent(id)
-                                        writeLocalHealthIfAvailable(context, db)
-                                    }
-                                },
-                            )
-                        }
-                        // Not drawn at all under the age gate, rule and heading included: a heading
-                        // over nothing is the closed door [AgeGate] says a child must not be shown.
-                        if (acts) {
-                            HorizontalDivider(color = CycleCell)
-                            CycleIntimateRow(
-                                facts = facts,
-                                day = symptomDay ?: today,
-                                quickLog = quickLog,
-                                onLog = { log, confirmation ->
-                                    val on = symptomDay ?: today
-                                    // Twice in a day is twice, not a correction — so this does not
-                                    // replace the way an answer does. What it does refuse is the same
-                                    // act twice in three seconds, which is one tap that bounced.
-                                    quickLog.log(scope, log?.name ?: MASTURBATION_KEY, confirmation) {
-                                        db.logIntimacy(
-                                            if (log == null) {
-                                                masturbationEntry(resources, on, emptyList())
-                                            } else {
-                                                cycleLogEntry(resources, log, on.toString())
-                                            },
-                                            log,
-                                            LocalDate.now(),
-                                        )
-                                    }
-                                },
-                                onRemove = { id ->
-                                    // The next exchange withdraws the act from Health Connect, and the
-                                    // tombstone keeps it from adopting the act back: the mirror after it
-                                    // publishes the edits still owed and withdraws nothing
-                                    // ([writeLocalHealthIfAvailable]).
-                                    quickLog.log(scope, "remove$id", deleted) {
-                                        db.deleteJournalEvent(id)
-                                        writeLocalHealthIfAvailable(context, db)
-                                    }
-                                },
-                            )
-                        }
-                        // What reaches Health Connect and what does not, the acts named only where
-                        // the page offers them.
-                        if (acts) {
-                            DataNoteLink(R.string.cycle_health_connect_note, R.string.cycle_health_connect_note_acts)
-                        } else {
-                            DataNoteLink(R.string.cycle_health_connect_note)
-                        }
-                        Spacer(Modifier.height(24.dp))
+                    CycleAhead(facts, phase, acts, window) { window = it }
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        CycleHeading(stringResource(R.string.cycle_symptoms_on, asked.format(rememberDayMonthLong())))
+                        CycleWeekRow(facts, today, asked) { day -> symptomDay = day.takeIf { it != today } }
+                        dayBlock(asked)
+                    }
+                    // What reaches Health Connect and what does not, the acts named only where
+                    // the page offers them.
+                    if (acts) {
+                        DataNoteLink(R.string.cycle_health_connect_note, R.string.cycle_health_connect_note_acts)
+                    } else {
+                        DataNoteLink(R.string.cycle_health_connect_note)
                     }
                 }
+                PeriodRecordButton(action, !quickLog.locked(PERIOD_KEY)) { asking = true }
             }
             QuickLogFlash(quickLog, Modifier.matchParentSize())
         }
@@ -508,158 +363,267 @@ fun CycleScreen(modifier: Modifier, onBack: () -> Unit) {
     }
 }
 
+/** The page's own margin, the sheet's sections straight on it. */
+private val PAGE_INSET = 20.dp
+
+/** The phase, and the days it runs over where the record says which. */
+@Composable
+private fun CyclePhase.line(summary: CycleSummary): String {
+    val dayMonth = rememberDayMonth()
+    val locale = LocalLocale.current.platformLocale
+    val dayMonthYear = remember(locale) { localizedDatePattern(locale, "yMMMd", "d MMM yyyy") }
+    val range = when (this) {
+        is CyclePhase.Menstruation -> end?.let { start..it }
+        is CyclePhase.Fertile -> window
+        else -> null
+    }
+    // A phase the record cannot place, on this page, is a record gone quiet and not an empty one —
+    // the empty one is asked its first question instead of being shown this page. "No cycle
+    // recorded" over a year of her cycles would be false; the day the record stops is what there is to
+    // say, with its year, since it is at least two cycles back and may be in a year gone by.
+    val title = summary.lastStart?.takeIf { this == CyclePhase.Unknown }
+        ?.let { stringResource(R.string.cycle_nudge_late, it.format(dayMonthYear)) }
+        ?: stringResource(titleRes())
+    val days = range?.let {
+        stringResource(R.string.cycle_first_range, it.start.format(dayMonth), it.endInclusive.format(dayMonth))
+    }
+    return listOfNotNull(title, days).joinToString(" · ")
+}
+
 /**
- * The bar over the violet: a thin back chevron, the title, and the record button — white on violet
- * rather than the app's own dark-on-white bar.
+ * The title, the way into the calendar, and the cycle as a ring of its days with the day chosen in
+ * yellow and its number in the middle.
  */
 @Composable
-private fun CycleTopBar(
-    action: CycleAction,
-    enabled: Boolean,
+private fun CycleBar(
+    facts: CycleFacts,
+    phase: CyclePhase,
+    ring: CycleRing,
+    chosen: LocalDate,
     onBack: () -> Unit,
-    onRecord: () -> Unit,
+    onOpenCalendar: () -> Unit,
 ) {
+    val number = ring.dayOfCycle(chosen)
+    val dayMonth = rememberDayMonth()
+    PwnTopBar(
+        title = stringResource(R.string.cycle_title),
+        onBack = onBack,
+        sub = phase.line(facts.summary),
+        scene = remember(ring, chosen) { CycleRingScene(ring.marks, ring.days.indexOf(chosen)) },
+        share = RING_SHARE,
+        over = {
+            // A record that places no cycle has no day of it to number: the ring is the last four
+            // weeks as they were written down, and its middle is the date.
+            HeroFigure(
+                number?.toString() ?: chosen.format(dayMonth),
+                stringResource(R.string.cycle_day_caption).takeIf { number != null },
+            )
+        },
+    ) {
+        IconButton(onClick = onOpenCalendar) {
+            Icon(Icons.Outlined.CalendarMonth, stringResource(R.string.cycle_calendar_title))
+        }
+    }
+}
+
+/** How much of the window the ring takes: it is the page's one picture, and it needs room to be round. */
+private const val RING_SHARE = 0.54f
+
+/** The day of [day] in words: today's own sentence, or the date and what the ring shows it as. */
+@Composable
+private fun CycleHeadline(
+    facts: CycleFacts,
+    phase: CyclePhase,
+    ring: CycleRing,
+    day: LocalDate,
+    onExplain: () -> Unit,
+) {
+    val today = facts.today
+    val fertility = remember(facts) { facts.fertility() }
+    val state = phase.stateWord(facts, today, fertility).takeIf { day == today }
+    val locale = LocalLocale.current.platformLocale
+    val shown = ring.words(day).firstOrNull()
+    val label = when {
+        state != null -> stringResource(
+            if (phase is CyclePhase.Menstruation) {
+                R.string.cycle_headline_period
+            } else {
+                R.string.cycle_headline_fertility
+            },
+        )
+
+        shown == null -> day.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+
+        else -> day.format(rememberWeekdayDate())
+    }.replaceFirstChar { it.uppercase(locale) }
+    val word = state?.let { stringResource(it) } ?: shown ?: day.format(rememberDayMonthLong())
+    // Two lines whatever the day is, and the room of the "?" kept: a slider that moved under the
+    // finger as the words above it changed could not be set to a day.
     Row(
-        Modifier.fillMaxWidth().background(CycleViolet)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = PwnDimensions.minimumTarget),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                Icons.AutoMirrored.Outlined.ArrowBack,
-                stringResource(R.string.common_back),
-                tint = CycleOnViolet,
-            )
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+            Text(label, color = PwnMuted, style = MaterialTheme.typography.bodyMedium)
+            Text(word, style = MaterialTheme.typography.headlineSmall)
         }
-        Text(
-            stringResource(R.string.cycle_title),
-            Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = CycleOnViolet,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
-        PeriodRecordButton(action, enabled, onRecord)
-    }
-}
-
-/**
- * The record button, drawn rather than shipped: a filled disc while a period can begin, a rounded
- * square while one is running — the pair a phone's own camera uses, and the one control nobody has
- * to be taught. White on the violet, with its own faint disc behind it so it reads as a button.
- */
-@Composable
-private fun PeriodRecordButton(action: CycleAction, enabled: Boolean, onClick: () -> Unit) {
-    val running = action is CycleAction.Finish
-    val description = stringResource(
-        when (action) {
-            is CycleAction.Finish -> R.string.cycle_finish
-            is CycleAction.Reopen -> R.string.cycle_reopen_title
-            CycleAction.Start -> R.string.cycle_add
-        },
-    )
-    // A white disc with the mark inside it in the bleeding colour: on a phone's own camera the
-    // red dot is the one that starts and the red square the one that stops, and the pair needs no
-    // label. On the violet a white-on-white mark would have neither.
-    //
-    // Both are drawn, so the button's own dimming does not reach them and they fade with it here:
-    // otherwise, while a tap is still being written, the inert button would look as ready as ever.
-    val alpha = if (enabled) 1f else DISABLED_ALPHA
-    val disc = CycleOnViolet.copy(alpha = alpha)
-    val mark = PwnBleed.copy(alpha = alpha)
-    // The dot turns into the square rather than being swapped for it, once per change of state:
-    // the one control on the screen that starts and stops something shows the change happening.
-    val morph by animateFloatAsState(if (running) 1f else 0f, PwnMotion.spatial(), label = "record mark")
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(
-        if (pressed) PRESSED_SCALE else 1f,
-        PwnMotion.fastSpatial(),
-        label = "record press",
-    )
-    IconButton(onClick = onClick, enabled = enabled, interactionSource = interaction) {
-        Canvas(
-            Modifier.size(30.dp)
-                .graphicsLayer {
-                    scaleX = press
-                    scaleY = press
-                }
-                .semantics { contentDescription = description },
-        ) {
-            val radius = size.minDimension / 2f
-            drawCircle(disc, radius)
-            // From the dot, a circle as wide as 1.24 radii, to the square, 0.74 radii a side with
-            // corners of 0.3 of that side — one rounded rectangle whose side and corners travel.
-            val side = radius * (DOT_SIDE + (SQUARE_SIDE - DOT_SIDE) * morph)
-            val corner = (side / 2f + (side * SQUARE_CORNER - side / 2f) * morph).coerceIn(0f, side / 2f)
-            drawRoundRect(
-                color = mark,
-                topLeft = Offset(radius - side / 2f, radius - side / 2f),
-                size = androidx.compose.ui.geometry.Size(side, side),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner),
-            )
-        }
-    }
-}
-
-private const val DISABLED_ALPHA = 0.38f
-private const val PRESSED_SCALE = 0.9f
-private const val DOT_SIDE = 1.24f
-private const val SQUARE_SIDE = 0.74f
-private const val SQUARE_CORNER = 0.3f
-
-/**
- * The three spans: one translucent track the width of the screen, the chosen one a white pill with
- * the violet printed on it.
- *
- * Its own control rather than [PwnSegmentedControl] because that one is the app's — an outlined box
- * on white — and on the violet it would disappear. The behaviour is the same: one choice, said to a
- * screen reader as a group of tabs.
- */
-@Composable
-private fun CycleWindowStrip(selected: Int, onSelected: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .background(CycleVioletTrack, CircleShape)
-            .padding(STRIP_INSET)
-            .selectableGroup(),
-    ) {
-        CycleWindow.entries.forEachIndexed { index, window ->
-            val active = index == selected
-            // The pill slides its colour in rather than jumping, once per tap.
-            val fill by animateColorAsState(
-                if (active) CycleOnViolet else CycleOnViolet.copy(alpha = 0f),
-                PwnMotion.effects(),
-                label = "window pill",
-            )
-            val ink by animateColorAsState(
-                if (active) CycleViolet else CycleOnViolet,
-                PwnMotion.effects(),
-                label = "window ink",
-            )
-            // The glyph on the pill is a letter or two; what a screen reader says is the span.
-            val spoken = window.spokenName()
-            Box(
-                Modifier.weight(1f)
-                    // The target is the segment itself: the strip's inset lies outside it and does
-                    // not count towards the 48dp a finger is owed.
-                    .heightIn(min = PwnDimensions.minimumTarget)
-                    .background(fill, CircleShape)
-                    .selectable(selected = active, role = Role.Tab) { onSelected(index) }
-                    .semantics { contentDescription = spoken }
-                    .padding(vertical = 12.dp, horizontal = 2.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(window.titleRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = ink,
-                    maxLines = 1,
+        if (state != null) {
+            IconButton(onClick = onExplain) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.HelpOutline,
+                    stringResource(R.string.cycle_verdict_open),
+                    tint = PwnMuted,
                 )
             }
         }
+    }
+}
+
+/**
+ * What the ring shows [day] as, in the calendar's own words. A day outside a period, a forecast and a
+ * window is an ordinary one only where the record places it in a cycle at all; past that there is
+ * nothing to call it.
+ */
+@Composable
+private fun CycleRing.words(day: LocalDate): List<String> = cells.firstOrNull { it.date == day }?.words().orEmpty()
+    .ifEmpty { listOfNotNull(R.string.cycle_phase_ordinary.takeIf { placed }) }
+    .map { stringResource(it) }
+
+/** The days of the ring under a finger, one stop a day. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CycleDaySlider(ring: CycleRing, chosen: LocalDate, onDay: (LocalDate) -> Unit) {
+    val last = ring.days.lastIndex
+    val at = ring.days.indexOf(chosen).coerceAtLeast(0)
+    // Stops, although none is drawn: the arrow keys and a screen reader step by one stop, and
+    // without them they step by a share of the track that can round back to the same day.
+    val state = remember(last) { SliderState(at.toFloat(), steps = last - 1, trackRange = 0f..last.toFloat()) }
+    state.value = at.toFloat()
+    val number = ring.dayOfCycle(chosen)?.let { stringResource(R.string.cycle_day, it) }
+    val name = stringResource(R.string.cycle_day_caption)
+    val spoken = (listOfNotNull(chosen.format(rememberWeekdayDate()), number) + ring.words(chosen))
+        .joinToString(stringResource(R.string.list_comma))
+    PwnSlider(
+        state = state,
+        onValueChange = { onDay(ring.days[it.roundToInt().coerceIn(0, last)]) },
+        modifier = Modifier.semantics {
+            contentDescription = name
+            stateDescription = spoken
+        },
+    )
+}
+
+/**
+ * What the record has to say under the day: one line of the estimate's caveat, the next period, and
+ * the flags.
+ *
+ * The caveat is not a paragraph. The "?" beside the word opens everything behind it — what it was
+ * compared with, and that a calendar estimate is not an observation. One line of it stays on the
+ * page wherever the word is the calendar's own ([Fertility.estimated]): with the whole caveat behind
+ * the "?", «Your fertility right now is: Low» would stand on the page as a fact, which is the one
+ * reading here somebody could act on. Anything a published figure has to say stays on the page
+ * whether or not she taps it.
+ */
+@Composable
+private fun CycleNotes(facts: CycleFacts, phase: CyclePhase, ageYears: Int?) {
+    val dayMonth = rememberDayMonth()
+    val summary = facts.summary
+    val today = facts.today
+    val fertility = remember(facts) { facts.fertility() }
+    val flags = remember(summary, phase, ageYears) { cycleFlags(summary, today, phase, ageYears) }
+    if (phase !is CyclePhase.Menstruation && fertility?.estimated == true) {
+        Text(
+            stringResource(R.string.cycle_fertile_caveat),
+            style = MaterialTheme.typography.bodyMedium,
+            color = PwnMuted,
+        )
+    }
+    flags.forEach { flag ->
+        Text(
+            flagLine(flag, dayMonth),
+            style = MaterialTheme.typography.bodyLarge,
+            color = PwnBleed,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+    // Said on every day, including the days she is bleeding. "When is the next one" is the
+    // question this screen is opened with, and a period is no reason to leave it unanswered.
+    val hint = cyclePhaseHint(facts, phase, summary, today, ageYears)
+    val expected = summary.nextExpected?.takeIf { !it.isBefore(today) }
+    if (expected != null) {
+        val away = ChronoUnit.DAYS.between(today, expected).toInt()
+        PwnRow(
+            title = stringResource(
+                R.string.cycle_headline_next,
+                // The number stays with its word where the line breaks.
+                pluralStringResource(R.plurals.count_days, away, away).replace(' ', '\u00A0'),
+            ),
+            sub = hint,
+            icon = Icons.Outlined.CalendarMonth,
+            rule = false,
+        ) {
+            Text(expected.format(dayMonth), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
+    } else if (hint != null) {
+        Text(hint, style = MaterialTheme.typography.bodyMedium, color = PwnMuted)
+    }
+}
+
+/** The weeks ahead: how far to look, and the plot over it. */
+@Composable
+private fun CycleAhead(facts: CycleFacts, phase: CyclePhase, acts: Boolean, window: Int, onWindow: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        CycleHeading(stringResource(R.string.cycle_ahead))
+        PwnSegmentedControl(CycleWindow.entries.map { it.spokenName() to null }, window, onWindow)
+        // The plot re-forms rather than cutting: a span is a change of scale, and a chart that swaps
+        // one set of lines for another in a single frame reads as a different chart each time. It
+        // runs once per tap and then stands still.
+        AnimatedContent(
+            targetState = window,
+            transitionSpec = {
+                (fadeIn(PwnMotion.effects()) + scaleIn(PwnMotion.spatial(), CHART_FROM))
+                    .togetherWith(fadeOut(PwnMotion.effects()) + scaleOut(PwnMotion.spatial(), CHART_TO))
+            },
+            label = "cycle window",
+        ) { chosen ->
+            val chart = remember(facts, phase, chosen, acts) {
+                facts.chart(phase, CycleWindow.entries[chosen], acts)
+            }
+            CycleChart(chart)
+        }
+    }
+}
+
+/** A section's name, straight on the sheet. */
+@Composable
+private fun CycleHeading(text: String) {
+    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+}
+
+/**
+ * The one thing the page does to the record: a period begins, ends, or did not end after all. Each
+ * asks first, because the write reaches Health Connect.
+ */
+@Composable
+private fun PeriodRecordButton(action: CycleAction, enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth()
+            .padding(horizontal = PAGE_INSET)
+            .padding(top = 8.dp, bottom = 12.dp + LocalBottomBarInset.current)
+            .heightIn(min = PwnDimensions.mediumButtonHeight),
+    ) {
+        Text(
+            stringResource(
+                when (action) {
+                    is CycleAction.Finish -> R.string.cycle_finish
+                    is CycleAction.Reopen -> R.string.cycle_reopen_title
+                    CycleAction.Start -> R.string.cycle_add
+                },
+            ),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -674,107 +638,6 @@ private fun CycleWindow.spokenName(): String = when (this) {
 /** The "month" span is twenty-eight days, which is four weeks and not a calendar month. */
 private const val MONTH_WEEKS = 4
 
-private val STRIP_INSET = 5.dp
-
-/**
- * Where she is, in one line: the day of the cycle over it, the sentence with the state as a white
- * pill, and what the record has to say under it.
- *
- * The sentence shrinks to fit rather than wrapping. "Ваша менструация сейчас" is half again as long
- * as the English "Your fertility is", and a pill that drops to a second line stops reading as the
- * end of the sentence it belongs to.
- *
- * The estimate's caveat is not a paragraph. The "?" beside the pill opens everything behind the
- * word — what it was compared with, and that a calendar estimate is not an observation. One line of
- * it stays under the word wherever the word is the calendar's own ([Fertility.estimated]): with the
- * whole caveat behind the "?", «Your fertility right now is: Low» would stand on the page as a fact,
- * which is the one reading here somebody could act on. Anything a published figure has to say stays
- * on the page whether or not she taps it.
- */
-@Composable
-private fun CycleHeadline(
-    facts: CycleFacts,
-    phase: CyclePhase,
-    summary: CycleSummary,
-    today: LocalDate,
-    ageYears: Int?,
-    onExplain: () -> Unit,
-) {
-    val dayMonth = rememberDayMonth()
-    val fertility = remember(facts) { facts.fertility() }
-    val flags = remember(summary, phase, ageYears) { cycleFlags(summary, today, phase, ageYears) }
-    val state = phase.stateWord(facts, today, fertility)
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        summary.dayOfCycle?.let {
-            Text(
-                stringResource(R.string.cycle_day, it),
-                style = MaterialTheme.typography.bodyLarge,
-                color = CycleOnVioletMuted,
-            )
-        }
-        if (state != null) {
-            val headline = stringResource(
-                if (phase is CyclePhase.Menstruation) {
-                    R.string.cycle_headline_period
-                } else {
-                    R.string.cycle_headline_fertility
-                },
-            )
-            // The sentence and the word for today sit on one line, the headline shrinking to fit
-            // beside it. Where that cannot be done — a phone set to 150% text, where the chip alone
-            // takes half the row — the chip drops to its own line and the sentence takes the width.
-            // Held in the row whatever happens, it would be cut to "Ваша", and merely allowed to wrap
-            // it would break "менструация" across two lines; neither is a sentence about her body.
-            var wrapped by remember(headline) { mutableStateOf(false) }
-            if (wrapped) {
-                CycleHeadlineText(headline, HEADLINE_WRAP_LINES, Modifier.fillMaxWidth()) {}
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CycleStateChip(stringResource(state))
-                    CycleHelpDot(onExplain)
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CycleHeadlineText(headline, 1, Modifier.weight(1f)) { wrapped = true }
-                    Spacer(Modifier.width(10.dp))
-                    CycleStateChip(stringResource(state))
-                    CycleHelpDot(onExplain)
-                }
-            }
-        }
-        if (phase !is CyclePhase.Menstruation && fertility?.estimated == true) {
-            Text(
-                stringResource(R.string.cycle_fertile_caveat),
-                style = MaterialTheme.typography.bodyMedium,
-                color = CycleOnVioletMuted,
-            )
-        }
-        // Said on every day, including the days she is bleeding. "When is the next one" is the
-        // question this screen is opened with, and a period is no reason to leave it unanswered.
-        summary.nextExpected?.let { expected ->
-            val away = ChronoUnit.DAYS.between(today, expected).toInt()
-            if (away >= 0) {
-                Text(
-                    stringResource(
-                        R.string.cycle_headline_next,
-                        pluralStringResource(R.plurals.count_days, away, away),
-                    ),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = CycleOnVioletMuted,
-                )
-            }
-        }
-        flags.forEach { flag ->
-            Text(
-                flagLine(flag, dayMonth),
-                style = MaterialTheme.typography.bodyLarge,
-                color = CycleOnViolet,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
 /**
  * How far the plot re-forms when the span changes. The scale rides the app's spatial spring and the
  * fade its effects spring, so this moves like every other change of place in the app.
@@ -782,44 +645,7 @@ private fun CycleHeadline(
 private const val CHART_FROM = 0.94f
 private const val CHART_TO = 1.05f
 
-/**
- * The sentence over the plot, at the largest size that fits the room it is given.
- *
- * [onOverflow] fires when even the smallest step could not hold it, which is the caller's signal to
- * give it the whole width instead of a share of the row.
- */
-@Composable
-private fun CycleHeadlineText(
-    text: String,
-    maxLines: Int,
-    modifier: Modifier,
-    onOverflow: () -> Unit,
-) {
-    BasicText(
-        text = text,
-        modifier = modifier,
-        style = MaterialTheme.typography.headlineMedium.copy(
-            color = CycleOnViolet,
-            fontWeight = FontWeight.Bold,
-        ),
-        onTextLayout = { if (it.hasVisualOverflow) onOverflow() },
-        maxLines = maxLines,
-        autoSize = TextAutoSize.StepBased(
-            minFontSize = HEADLINE_MIN,
-            maxFontSize = HEADLINE_MAX,
-            stepSize = 0.5.sp,
-        ),
-    )
-}
-
-/** How far the headline may wrap once the row has been proved not to hold it. */
-private const val HEADLINE_WRAP_LINES = 3
-
-/** How far it may shrink first, before the chip is moved off its line. */
-private val HEADLINE_MIN = 15.sp
-private val HEADLINE_MAX = 28.sp
-
-/** The word in the chip: what she is bleeding, or how fertile the estimate makes today. */
+/** The word for today: what she is bleeding, or how fertile the estimate makes it. */
 @Composable
 private fun CyclePhase.stateWord(facts: CycleFacts, today: LocalDate, fertility: Fertility?): Int? =
     if (this is CyclePhase.Menstruation) {
@@ -839,162 +665,9 @@ private fun CyclePhase.stateWord(facts: CycleFacts, today: LocalDate, fertility:
         }
     }
 
-/** The state itself: a white pill with the violet printed on it. */
-@Composable
-private fun CycleStateChip(text: String) {
-    Surface(shape = RoundedCornerShape(CHIP_RADIUS), color = CycleOnViolet) {
-        Text(
-            text,
-            Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = CycleViolet,
-            maxLines = 1,
-        )
-    }
-}
-
-private val CHIP_RADIUS = PwnCorners.medium
-
-/**
- * And the circle beside it, which opens the explanation behind the word.
- *
- * The drawn ring stays small; the target around it is the full 48dp a finger is owed, and its slack
- * either side of the ring is also the gap between the ring and the chip, so the row keeps its look.
- */
-@Composable
-private fun CycleHelpDot(onClick: () -> Unit) {
-    val label = stringResource(R.string.cycle_verdict_open)
-    Box(
-        Modifier.minimumInteractiveComponentSize()
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(HELP_DOT).border(1.5.dp, CycleOnViolet, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                "?",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = CycleOnViolet,
-            )
-        }
-    }
-}
-
-private val HELP_DOT = 30.dp
-
-/**
- * Where the phase runs to, the seven days around today, and the one hint worth printing, on a
- * lavender card.
- *
- * The strip is a way into a past day as well as a picture of one: every day that has happened opens
- * the symptoms page for itself.
- *
- * The heading and the hint keep the card's inset; the week runs edge to edge inside it, because
- * seven days share whatever width the card has and each of them is a finger's target.
- */
-@Composable
-private fun CyclePhaseCard(
-    facts: CycleFacts,
-    phase: CyclePhase,
-    summary: CycleSummary,
-    today: LocalDate,
-    ageYears: Int?,
-    chosen: LocalDate,
-    onOpenCalendar: () -> Unit,
-    modifier: Modifier = Modifier,
-    onOpenDay: (LocalDate) -> Unit,
-) {
-    val dayMonth = rememberDayMonth()
-    val locale = LocalLocale.current.platformLocale
-    val dayMonthYear = remember(locale) { localizedDatePattern(locale, "yMMMd", "d MMM yyyy") }
-    val range = when (phase) {
-        is CyclePhase.Menstruation -> phase.end?.let { phase.start..it }
-        is CyclePhase.Fertile -> phase.window
-        else -> null
-    }
-    // A phase the record cannot place, on this page, is a record gone quiet and not an empty one —
-    // the empty one is asked its first question instead of being shown this card. "No cycle
-    // recorded" over a year of her cycles would be false; the day the record stops is what there is to
-    // say, with its year, since it is at least two cycles back and may be in a year gone by.
-    val title = summary.lastStart?.takeIf { phase == CyclePhase.Unknown }
-        ?.let { stringResource(R.string.cycle_nudge_late, it.format(dayMonthYear)) }
-        ?: stringResource(phase.titleRes())
-
-    Column(
-        modifier.fillMaxWidth()
-            .background(CycleCard, RoundedCornerShape(CARD_RADIUS))
-            .padding(vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // A flowing row, so on a phone with large text the calendar and the dates drop to a line
-        // of their own rather than squeezing the name of the phase into two letters. At ordinary
-        // sizes the name still sits at the left and the rest at the right, as one row.
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = CARD_INSET),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = PwnMuted,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onOpenCalendar) {
-                    Icon(
-                        Icons.Outlined.CalendarMonth,
-                        contentDescription = stringResource(R.string.cycle_calendar_title),
-                        tint = CycleAccent,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                range?.let {
-                    Spacer(Modifier.width(4.dp))
-                    Surface(shape = RoundedCornerShape(CHIP_RADIUS), color = CycleCell) {
-                        Text(
-                            stringResource(
-                                R.string.cycle_first_range,
-                                it.start.format(dayMonth),
-                                it.endInclusive.format(dayMonth),
-                            ),
-                            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = CycleCellInk,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-        CycleWeekRow(facts, today, chosen, onOpenDay)
-        // The dot belongs to the sentence, not to the card: on a record with nothing to say it
-        // would otherwise sit under the week on its own, a bullet in front of nothing.
-        cyclePhaseHint(facts, phase, summary, today, ageYears)?.let { hint ->
-            Row(Modifier.padding(horizontal = CARD_INSET), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).background(CycleAccent, CircleShape))
-                Spacer(Modifier.width(10.dp))
-                Text(hint, style = MaterialTheme.typography.bodyMedium, color = PwnMuted)
-            }
-        }
-    }
-}
-
-private val CARD_RADIUS = PwnCorners.extraLarge
-private val CARD_INSET = 18.dp
 private const val DAYS_IN_WEEK = 7
 
-/** How far the phase card stands from the sheet's edges, nearer than the rest of the sheet. */
-private val PHASE_CARD_INSET = 12.dp
-
-/** What the card above the strip is called, which is the phase and nothing cleverer. */
+/** What the phase is called, and nothing cleverer. */
 private fun CyclePhase.titleRes(): Int = when (this) {
     is CyclePhase.Menstruation -> R.string.cycle_legend_period
     is CyclePhase.Fertile -> R.string.cycle_legend_fertile
@@ -1024,7 +697,7 @@ private fun CycleWeekRow(facts: CycleFacts, today: LocalDate, chosen: LocalDate,
     // Spotting between periods is one of those days and is not a day of a period: it is said by
     // its own name and wears the calendar's open dot in place of the drop.
     val spotting = remember(facts, days) { days.filter { facts.isSpottingDay(it) }.toSet() }
-    val fullDate = remember(locale) { localizedDatePattern(locale, "MMMMEEEEd", "EEEE d MMMM") }
+    val fullDate = rememberWeekdayDate()
     val todayWord = stringResource(R.string.home_today)
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall
@@ -1094,19 +767,18 @@ private fun CycleWeekDay(
         Box(
             Modifier.fillMaxWidth()
                 .heightIn(min = if (chosen) CELL_TODAY else CELL)
-                .background(if (chosen) CycleAccent else CycleCell, RoundedCornerShape(CELL_RADIUS)),
+                .background(if (chosen) PwnSun else PwnSurfaceElevated, RoundedCornerShape(CELL_RADIUS)),
             contentAlignment = Alignment.Center,
         ) {
             val ink = when {
-                chosen -> CycleSheet
+                chosen -> PwnOnSun
                 bleeding -> PwnBleed
-                else -> CycleCellInk
+                else -> PwnInk
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     day.dayOfMonth.toString(),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
                     color = ink,
                 )
                 // A bleeding day carries the calendar's drop under its figure, so it is marked by a
@@ -1137,6 +809,91 @@ private val BLEED_MARK = 7.dp
 private val BLEED_MARK_ROW = 11.dp
 
 /**
+ * Everything a day is asked and can be told: its questions, spotting and, behind the gate, the acts.
+ * The writes go through the screen's own [scope], which outlives the page the block stands on.
+ */
+@Composable
+private fun CycleDayBlock(
+    facts: CycleFacts,
+    day: LocalDate,
+    acts: Boolean,
+    quickLog: QuickLogState,
+    scope: CoroutineScope,
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val db = remember { StepsDb.get(context) }
+    val deleted = stringResource(R.string.intimate_flash_deleted)
+    // The next exchange withdraws the row from Health Connect, and the tombstone keeps it from
+    // adopting it back: the mirror after it publishes the edits still owed and withdraws nothing
+    // ([writeLocalHealthIfAvailable]).
+    val remove = { id: Long ->
+        quickLog.log(scope, "remove$id", deleted) {
+            db.deleteJournalEvent(id)
+            writeLocalHealthIfAvailable(context, db)
+        }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        CycleTodayBlock(
+            facts = facts,
+            day = day,
+            acts = acts,
+            onPick = { section, log, on ->
+                quickLog.log(scope, log.name, resources.getString(log.titleRes)) {
+                    db.logCycleLog(cycleLogEntry(resources, log, on.toString()), section)
+                }
+            },
+            onClear = { section, on ->
+                quickLog.log(scope, "clear${section.name}", deleted) {
+                    db.clearCycleSection(section, on.toString())
+                }
+            },
+        )
+        // Spotting is bleeding outside a period, so a period day does not offer it: its flow is the
+        // question above. A button of its own rather than a rung of that ladder — [CycleScale] says
+        // why it is a kind of bleeding, not an amount.
+        if (facts.periodOn(day) == null) {
+            CycleSpottingRow(
+                logged = remember(facts, day) { facts.spottingOn(day) },
+                shut = quickLog.locked(CycleLog.SPOTTING.name),
+                onLog = { confirmation ->
+                    quickLog.log(scope, CycleLog.SPOTTING.name, confirmation) {
+                        db.logCycleLog(cycleLogEntry(resources, CycleLog.SPOTTING, day.toString()), CycleSection.FLOW)
+                    }
+                },
+                onRemove = remove,
+            )
+        }
+        // Not drawn at all under the age gate, heading included: a heading over nothing is the
+        // closed door [AgeGate] says a child must not be shown.
+        if (acts) {
+            CycleIntimateRow(
+                facts = facts,
+                day = day,
+                quickLog = quickLog,
+                onLog = { log, confirmation ->
+                    // Twice in a day is twice, not a correction — so this does not replace the way
+                    // an answer does. What it does refuse is the same act twice in three seconds,
+                    // which is one tap that bounced.
+                    quickLog.log(scope, log?.name ?: MASTURBATION_KEY, confirmation) {
+                        db.logIntimacy(
+                            if (log == null) {
+                                masturbationEntry(resources, day, emptyList())
+                            } else {
+                                cycleLogEntry(resources, log, day.toString())
+                            },
+                            log,
+                            LocalDate.now(),
+                        )
+                    }
+                },
+                onRemove = remove,
+            )
+        }
+    }
+}
+
+/**
  * What the day is asked, one question at a time, and what it has already answered.
  *
  * On a day of a period: how much, and then how much it hurts. On any other day: what she is seeing,
@@ -1159,7 +916,6 @@ private val BLEED_MARK_ROW = 11.dp
 @Composable
 private fun CycleTodayBlock(
     facts: CycleFacts,
-    today: LocalDate,
     day: LocalDate,
     acts: Boolean,
     onPick: (CycleSection, CycleLog, LocalDate) -> Unit,
@@ -1169,20 +925,12 @@ private fun CycleTodayBlock(
     val answers = questions.associateWith { facts.rungOn(day, it) }
     var editing by remember(day) { mutableStateOf<CycleScale?>(null) }
     val asking = editing ?: questions.firstOrNull { answers[it] == null }
-    val dayMonth = rememberDayMonth()
 
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (day != today) {
-            Text(
-                stringResource(R.string.cycle_symptoms_on, day.format(dayMonth)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = PwnMuted,
-            )
-        }
         asking?.let { scale ->
             // A slider of its own for each question of each day. One slider handed the next question
             // would keep what the finger had last done on it: two unanswered ladders open on the same
@@ -1216,7 +964,7 @@ private fun CycleTodayBlock(
             PwnAnswerRow(
                 question = stringResource(scale.titleRes()),
                 answer = stringResource(scale.logs[rung - 1].titleRes),
-                container = CycleCard,
+                container = PwnSurfaceElevated,
             ) { editing = scale }
         }
     }
@@ -1224,7 +972,7 @@ private fun CycleTodayBlock(
 
 /**
  * A short ladder chosen on a slider, with the chosen rung named large above it and every rung named
- * under it, and a ring for a thumb.
+ * under it.
  *
  * The thumb follows the finger, but the answer is only taken when the finger comes off: a slider's
  * onValueChange fires on every pixel of a drag, and this one's caller writes a journal row, so
@@ -1242,9 +990,7 @@ private fun CycleStopSlider(
     if (stops <= 1) return
     var dragging by remember(selected) { mutableStateOf<Int?>(null) }
     val shown = (dragging ?: selected).coerceIn(0, stops - 1)
-    val accent = CycleAccent
-    val sheet = CycleSheet
-    val rest = CycleCell
+    val accent = MaterialTheme.colorScheme.primary
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         // The question, so the large word under it reads as its answer rather than as a second
@@ -1261,102 +1007,55 @@ private fun CycleStopSlider(
             Text(
                 labels[it.coerceIn(0, stops - 1)],
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
                 color = accent,
                 textAlign = TextAlign.Center,
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(6.dp))
         val state = remember(stops) {
             SliderState(value = shown.toFloat(), steps = stops - 2, trackRange = 0f..(stops - 1).toFloat())
         }
         state.value = shown.toFloat()
-        Slider(
+        PwnSlider(
             state = state,
             onValueChange = { state.value = it },
             // The rung is read off the slider itself. A screen reader's adjust sets the value and
             // finishes in the same call, before the collector below has seen the new value — reading
             // the collector's copy would file the rung before the one announced, or nothing at all.
             onValueChangeFinished = { onSelected(state.value.roundToInt().coerceIn(0, stops - 1)) },
-            modifier = Modifier.fillMaxWidth().semantics {
+            modifier = Modifier.semantics {
                 contentDescription = question
                 stateDescription = labels[shown]
-            },
-            colors = SliderDefaults.colors(
-                activeTrackColor = accent,
-                inactiveTrackColor = CycleCell,
-                activeTickColor = Color.Transparent,
-                inactiveTickColor = Color.Transparent,
-            ),
-            // The thumb is a ring, not Material's bar: a white disc with the violet
-            // drawn round it, which is the one part of this control a finger is meant to find.
-            thumb = {
-                Box(
-                    Modifier.size(THUMB)
-                        .background(sheet, CircleShape)
-                        .border(THUMB_RING, accent, CircleShape),
-                )
-            },
-            // And its own track. Material's leaves a gap either side of the thumb and draws a stop
-            // dot at each end; through a ring thumb those would show as two white slits cut across the
-            // line. This is one rounded line with the ring standing on it.
-            track = { sliderState ->
-                val fraction = if (sliderState.trackRange.endInclusive > sliderState.trackRange.start) {
-                    (sliderState.value - sliderState.trackRange.start) /
-                        (sliderState.trackRange.endInclusive - sliderState.trackRange.start)
-                } else {
-                    0f
-                }
-                Canvas(Modifier.fillMaxWidth().height(TRACK)) {
-                    val y = size.height / 2f
-                    val cap = StrokeCap.Round
-                    drawLine(rest, Offset(0f, y), Offset(size.width, y), size.height, cap = cap)
-                    if (fraction > 0f) {
-                        drawLine(
-                            accent,
-                            Offset(0f, y),
-                            Offset(size.width * fraction.coerceIn(0f, 1f), y),
-                            size.height,
-                            cap = cap,
-                        )
-                    }
-                }
             },
         )
         LaunchedEffect(state) {
             snapshotFlow { state.value }.collect { dragging = it.roundToInt().coerceIn(0, stops - 1) }
         }
-        Spacer(Modifier.height(10.dp))
         val measurer = rememberTextMeasurer()
         val style = MaterialTheme.typography.bodyMedium
         val density = LocalDensity.current
         // What the rungs need if every word is to stay a word. On a phone with large text five of
         // them do not fit across a screen, and split evenly they would break mid-word — "Крем" over
-        // "ообр". Given the width they need, the row scrolls instead, the way the plot does.
+        // "ообр". They stand under their stops while they fit, and run over lines once they do not.
         val needed = remember(labels, style, density) {
             with(density) {
-                labels.sumOf { measurer.measure(it, style).size.width + STOP_LABEL_PAD.roundToPx() }.toDp()
+                labels.maxOf { measurer.measure(it, style).size.width + STOP_LABEL_PAD.roundToPx() }.toDp() * stops
+            }
+        }
+        val rung: @Composable (Int, Modifier) -> Unit = { index, place ->
+            CycleStopLabel(labels[index], chosen = index == shown, accent, place) {
+                dragging = index
+                onSelected(index)
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val fits = needed <= maxWidth
-            Row(
-                Modifier.fillMaxWidth()
-                    .then(if (fits) Modifier else Modifier.horizontalScroll(rememberScrollState()))
-                    .selectableGroup(),
-            ) {
-                labels.forEachIndexed { index, text ->
-                    CycleStopLabel(
-                        text = text,
-                        chosen = index == shown,
-                        accent = accent,
-                        // Evenly, so each word stands under its own stop on the track — until they
-                        // no longer fit, when standing under the stop costs the word itself.
-                        modifier = if (fits) Modifier.weight(1f) else Modifier,
-                    ) {
-                        dragging = index
-                        onSelected(index)
-                    }
+            if (needed <= maxWidth) {
+                Row(Modifier.fillMaxWidth().selectableGroup()) {
+                    repeat(stops) { rung(it, Modifier.weight(1f)) }
+                }
+            } else {
+                FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.Center) {
+                    repeat(stops) { rung(it, Modifier) }
                 }
             }
         }
@@ -1389,10 +1088,6 @@ private fun CycleStopLabel(
 
 private val STOP_LABEL_PAD = 12.dp
 
-private val THUMB = 26.dp
-private val THUMB_RING = 4.dp
-private val TRACK = 6.dp
-
 /** The section a ladder's answers are filed under, which is what the replace rule works on. */
 private fun CycleScale.section(): CycleSection = when (this) {
     CycleScale.FLOW -> CycleSection.FLOW
@@ -1421,8 +1116,8 @@ private fun CycleIntimateRow(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             stringResource(R.string.cycle_intimate_title),
+            Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleMedium,
-            color = PwnMuted,
         )
         val acts = listOf(
             CycleLog.SEX_PROTECTED to stringResource(R.string.cycle_sex_protected),
@@ -1473,8 +1168,8 @@ private fun CycleSpottingRow(logged: Long?, shut: Boolean, onLog: (String) -> Un
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             stringResource(R.string.cycle_section_flow),
+            Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleMedium,
-            color = PwnMuted,
         )
         if (logged == null) {
             CycleActButton(label, shut, Modifier, onLog)
@@ -1489,7 +1184,7 @@ private fun CycleSpottingRow(logged: Long?, shut: Boolean, onLog: (String) -> Un
 private fun CycleLoggedRow(label: String, onRemove: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .background(CycleCard, RoundedCornerShape(CHIP_RADIUS))
+            .background(PwnSurfaceElevated, RoundedCornerShape(ACT_RADIUS))
             .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1516,7 +1211,8 @@ private fun CycleActButton(label: String, shut: Boolean, modifier: Modifier, onL
         modifier.fillMaxWidth()
             .fillMaxHeight()
             .heightIn(min = PwnDimensions.minimumTarget)
-            .background(CycleCell, RoundedCornerShape(CHIP_RADIUS))
+            .clip(RoundedCornerShape(ACT_RADIUS))
+            .background(PwnSurfaceElevated)
             .clickable(enabled = !shut, role = Role.Button) { onLog(confirmation) }
             .padding(vertical = 14.dp, horizontal = ACT_PADDING),
         contentAlignment = Alignment.Center,
@@ -1525,7 +1221,7 @@ private fun CycleActButton(label: String, shut: Boolean, modifier: Modifier, onL
             label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            color = if (shut) PwnMuted else CycleCellInk,
+            color = if (shut) PwnMuted else PwnInk,
             textAlign = TextAlign.Center,
         )
     }
@@ -1543,13 +1239,14 @@ private fun longestWordWidth(labels: List<String>): androidx.compose.ui.unit.Dp 
     }
 }
 
+private val ACT_RADIUS = PwnCorners.large
 private val ACT_GAP = 8.dp
 private val ACT_PADDING = 4.dp
 
 /** The solo act has no [CycleLog] of its own, so the quick log needs a key for it. */
 internal const val MASTURBATION_KEY = "masturbation"
 
-/** The record button in the bar, whichever of its three things it is about to do. */
+/** The record button at the foot, whichever of its three things it is about to do. */
 private const val PERIOD_KEY = "period"
 
 /** The Save on the page that asks for the first date of all. */
@@ -1657,7 +1354,7 @@ private fun NormVerdictDialog(
 }
 
 /**
- * The one sentence under the strip.
+ * The one sentence under the day the next period is expected on.
  *
  * Which one is a decision, not the first card off a list: most-specific-first within the phase — the
  * ovulation estimate while its day is ahead, how long her periods run during one, and otherwise the
@@ -1692,11 +1389,7 @@ private fun cyclePhaseHint(
             }
             ?: patternHint(insights)
 
-        // The expected day only while it is still ahead, the rule the headline's own countdown keeps:
-        // on a record gone quiet "Next expected 29 Mar" would stand here in November.
         else -> patternHint(insights)
-            ?: summary.nextExpected?.takeIf { !it.isBefore(today) }
-                ?.let { stringResource(R.string.cycle_next, it.format(dayMonth)) }
     }
 }
 
@@ -1738,8 +1431,8 @@ private fun patternHint(insights: List<CycleInsight>): String? = when (val insig
 /**
  * "Has it started?" and "Is it over?" — the two questions the record button asks.
  *
- * Its own dialog rather than an immediate write, because the button sits in the corner a thumb
- * passes over and because both taps write a row that reaches Health Connect.
+ * Its own dialog rather than an immediate write, because the button sits where a thumb rests and
+ * because both taps write a row that reaches Health Connect.
  */
 @Composable
 private fun PeriodSwitchDialog(
@@ -1824,10 +1517,6 @@ private fun QuickPeriodDialog(period: CyclePeriod, onAnswer: (Boolean) -> Unit) 
         },
     )
 }
-
-/** The one big control the sub-pages share. The app's own button height and corner, not a new pill. */
-internal val CYCLE_CTA_HEIGHT = 56.dp
-internal val CYCLE_CTA_RADIUS = PwnCorners.large
 
 /**
  * "1 August → 30 August. Correct?"
@@ -1938,7 +1627,7 @@ private fun PeriodEndsPicker(from: String, to: String, onPickFrom: () -> Unit, o
                 horizontalArrangement = Arrangement.spacedBy(PAIR_GAP),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onPickFrom, Modifier.weight(1f).semantics { contentDescription = fromName }) {
+                PwnOutlinedButton(onPickFrom, Modifier.weight(1f).semantics { contentDescription = fromName }) {
                     Text(from)
                 }
                 // Mirrors with the layout, so in a right-to-left language it still points from the
@@ -1948,14 +1637,14 @@ private fun PeriodEndsPicker(from: String, to: String, onPickFrom: () -> Unit, o
                     contentDescription = null,
                     Modifier.size(PAIR_ARROW),
                 )
-                OutlinedButton(onPickTo, Modifier.weight(1f).semantics { contentDescription = toName }) {
+                PwnOutlinedButton(onPickTo, Modifier.weight(1f).semantics { contentDescription = toName }) {
                     Text(to)
                 }
             }
         } else {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PAIR_GAP)) {
-                OutlinedButton(onPickFrom, Modifier.fillMaxWidth()) { Text(fromName, textAlign = TextAlign.Center) }
-                OutlinedButton(onPickTo, Modifier.fillMaxWidth()) { Text(toName, textAlign = TextAlign.Center) }
+                PwnOutlinedButton(onPickFrom, Modifier.fillMaxWidth()) { Text(fromName, textAlign = TextAlign.Center) }
+                PwnOutlinedButton(onPickTo, Modifier.fillMaxWidth()) { Text(toName, textAlign = TextAlign.Center) }
             }
         }
     }
@@ -1996,6 +1685,13 @@ internal fun PastDateDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (
 internal fun rememberDayMonthLong(): DateTimeFormatter {
     val locale = LocalLocale.current.platformLocale
     return remember(locale) { localizedDatePattern(locale, "dMMMM", "d MMMM") }
+}
+
+/** "Thursday, 17 September": a day by itself, with the weekday it is remembered by. */
+@Composable
+internal fun rememberWeekdayDate(): DateTimeFormatter {
+    val locale = LocalLocale.current.platformLocale
+    return remember(locale) { localizedDatePattern(locale, "MMMMEEEEd", "EEEE d MMMM") }
 }
 
 /** Day and short month in the phone's language, which most of this file's dates are printed in. */

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="other">회/일</item>
+    </plurals>
+    <string name="visit_search">의사, 장소 또는 메모</string>
+    <string name="visit_filter">필터</string>
+    <string name="visit_none_found">일치하는 진료가 없습니다.</string>
+</resources>

@@ -22,6 +22,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -50,7 +51,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -96,8 +96,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
@@ -105,6 +103,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -125,12 +124,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.IntrinsicMeasurable
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -149,25 +146,19 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 
 /** Shared wellness palette. Semantic warning/success colours stay separate from brand accents. */
 internal val PwnInkRaw = Color(0xFF172337)
 internal val PwnMutedRaw = Color(0xFF5C677A)
-internal val PwnIndigoRaw = Color(0xFF7094EE)
 internal val PwnIndigoSoftRaw = Color(0xFFEDF2FC)
-internal val PwnOrangeRaw = Color(0xFF92AFEF)
 internal val PwnOrangeSoftRaw = Color(0xFFF0F4FC)
 internal val PwnGreenRaw = Color(0xFF217844)
 internal val PwnGreenDarkRaw = Color(0xFF4FC17E)
-internal val PwnPurpleRaw = Color(0xFF7094EE)
 internal val PwnPurpleSoftRaw = Color(0xFFD9E4FA)
-internal val PwnBlueRaw = Color(0xFF91B0F1)
-internal val PwnBlueSoftRaw = Color(0xFFEBF1FD)
-internal val PwnBorderRaw = Color(0xFFE8EDF8)
-internal val PwnCanvasRaw = Color(0xFFFCFDFE)
+internal val PwnCanvasRaw = Color(0xFFFFFFFF)
 
 internal val PwnInk: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 internal val PwnMuted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -176,12 +167,10 @@ internal val PwnIndigoDark: Color @Composable get() = MaterialTheme.colorScheme.
 internal val PwnAccentInk: Color @Composable get() = darkOr(PwnMuted, PwnInk)
 internal val PwnIndigoSoft: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
 internal val PwnOrange: Color @Composable get() = MaterialTheme.colorScheme.tertiary
-internal val PwnOrangeSoft: Color @Composable get() = MaterialTheme.colorScheme.tertiaryContainer
 internal val PwnGreen: Color @Composable get() = statusInk(PwnGreenDarkRaw, PwnGreenRaw)
-internal val PwnGreenSoft: Color @Composable get() = darkOr(Color(0xFF1E3D2B), Color(0xFFE8F6EE))
 internal val PwnPurple: Color @Composable get() = MaterialTheme.colorScheme.secondary
 internal val PwnPurpleSoft: Color @Composable get() = MaterialTheme.colorScheme.secondaryContainer
-internal val PwnBlue: Color @Composable get() = darkOr(Color(0xFF78B2FB), PwnBlueRaw)
+internal val PwnBlue: Color @Composable get() = MaterialTheme.colorScheme.run { darkOr(primary, inversePrimary) }
 
 /**
  * [PwnBlue] at text weight: the blue a figure or a label is printed in, where [PwnBlue] itself is
@@ -195,19 +184,8 @@ internal val PwnBlue: Color @Composable get() = darkOr(Color(0xFF78B2FB), PwnBlu
 internal val PwnBlueInk: Color @Composable get() = statusInk(PwnBlueInkDarkRaw, PwnBlueInkLightRaw)
 internal val PwnBlueInkLightRaw = Color(0xFF3667C0)
 internal val PwnBlueInkDarkRaw = Color(0xFF78B2FB)
-internal val PwnSelectionColor: Color
-    @Composable get() = if (ThemeColorRole.MAIN_ACCENT in LocalThemePalette.current.overrides) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        PwnBlueInk
-    }
-private val PwnSelectionContent: Color
-    @Composable get() = if (ThemeColorRole.MAIN_ACCENT in LocalThemePalette.current.overrides) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        PwnCanvas
-    }
-internal val PwnBlueSoft: Color @Composable get() = darkOr(Color(0xFF1D2C43), PwnBlueSoftRaw)
+internal val PwnSelectionColor: Color @Composable get() = MaterialTheme.colorScheme.primary
+private val PwnSelectionContent: Color @Composable get() = MaterialTheme.colorScheme.onPrimary
 
 /** Status tones printed as text on cards: each clears 4.5:1 on every surface tier (DesignContrastTest). */
 internal val PwnBleedLightRaw = Color(0xFFB82843)
@@ -220,18 +198,6 @@ internal val PwnControlEdge: Color @Composable get() = MaterialTheme.colorScheme
 internal val PwnCanvas: Color @Composable get() = MaterialTheme.colorScheme.background
 internal val PwnWarn: Color @Composable get() = statusInk(PwnWarnDarkRaw, PwnWarnLightRaw)
 internal val PwnSurfaceElevated: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
-internal val PwnGradientColors: List<Color>
-    @Composable get() = if (
-        ThemeColorRole.MAIN_ACCENT in LocalThemePalette.current.overrides ||
-        ThemeColorRole.SECONDARY in LocalThemePalette.current.overrides
-    ) {
-        val scheme = MaterialTheme.colorScheme
-        listOf(scheme.primary, lerp(scheme.primary, scheme.secondary, 0.5f), scheme.secondary)
-    } else if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        listOf(Color(0xFF78B2FB), Color(0xFF7094EE), Color(0xFF92AFEF))
-    } else {
-        listOf(Color(0xFF91B0F1), Color(0xFF7094EE), Color(0xFF7094EE))
-    }
 
 @Composable
 internal fun darkOr(dark: Color, light: Color): Color =
@@ -279,8 +245,8 @@ internal val PwnLightColors = lightColorScheme(
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = PwnCanvasRaw,
     surfaceContainer = PwnIndigoSoftRaw,
-    surfaceContainerHigh = Color(0xFFE8EEF9),
-    surfaceContainerHighest = Color(0xFFE1E8F5),
+    surfaceContainerHigh = Color(0xFFEFF4FC),
+    surfaceContainerHighest = Color(0xFFE4EBF7),
     inverseSurface = Color(0xFF1D2C43),
     inverseOnSurface = Color(0xFFF4F5FA),
     inversePrimary = Color(0xFF7094EE),
@@ -337,7 +303,7 @@ internal fun PwnFitTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = PwnTypography,
+            typography = if (LocalLocale.current.language == "ar") PwnJoinedTypography else PwnTypography,
             shapes = PwnShapes,
             content = content,
         )
@@ -345,7 +311,8 @@ internal fun PwnFitTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
 }
 
 /**
- * Dark status and navigation icons over a light page, light ones over a dark page.
+ * Light status icons, since every page's top is a coloured ground; and under the page dark
+ * navigation icons over a light sheet, light ones over a dark one.
  *
  * The activities go edge to edge with the automatic bar style, which picks the icons from the
  * system's night mode. A custom theme can put a dark background into the light scheme or a light
@@ -366,7 +333,10 @@ private fun SystemBarIcons(background: Color) {
         if (underBars && controller != null) {
             val both = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                 WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            controller.setSystemBarsAppearance(if (lightPage) both else 0, both)
+            controller.setSystemBarsAppearance(
+                if (lightPage) WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0,
+                both,
+            )
         }
     }
 }
@@ -393,45 +363,6 @@ internal fun Modifier.pwnShadow(shape: Shape, elevation: Dp = PWN_SHADOW): Modif
 private val PwnShadowTint = Color(0x2698B7EE)
 
 internal val PWN_SHADOW = PwnElevation.level1
-
-/**
- * The one promise the app makes about where the record lives, said wherever the record is about to
- * be handed somewhere: on the front of the profile, and under a report on its way out of the phone.
- *
- * Tinted rather than white, because it is a reassurance and not a row of the page it sits on.
- */
-@Composable
-internal fun PwnLocalDataCard() {
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(PwnCorners.extraLarge),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-    ) {
-        Row(
-            Modifier.padding(PwnDimensions.cardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PwnSpacing.large),
-        ) {
-            Image(
-                themePainterResource(R.drawable.ic_art_security),
-                contentDescription = null,
-                modifier = Modifier.size(PwnDimensions.glyphSize),
-            )
-            Column {
-                Text(
-                    stringResource(R.string.profile_local_card_title),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    stringResource(R.string.profile_local_card_body),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.74f),
-                )
-            }
-        }
-    }
-}
 
 /**
  * A door out of a page: a tall pill a little narrower than the page it stands on, the drawing of
@@ -515,11 +446,15 @@ internal fun rememberPressedShape(
 /**
  * The state that Slider(value = …), deprecated in Material3 1.5, keeps inside: rebuilt for a new
  * [range] and set back to [value] on every composition, so the thumb shows what the caller holds —
- * a value changed elsewhere moves it, and a drag the caller does not take does not.
+ * a value changed elsewhere moves it, and a drag the caller does not take does not. [steps] is how many
+ * stops there are between the two ends; with none it runs smoothly.
  */
 @Composable
-internal fun rememberSyncedSliderState(value: Float, range: ClosedFloatingPointRange<Float>): SliderState =
-    remember(range) { SliderState(value, trackRange = range) }.also { it.value = value }
+internal fun rememberSyncedSliderState(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int = 0,
+): SliderState = remember(range, steps) { SliderState(value, steps, trackRange = range) }.also { it.value = value }
 
 /**
  * What BasicTextField(value = …), deprecated in Compose 1.13, keeps inside, for the fields built
@@ -629,34 +564,28 @@ internal fun PwnCard(
 }
 
 /**
- * Material's outlined button with an edge that can be seen on this palette.
- *
- * Left on defaults the edge is outlineVariant, a hairline meant to sit a step off its ground, and
- * its label the muted grey: next to a filled button it reads as loose words rather than a second
- * button. Here the edge is `outline`, which DesignContrastTest holds to 3:1 on every surface tier,
- * and the label is the accent, as in Material's baseline outlined button. Disabled, the edge fades
- * to Material's disabled outline, so the two states differ in more than the label.
+ * The second button of a page: the section's tint with its words in ink, beside the one filled with the
+ * accent. The two are told apart by the fill, which is why this one has no edge.
  */
 @Composable
 internal fun PwnOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = ButtonDefaults.outlinedShape,
+    shape: Shape = ButtonDefaults.filledTonalShape,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    OutlinedButton(
+    FilledTonalButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         shape = shape,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.primary),
-        border = BorderStroke(
-            1.dp,
-            if (enabled) scheme.outline else scheme.onSurface.copy(alpha = DISABLED_OUTLINE_ALPHA),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer,
         ),
         contentPadding = contentPadding,
         interactionSource = interactionSource,
@@ -664,67 +593,29 @@ internal fun PwnOutlinedButton(
     )
 }
 
-@Composable
-internal fun PwnIconBubble(
-    icon: ImageVector,
-    tint: Color,
-    background: Color,
-    description: String?,
-    modifier: Modifier = Modifier,
-) {
-    // The soft tokens are pale by construction: right on a white card, a glaring white disc on a
-    // dark one. In dark mode the bubble is its own tint dropped to a whisper instead — and a tint
-    // that is itself dark (the raw indigo family) is lifted toward white first, or it sinks into
-    // the disc it tints. Already-light tints pass through, so theme-resolved accents stay as the
-    // scheme mixed them.
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val glyph = if (dark && tint.luminance() < DARK_GLYPH_FLOOR) {
-        lerp(tint, MaterialTheme.colorScheme.onSurface, DARK_GLYPH_LIFT)
-    } else {
-        tint
-    }
-    val fill = if (dark) glyph.copy(alpha = 0.20f) else background
-    Box(
-        modifier.size(PwnDimensions.glyphSize).background(fill, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(PwnDimensions.glyphIconSize), tint = glyph)
-    }
-}
-
 /**
- * A thing's picture: the drawn set's illustration where the set has one, the line icon in its
- * tinted disc where it does not.
- *
- * The two are mixed on purpose. The set is forty-odd drawings, not a complete icon font, and a
- * screen that held out for a drawing on every row would have none at all — so a row takes the
- * drawing when there is one and keeps its line icon when there is not.
+ * A thing's picture on a disc of the section's tint: the drawn set's illustration where the set has
+ * one, the line icon where it does not. Both wear the section's accent.
  */
 @Composable
-internal fun PwnGlyph(
-    art: Int?,
-    icon: ImageVector,
-    background: Color,
-    description: String?,
-    modifier: Modifier = Modifier,
-) {
-    if (art == null) {
-        // Every drawing in the app wears the navigation bar's resting ink; a kind's own tint is
-        // left to the disc behind it.
-        PwnIconBubble(icon, PwnMuted, background, description, modifier)
-    } else {
-        Image(themePainterResource(art), description, modifier.size(PwnDimensions.glyphSize))
+internal fun PwnGlyph(art: Int?, icon: ImageVector, description: String?, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(PwnDimensions.glyphSize).background(PwnIndigoSoft, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (art == null) {
+            Icon(icon, description, Modifier.fillMaxSize(GLYPH_SHARE), tint = PwnIndigo)
+        } else {
+            Image(themePainterResource(art), description, Modifier.fillMaxSize(GLYPH_SHARE))
+        }
     }
 }
 
-/** Below this luminance a glyph disappears into a dark disc; the lift carries it back out. */
-private const val DARK_GLYPH_FLOOR = 0.35f
-private const val DARK_GLYPH_LIFT = 0.45f
+/** How much of its disc a picture takes. */
+private const val GLYPH_SHARE = 0.54f
 
 internal data class EntryVisual(
     val icon: ImageVector,
-    val tint: Color,
-    val background: Color,
     /** The drawn set's illustration for this kind, where it has one. */
     val art: Int? = null,
 )
@@ -735,38 +626,38 @@ internal data class EntryVisual(
  * A kind missing from here falls through to [measurementVisual].
  */
 private val KIND_VISUALS: Map<String, EntryVisual> = mapOf(
-    KIND_WATER to EntryVisual(Icons.Outlined.WaterDrop, PwnBlueRaw, PwnBlueSoftRaw, R.drawable.ic_art_water),
-    KIND_MOOD to EntryVisual(Icons.Outlined.Mood, PwnBlueRaw, PwnBlueSoftRaw, R.drawable.ic_art_mood),
+    KIND_WATER to EntryVisual(Icons.Outlined.WaterDrop, R.drawable.ic_art_water),
+    KIND_MOOD to EntryVisual(Icons.Outlined.Mood, R.drawable.ic_art_mood),
     KIND_BREATHING to
-        EntryVisual(Icons.Outlined.SelfImprovement, PwnIndigoRaw, PwnIndigoSoftRaw, R.drawable.ic_art_breathing),
+        EntryVisual(Icons.Outlined.SelfImprovement, R.drawable.ic_art_breathing),
     // LocalCafe is the same cup the home screen's caffeine tile uses.
-    KIND_CAFFEINE to EntryVisual(Icons.Outlined.LocalCafe, PwnOrangeRaw, PwnOrangeSoftRaw, R.drawable.ic_art_coffee),
+    KIND_CAFFEINE to EntryVisual(Icons.Outlined.LocalCafe, R.drawable.ic_art_coffee),
     // One icon for all three cycle kinds on purpose: start, end and log are the same topic.
-    KIND_CYCLE to EntryVisual(Icons.Outlined.Bloodtype, PwnPurpleRaw, PwnPurpleSoftRaw, R.drawable.ic_art_cycle),
-    KIND_CYCLE_END to EntryVisual(Icons.Outlined.Bloodtype, PwnPurpleRaw, PwnPurpleSoftRaw, R.drawable.ic_art_cycle),
-    KIND_CYCLE_LOG to EntryVisual(Icons.Outlined.Bloodtype, PwnPurpleRaw, PwnPurpleSoftRaw, R.drawable.ic_art_cycle),
+    KIND_CYCLE to EntryVisual(Icons.Outlined.Bloodtype, R.drawable.ic_art_cycle),
+    KIND_CYCLE_END to EntryVisual(Icons.Outlined.Bloodtype, R.drawable.ic_art_cycle),
+    KIND_CYCLE_LOG to EntryVisual(Icons.Outlined.Bloodtype, R.drawable.ic_art_cycle),
     KIND_MASTURBATION to
-        EntryVisual(Icons.Outlined.FavoriteBorder, PwnPurpleRaw, PwnPurpleSoftRaw, R.drawable.ic_art_sex),
+        EntryVisual(Icons.Outlined.FavoriteBorder, R.drawable.ic_art_sex),
     KIND_MORNING_CHECK to
-        EntryVisual(Icons.Outlined.FavoriteBorder, PwnPurpleRaw, PwnPurpleSoftRaw, R.drawable.ic_art_sex),
+        EntryVisual(Icons.Outlined.FavoriteBorder, R.drawable.ic_art_sex),
     KIND_PLAN to
-        EntryVisual(Icons.AutoMirrored.Outlined.EventNote, PwnIndigoRaw, PwnIndigoSoftRaw, R.drawable.ic_art_schedule),
-    KIND_LABS to EntryVisual(Icons.Outlined.Science, PwnBlueRaw, PwnBlueSoftRaw, R.drawable.ic_art_blood),
-    KIND_ALCOHOL to EntryVisual(Icons.Outlined.LocalBar, PwnOrangeRaw, PwnOrangeSoftRaw, R.drawable.ic_art_alcohol),
-    KIND_SMOKING to EntryVisual(Icons.Outlined.SmokingRooms, PwnMutedRaw, PwnBorderRaw, R.drawable.ic_art_smoking),
-    KIND_STOOL to EntryVisual(Icons.Outlined.Wc, PwnMutedRaw, PwnBorderRaw, R.drawable.ic_art_toilet),
+        EntryVisual(Icons.AutoMirrored.Outlined.EventNote, R.drawable.ic_art_schedule),
+    KIND_LABS to EntryVisual(Icons.Outlined.Science, R.drawable.ic_art_blood),
+    KIND_ALCOHOL to EntryVisual(Icons.Outlined.LocalBar, R.drawable.ic_art_alcohol),
+    KIND_SMOKING to EntryVisual(Icons.Outlined.SmokingRooms, R.drawable.ic_art_smoking),
+    KIND_STOOL to EntryVisual(Icons.Outlined.Wc, R.drawable.ic_art_toilet),
     // A visit out has its own drawing; the toilet stays on the stool rows, where it answers
     // all three of the kinds that share the [KIND_STOOL] row.
     KIND_URINATION to
-        EntryVisual(Icons.Outlined.WaterDrop, PwnBlueRaw, PwnBlueSoftRaw, R.drawable.ic_art_urination),
-    KIND_MED to EntryVisual(Icons.Outlined.Medication, PwnBlueRaw, PwnBlueSoftRaw, R.drawable.ic_art_doctor),
-    KIND_WORK to EntryVisual(Icons.Outlined.Work, PwnIndigoRaw, PwnIndigoSoftRaw, R.drawable.ic_art_time),
-    KIND_PAIN to EntryVisual(PainIcon, PwnIndigoRaw, PwnIndigoSoftRaw, R.drawable.ic_art_pain),
-    KIND_SYMPTOM to EntryVisual(SymptomIcon, PwnIndigoRaw, PwnIndigoSoftRaw, R.drawable.ic_art_doctor),
-    KIND_EAT to EntryVisual(Icons.Outlined.Restaurant, PwnOrangeRaw, PwnOrangeSoftRaw, R.drawable.ic_art_food),
-    KIND_ACTIVITY to EntryVisual(Icons.Outlined.FitnessCenter, PwnPurpleRaw, PwnPurpleSoftRaw, R.drawable.ic_art_sport),
+        EntryVisual(Icons.Outlined.WaterDrop, R.drawable.ic_art_urination),
+    KIND_MED to EntryVisual(Icons.Outlined.Medication, R.drawable.ic_art_doctor),
+    KIND_WORK to EntryVisual(Icons.Outlined.Work, R.drawable.ic_art_time),
+    KIND_PAIN to EntryVisual(PainIcon, R.drawable.ic_art_pain),
+    KIND_SYMPTOM to EntryVisual(SymptomIcon, R.drawable.ic_art_doctor),
+    KIND_EAT to EntryVisual(Icons.Outlined.Restaurant, R.drawable.ic_art_food),
+    KIND_ACTIVITY to EntryVisual(Icons.Outlined.FitnessCenter, R.drawable.ic_art_sport),
     // The workout's own drawing, greyed: the same exercise, not done.
-    KIND_NOT_DONE to EntryVisual(Icons.Outlined.FitnessCenter, PwnMutedRaw, PwnBorderRaw, R.drawable.ic_art_sport),
+    KIND_NOT_DONE to EntryVisual(Icons.Outlined.FitnessCenter, R.drawable.ic_art_sport),
 )
 
 internal fun JournalEntry.visual(): EntryVisual = KIND_VISUALS[kind] ?: measurementVisual()
@@ -781,16 +672,16 @@ internal fun kindVisual(kind: String): EntryVisual =
 /** A MEASUREMENT says what it is by which column is filled, not by its [JournalEntry.kind]. */
 private fun JournalEntry.measurementVisual(): EntryVisual = when {
     sleepStartAt != null ->
-        EntryVisual(Icons.Outlined.Bedtime, PwnBlueRaw, PwnBlueSoftRaw, R.drawable.ic_art_sleep)
+        EntryVisual(Icons.Outlined.Bedtime, R.drawable.ic_art_sleep)
 
     measurementHeartRateBpm != null ->
-        EntryVisual(Icons.Outlined.FavoriteBorder, PwnIndigoRaw, PwnIndigoSoftRaw, R.drawable.ic_art_pulse)
+        EntryVisual(Icons.Outlined.FavoriteBorder, R.drawable.ic_art_pulse)
 
     measurementHeightCm != null ->
-        EntryVisual(Icons.Outlined.Height, PwnIndigoRaw, PwnIndigoSoftRaw, R.drawable.ic_art_height)
+        EntryVisual(Icons.Outlined.Height, R.drawable.ic_art_height)
 
     else ->
-        EntryVisual(Icons.Outlined.MonitorWeight, PwnIndigoRaw, PwnIndigoSoftRaw, R.drawable.ic_art_weight)
+        EntryVisual(Icons.Outlined.MonitorWeight, R.drawable.ic_art_weight)
 }
 
 @Composable
@@ -816,84 +707,33 @@ internal fun PwnSectionTitle(title: String, trailing: String? = null) {
 
 /**
  * Back, what this page is, and — where the page carries them — the actions it offers on the right.
- * The title is centred on the page whatever stands beside it: the side with less on it is given the
- * width of the other, so nothing on the right leaves as much room as one button would take, and two
- * buttons there do not push the title half a button to the left of the pages opened from them. The
- * one exception is a title the centred gap cannot hold, which [titleSlot] lets use the slack.
  *
- * It is the first thing in a full-screen page, above the page's scroll rather than inside it, so
- * the arrow is reachable however far down the content has been read. The pages that hide the
- * bottom bar all wear it, because on those the system gesture and an undocumented swipe would
- * otherwise be the only ways out. It is Material's small top app bar in height,
- * which holds a title wrapped onto its second line at the default text size; only a larger text
- * size makes the bar taller.
+ * It is the first thing in a page, above the page's scroll rather than inside it, so the arrow is
+ * reachable however far down the content has been read. It stands on the page's ground, and with a
+ * [scene] it is as tall as [share] of the window, the field drawing that scene under the title: see
+ * [PwnHero], which this is with the way back in it.
  */
 @Composable
-internal fun PwnTopBar(title: String, onBack: () -> Unit, content: (@Composable () -> Unit)? = null) {
-    Layout(
-        content = {
-            IconButton(onClick = onBack, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    stringResource(R.string.common_back),
-                )
-            }
-            Text(
-                title,
-                // The page's name is its first heading, so a screen reader can jump by headings.
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                maxLines = TOP_BAR_TITLE_LINES,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) { content?.invoke() }
-        },
-        modifier = Modifier.fillMaxWidth()
-            .heightIn(min = PwnDimensions.topBarHeight)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-    ) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val back = measurables[0].measure(loose)
-        val trailing = measurables[2].measure(loose)
-        val side = maxOf(back.width, trailing.width)
-        val width = if (constraints.hasBoundedWidth) {
-            constraints.maxWidth
-        } else {
-            2 * side + measurables[1].maxIntrinsicWidth(constraints.maxHeight)
-        }
-        val (start, slot) = titleSlot(measurables[1], width, back.width, trailing.width)
-        val text = measurables[1].measure(Constraints.fixedWidth(slot))
-        val height = maxOf(constraints.minHeight, back.height, text.height, trailing.height)
-        // Relative: in Arabic the arrow stands on the right.
-        layout(width, height) {
-            back.placeRelative(0, (height - back.height) / 2)
-            text.placeRelative(start, (height - text.height) / 2)
-            trailing.placeRelative(width - trailing.width, (height - trailing.height) / 2)
-        }
-    }
-}
-
-/**
- * Where the top bar's title starts and how wide it is.
- *
- * Centred between two sides of equal width, unless that gap cannot hold it: a word wider than the
- * gap would break inside itself, and a title longer than [TOP_BAR_TITLE_LINES] lines of the gap
- * would be cut. Either happens with a long title beside two actions, or at a large font size. Then
- * the title takes everything between the arrow and whatever stands on the other side: a little off
- * centre, and the width centring held back is spent on the words. A title that fits is never moved.
- */
-private fun titleSlot(title: IntrinsicMeasurable, width: Int, start: Int, end: Int): Pair<Int, Int> {
-    val side = maxOf(start, end)
-    val centred = (width - 2 * side).coerceAtLeast(0)
-    val longestWord = title.minIntrinsicWidth(Constraints.Infinity)
-    val oneLine = title.maxIntrinsicWidth(Constraints.Infinity)
-    val fits = longestWord <= centred && oneLine <= centred * TOP_BAR_TITLE_LINES
-    return if (fits) side to centred else start to (width - start - end).coerceAtLeast(0)
-}
-
-private const val TOP_BAR_TITLE_LINES = 2
+@Suppress("LongParameterList")
+internal fun PwnTopBar(
+    title: String,
+    onBack: () -> Unit,
+    sub: String? = null,
+    scene: DotScene? = null,
+    share: Float = if (scene == null) 0f else SCENE_SHARE,
+    below: (@Composable ColumnScope.() -> Unit)? = null,
+    over: (@Composable BoxScope.() -> Unit)? = null,
+    content: (@Composable () -> Unit)? = null,
+) = PwnHero(
+    title = title,
+    onBack = onBack,
+    sub = sub,
+    scene = scene,
+    share = share,
+    below = below,
+    over = over,
+    actions = content,
+)
 
 /**
  * A choice that does not fit in a row of buttons: the answer on one line, and the list behind a tap.
@@ -953,9 +793,8 @@ internal fun PwnChoiceField(
                     contentDescription = label
                     stateDescription = answer
                 },
-            shape = RoundedCornerShape(PwnCorners.medium),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            shape = SheetFieldShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
@@ -988,13 +827,15 @@ internal fun PwnChoiceField(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (searchLabel != null) {
-                        OutlinedTextField(
+                        TextField(
                             value = typed,
                             onValueChange = { typed = it.take(CHOICE_SEARCH_MAX_CHARS) },
                             label = { Text(searchLabel) },
                             trailingIcon = { Icon(Icons.Outlined.Search, null, tint = PwnMuted) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
+                            shape = SheetFieldShape,
+                            colors = sheetFieldColors(),
                         )
                     }
                     // The rows scroll under the search field rather than taking it off the top.
@@ -1514,9 +1355,6 @@ internal fun PwnSwitchRow(
 /** Material's own disabled opacity, named once so the switch and anything after it agree. */
 private const val DISABLED_ALPHA = 0.38f
 
-/** Material's disabled outline: onSurface at this opacity, for a control drawn by its edge. */
-private const val DISABLED_OUTLINE_ALPHA = 0.12f
-
 /**
  * The shell every long choice in the app wears: a panel over the page, what it is at the top with
  * the way out beside it, the list in its own scroll, and — where there is something to confirm —
@@ -1544,7 +1382,7 @@ internal fun PwnPickerSheet(
             onDismissRequest = onDismiss,
             modifier = Modifier.swipeDownToClose(
                 onDismiss,
-                enabled = { scrolls.closesBySwipe },
+                enabled = { !scrolls.hasOpenChild },
             ) {
                 scrolls.canStartClose
             },
@@ -1593,9 +1431,15 @@ private val TILE_BREAKPOINTS = listOf(340.dp, 520.dp)
  * row holds as many as the screen is wide enough for: two on a small phone, four on a tablet.
  */
 @Composable
-internal fun PwnTileGrid(count: Int, modifier: Modifier = Modifier, tile: @Composable (Int) -> Unit) {
+internal fun PwnTileGrid(
+    count: Int,
+    modifier: Modifier = Modifier,
+    /** How many stand in a row, for the few that would leave one alone in the last of them. */
+    columns: Int? = null,
+    tile: @Composable (Int) -> Unit,
+) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val columns = 2 + TILE_BREAKPOINTS.count { maxWidth >= it }
+        val columns = columns ?: (2 + TILE_BREAKPOINTS.count { maxWidth >= it })
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (first in 0 until count step columns) {
                 val last = minOf(first + columns, count)
@@ -1643,8 +1487,7 @@ internal fun PwnTile(
     val interaction = remember { MutableInteractionSource() }
     // A one-tap tile answers the press the way the app's buttons do.
     val shape = rememberPressedShape(interaction, PwnCorners.largeIncreased)
-    val color = if (lit) scheme.primaryContainer else scheme.surface
-    val border = tileBorder(lit, enabled)
+    val color = if (lit) scheme.primary else scheme.surfaceContainerHigh
     val modifier = Modifier.fillMaxWidth().fillMaxHeight().tileSemantics(selected, expanded, onClick)
     val content: @Composable () -> Unit = {
         TileContent(art, icon, title, detail, enabled, lit, ticked = selected == true && expanded == null)
@@ -1657,7 +1500,6 @@ internal fun PwnTile(
             enabled = enabled,
             shape = shape,
             color = color,
-            border = border,
             interactionSource = interaction,
             content = content,
         )
@@ -1668,7 +1510,6 @@ internal fun PwnTile(
             enabled = enabled,
             shape = shape,
             color = color,
-            border = border,
             interactionSource = interaction,
             content = content,
         )
@@ -1703,23 +1544,6 @@ private fun Modifier.tileSemantics(selected: Boolean?, expanded: Boolean?, onCli
     }
 }
 
-/**
- * A lit tile's edge is the accent and twice the width, so it is told apart by shape as well as hue.
- * Disabled — the few seconds after a tap while it is shut — the edge fades as Material fades a
- * disabled outline, and a lit edge keeps its accent at the disabled opacity.
- */
-@Composable
-private fun tileBorder(lit: Boolean, enabled: Boolean): BorderStroke {
-    val scheme = MaterialTheme.colorScheme
-    val edge = if (lit) scheme.primary else scheme.outline
-    val color = when {
-        enabled -> edge
-        lit -> edge.copy(alpha = DISABLED_ALPHA)
-        else -> scheme.onSurface.copy(alpha = DISABLED_OUTLINE_ALPHA)
-    }
-    return BorderStroke(if (lit) 2.dp else 1.dp, color)
-}
-
 @Composable
 private fun TileContent(
     art: Int?,
@@ -1730,32 +1554,31 @@ private fun TileContent(
     lit: Boolean,
     ticked: Boolean,
 ) {
-    val disabledInk = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (lit) scheme.onPrimary else scheme.onSurface
+    val drawn = if (lit) {
+        ThemeIconColors(scheme.onPrimary, scheme.onPrimary, scheme.primary, scheme.onPrimary)
+    } else {
+        LocalThemeIconColors.current
+    }
+    val fade = if (enabled) 1f else DISABLED_ALPHA
     Box(Modifier.fillMaxWidth()) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier.fillMaxWidth().padding(14.dp).alpha(fade),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // A lit tile draws in the accent set, the way the bar's current stop does; every other
-            // tile wears the app's quiet icon set.
-            CompositionLocalProvider(
-                LocalThemeIconColors provides if (lit) LocalAccentIconColors.current else LocalThemeIconColors.current,
-            ) {
-                PwnGlyph(
-                    art,
-                    icon,
-                    PwnIndigoSoft,
-                    null,
-                    Modifier.size(48.dp).alpha(if (enabled) 1f else DISABLED_ALPHA),
-                )
+            CompositionLocalProvider(LocalThemeIconColors provides drawn) {
+                if (art == null) {
+                    Icon(icon, null, Modifier.size(28.dp), tint = drawn.ink)
+                } else {
+                    Image(themePainterResource(art), null, Modifier.size(28.dp))
+                }
             }
             Text(
                 title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else disabledInk,
-                textAlign = TextAlign.Center,
+                Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.titleSmall,
+                color = ink,
                 maxLines = TILE_TITLE_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1764,9 +1587,8 @@ private fun TileContent(
             detail?.let {
                 Text(
                     it,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (enabled) PwnMuted else disabledInk,
-                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (lit) scheme.onPrimary else PwnMuted,
                     maxLines = TILE_DETAIL_LINES,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1776,8 +1598,8 @@ private fun TileContent(
             Icon(
                 Icons.Outlined.Check,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
-                modifier = Modifier.align(Alignment.TopEnd).padding(PwnSpacing.small).size(18.dp),
+                tint = ink.copy(alpha = fade),
+                modifier = Modifier.align(Alignment.TopEnd).padding(PwnSpacing.medium).size(18.dp),
             )
         }
     }
@@ -1787,14 +1609,9 @@ private const val TILE_TITLE_LINES = 3
 private const val TILE_DETAIL_LINES = 2
 
 /**
- * Material's filter chip, with the cues its state is read by kept legible on this palette.
- *
- * Left on defaults the chip is outlined in outlineVariant, a tonal hairline that all but vanishes on
- * a card, and a chosen chip differs only by a secondaryContainer fill one tonal step off that card.
- * Here an unchosen chip is outlined in `outline` (3:1 on every surface tier, DesignContrastTest),
- * and a chosen one is filled and carries Material's check mark — the cue that does not depend on
- * colour. A chip with its own [leadingIcon], or a removable one with a [trailingIcon], keeps that
- * icon instead of the check.
+ * Material's filter chip as a pill of the section: tinted while it is not chosen, filled with the accent
+ * and ticked once it is — the tick being the cue that does not depend on colour. A chip with its own
+ * [leadingIcon], or a removable one with a [trailingIcon], keeps that icon instead of the tick.
  */
 @Composable
 internal fun PwnFilterChip(
@@ -1815,21 +1632,19 @@ internal fun PwnFilterChip(
         label = { Text(label, modifier = Modifier.padding(vertical = PwnSpacing.small)) },
         modifier = modifier,
         enabled = enabled,
+        shape = CircleShape,
         leadingIcon = leading?.let { { Icon(it, null, Modifier.size(FilterChipDefaults.IconSize)) } },
         trailingIcon = trailingIcon?.let { { Icon(it, null, Modifier.size(FilterChipDefaults.IconSize)) } },
         colors = FilterChipDefaults.filterChipColors(
-            labelColor = scheme.onSurfaceVariant,
-            iconColor = scheme.onSurfaceVariant,
-            selectedContainerColor = scheme.secondaryContainer,
-            selectedLabelColor = scheme.onSecondaryContainer,
-            selectedLeadingIconColor = scheme.onSecondaryContainer,
-            selectedTrailingIconColor = scheme.onSecondaryContainer,
+            containerColor = scheme.primaryContainer,
+            labelColor = scheme.onPrimaryContainer,
+            iconColor = scheme.primary,
+            selectedContainerColor = scheme.primary,
+            selectedLabelColor = scheme.onPrimary,
+            selectedLeadingIconColor = scheme.onPrimary,
+            selectedTrailingIconColor = scheme.onPrimary,
         ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = enabled,
-            selected = selected,
-            borderColor = scheme.outline,
-        ),
+        border = null,
     )
 }
 
@@ -1853,21 +1668,18 @@ internal fun PwnChoiceChip(
     leadingIcon: ImageVector? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(PwnCorners.small)
     val ink = when {
         !enabled -> scheme.onSurface.copy(alpha = DISABLED_ALPHA)
-        selected -> scheme.onSecondaryContainer
-        else -> scheme.onSurfaceVariant
+        selected -> scheme.onPrimary
+        else -> scheme.onPrimaryContainer
     }
-    val edge = if (enabled) scheme.outline else scheme.onSurface.copy(alpha = DISABLED_OUTLINE_ALPHA)
     Row(
         modifier
             // Wrapped labels grow with their padding; the target around a short chip is 48dp.
             .minimumInteractiveComponentSize()
             .heightIn(min = FilterChipDefaults.Height)
-            .clip(shape)
-            .background(if (selected) scheme.secondaryContainer else Color.Transparent)
-            .then(if (selected) Modifier else Modifier.border(1.dp, edge, shape))
+            .clip(CircleShape)
+            .background(if (selected) scheme.primary else scheme.primaryContainer)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(
                 start = if (selected) PwnSpacing.small else PwnSpacing.large,
@@ -1890,13 +1702,9 @@ internal fun PwnChoiceChip(
 }
 
 /**
- * A row of answers to one question: a pale track with a filled pill standing on the answer given.
- *
- * The pill is a solid fill rather than a tinted panel, which would need an outline to be legible
- * at all. [PwnBlueInk] carries the page colour as its text: the pill stands 5.44:1 off the track in
- * daylight and 7.59:1 after dusk, and its word 5.34:1 and 8.23:1 on it — DesignContrastTest holds
- * both pairs. The answers not given stay in plain ink, with a hairline between neighbours so three
- * words do not read as one sentence.
+ * A row of answers to one question: a tinted track with a pill of the accent standing on the answer
+ * given. The pill owes the track 3:1 and carries its word at 4.5:1 on every ground — DesignContrastTest
+ * holds both.
  */
 @Composable
 internal fun PwnSegmentedControl(
@@ -1909,8 +1717,7 @@ internal fun PwnSegmentedControl(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = track,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         // Which segment is on is drawn in colour and weight only, so the state has to be said as
         // well: selectable carries it to a screen reader, selectableGroup says the segments are one
@@ -1921,11 +1728,6 @@ internal fun PwnSegmentedControl(
         ) {
             options.forEachIndexed { index, option ->
                 val active = index == selected
-                // Between two answers neither of which is given; beside the pill it would be a
-                // second edge drawn against the first.
-                if (index > 0 && !active && index - 1 != selected) {
-                    Box(Modifier.width(1.dp).height(20.dp).background(PwnBorder))
-                }
                 Row(
                     Modifier.weight(1f)
                         // Clipped, so the pressed layer of a segment is the pill it would become
@@ -1967,66 +1769,6 @@ internal fun PwnSegmentedControl(
         }
     }
 }
-
-@Composable
-internal fun RowScope.PwnCompactHealthCard(
-    art: Int?,
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    // The clickable Surface rather than a clickable modifier ahead of a plain one, so the pressed
-    // layer is clipped to the card's corners; the role is said outright, since that Surface
-    // announces no role of its own.
-    Surface(
-        onClick = onClick,
-        // fillMaxHeight so a row measured at IntrinsicSize.Min gives both cards the taller height
-        // rather than leaving the shorter description with a shorter card.
-        modifier = Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Button },
-        shape = RoundedCornerShape(PwnCorners.largeIncreased),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-    ) {
-        // The picture over the words rather than beside them. Two of these share a phone's width,
-        // and side by side the glyph and the chevron would leave the title about ninety pixels — enough
-        // for "Mood" and not for "Breathing", which would come out as "Breathi" over "ng".
-        Column(
-            Modifier.padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            PwnGlyph(
-                art,
-                icon,
-                MaterialTheme.colorScheme.surface,
-                null,
-                Modifier.size(44.dp),
-            )
-            // Wrapping rather than cut: it is the card's only name, and in a longer language or at
-            // a large font size one line would cut it short. The row already evens the two cards'
-            // heights, so a title on two lines costs its neighbour nothing.
-            Text(
-                title,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                subtitle,
-                // Softened so the title leads, but no further than a 12sp line can stand: at 85%
-                // it measures 9.02:1 light and 7.98:1 dark on the card's primaryContainer, and
-                // DesignContrastTest holds it to 4.5:1.
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = COMPACT_SUBTITLE_ALPHA),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-/** How strongly a [PwnCompactHealthCard]'s description is drawn against its title's ink. */
-internal const val COMPACT_SUBTITLE_ALPHA = 0.85f
 
 internal val FoodIcon = Icons.Outlined.Restaurant
 internal val ActivityIcon = Icons.Outlined.FitnessCenter

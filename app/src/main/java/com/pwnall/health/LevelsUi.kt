@@ -4,53 +4,57 @@ import android.content.Context
 import android.database.SQLException
 import android.provider.Settings
 import android.util.Log
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,7 +71,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.random.Random
 
 /** Only foreground time counts, including an app left open through midnight on any screen. */
 @Composable
@@ -170,117 +173,346 @@ internal fun rememberAnnualXp(today: LocalDate): AnnualXp {
 @Composable
 internal fun LevelBadge(xp: AnnualXp, onOpen: () -> Unit) {
     val progress = xp.progress
-    // A floor rather than a size: at a large font scale the two lines outgrow 58dp, and the
-    // badge grows with them, square, instead of cutting the number off.
+    val level = progress.level.toLong().formatted()
+    val spoken = "${stringResource(R.string.level_short)} $level"
+    // A floor rather than a size: at a large font scale the figure outgrows the ring, and the
+    // badge grows with it, square, instead of cutting the number off.
     Box(
-        Modifier.squareAtLeast(58.dp).clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.level_details), onClick = onOpen),
+        Modifier.squareAtLeast(48.dp).clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.level_details), onClick = onOpen)
+            .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator(
             progress = { progress.fraction },
             modifier = Modifier.matchParentSize().padding(2.dp),
-            color = PwnIndigo,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            strokeWidth = 3.dp,
+            color = PwnSun,
+            trackColor = Color.White.copy(alpha = 0.25f),
+            strokeWidth = 3.5.dp,
         )
-        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                stringResource(R.string.level_short),
-                style = MaterialTheme.typography.labelSmall,
-                color = PwnMuted,
-            )
-            Text(
-                progress.level.toLong().formatted(),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        Text(
+            level,
+            Modifier.padding(8.dp).clearAndSetSemantics { },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
 /**
- * The level on a page of its own: what it stands at, what the year has paid for it, and the six
- * kinds of record that pay. A page rather than a dialog: a dialog could show the same figures but
- * not the standing of them — a dialog is an interruption, and a year's progress is something to
- * look at.
- *
- * No rules are printed under the figures: every row already names what it counts.
+ * The level on a page of its own: the year as a dot a day with the days the app was opened on, what the
+ * level stands at, the medals, and the six kinds of record that pay for it. A page rather than a
+ * dialog: a dialog is an interruption, and a year's progress is something to look at.
  */
 @Composable
 internal fun LevelsScreen(modifier: Modifier, onBack: () -> Unit) {
-    val xp = rememberAnnualXp(rememberToday())
-    Column(modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(R.string.level_screen_title), onBack)
-        Column(
-            Modifier.fillMaxSize().panelVerticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = LocalBottomBarInset.current + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            LevelSummaryCard(xp)
-            LevelSourcesCard(xp)
+    val today = rememberToday()
+    val xp = rememberAnnualXp(today)
+    val context = LocalContext.current
+    val dao = remember(context) { StepsDb.get(context).dao() }
+    val opens by remember(dao) { dao.appOpenDays() }.collectAsStateWithLifecycle(emptyList())
+    val days by remember(dao, today.year) { dao.daysSince(today.withDayOfYear(1).toString()) }
+        .collectAsStateWithLifecycle(emptyList())
+    val medals = remember(days, today.year) { stepAchievements(days, today.year) }
+    var opened by rememberSaveable { mutableStateOf<Long?>(null) }
+    val scroll = rememberScrollState()
+    val medal = opened?.takeIf { rung -> medals.any { it.threshold == rung } }
+    PwnPageHost(sheet = medal != null, onClose = { opened = null }, modifier = modifier) { base ->
+        if (medal == null) {
+            LevelsPage(base, today, xp, opens, days, medals, scroll, onBack) { opened = it }
+        } else {
+            MedalPages(medals, medal, days.sumOf(DaySteps::steps), { opened = it }, { opened = null }, base)
         }
     }
 }
 
-/** The disc and the bar under it: where the level stands and how far into the next one it is. */
+/** The page of the medal for [opened] steps, and over it the picture to send once it is won. */
 @Composable
-private fun LevelSummaryCard(xp: AnnualXp) {
-    val progress = xp.progress
-    val maxed = progress.level == MAX_USER_LEVEL
-    PwnCard(Modifier.fillMaxWidth()) {
+internal fun MedalPages(
+    medals: List<Achievement>,
+    opened: Long,
+    walked: Long,
+    onOpen: (Long) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var sharing by rememberSaveable { mutableStateOf(false) }
+    val medal = medals.first { it.threshold == opened }
+    val prize = medalPrize(medal, medals)
+    if (sharing && prize != null) {
+        BackHandler { sharing = false }
+        PosterPage(prize, { sharing = false }, modifier)
+    } else {
+        MedalPage(modifier, medal, medals, walked, onClose, { sharing = true }, onOpen)
+    }
+}
+
+@Composable
+private fun LevelsPage(
+    modifier: Modifier,
+    today: LocalDate,
+    xp: AnnualXp,
+    opens: List<AppOpenDay>,
+    days: List<DaySteps>,
+    medals: List<Achievement>,
+    scroll: ScrollState,
+    onBack: () -> Unit,
+    onMedal: (Long) -> Unit,
+) {
+    val streak = remember(opens, today) { openingStreak(opens, today) }
+    val scene = remember(opens, today, streak) { yearScene(opens, today, streak) }
+    val run = pluralStringResource(R.plurals.widget_level_streak, streak, streak)
+    Column(modifier.fillMaxSize()) {
+        PwnTopBar(
+            stringResource(R.string.level_screen_title),
+            onBack,
+            sub = "${stringResource(R.string.level_dots)} · $run",
+            scene = scene,
+            share = YEAR_SHARE,
+        )
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier.fillMaxWidth().weight(1f).panelVerticalScroll(scroll)
+                .padding(horizontal = 20.dp)
+                .padding(bottom = LocalBottomBarInset.current + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            LevelDisc(progress.level)
-            Text(
-                stringResource(R.string.level_title, progress.level),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                stringResource(R.string.level_year_xp, xp.total.formatted()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = PwnMuted,
-            )
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (maxed) {
-                        stringResource(R.string.level_max)
-                    } else {
-                        stringResource(
-                            R.string.level_xp_of,
-                            progress.earned.formatted(),
-                            progress.required.formatted(),
-                        )
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+            LevelStanding(xp.progress)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PwnSectionTitle(
+                    stringResource(R.string.level_step_medals),
+                    stringResource(R.string.achievement_year_value, days.sumOf(DaySteps::steps).formatted()),
                 )
-                if (!maxed) {
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        stringResource(R.string.level_to_next),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PwnMuted,
-                    )
-                }
+                StepMedals(medals, null, onMedal)
             }
-            Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { progress.fraction },
-                modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
-                color = PwnIndigo,
-                trackColor = MaterialTheme.colorScheme.secondaryContainer,
-                gapSize = 0.dp,
-                drawStopIndicator = {},
-            )
+            LevelSources(xp)
         }
     }
 }
+
+/** A dot a day of the year: large where the app was opened, in yellow for the run of days that is still on. */
+private fun yearScene(opens: List<AppOpenDay>, today: LocalDate, streak: Int): DotScene {
+    val opened = opens.mapNotNullTo(HashSet()) { it.day.toLocalDateOrNull() }
+    val last = if (today in opened) today else today.minusDays(1)
+    val since = last.minusDays(streak.toLong())
+    val cells = (1..today.lengthOfYear()).map(today::withDayOfYear).map { day ->
+        when {
+            day > since && day <= last -> DotCell(OPEN_DAY, tone = DotTone.SUN)
+            day in opened -> DotCell(OPEN_DAY)
+            else -> DotCell(QUIET_DAY, if (day > today) 0.3f else 0.45f)
+        }
+    }
+    return CellsScene("year", DAYS_ACROSS, cells, CellMargins(largest = DAY_ROOM))
+}
+
+/** The level and how far into the next one it is. */
+@Composable
+private fun LevelStanding(progress: LevelProgress) {
+    val maxed = progress.level == MAX_USER_LEVEL
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PwnSectionTitle(
+            stringResource(R.string.level_title, progress.level),
+            if (maxed) {
+                null
+            } else {
+                stringResource(R.string.level_xp_of, progress.earned.formatted(), progress.required.formatted())
+            },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                stringResource(if (maxed) R.string.level_max else R.string.level_to_next)
+                    .replaceFirstChar(Char::uppercase),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (!maxed) {
+                Text(
+                    stringResource(R.string.level_xp_value, (progress.required - progress.earned).formatted()),
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
+        PwnMeter(progress.fraction)
+    }
+}
+
+/** The year's medals side by side, the won ones in yellow; [chosen] is the one its page is open on. */
+@Composable
+internal fun StepMedals(medals: List<Achievement>, chosen: Long?, onOpen: (Long) -> Unit) {
+    val short = compactNumbers()
+    Row(Modifier.fillMaxWidth()) {
+        medals.forEach { medal ->
+            val name = short.format(medal.threshold)
+            val state = medal.earnedOnDay?.let { stringResource(R.string.achievement_earned_value, dayInWords(it)) }
+                ?: stringResource(R.string.achievement_locked)
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(PwnCorners.large))
+                    .clickable(role = Role.Button) { onOpen(medal.threshold) }
+                    .semantics(mergeDescendants = true) {
+                        stateDescription = state
+                        selected = medal.threshold == chosen
+                    }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val ring = if (medal.threshold == chosen) MaterialTheme.colorScheme.primary else Color.Transparent
+                Box(
+                    Modifier.border(2.dp, ring, CircleShape).padding(4.dp).size(44.dp).background(
+                        if (medal.earned) PwnSun else MaterialTheme.colorScheme.primaryContainer,
+                        CircleShape,
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Outlined.EmojiEvents,
+                        null,
+                        Modifier.size(24.dp),
+                        tint = if (medal.earned) PwnOnSun else PwnMuted,
+                    )
+                }
+                Text(
+                    name,
+                    color = if (medal.earned) PwnInk else PwnMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+/** What earned the year's XP, one row per kind with the rule it is counted by. */
+@Composable
+private fun LevelSources(xp: AnnualXp) {
+    val sources = listOf(
+        LevelSource(R.string.level_opens, R.string.level_rule_opens, Icons.Outlined.Smartphone, xp.opens),
+        LevelSource(R.string.level_steps, R.string.level_rule_steps, WalkIcon, xp.steps),
+        LevelSource(R.string.level_meals, R.string.level_rule_meals, CalendarFilter.FOOD.icon, xp.meals),
+        LevelSource(R.string.level_workouts, R.string.level_rule_workouts, CalendarFilter.WORKOUTS.icon, xp.workouts),
+        LevelSource(R.string.level_visits, R.string.level_rule_visits, CalendarFilter.VISITS.icon, xp.visits),
+        LevelSource(R.string.level_medals, R.string.level_rule_medals, Icons.Outlined.EmojiEvents, xp.medals),
+    )
+    Column {
+        PwnSectionTitle(
+            stringResource(R.string.level_sources),
+            stringResource(R.string.level_year_xp, xp.total.formatted()),
+        )
+        sources.forEachIndexed { index, source ->
+            PwnRow(
+                stringResource(source.title),
+                sub = stringResource(source.rule),
+                icon = source.icon,
+                rule = index < sources.lastIndex,
+            ) {
+                Text(
+                    stringResource(R.string.level_xp_value, source.xp.formatted()),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+    }
+}
+
+private class LevelSource(val title: Int, val rule: Int, val icon: ImageVector, val xp: Long)
+
+/** One medal of the year: the medal itself, the day it was won or the way still left to it. */
+@Composable
+private fun MedalPage(
+    modifier: Modifier,
+    medal: Achievement,
+    medals: List<Achievement>,
+    walked: Long,
+    onBack: () -> Unit,
+    onShare: () -> Unit,
+    onOpen: (Long) -> Unit,
+) {
+    val scene = remember(medal) { MedalScene("${medal.threshold}", medal.earned, medal.progress) }
+    val share = medal.earnedOnDay?.let { onShare }
+    Column(modifier.fillMaxSize()) {
+        PwnTopBar(
+            stringResource(
+                R.string.home_peak_hour,
+                compactNumbers().format(medal.threshold),
+                stringResource(R.string.steps_unit),
+            ),
+            onBack,
+            sub = medal.earnedOnDay?.let { stringResource(R.string.achievement_earned_value, dayInWords(it)) }
+                ?: stringResource(R.string.achievement_locked),
+            scene = scene,
+            share = MEDAL_SHARE,
+        )
+        Column(
+            Modifier.fillMaxWidth().weight(1f).panelVerticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            StepMedals(medals, medal.threshold, onOpen)
+            if (medal.earned) {
+                Text(
+                    stringResource(R.string.achievement_year_value, medal.threshold.formatted()),
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        stringResource(R.string.medal_left, (medal.threshold - walked).coerceAtLeast(0).formatted()),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        stringResource(R.string.home_percent, (medal.progress * 100).toInt()),
+                        color = PwnMuted,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                PwnMeter(medal.progress)
+            }
+        }
+        share?.let {
+            Button(
+                it,
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+                    .padding(top = 8.dp, bottom = LocalBottomBarInset.current + 16.dp)
+                    .heightIn(min = PwnDimensions.mediumButtonHeight),
+            ) { Text(stringResource(R.string.poster_open)) }
+        }
+    }
+}
+
+/** What a won [medal]'s picture says; null for one that has no day to its name. */
+@Composable
+private fun medalPrize(medal: Achievement, medals: List<Achievement>): Prize? {
+    val day = medal.earnedOnDay ?: return null
+    val title = stringResource(R.string.achievement_earned_value, dayInWords(day))
+    val unit = stringResource(R.string.prize_year)
+    val won = PrizeFact(
+        stringResource(R.string.routines_of, medals.count(Achievement::earned), medals.size),
+        stringResource(R.string.level_step_medals),
+    )
+    return remember(medal, title, unit, won) {
+        val name = "PWN.Health-${badgeLabel(medal.threshold)}"
+        Prize(title, medal.threshold.formatted(), unit, listOf(won), MedalScene("poster", true), name)
+    }
+}
+
+@Composable
+private fun dayInWords(day: String): String {
+    val locale = LocalLocale.current.platformLocale
+    return dayLabel(day, remember(locale) { localizedDatePattern(locale, "yMMMMd", "d MMMM yyyy") })
+}
+
+/** How much of the window the year and a medal take on their pages. */
+private const val YEAR_SHARE = 0.42f
+private const val MEDAL_SHARE = 0.56f
+
+/** The year in fourteen rows as wide as a phone, a day no further from the next row than from the next day. */
+private const val DAYS_ACROSS = 27
+private const val DAY_ROOM = 15f
+private const val OPEN_DAY = 0.74f
+private const val QUIET_DAY = 0.18f
 
 /**
  * A square as large as its content needs and never smaller than [minimum]: a badge that grows with
@@ -296,179 +528,9 @@ private fun Modifier.squareAtLeast(minimum: Dp) = layout { measurable, constrain
     layout(side, side) { placeable.place(0, 0) }
 }
 
-/** The whole figure the page is about, lit from behind so the number is the brightest thing on it. */
-@Composable
-private fun LevelDisc(level: Int) {
-    Box(Modifier.size(172.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.radialGradient(listOf(PwnIndigo.copy(alpha = 0.22f), Color.Transparent)),
-                CircleShape,
-            ),
-        )
-        Box(
-            Modifier.squareAtLeast(104.dp).background(PwnIndigoSoft, CircleShape).padding(16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                level.toLong().formatted(),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                color = PwnIndigoDark,
-            )
-        }
-        // Decoration, and read as such: they are unlabelled, so a screen reader passes them by.
-        val context = LocalContext.current
-        val animated = remember(context) { context.animationsOn() }
-        repeat(STAR_COUNT) { index ->
-            Star(index, animated, level)
-        }
-    }
-}
-
-/**
- * Every place a star may light: a ring around the disc, wobbling in and out so it does not read as
- * a drawn circle, and nowhere near the middle, which belongs to the number.
- */
-private val STAR_SPOTS = listOf(
-    BiasAlignment(0.14f, -0.73f), BiasAlignment(0.51f, -0.78f), BiasAlignment(0.66f, -0.45f),
-    BiasAlignment(0.95f, -0.19f), BiasAlignment(0.70f, 0.14f), BiasAlignment(0.73f, 0.49f),
-    BiasAlignment(0.44f, 0.65f), BiasAlignment(0.19f, 0.93f), BiasAlignment(-0.15f, 0.75f),
-    BiasAlignment(-0.50f, 0.76f), BiasAlignment(-0.69f, 0.46f), BiasAlignment(-0.94f, 0.19f),
-    BiasAlignment(-0.72f, -0.14f), BiasAlignment(-0.72f, -0.47f), BiasAlignment(-0.44f, -0.65f),
-    BiasAlignment(-0.18f, -0.90f),
-)
-
-/**
- * How many are alight at once, and how big each is.
- *
- * Star `i` draws only from spots `i`, `i + 4`, `i + 8`… — every fourth place on the ring. That is
- * the whole of the collision handling: two stars can never choose the same spot, without any shared
- * state between them saying which places are taken, and each still ranges right around the disc.
- */
-private const val STAR_COUNT = 4
-private val STAR_SIZES = listOf(27.dp, 21.dp, 31.dp, 18.dp)
-
-/**
- * One star: it lights and goes out once somewhere on the ring, then lights again somewhere else
- * and stays lit, still, for as long as the page is open.
- *
- * Every duration is drawn afresh, and so is each place. Fixed timings would give four lights pulsing
- * in lockstep, which reads as one mechanism blinking rather than as a sky.
- *
- * For as long as the page is open — an endless twinkle is fine for this purely decorative
- * light (it carries no figure). With animations switched off on the phone the stars stand lit and
- * still, so nothing moves that the person cannot stop.
- */
-@Composable
-private fun BoxScope.Star(index: Int, animated: Boolean, level: Int) {
-    val spots = remember(index) { STAR_SPOTS.filterIndexed { spot, _ -> spot % STAR_COUNT == index } }
-    val glow = remember { Animatable(if (animated) 0f else 1f) }
-    // Standing still, the four would otherwise crowd into four neighbouring places on the ring.
-    var at by remember(index) { mutableIntStateOf(index % spots.size) }
-    LaunchedEffect(animated, level) {
-        if (!animated) return@LaunchedEffect
-        glow.snapTo(0f)
-        delay(Random.nextLong(STAR_FIRST_LIGHT_MS))
-        while (true) {
-            at = nextSpot(at, spots.size)
-            glow.animateTo(1f, tween(Random.nextInt(STAR_IN_MS.first, STAR_IN_MS.last)))
-            delay(Random.nextLong(STAR_LIT_MS.first, STAR_LIT_MS.last))
-            glow.animateTo(0f, tween(Random.nextInt(STAR_OUT_MS.first, STAR_OUT_MS.last)))
-            delay(Random.nextLong(STAR_DARK_MS.first, STAR_DARK_MS.last))
-        }
-    }
-    val colour = PwnPurple
-    Canvas(
-        // graphicsLayer rather than Modifier.alpha: the fade is then a re-composite of a layer
-        // already drawn, so an open page does not rebuild its tree twenty times a second. The
-        // swell from just over half size is what makes the light arrive rather than switch on.
-        Modifier.align(spots[at]).size(STAR_SIZES[index]).graphicsLayer {
-            alpha = glow.value
-            scaleX = 0.55f + 0.45f * glow.value
-            scaleY = scaleX
-        },
-    ) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        // Four arms with a waist between them. Each curve bends toward the middle, but its control
-        // point stops short of it — put the control exactly on the centre and all four arms pinch
-        // away to hairlines that read as dirt on the screen rather than as a star.
-        val bx = cx * STAR_WAIST
-        val by = cy * STAR_WAIST
-        val star = Path().apply {
-            moveTo(cx, 0f)
-            quadraticTo(cx + bx, cy - by, size.width, cy)
-            quadraticTo(cx + bx, cy + by, cx, size.height)
-            quadraticTo(cx - bx, cy + by, 0f, cy)
-            quadraticTo(cx - bx, cy - by, cx, 0f)
-            close()
-        }
-        drawPath(star, colour)
-    }
-}
-
-/**
- * Any spot but the one a star is standing on, and it moves while it is dark: a star that slid
- * between its places would be a trail, not a light going on somewhere else.
- */
-private fun nextSpot(at: Int, spots: Int): Int = (at + 1 + Random.nextInt(spots - 1)) % spots
-
-/** Enough spread that the four do not all arrive together on the first frame of the page. */
-private const val STAR_FIRST_LIGHT_MS = 700L
-
-/** How far the curves stop short of the centre. Lower is a thinner star; zero is a hairline. */
-private const val STAR_WAIST = 0.19f
-
-private val STAR_IN_MS = 500..800
-private val STAR_LIT_MS = 300L..700L
-private val STAR_OUT_MS = 500..800
-private val STAR_DARK_MS = 200L..500L
-
 /**
  * Whether this phone wants to see movement at all. A person who has turned animations off in
- * developer options or in accessibility gets the stars standing still and lit from the start, and
- * the symptom chat's three dots standing still too.
+ * developer options or in accessibility gets the symptom chat's three dots standing still.
  */
 internal fun Context.animationsOn(): Boolean =
     Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-
-/** What earned the year's XP, one row per kind, in the order the rules below list them. */
-@Composable
-private fun LevelSourcesCard(xp: AnnualXp) {
-    val sources = listOf(
-        Triple(R.string.level_opens, R.drawable.ic_art_home, xp.opens),
-        Triple(R.string.level_steps, R.drawable.ic_art_steps, xp.steps),
-        Triple(R.string.level_meals, R.drawable.ic_art_food, xp.meals),
-        Triple(R.string.level_workouts, R.drawable.ic_art_sport, xp.workouts),
-        Triple(R.string.level_visits, R.drawable.ic_art_doctor, xp.visits),
-        Triple(R.string.level_medals, R.drawable.ic_art_trophy, xp.medals),
-    )
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
-            Text(
-                stringResource(R.string.level_sources),
-                Modifier.padding(horizontal = 20.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            sources.forEachIndexed { index, (label, art, value) ->
-                if (index > 0) HorizontalDivider(Modifier.padding(start = 76.dp, end = 20.dp), color = PwnBorder)
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Image(themePainterResource(art), null, Modifier.size(44.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.level_xp_value, value.formatted()),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PwnMuted,
-                    )
-                }
-            }
-        }
-    }
-}

@@ -37,13 +37,14 @@ import androidx.compose.ui.unit.dp
 internal fun AllergyPanelRows(rows: List<AllergenResult>) {
     var all by rememberSaveable { mutableStateOf(false) }
     val positive = rows.filter(AllergenResult::positive)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column {
         Text(
             stringResource(R.string.allergy_panel_count, rows.size, positive.size),
+            Modifier.padding(top = 2.dp, bottom = 6.dp),
             color = PwnMuted,
             style = MaterialTheme.typography.bodySmall,
         )
-        (if (all) rows else positive).forEach { AllergenLine(it) }
+        (if (all) rows else positive).forEachIndexed { index, row -> AllergenLine(row, index) }
         if (!all && rows.size > positive.size) {
             TextButton(onClick = { all = true }) { Text(stringResource(R.string.allergy_panel_show_all, rows.size)) }
         }
@@ -51,9 +52,9 @@ internal fun AllergyPanelRows(rows: List<AllergenResult>) {
 }
 
 @Composable
-private fun AllergenLine(row: AllergenResult) {
+private fun AllergenLine(row: AllergenResult, index: Int) {
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().striped(index).padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -79,18 +80,16 @@ private val CODE_WIDTH = 56.dp
 @Composable
 internal fun AllergyPanelsCard(panels: List<Pair<String, List<AllergenResult>>>) {
     if (panels.isEmpty()) return
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                stringResource(R.string.allergy_panels_title),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-            )
-            panels.forEachIndexed { index, (day, rows) ->
-                key(index, day) {
-                    Text(labDayText(day), fontWeight = FontWeight.SemiBold)
-                    AllergyPanelRows(rows)
-                }
+    Column(Modifier.fillMaxWidth()) {
+        SheetSection(stringResource(R.string.allergy_panels_title))
+        panels.forEachIndexed { index, (day, rows) ->
+            key(index, day) {
+                Text(
+                    labDayText(day),
+                    Modifier.padding(top = if (index > 0) 16.dp else 0.dp),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                AllergyPanelRows(rows)
             }
         }
     }

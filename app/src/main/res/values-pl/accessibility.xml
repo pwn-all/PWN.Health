@@ -24,25 +24,14 @@
     <string name="m3_editor_attachment_remove">Usuń: %1$s</string>
     <string name="m3_editor_attachment_read_result">Dodaj wynik z pliku %1$s</string>
     <string name="m3_editor_energy_share">Udział w dzisiejszym celu energii</string>
-    <string name="bathroom_kind_previous">Poprzedni rodzaj</string>
-    <string name="bathroom_kind_next">Następny rodzaj</string>
-    <string name="smoking_bowl_smaller">Mniejsza główka</string>
-    <string name="smoking_bowl_larger">Większa główka</string>
-    <string name="smoking_less_nicotine">Mniej nikotyny</string>
-    <string name="smoking_more_nicotine">Więcej nikotyny</string>
     <string name="progress_photo_delete_dated">Usuń zdjęcie z dnia %1$s</string>
     <string name="home_notice_dismiss">Odrzuć „%1$s”</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">Karta %1$d z %2$d</string>
-    <string name="home_chart_busiest">%1$s: godzina szczytu %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">Pokaż rozpoznane strony</string>
     <string name="m3_labs_open_chart">Otwórz wykres</string>
     <string name="m3_labs_chart_sideways">Obróć wykres poziomo</string>
     <string name="m3_labs_chart_earlier">Wcześniejsze wyniki</string>
     <string name="m3_labs_chart_later">Późniejsze wyniki</string>
-    <string name="med_a11y_mark_dose">Odhacz: %1$s, %2$s</string>
-    <string name="med_a11y_undo_dose">Cofnij odhaczenie: %1$s, %2$s</string>
     <string name="med_a11y_edit_course">Edytuj: %1$s</string>
-    <string name="med_a11y_delete_course">Usuń: %1$s</string>
     <string name="med_history_current">Bieżąca</string>
     <string name="m3_pain_time_left">Pozostało: %1$s</string>
     <string name="m3_pain_remove_area">Usuń</string>
@@ -62,7 +51,6 @@
     <string name="m3_sync_error_generic">Nie udało się połączyć z urządzeniem. Spróbuj ponownie.</string>
     <string name="m3_sync_no_skin_contact">Pas nie wykrywa kontaktu ze skórą. Zwilż elektrody i zapnij go tak, by ściśle przylegał.</string>
     <string name="m3_sync_reading_incomplete">Urządzenie nie przesłało pełnego odczytu, więc nie można go zapisać.</string>
-    <string name="m3_sync_connect_named">Połącz z %1$s</string>
     <string name="m3_sync_firmware">Wersja oprogramowania: %1$s</string>
     <string name="m3_sync_scale_clock_unset">Datowane w chwili odbioru: zegar wagi nie był ustawiony</string>
     <string name="m3_sync_health_running">Wymiana danych z Health Connect na tym telefonie…</string>

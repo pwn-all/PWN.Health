@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Túmbate boca arriba, rodillas dobladas y pies en el suelo. Manos junto a la cabeza, codos abiertos.</item>
+        <item>Al soltar el aire, lleva los hombros hacia la cadera. La zona lumbar sigue en el suelo.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Cadera sobre la almohadilla, pies bajo el rodillo. Inclínate con la espalda recta.</item>
+        <item>Sube el torso hasta alinearlo con las piernas, sin pasarte.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Sostente con los brazos rectos, hombros bajos y piernas colgando.</item>
+        <item>Al soltar el aire, sube las piernas rectas hasta la horizontal. Bájalas despacio, sin balanceo.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Inclínate con la espalda recta y las rodillas algo dobladas. La barra cuelga de los brazos rectos.</item>
+        <item>Lleva la barra a la cintura, codos atrás pegados al cuerpo. Bájala con control.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Rodillas dobladas, peso en la punta de los pies. Bota a un lado, mirada al frente.</item>
+        <item>Da un paso lateral y cambia el balón por delante, protegiéndolo con el cuerpo.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Pies en el suelo, omóplatos juntos. Baja la barra al centro del pecho.</item>
+        <item>Al soltar el aire, estira los brazos sobre el pecho. Cadera y omóplatos no se despegan del banco.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>De pie, codos pegados al cuerpo, mancuernas junto a los muslos.</item>
+        <item>Sube las mancuernas a los hombros sin mover los codos. Bájalas despacio.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Omóplatos despegados del suelo. Lleva un codo a la rodilla contraria, con la otra pierna estirada.</item>
+        <item>Cambia de pierna con suavidad y gira el torso. La zona lumbar sigue en el suelo.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>De pie, pies a la anchura de los hombros.</item>
+        <item>Ponte en cuclillas y apoya las palmas en el suelo delante de ti.</item>
+        <item>Salta con los pies hacia atrás hasta formar una línea recta.</item>
+        <item>Vuelve con los pies a las manos y salta con los brazos arriba.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Colócate entre las poleas y da un paso adelante. Codos algo doblados, pecho abierto.</item>
+        <item>Junta los agarres en arco sin cambiar el ángulo de los codos. Vuelve despacio.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>La punta de los pies en el borde de la plataforma. Baja los talones.</item>
+        <item>Sube todo lo que puedas, aguanta un segundo y baja con suavidad.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Espalda en el respaldo, agarres junto al pecho, codos algo por debajo de los hombros.</item>
+        <item>Al soltar el aire, empuja hasta estirar casi del todo los brazos. Los omóplatos siguen en el respaldo.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>La barra sobre el centro del pie. Cadera atrás, espalda y brazos rectos.</item>
+        <item>Empuja el suelo y lleva la barra pegada a las piernas hasta quedar de pie.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Sostente con los brazos rectos, hombros bajos, torso algo inclinado hacia delante.</item>
+        <item>Dobla los codos hasta un ángulo casi recto y vuelve a subir.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Siéntate al fondo, espalda apoyada, rodillos por fuera de las rodillas.</item>
+        <item>Separa los rodillos con suavidad, aguanta y vuelve sin golpear.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Siéntate al fondo, piernas abiertas, rodillos por dentro de las rodillas.</item>
+        <item>Al soltar el aire, junta las rodillas y suelta despacio.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Omóplatos en el banco, barra sobre la cadera, pies bajo las rodillas.</item>
+        <item>Empuja con los talones hasta alinear torso y muslos. Barbilla al pecho.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Codos junto al cuerpo, la cuerda detrás de ti tocando el suelo.</item>
+        <item>Gira con las muñecas y salta bajo, sobre la punta de los pies. Cae con suavidad.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>De pie, pies juntos, brazos a los lados.</item>
+        <item>Salta abriendo los pies más que los hombros y sube los brazos por los lados. Vuelve de un salto.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Agarra la barra más ancha que los hombros, muslos bajo el rodillo, brazos estirados arriba.</item>
+        <item>Lleva la barra a la parte alta del pecho, codos abajo. No balancees el cuerpo.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Coge el agarre estrecho, palmas enfrentadas, brazos estirados arriba.</item>
+        <item>Baja los codos pegados al cuerpo hasta llevar el agarre al pecho. Suelta despacio.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>De pie, codos algo doblados, mancuernas junto a los muslos.</item>
+        <item>Sube los brazos a los lados, sin pasar de los hombros. Bájalos con suavidad.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Túmbate boca abajo, rodillo justo encima de los talones, cadera apoyada.</item>
+        <item>Lleva el rodillo a los glúteos sin levantar la cadera. Bájalo despacio.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Siéntate al fondo, rodillo en las espinillas, justo encima de los pies.</item>
+        <item>Estira las piernas, aguanta un segundo y baja sin tirones.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Pies a la anchura de los hombros. Baja la plataforma, rodillas al pecho, cadera en el asiento.</item>
+        <item>Empuja con todo el pie. Arriba deja las rodillas algo dobladas.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Da un paso largo. Torso erguido, mirada al frente, peso entre las piernas.</item>
+        <item>Baja hasta que la rodilla de atrás casi toque el suelo. Sube con el talón de delante.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Barra a la altura de las clavículas, codos debajo, abdomen y glúteos firmes.</item>
+        <item>Lleva la barra cerca de la cara y estira los brazos arriba. No arquees la espalda.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Espalda apoyada, brazos abiertos, codos a la altura de los hombros.</item>
+        <item>Junta los agarres, aguanta un segundo y vuelve con suavidad.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Antebrazos en el suelo, codos bajo los hombros, pies juntos.</item>
+        <item>Mantén una línea recta de la cabeza a los talones. Respira con regularidad.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Cuélgate con los brazos rectos, manos algo más anchas que los hombros.</item>
+        <item>Baja los codos hasta que la barbilla pase la barra. Desciende con control.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Palmas bajo los hombros, el cuerpo en línea de la cabeza a los talones.</item>
+        <item>Dobla los codos hasta que el pecho casi toque el suelo. Suelta el aire y sube.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Siéntate mirando al respaldo, agarres delante a la altura de los hombros.</item>
+        <item>Abre los brazos hacia atrás juntando los omóplatos. No subas los hombros.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Rodillas dobladas, brazos estirados, torso algo adelantado.</item>
+        <item>Primero las piernas, luego el torso y al final las manos al abdomen. Vuelve en orden inverso.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Pies en los apoyos, rodillas algo dobladas, espalda recta. Estírate hacia delante.</item>
+        <item>Lleva el agarre al abdomen, codos atrás. El torso no se mueve.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Espalda en el respaldo, agarres junto a los hombros, codos debajo.</item>
+        <item>Al soltar el aire, estira los brazos. Baja los agarres hasta la altura de las orejas.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Barra en la parte alta de la espalda, pies a la anchura de los hombros, puntas algo abiertas.</item>
+        <item>Lleva la cadera atrás y baja, con las rodillas siguiendo las puntas. Sube con todo el pie.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Apoya el talón, mirada al frente, hombros relajados.</item>
+        <item>Pasa a todo el pie; el de atrás se despega del escalón.</item>
+        <item>El peso en una pierna mientras la otra pasa. Torso erguido.</item>
+        <item>Impúlsate con la punta de atrás; los brazos van al contrario que las piernas.</item>
+        <item>El otro pie apoya el talón. Respira con regularidad.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Un brazo estirado delante, el otro pasa sobre el agua. Toma aire de lado.</item>
+        <item>La mano entra delante del hombro y la otra tira bajo el cuerpo. Las piernas se mueven desde la cadera.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Manos en el borde del banco detrás de ti, brazos rectos, cadera cerca del banco.</item>
+        <item>Dobla los codos hacia atrás hasta un ángulo casi recto y empuja hacia arriba.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Siéntate erguido, mancuerna detrás de la cabeza, codos hacia arriba.</item>
+        <item>Sube la mancuerna sobre la cabeza sin abrir los codos.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>De pie ante la polea, codos pegados al cuerpo, agarre a la altura del pecho.</item>
+        <item>Estira del todo los brazos moviendo solo los antebrazos. Vuelve despacio.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Perro boca abajo: lleva la cadera arriba y atrás, brazos y espalda en línea, talones hacia el suelo.</item>
+        <item>Cobra: baja la cadera al suelo y abre el pecho. Hombros abajo, mirada al frente.</item>
+    </string-array>
+    <string name="gym_history">Historial y récords</string>
+    <string name="gym_history_sub">12 semanas, cada barra es una semana</string>
+    <string name="gym_history_empty">No hay entrenamientos en las últimas 12 semanas. El primero que termines aparecerá aquí.</string>
+    <string name="gym_week_empty">Sin entrenamientos esta semana.</string>
+    <string name="gym_week_from">Semana del %1$s</string>
+    <string name="gym_records">Récords personales</string>
+    <string name="gym_today_plan">Plan de hoy: %1$s</string>
+    <string name="gym_no_templates">Aún no hay plantillas. Reúne tus ejercicios, series y descansos una vez y empiézalos con un toque.</string>
+    <string name="gym_choose">Elegir este ejercicio</string>
+    <string name="gym_muscle_filter">Filtrar por grupo muscular</string>
+    <string name="gym_filter_off">Quitar el filtro: %1$s</string>
+    <string name="gym_details">Detalles del ejercicio</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d serie</item>
+        <item quantity="many">%1$d de series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+</resources>

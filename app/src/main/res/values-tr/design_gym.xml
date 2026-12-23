@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Sırtüstü uzanın, dizler bükülü, ayaklar yerde. Eller başın yanında, dirsekler dışarıda.</item>
+        <item>Nefes verirken omuzları kalçaya doğru kıvırın. Bel yerde kalır.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Kalça minderde, ayaklar silindirin altında. Sırtınız düz, aşağı eğilin.</item>
+        <item>Gövdeyi bacaklarla aynı çizgiye gelene kadar kaldırın, daha fazla değil.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Düz kollarla destek alın, omuzlar aşağıda, bacaklar serbest.</item>
+        <item>Nefes verirken düz bacakları yatay konuma kaldırın. Sallanmadan yavaşça indirin.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Sırtınız düz, dizler hafif bükülü öne eğilin. Halter düz kollardan sarkar.</item>
+        <item>Halteri bele çekin, dirsekler gövde boyunca geriye. Kontrollü indirin.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Dizler bükülü, ağırlık parmak uçlarında. Topu yanda sürün, bakış ileride.</item>
+        <item>Yana adım atın ve topu önünüzde el değiştirin, gövdenizle koruyun.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Ayaklar yerde, kürek kemikleri birbirine yakın. Barı göğsün ortasına indirin.</item>
+        <item>Nefes verirken kolları göğsün üstünde düzeltin. Kalça ve kürek kemikleri sehpada kalır.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>Dik durun, dirsekler gövdeye yakın, dambıllar uyluklarda.</item>
+        <item>Dirsekleri oynatmadan dambılları omuzlara kaldırın. Yavaşça indirin.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Kürek kemikleri yerden yukarıda. Bir dirseği karşı dize götürün, diğer bacak uzanır.</item>
+        <item>Bacakları akıcı biçimde değiştirip gövdeyi çevirin. Bel yerde kalır.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>Dik durun, ayaklar omuz genişliğinde.</item>
+        <item>Çömelin ve avuçları önünüze, yere koyun.</item>
+        <item>Ayaklarınızla geriye sıçrayın, vücut tek çizgi olur.</item>
+        <item>Ayakları ellere geri getirin ve kollar yukarıda sıçrayın.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Makaraların arasında durun, bir adım öne. Dirsekler hafif bükülü, göğüs açık.</item>
+        <item>Dirsek açısını bozmadan tutamakları yay çizerek birleştirin. Yavaşça dönün.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Ayak uçları platformun kenarında. Topukları indirin.</item>
+        <item>Çıkabildiğiniz kadar yükselin, bir saniye tutun ve yumuşakça inin.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Sırt dayanakta, tutamaklar göğüste, dirsekler omuzların biraz altında.</item>
+        <item>Nefes verirken kollar neredeyse düzelene kadar itin. Kürek kemikleri dayanakta kalır.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>Bar ayağın ortasının üstünde. Kalça geride, sırt ve kollar düz.</item>
+        <item>Yeri itin ve dik durana kadar barı bacaklar boyunca yukarı taşıyın.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Düz kollarla destek alın, omuzlar aşağıda, gövde hafif önde.</item>
+        <item>Dirsekleri yaklaşık dik açıya kadar bükün ve kendinizi yukarı itin.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Geriye yaslanıp oturun, silindirler dizlerin dışında.</item>
+        <item>Silindirleri yumuşakça yana itin, tutun ve çarpmadan dönün.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Geriye yaslanıp oturun, bacaklar açık, silindirler dizlerin içinde.</item>
+        <item>Nefes verirken dizleri birleştirin ve yavaşça bırakın.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Kürek kemikleri sehpada, bar kalçada, ayaklar dizlerin altında.</item>
+        <item>Gövde ve uyluklar tek çizgi olana kadar topuklardan itin. Çene göğse.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Dirsekler gövdeye yakın, ip arkanızda yere değiyor.</item>
+        <item>Bileklerden çevirin ve parmak uçlarında alçak sıçrayın. Yumuşak inin.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>Dik durun, ayaklar bitişik, kollar yanda.</item>
+        <item>Ayakları omuzlardan geniş açarak sıçrayın, kollar yandan yukarı. Sıçrayarak dönün.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Barı omuzlardan geniş tutun, uyluklar silindirin altında, kollar yukarı uzanmış.</item>
+        <item>Barı göğsün üstüne çekin, dirsekler aşağı. Gövdeyi sallamayın.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Dar tutamağı alın, avuçlar birbirine bakar, kollar yukarı uzanmış.</item>
+        <item>Dirsekleri gövde boyunca aşağı, tutamağı göğse getirin. Yavaşça bırakın.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>Dik durun, dirsekler hafif bükülü, dambıllar uyluklarda.</item>
+        <item>Kolları yana kaldırın, omuzları geçmeyin. Yumuşakça indirin.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Yüzüstü uzanın, silindir topukların hemen üstünde, kalça mindere yapışık.</item>
+        <item>Kalçayı kaldırmadan silindiri kabaya çekin. Yavaşça indirin.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Geriye yaslanıp oturun, silindir kaval kemiğinde, ayakların hemen üstünde.</item>
+        <item>Bacakları düzeltin, bir saniye tutun ve sarsmadan indirin.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Ayaklar omuz genişliğinde. Platformu indirin, dizler göğse, kalça koltukta.</item>
+        <item>Tüm ayakla itin. Yukarıda dizleri hafif bükülü bırakın.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Geniş bir adım atın. Gövde dik, bakış ileride, ağırlık bacakların arasında.</item>
+        <item>Arka diz neredeyse yere değene kadar inin. Ön topuktan kalkın.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Bar köprücük kemiği hizasında, dirsekler altında, karın ve kalça sıkı.</item>
+        <item>Barı yüze yakın taşıyın ve kolları başın üstünde düzeltin. Belinizi çukurlaştırmayın.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Sırt dayalı, kollar açık, dirsekler omuz hizasında.</item>
+        <item>Tutamakları birleştirin, bir saniye tutun ve yumuşakça dönün.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Ön kollar yerde, dirsekler omuzların altında, ayaklar bitişik.</item>
+        <item>Baştan topuğa düz bir çizgi koruyun. Düzenli nefes alın.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Düz kollarla asılın, eller omuzlardan biraz geniş.</item>
+        <item>Çene barın üstüne gelene kadar dirsekleri aşağı çekin. Kontrollü inin.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Avuçlar omuzların altında, vücut baştan topuğa tek çizgi.</item>
+        <item>Göğüs neredeyse yere değene kadar dirsekleri bükün. Nefes verip yukarı itin.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Yüzünüz dayanağa dönük oturun, tutamaklar önünüzde omuz hizasında.</item>
+        <item>Kolları yana ve geriye açın, kürek kemiklerini yaklaştırın. Omuzları kaldırmayın.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Dizler bükülü, kollar uzanmış, gövde hafif önde.</item>
+        <item>Önce bacaklar, sonra gövde, en son eller karna. Ters sırayla dönün.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Ayaklar destekte, dizler hafif bükülü, sırt düz. Öne uzanın.</item>
+        <item>Tutamağı karna çekin, dirsekler geriye. Gövde yerinde kalır.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Sırt dayanakta, tutamaklar omuzlarda, dirsekler altında.</item>
+        <item>Nefes verirken kolları düzeltin. Tutamakları kulak hizasına indirin.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Bar sırtın üstünde, ayaklar omuz genişliğinde, parmak uçları hafif dışa.</item>
+        <item>Kalçayı geriye alıp inin, dizler parmak uçlarını izler. Tüm ayakla kalkın.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Topuğa basın, bakış ileride, omuzlar gevşek.</item>
+        <item>Tüm ayağa geçin; arka ayak basamaktan ayrılır.</item>
+        <item>Ağırlık bir bacakta, diğeri yanından geçer. Gövde dik.</item>
+        <item>Arka ayağın parmaklarıyla itin, kollar bacakların tersine sallanır.</item>
+        <item>Diğer ayak topuğa basar. Düzenli nefes alın.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Bir kol öne uzanmış, diğeri suyun üstünden geçer. Yana nefes alın.</item>
+        <item>El omzun önünde suya girer, diğeri gövdenin altında çeker. Bacaklar kalçadan çalışır.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Eller arkanızda sehpanın kenarında, kollar düz, kalça sehpaya yakın.</item>
+        <item>Dirsekleri geriye, yaklaşık dik açıya kadar bükün ve yukarı itin.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Dik oturun, dambıl başın arkasında, dirsekler yukarı bakar.</item>
+        <item>Dirsekleri açmadan dambılı başın üstüne kaldırın.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>Makaranın önünde durun, dirsekler gövdeye yakın, tutamak göğüste.</item>
+        <item>Kolları tamamen düzeltin, yalnız ön kollar hareket eder. Yavaşça dönün.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Aşağı bakan köpek: kalçayı yukarı ve geriye itin, kollar ve sırt tek çizgi, topuklar yere doğru.</item>
+        <item>Kobra: kalçayı yere indirin ve göğsü açın. Omuzlar aşağıda, bakış ileride.</item>
+    </string-array>
+    <string name="gym_history">Geçmiş ve rekorlar</string>
+    <string name="gym_history_sub">12 hafta, her çubuk bir hafta</string>
+    <string name="gym_history_empty">Son 12 haftada antrenman yok. Bitirdiğiniz ilk antrenman burada görünür.</string>
+    <string name="gym_week_empty">Bu hafta antrenman yok.</string>
+    <string name="gym_week_from">%1$s haftası</string>
+    <string name="gym_records">Kişisel rekorlar</string>
+    <string name="gym_today_plan">Bugünün planı: %1$s</string>
+    <string name="gym_no_templates">Henüz şablon yok. Egzersizleri, setleri ve dinlenmeleri bir kez bir araya getirin, tek dokunuşla başlatın.</string>
+    <string name="gym_choose">Bu egzersizi seç</string>
+    <string name="gym_muscle_filter">Kas grubuna göre süz</string>
+    <string name="gym_filter_off">Filtreyi kaldır: %1$s</string>
+    <string name="gym_details">Egzersiz ayrıntıları</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d set</item>
+    </plurals>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">보안</string>
+    <string name="security_body">앱 잠금, 스크린샷, 암호화</string>
+    <string name="security_locked">지문이나 얼굴로 앱이 열립니다</string>
+    <string name="security_open">앱이 잠금 없이 열립니다</string>
+    <string name="backup_bring_back">파일에서 복원</string>
+    <string name="backup_merge_body">백업의 기록을 여기 기록에 더합니다</string>
+    <string name="backup_profile_body">키, 몸무게, 목표, 설정만. 기록은 제외</string>
+    <string name="health_advice_title">조언</string>
+    <string name="health_page_sub">내 기록과 공개된 기준 범위</string>
+    <string name="onboarding_tagline">내 휴대전화에만 있는 건강 일기</string>
+</resources>

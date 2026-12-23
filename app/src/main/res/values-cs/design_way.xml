@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">Přelet</string>
+    <string name="track_map_flat">Pohled shora</string>
+    <string name="track_map_tilted">Pohled šikmo</string>
+    <string name="track_map_north">Otočit mapu na sever</string>
+    <string name="track_map_turn">Otáčet mapu s telefonem</string>
+    <string name="walk_open_route">Otevřít trasu</string>
+    <string name="walk_from_start">%1$s od startu, %2$s</string>
+    <string name="walk_month_distance">%1$s tento měsíc</string>
+    <string name="walk_figure_time">čas</string>
+    <string name="walk_figure_distance">vzdálenost</string>
+    <string name="walk_figure_speed">rychlost</string>
+    <string name="walk_figure_energy">spáleno</string>
+    <plurals name="device_nearby">
+        <item quantity="one">Poblíž: %1$d zařízení</item>
+        <item quantity="few">Poblíž: %1$d zařízení</item>
+        <item quantity="many">Poblíž: %1$d zařízení</item>
+        <item quantity="other">Poblíž: %1$d zařízení</item>
+    </plurals>
+    <string name="device_looking">Hledám zařízení…</string>
+    <string name="device_search_hint">Název nebo druh zařízení</string>
+    <string name="device_filter">Filtrovat podle druhu</string>
+    <string name="device_filter_clear">Zrušit filtr: %1$s</string>
+    <string name="device_group_scale">Váhy</string>
+    <string name="device_group_vital">Tlak, puls, glukóza</string>
+    <string name="device_group_sport">Sport</string>
+    <string name="device_group_wearable">Prsteny a hodinky</string>
+    <string name="device_state_connecting">Připojuji…</string>
+    <string name="device_state_waiting">Čekám na data…</string>
+    <string name="device_state_received">Data přijata</string>
+    <string name="device_state_failed">Bez spojení</string>
+    <string name="device_state_connected">Připojeno</string>
+    <string name="device_state_nearby">Poblíž</string>
+    <string name="device_sends">Co posílá</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

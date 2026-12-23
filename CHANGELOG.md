@@ -2,6 +2,39 @@
 
 Newest first. Each entry says what changed and, where the change is not self-evident, why.
 
+## 2.1.0
+
+### Design
+
+- **One field of dots.** Every page opens on a coloured field whose dots draw the page's own figure:
+  the hours of the day, a capsule filled by the doses taken, the days of a cycle, the route of a walk.
+  The figure turns into the next one as pages change, and stands still when nothing moves.
+- **Sections by colour.** Each section has its own ground; yellow marks now and what is chosen. Rows
+  took the place of stacked cards, and history, statistics and the camera moved to the top right.
+- **Light, dark and large type.** Every page has both themes, and rows rearrange at large type.
+
+### Pages
+
+- **Home.** The day's steps, food and energy are one relief with the hours under it. A finger on it
+  reads any hour.
+- **Add.** One page for everything that can be written down. Water, coffee, alcohol and tobacco have
+  pages of their own. A pulse measured with the phone has its own page as well.
+- **Calendar.** A month is a field of days, larger for more steps. The charts share one chosen day, and
+  a day's or a month's achievements can be shared as a picture.
+- **Workouts.** Exercises move as sharp dots. A tap on one opens it full screen with its steps in words
+  and the muscles it works. During a set the sheet drops to the Stop button and comes back after it.
+  History and personal records have a page.
+- **Walks.** The map is drawn in dots, live and in the history, and turns, tilts and flies over the
+  route. The height and speed charts and the map show the same point.
+- **Bluetooth.** The devices nearby are found on a radar, searched by name and filtered by kind.
+- **Medicines.** The day's doses, the courses, the visits and the check-ups each have a page.
+- **Pain.** Both sides of the body are drawn in dots, warmer where it hurt more often.
+- **Breathing.** Length and pace are set with knobs, and the field breathes along.
+
+### Fixes
+
+- **Back** from the progress photos returned to the same page for ever. It now leads out of them.
+
 ## 2.0.5
 
 ### Data and backup

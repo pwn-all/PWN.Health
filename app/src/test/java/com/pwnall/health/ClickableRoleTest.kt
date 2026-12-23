@@ -41,6 +41,9 @@ class ClickableRoleTest {
     private companion object {
         val FILES = listOf(
             "FoodFlow",
+            "FoodForm",
+            "PhotoDish",
+            "EntryForm",
             "PainScreen",
             "WorkoutSession",
             "RoutineFlow",

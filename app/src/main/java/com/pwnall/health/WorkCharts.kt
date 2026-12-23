@@ -57,18 +57,16 @@ import kotlin.math.max
 // beside the evening, the night and the day after, which a week's mean cannot show.
 
 /**
- * The page under the Work screen's top bar. [daysOff] and [longDayMinutes] are the person's two
- * settings, read through at once; [alcohol] is whether the profile is offered the alcohol diary at
- * all: the drinks are not set beside work for anyone the app does not ask about drinks. [unfinished] are the
- * days of the session on the clock, yesterday too for one begun before midnight.
- *
- * The page scrolls itself and centres its empty line in whatever height it is given, so [modifier]
- * must hand it the bounded room under the top bar — the screen body's `weight(1f)` — and never a
- * scrolling column.
+ * The charts of the Work screen: the weeks' hours stand on the field, and the week under the finger
+ * there is the one marked in the chart below and named under the page's title. [daysOff] and
+ * [longDayMinutes] are the person's two settings, read through at once; [alcohol] is whether the
+ * profile is offered the alcohol diary at all: the drinks are not set beside work for anyone the app
+ * does not ask about drinks. [unfinished] are the days of the session on the clock, yesterday too for
+ * one begun before midnight.
  */
 @Composable
 internal fun WorkChartsPage(
-    modifier: Modifier,
+    onBack: () -> Unit,
     daysOff: Set<DayOfWeek>,
     longDayMinutes: Int,
     alcohol: Boolean,
@@ -99,29 +97,79 @@ internal fun WorkChartsPage(
         }
     }
     val shown = data
-    when {
-        shown == null -> Box(modifier.fillMaxSize())
+    val last = shown?.hours?.indexOfLast { it != null } ?: -1
+    var picked by rememberSaveable { mutableIntStateOf(-1) }
+    // The newest counted week, until another is tapped.
+    val chosen = if (picked in shown?.weeks.orEmpty().indices) picked else last
+    Column(Modifier.fillMaxSize()) {
+        WorkChartsTop(shown?.takeIf { it.hoursShown }, chosen, onBack) { picked = it }
+        val rest = Modifier.weight(1f)
+        when {
+            shown == null -> Box(rest.fillMaxSize())
 
-        shown.empty -> ChartsEmptyNotice(modifier)
+            shown.empty -> ChartsEmptyNotice(rest)
 
-        else -> Column(
-            modifier.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            val locale = LocalLocale.current.platformLocale
-            val longDay = stringResource(R.string.work_long_day_value, longDayMinutes / 60)
-            Spacer(Modifier.height(8.dp))
-            if (shown.hoursShown) HoursChartCard(shown)
-            WorkCountsCard(shown.insights, longDay, locale)
-            LongWorkDaysCard(shown.insights.comparisons, longDay, alcohol, locale)
-            Spacer(Modifier.height(12.dp))
+            else -> Column(
+                rest.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                val locale = LocalLocale.current.platformLocale
+                val longDay = stringResource(R.string.work_long_day_value, longDayMinutes / 60)
+                if (shown.hoursShown) HoursChart(shown, WeekPick(chosen) { picked = it })
+                WorkCountsCard(shown.insights, longDay, locale)
+                LongWorkDaysCard(shown.insights.comparisons, longDay, alcohol, locale)
+                Spacer(Modifier.height(12.dp))
+            }
         }
     }
 }
 
+/** The weeks' hours on the field, the person's own median across them; [data] null is a page with no weeks yet. */
+@Composable
+private fun WorkChartsTop(data: WorkChartsData?, chosen: Int, onBack: () -> Unit, onChosen: (Int) -> Unit) {
+    val title = stringResource(R.string.intimate_charts_title)
+    if (data == null) {
+        PwnTopBar(title, onBack)
+        return
+    }
+    val resources = LocalResources.current
+    val locale = LocalLocale.current.platformLocale
+    val dayFormat = remember(locale) { localizedDatePattern(locale, "dMMM", "d MMM") }
+    val hours = data.hours[chosen]?.let(resources::weekHours) ?: stringResource(R.string.intimate_charts_spoken_none)
+    val reading = stringResource(R.string.work_history_week, data.weeks[chosen].start.format(dayFormat)) +
+        " \u00b7 " + hours
+    val scene = remember(data, chosen) {
+        StackScene(
+            key = "workweeks",
+            values = data.hours.map { (it ?: 0.0).toFloat() },
+            chosen = chosen,
+            most = data.hoursTop.toFloat(),
+            goal = data.insights.summary.medianWeekHours?.toFloat(),
+        )
+    }
+    PwnTopBar(
+        title = title,
+        onBack = onBack,
+        sub = reading,
+        scene = scene,
+        over = {
+            HeroBars(
+                count = data.weeks.size,
+                selected = chosen,
+                labels = data.weeks.indices.step(WEEK_LABELS).map { it to data.weeks[it].start.format(dayFormat) },
+                spoken = reading,
+                onSelected = onChosen,
+            )
+        },
+    )
+}
+
+/** Every which week of the ones on the field is named under its bar. */
+internal const val WEEK_LABELS = 4
+
 /**
  * The counted weeks' hours as bars from the floor, a week not counted left empty, with the person's
- * own median as a dashed rule across them in the card's ink. Nothing is coloured as too much or too
+ * own median as a dashed rule across them in the page's ink. Nothing is coloured as too much or too
  * little, and no line is drawn at anybody else's limit: the bands are counted behind the "?".
  *
  * Over the bars, each comparison that has enough to show is a smooth line from a centre rule, its
@@ -133,7 +181,7 @@ internal fun WorkChartsPage(
  * rule, both again on each visit or tap and never in a loop.
  */
 @Composable
-private fun HoursChartCard(data: WorkChartsData) {
+private fun HoursChart(data: WorkChartsData, pick: WeekPick) {
     val median = data.insights.summary.medianWeekHours ?: return
     val title = stringResource(R.string.insight_work_weeks_title)
     val resources = LocalResources.current
@@ -142,7 +190,7 @@ private fun HoursChartCard(data: WorkChartsData) {
     var on by rememberSaveable { mutableIntStateOf(data.pairs.firstOrNull()?.outcome?.bit ?: 0) }
     val names = data.pairs.map { stringResource(it.outcome.nameRes()) }
     val colours = data.pairs.map { it.outcome.colour() }
-    // Read only while drawing, so a rising line redraws the chart without recomposing the card.
+    // Read only while drawing, so a rising line redraws the chart without recomposing the page.
     val reveal = data.pairs.map { pair ->
         key(pair.outcome) {
             animateFloatAsState(if (on and pair.outcome.bit != 0) 1f else 0f, LINE_REVEAL, label = "work line")
@@ -164,9 +212,10 @@ private fun HoursChartCard(data: WorkChartsData) {
     val bar = weekBarFill()
     val ink = PwnInk
     val centre = PwnMuted
-    val halo = PwnSurfaceElevated
-    PatternCard(title, help = { HoursHelp(data) }) {
-        WeekChart(data.weeks, spoken, listOf(resources.weekHours(top), resources.weekHours(0.0))) { plot ->
+    val halo = PwnCanvas
+    SheetPart(title, help = { HoursHelp(data) }) {
+        val axis = listOf(resources.weekHours(top), resources.weekHours(0.0))
+        WeekChart(data.weeks, spoken, axis, pick) { plot ->
             val heights = data.hours.map { it?.let { hours -> (hours / top).toFloat() } }
             drawWeekBars(plot, heights, bar, barEdge, grow.value)
             drawCentreLine(plot.rect, plot.rect.bottom - (median / top).toFloat() * plot.rect.height, ink)
@@ -333,8 +382,8 @@ private fun WorkOutcome.nameRes(): Int = when (this) {
 }
 
 /**
- * A line's colour: four the palette holds to 3:1 on the card by day and by night
- * (DesignContrastTest), each drawn on a card-coloured rim, so it reads where it crosses a bar too.
+ * A line's colour: four the palette holds to 3:1 on the page by day and by night
+ * (DesignContrastTest), each drawn on a page-coloured rim, so it reads where it crosses a bar too.
  */
 @Composable
 private fun WorkOutcome.colour(): Color = when (this) {

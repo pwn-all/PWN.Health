@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">Tek dokunuşla kaydet</string>
+    <string name="measurement_month">Son 30 gün</string>
+    <string name="pulse_measure_again">Yeniden ölç</string>
+    <string name="pulse_how_lie">Sırtüstü uzanın</string>
+    <string name="pulse_how_lie_body">Önce bir dakika sakince dinlenin</string>
+    <string name="pulse_how_phone">Telefon göğsünüzde</string>
+    <string name="pulse_how_phone_body">Ekran yukarı, kalbin üzerinde</string>
+    <string name="pulse_how_sounds">Sesleri dinleyin</string>
+    <string name="pulse_how_sounds_body">Üç kısa bip ve bir uzun: başladı. Art arda iki: bitti.</string>
+    <string name="food_find">Bul</string>
+    <string name="drink_own_amount">Başka miktar</string>
+</resources>

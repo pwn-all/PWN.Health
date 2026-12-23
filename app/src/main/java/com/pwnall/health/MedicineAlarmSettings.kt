@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -76,7 +75,7 @@ internal fun MedicineAlarmSettings() {
                 color = PwnMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
-            OutlinedButton(
+            PwnOutlinedButton(
                 onClick = {
                     val _ = runCatching { request.launch(MedicineAlarmNotification.channelSettings(context)) }
                 },
@@ -84,7 +83,7 @@ internal fun MedicineAlarmSettings() {
             ) { Text(stringResource(R.string.med_alarm_channel_open)) }
         }
         if (!exact) {
-            OutlinedButton(onClick = {
+            PwnOutlinedButton(onClick = {
                 val intent =
                     Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri())
                 // A build without the page throws, as [rememberAlarmAccessRequest] allows for.
@@ -92,7 +91,7 @@ internal fun MedicineAlarmSettings() {
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.med_alarm_exact_access)) }
         }
         if (alarm && !fullScreen && Build.VERSION.SDK_INT >= 34) {
-            OutlinedButton(onClick = {
+            PwnOutlinedButton(onClick = {
                 val intent =
                     Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, "package:${context.packageName}".toUri())
                 val _ = runCatching { request.launch(intent) }

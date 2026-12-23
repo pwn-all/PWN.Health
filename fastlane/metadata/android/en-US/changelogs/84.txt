@@ -1,0 +1,11 @@
+A new design: one field of dots that draws every page, from the hours of the day to the route of a walk.
+
+Each section has its own colour. History and statistics are at the top right.
+
+Workouts: how each exercise is done, full screen, step by step. History and records.
+
+Walks: the map in dots, in 2D and 3D, with a flight over the route.
+
+Calendar: share a day's or a month's achievements as a picture.
+
+Bluetooth: devices nearby, with search and a filter.

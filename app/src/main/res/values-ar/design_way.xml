@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">تحليق فوق المسار</string>
+    <string name="track_map_flat">عرض من الأعلى</string>
+    <string name="track_map_tilted">عرض مائل</string>
+    <string name="track_map_north">توجيه الخريطة نحو الشمال</string>
+    <string name="track_map_turn">تدوير الخريطة مع الهاتف</string>
+    <string name="walk_open_route">فتح المسار</string>
+    <string name="walk_from_start">%1$s من البداية، %2$s</string>
+    <string name="walk_month_distance">%1$s هذا الشهر</string>
+    <string name="walk_figure_time">الوقت</string>
+    <string name="walk_figure_distance">المسافة</string>
+    <string name="walk_figure_speed">السرعة</string>
+    <string name="walk_figure_energy">المحروق</string>
+    <plurals name="device_nearby">
+        <item quantity="zero">لا أجهزة قريبة</item>
+        <item quantity="one">جهاز واحد قريب (%1$d)</item>
+        <item quantity="two">جهازان قريبان (%1$d)</item>
+        <item quantity="few">%1$d أجهزة قريبة</item>
+        <item quantity="many">%1$d جهازًا قريبًا</item>
+        <item quantity="other">%1$d جهاز قريب</item>
+    </plurals>
+    <string name="device_looking">جارٍ البحث عن أجهزة…</string>
+    <string name="device_search_hint">اسم الجهاز أو نوعه</string>
+    <string name="device_filter">تصفية حسب النوع</string>
+    <string name="device_filter_clear">إزالة التصفية: %1$s</string>
+    <string name="device_group_scale">موازين</string>
+    <string name="device_group_vital">الضغط والنبض والسكر</string>
+    <string name="device_group_sport">رياضة</string>
+    <string name="device_group_wearable">خواتم وساعات</string>
+    <string name="device_state_connecting">جارٍ الاتصال…</string>
+    <string name="device_state_waiting">بانتظار البيانات…</string>
+    <string name="device_state_received">وصلت البيانات</string>
+    <string name="device_state_failed">لا اتصال</string>
+    <string name="device_state_connected">متصل</string>
+    <string name="device_state_nearby">قريب</string>
+    <string name="device_sends">ما الذي يرسله</string>
+    <string name="device_title">بلوتوث</string>
+</resources>

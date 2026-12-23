@@ -24,25 +24,14 @@
     <string name="m3_editor_attachment_remove">Odebrat soubor %1$s</string>
     <string name="m3_editor_attachment_read_result">Přidat výsledek ze souboru %1$s</string>
     <string name="m3_editor_energy_share">Podíl z dnešního kalorického cíle</string>
-    <string name="bathroom_kind_previous">Předchozí typ</string>
-    <string name="bathroom_kind_next">Další typ</string>
-    <string name="smoking_bowl_smaller">Menší korunka</string>
-    <string name="smoking_bowl_larger">Větší korunka</string>
-    <string name="smoking_less_nicotine">Méně nikotinu</string>
-    <string name="smoking_more_nicotine">Více nikotinu</string>
     <string name="progress_photo_delete_dated">Smazat fotku ze dne %1$s</string>
     <string name="home_notice_dismiss">Skrýt „%1$s“</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">Karta %1$d z %2$d</string>
-    <string name="home_chart_busiest">%1$s: nejrušnější hodina %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">Zobrazit rozpoznané stránky</string>
     <string name="m3_labs_open_chart">Otevřít graf</string>
     <string name="m3_labs_chart_sideways">Otočit graf na šířku</string>
     <string name="m3_labs_chart_earlier">Dřívější výsledky</string>
     <string name="m3_labs_chart_later">Pozdější výsledky</string>
-    <string name="med_a11y_mark_dose">Zaškrtnout %1$s, %2$s</string>
-    <string name="med_a11y_undo_dose">Zrušit zaškrtnutí %1$s, %2$s</string>
     <string name="med_a11y_edit_course">Upravit léčbu %1$s</string>
-    <string name="med_a11y_delete_course">Smazat léčbu %1$s</string>
     <string name="med_history_current">Aktuální</string>
     <string name="m3_pain_time_left">Zbývá %1$s</string>
     <string name="m3_pain_remove_area">Odebrat</string>
@@ -62,7 +51,6 @@
     <string name="m3_sync_error_generic">K zařízení se nepodařilo připojit. Zkuste to znovu.</string>
     <string name="m3_sync_no_skin_contact">Pás hlásí, že nemá kontakt s kůží. Navlhčete elektrody a utáhněte ho, aby těsně přiléhal.</string>
     <string name="m3_sync_reading_incomplete">Zařízení neposlalo úplné měření, a proto ho nelze uložit.</string>
-    <string name="m3_sync_connect_named">Připojit %1$s</string>
     <string name="m3_sync_firmware">Firmware %1$s</string>
     <string name="m3_sync_scale_clock_unset">Datováno při přijetí: hodiny váhy nebyly nastavené</string>
     <string name="m3_sync_health_running">Probíhá výměna dat s Health Connect v tomto telefonu…</string>

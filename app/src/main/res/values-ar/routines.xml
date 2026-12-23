@@ -29,7 +29,6 @@
         <item quantity="many">%1$d تمرينًا</item>
         <item quantity="other">%1$d تمرين</item>
     </plurals>
-    <string name="routines_menu">إجراءات القالب</string>
     <string name="routines_overall">التقدم الإجمالي</string>
     <string name="routines_left">المتبقي</string>
     <string name="routines_set">المجموعة</string>
@@ -41,8 +40,6 @@
     <string name="routines_leave_title">مغادرة التدريب؟</string>
     <string name="routines_leave_body">لن يُحفظ ما أنجزته حتى الآن. للاحتفاظ به، اضغط «إنهاء».</string>
     <string name="routines_pick_title">اختيار تمرين</string>
-    <string name="routines_pick_lead">ابحث عن التمرين الذي تحتاجه</string>
-    <string name="routines_setup_lead">إعداد التمرين</string>
     <string name="routines_sets_count">عدد المجموعات</string>
     <string name="routines_sets_count_lead">اختر عدد مرات أداء هذا التمرين</string>
     <string name="routines_not_done">لم يُنجز</string>

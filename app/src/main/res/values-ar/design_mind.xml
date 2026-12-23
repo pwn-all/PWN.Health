@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">خفيفة</string>
+    <string name="breathing_pace_calm">هادئة</string>
+    <string name="breathing_pace_slow">بطيئة</string>
+    <string name="breathing_pace_deep">عميقة</string>
+    <string name="breathing_pace_very_deep">عميقة جدًا</string>
+    <string name="breathing_sound_body">أو اهتزاز عندما يكون الهاتف صامتًا</string>
+    <string name="work_this_week">هذا الأسبوع</string>
+    <string name="work_last_week">الأسبوع الماضي</string>
+</resources>

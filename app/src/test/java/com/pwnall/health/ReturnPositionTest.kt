@@ -145,25 +145,4 @@ class ReturnPositionTest {
         assertEquals(RETURN_PATIENCE_MS, currentTime)
         ticker.cancel()
     }
-
-    /** The veil waits for every hold to be let go, and comes off the moment the last one is. */
-    @Test
-    fun theVeilLiftsWhenTheLastHoldIsReleased() = runTest {
-        val waiting = MutableStateFlow(2)
-        launch {
-            delay(100)
-            waiting.value = 1
-            delay(100)
-            waiting.value = 0
-        }
-        awaitNoneWaiting(waiting)
-        assertEquals(200L, currentTime)
-    }
-
-    /** A hold nobody releases keeps the veil up no longer than the patience. */
-    @Test
-    fun theVeilLiftsAtThePatienceWhateverIsStillHeld() = runTest {
-        awaitNoneWaiting(MutableStateFlow(1))
-        assertEquals(RETURN_PATIENCE_MS, currentTime)
-    }
 }

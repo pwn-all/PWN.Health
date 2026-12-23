@@ -24,11 +24,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,7 +51,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -415,117 +413,125 @@ fun LabAddScreen(
     // sample's fields, the sheet's files, and Save.
     @Composable
     fun SheetForm(chosen: LabSample) {
-        PwnCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = { pickingDate = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        stringResource(R.string.labs_drawn_on, drawnOn.formatLong()),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(stringResource(R.string.labs_change_date), color = PwnMuted)
-                }
-                // Fasting decides a glucose's and a triglyceride's band, and nothing on a urine
-                // sheet; the tube is a blood question. A urine form asks neither.
-                if (chosen == LabSample.BLOOD) {
-                    PwnSwitchRow(
-                        title = stringResource(R.string.labs_fasting),
-                        body = stringResource(if (fasting) R.string.labs_fasting_on else R.string.labs_fasting_off),
-                        checked = fasting,
-                        onCheckedChange = {
-                            fasting = it
-                            fastingSet = true
-                        },
-                        titleStyle = MaterialTheme.typography.bodyLarge,
-                    )
-                    // The specimen and the analyser are what turn a marker name into a test:
-                    // "glucose" over serum and over whole blood are two different results, and
-                    // recording which is what a receiving system would need before any of these
-                    // markers could honestly carry a code.
-                    PwnChoiceField(
-                        label = stringResource(R.string.labs_blood_specimen),
-                        options = listOf(stringResource(R.string.labs_specimen_none)) +
-                            BLOOD_SPECIMENS.map { stringResource(it.titleRes) },
-                        selected = specimen?.let { BLOOD_SPECIMENS.indexOf(it) + 1 } ?: 0,
-                        onSelected = { specimen = BLOOD_SPECIMENS.getOrNull(it - 1) },
-                    )
-                }
-                OutlinedTextField(
-                    value = laboratory,
-                    onValueChange = { laboratory = it.take(LAB_METHOD_MAX) },
-                    label = { Text(stringResource(R.string.labs_method)) },
-                    placeholder = { Text(stringResource(R.string.labs_method_hint)) },
-                    singleLine = true,
-                    // Next rather than Done: a sheet is copied field after field, and the
-                    // keyboard's own key carries on to the next one.
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PwnOutlinedButton(
+                onClick = { pickingDate = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    stringResource(R.string.labs_drawn_on, drawnOn.formatLong()),
+                    modifier = Modifier.weight(1f),
                 )
-                val panels = LabPanel.entries.filter { it.sample == chosen }
-                // One panel is its fields, with no fold to open first: the first page has already
-                // said which sheet this is. Its name stays, as a heading, so the fields do not run
-                // on from the laboratory's name.
-                panels.singleOrNull()?.let { panel ->
-                    Text(
-                        stringResource(panel.titleRes),
-                        Modifier.semantics { heading() },
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    LabMarkerFields(
-                        fields = panel.fields(),
-                        typed = typed,
-                        reportedLow = reportedLow,
-                        reportedHigh = reportedHigh,
-                        unitOf = ::unitOf,
-                        onUnit = { marker, unit -> unitPicks[marker] = unit },
-                        enabled = !saving,
-                    )
-                } ?: panels.forEach { panel ->
-                    LabPanelSection(
-                        panel = panel,
-                        open = panel in openPanels,
-                        typed = typed,
-                        reportedLow = reportedLow,
-                        reportedHigh = reportedHigh,
-                        unitOf = ::unitOf,
-                        onUnit = { marker, unit -> unitPicks[marker] = unit },
-                        enabled = !saving,
-                        onToggle = { openPanels = if (panel in openPanels) openPanels - panel else openPanels + panel },
-                    )
-                }
-                // A panel is usually a sheet of paper or a PDF the lab mailed: the numbers typed in
-                // are a summary of it, and the sheet itself is what a clinician asks to see.
-                AttachmentsField(attachments) { attachments = it }
-                Button(
-                    onClick = { savePanel(chosen) },
-                    enabled = values.isNotEmpty() && !importStatus.busy && !saving,
-                    // A floor rather than a height, so a label that wraps at a large text size
-                    // makes the button taller instead of being cut off.
-                    modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                ) { Text(stringResource(R.string.labs_save)) }
+                Text(stringResource(R.string.labs_change_date), color = PwnMuted)
             }
+            // Fasting decides a glucose's and a triglyceride's band, and nothing on a urine
+            // sheet; the tube is a blood question. A urine form asks neither.
+            if (chosen == LabSample.BLOOD) {
+                PwnSwitchRow(
+                    title = stringResource(R.string.labs_fasting),
+                    body = stringResource(if (fasting) R.string.labs_fasting_on else R.string.labs_fasting_off),
+                    checked = fasting,
+                    onCheckedChange = {
+                        fasting = it
+                        fastingSet = true
+                    },
+                    titleStyle = MaterialTheme.typography.bodyLarge,
+                )
+                // The specimen and the analyser are what turn a marker name into a test:
+                // "glucose" over serum and over whole blood are two different results, and
+                // recording which is what a receiving system would need before any of these
+                // markers could honestly carry a code.
+                PwnChoiceField(
+                    label = stringResource(R.string.labs_blood_specimen),
+                    options = listOf(stringResource(R.string.labs_specimen_none)) +
+                        BLOOD_SPECIMENS.map { stringResource(it.titleRes) },
+                    selected = specimen?.let { BLOOD_SPECIMENS.indexOf(it) + 1 } ?: 0,
+                    onSelected = { specimen = BLOOD_SPECIMENS.getOrNull(it - 1) },
+                )
+            }
+            TextField(
+                value = laboratory,
+                onValueChange = { laboratory = it.take(LAB_METHOD_MAX) },
+                label = { Text(stringResource(R.string.labs_method)) },
+                placeholder = { Text(stringResource(R.string.labs_method_hint)) },
+                singleLine = true,
+                // Next rather than Done: a sheet is copied field after field, and the
+                // keyboard's own key carries on to the next one.
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+                shape = SheetFieldShape,
+                colors = sheetFieldColors(),
+            )
+            val panels = LabPanel.entries.filter { it.sample == chosen }
+            // One panel is its fields, with no fold to open first: the first page has already
+            // said which sheet this is. Its name stays, as a heading, so the fields do not run
+            // on from the laboratory's name.
+            panels.singleOrNull()?.let { panel ->
+                Text(
+                    stringResource(panel.titleRes),
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                LabMarkerFields(
+                    fields = panel.fields(),
+                    typed = typed,
+                    reportedLow = reportedLow,
+                    reportedHigh = reportedHigh,
+                    unitOf = ::unitOf,
+                    onUnit = { marker, unit -> unitPicks[marker] = unit },
+                    enabled = !saving,
+                )
+            } ?: panels.forEach { panel ->
+                LabPanelSection(
+                    panel = panel,
+                    open = panel in openPanels,
+                    typed = typed,
+                    reportedLow = reportedLow,
+                    reportedHigh = reportedHigh,
+                    unitOf = ::unitOf,
+                    onUnit = { marker, unit -> unitPicks[marker] = unit },
+                    enabled = !saving,
+                    onToggle = { openPanels = if (panel in openPanels) openPanels - panel else openPanels + panel },
+                )
+            }
+            // A panel is usually a sheet of paper or a PDF the lab mailed: the numbers typed in
+            // are a summary of it, and the sheet itself is what a clinician asks to see.
+            AttachmentsField(attachments) { attachments = it }
+            Button(
+                onClick = { savePanel(chosen) },
+                enabled = values.isNotEmpty() && !importStatus.busy && !saving,
+                // A floor rather than a height, so a label that wraps at a large text size
+                // makes the button taller instead of being cut off.
+                modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
+            ) { Text(stringResource(R.string.labs_save)) }
         }
+    }
+
+    val typing = sample != null && (method == LabAddMethod.MANUAL || read)
+    val title = when (step) {
+        LabAddStep.TYPE -> R.string.lab_add_type_title
+        LabAddStep.METHOD -> R.string.lab_add_method_title
+        LabAddStep.ENTRY if typing -> if (read) R.string.lab_add_check_title else R.string.lab_add_manual_title
+        LabAddStep.ENTRY if method == LabAddMethod.PHOTO -> R.string.lab_add_photo_title
+        LabAddStep.ENTRY -> R.string.lab_add_file_title
+        LabAddStep.DONE -> outcome.titleRes
     }
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            LabStepBar(step.ordinal, LabAddStep.entries.size, ::leaveStep)
+            // A top of its own for each page, as each has a scroll of its own.
+            key(step) { LabAddBar(step, type, stringResource(title), ::leaveStep) }
             Column(
                 Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(scroll).padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Spacer(Modifier.height(4.dp))
                 val chosen = type
                 when (step) {
                     LabAddStep.TYPE -> {
-                        LabStepTitle(
-                            stringResource(R.string.lab_add_type_title),
-                            stringResource(R.string.lab_add_choose_one),
-                        )
-                        LabAddType.entries.forEach { option ->
-                            LabChoiceRow(option.icon, stringResource(option.titleRes), null) {
+                        LabStepLead(stringResource(R.string.lab_add_choose_one))
+                        PwnTileGrid(LabAddType.entries.size) { index ->
+                            val option = LabAddType.entries[index]
+                            PwnTile(null, stringResource(option.titleRes), null, option.icon) {
                                 val turned = option != type || !panelRead
                                 if (option == LabAddType.ALLERGY && turned) document?.let(::readPanelOf)
                                 type = option
@@ -536,15 +542,15 @@ fun LabAddScreen(
 
                     LabAddStep.METHOD -> {
                         chosen?.let { LabChosenType(it) { step = LabAddStep.TYPE } }
-                        LabStepTitle(
-                            stringResource(R.string.lab_add_method_title),
-                            stringResource(R.string.lab_add_choose_one),
-                        )
-                        chosen?.methods.orEmpty().forEach { option ->
-                            LabChoiceRow(option.icon, stringResource(option.titleRes), stringResource(option.bodyRes)) {
-                                method = option
-                                read = false
-                                step = LabAddStep.ENTRY
+                        LabStepLead(stringResource(R.string.lab_add_choose_one))
+                        Column {
+                            chosen?.methods.orEmpty().forEach { option ->
+                                val words = stringResource(option.bodyRes)
+                                LabChoiceRow(option.icon, stringResource(option.titleRes), words) {
+                                    method = option
+                                    read = false
+                                    step = LabAddStep.ENTRY
+                                }
                             }
                         }
                     }
@@ -579,13 +585,8 @@ fun LabAddScreen(
                                 }
                             }
 
-                            sample != null && (method == LabAddMethod.MANUAL || read) -> {
-                                LabStepTitle(
-                                    stringResource(
-                                        if (read) R.string.lab_add_check_title else R.string.lab_add_manual_title,
-                                    ),
-                                    if (read) null else stringResource(R.string.labs_subtitle),
-                                )
+                            sample != null && typing -> {
+                                if (!read) LabStepLead(stringResource(R.string.labs_subtitle))
                                 // The import's own lines scroll with the form: only the bar above stays put.
                                 LabImportStatusLines(importStatus)
                                 SheetForm(sample)
@@ -595,10 +596,7 @@ fun LabAddScreen(
                             // A file or a photo of blood or urine, before it is read: where it is chosen,
                             // and under it how the reading goes.
                             else -> {
-                                LabStepTitle(
-                                    stringResource(
-                                        if (photo) R.string.lab_add_photo_title else R.string.lab_add_file_title,
-                                    ),
+                                LabStepLead(
                                     stringResource(
                                         if (photo) R.string.lab_add_photo_lead else R.string.lab_add_file_lead,
                                     ),
@@ -621,7 +619,7 @@ fun LabAddScreen(
                     LabAddStep.DONE -> {
                         val how = method
                         if (chosen != null && how != null) {
-                            LabDonePage(chosen, how, onResults, ::startOver, outcome.titleRes)
+                            LabDonePage(chosen, how, onResults, ::startOver)
                         }
                         if (chosen == LabAddType.ALLERGY && !panelOffered) {
                             val answer = storedProfile.allergyAnswer()
@@ -802,7 +800,7 @@ private fun LabPanelSection(
         ) {
             Text(
                 stringResource(panel.titleRes),
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
             if (filled > 0) {
@@ -867,7 +865,7 @@ private fun LabMarkerFields(
 
             else -> null
         }
-        OutlinedTextField(
+        TextField(
             value = typed[marker].orEmpty(),
             onValueChange = { text ->
                 // The unit on screen is the one the figure is typed in: held from the first digit, so a
@@ -884,6 +882,8 @@ private fun LabMarkerFields(
             singleLine = true,
             keyboardOptions = DECIMAL_NEXT,
             modifier = Modifier.fillMaxWidth(),
+            shape = SheetFieldShape,
+            colors = sheetFieldColors(),
         )
         // Which of its two units the sheet printed, on the markers whose two overlap: the
         // profile's setting is no guide to a sheet, and a dialog would take the eye off it.
@@ -916,7 +916,7 @@ private fun LabMarkerFields(
                 Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedTextField(
+                TextField(
                     value = reportedLow[marker].orEmpty(),
                     onValueChange = { reportedLow[marker] = labFieldInput(reportedLow[marker].orEmpty(), it) },
                     enabled = enabled,
@@ -925,8 +925,10 @@ private fun LabMarkerFields(
                     singleLine = true,
                     keyboardOptions = DECIMAL_NEXT,
                     modifier = Modifier.weight(1f),
+                    shape = SheetFieldShape,
+                    colors = sheetFieldColors(),
                 )
-                OutlinedTextField(
+                TextField(
                     value = reportedHigh[marker].orEmpty(),
                     onValueChange = { reportedHigh[marker] = labFieldInput(reportedHigh[marker].orEmpty(), it) },
                     enabled = enabled,
@@ -935,6 +937,8 @@ private fun LabMarkerFields(
                     singleLine = true,
                     keyboardOptions = DECIMAL_NEXT,
                     modifier = Modifier.weight(1f),
+                    shape = SheetFieldShape,
+                    colors = sheetFieldColors(),
                 )
             }
         }

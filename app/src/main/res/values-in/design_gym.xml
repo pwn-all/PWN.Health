@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Berbaring telentang, lutut ditekuk, kaki di lantai. Tangan di samping kepala, siku ke luar.</item>
+        <item>Sambil buang napas, gulung bahu ke arah pinggul. Punggung bawah tetap di lantai.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Pinggul di bantalan, kaki di bawah rol. Condongkan badan ke bawah dengan punggung lurus.</item>
+        <item>Angkat badan sampai segaris dengan kaki, jangan lebih.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Tahan tubuh dengan lengan lurus, bahu turun, kaki menggantung bebas.</item>
+        <item>Sambil buang napas, angkat kaki lurus sampai mendatar. Turunkan perlahan tanpa berayun.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Condong ke depan dengan punggung lurus, lutut sedikit ditekuk. Barbel menggantung di lengan lurus.</item>
+        <item>Tarik barbel ke pinggang, siku ke belakang di sisi badan. Turunkan dengan terkendali.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Lutut ditekuk, berat di ujung kaki. Giring bola di samping, pandangan ke depan.</item>
+        <item>Melangkah ke samping dan pindahkan bola di depan badan sambil melindunginya.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Kaki di lantai, tulang belikat dirapatkan. Turunkan bar ke tengah dada.</item>
+        <item>Sambil buang napas, luruskan lengan di atas dada. Pinggul dan tulang belikat tetap di bangku.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>Berdiri tegak, siku dekat badan, dumbel di samping paha.</item>
+        <item>Angkat dumbel ke bahu tanpa menggerakkan siku. Turunkan perlahan.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Tulang belikat terangkat dari lantai. Dekatkan siku ke lutut seberang, kaki lain lurus.</item>
+        <item>Ganti kaki dengan mulus dan putar badan. Punggung bawah tetap di lantai.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>Berdiri tegak, kaki selebar bahu.</item>
+        <item>Jongkok dan letakkan telapak tangan di lantai di depan Anda.</item>
+        <item>Lompatkan kaki ke belakang sampai tubuh segaris.</item>
+        <item>Lompatkan kaki kembali ke tangan lalu melompat dengan lengan di atas kepala.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Berdiri di antara katrol, maju selangkah. Siku sedikit ditekuk, dada terbuka.</item>
+        <item>Satukan pegangan dalam gerak melengkung tanpa mengubah sudut siku. Kembali perlahan.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Ujung kaki di tepi pijakan. Turunkan tumit.</item>
+        <item>Naik setinggi mungkin, tahan sedetik, lalu turun dengan mulus.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Punggung menempel sandaran, pegangan di dada, siku sedikit di bawah bahu.</item>
+        <item>Sambil buang napas, dorong ke depan sampai lengan hampir lurus. Tulang belikat tetap di sandaran.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>Bar di atas tengah telapak kaki. Pinggul ke belakang, punggung dan lengan lurus.</item>
+        <item>Dorong lantai dan bawa bar menyusuri kaki sampai berdiri tegak.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Tahan tubuh dengan lengan lurus, bahu turun, badan sedikit condong ke depan.</item>
+        <item>Tekuk siku sampai kira-kira siku-siku lalu dorong tubuh ke atas.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Duduk bersandar penuh, rol di sisi luar lutut.</item>
+        <item>Dorong rol ke luar dengan halus, tahan, lalu kembali tanpa benturan.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Duduk bersandar penuh, kaki terbuka, rol di sisi dalam lutut.</item>
+        <item>Sambil buang napas, rapatkan lutut lalu lepaskan perlahan.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Tulang belikat di bangku, bar di pinggul, kaki di bawah lutut.</item>
+        <item>Dorong lewat tumit sampai badan dan paha segaris. Dagu ke dada.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Siku dekat badan, tali di belakang menyentuh lantai.</item>
+        <item>Putar dari pergelangan dan lompat rendah di ujung kaki. Mendarat dengan lembut.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>Berdiri tegak, kaki rapat, lengan di samping badan.</item>
+        <item>Lompat membuka kaki lebih lebar dari bahu, lengan naik lewat samping. Lompat kembali.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Pegang bar lebih lebar dari bahu, paha di bawah rol, lengan terulur ke atas.</item>
+        <item>Tarik bar ke dada atas, siku ke bawah. Jangan mengayun badan.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Pegang gagang sempit, telapak saling berhadapan, lengan terulur ke atas.</item>
+        <item>Bawa siku turun di sisi badan, gagang ke dada. Lepaskan perlahan.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>Berdiri tegak, siku sedikit ditekuk, dumbel di samping paha.</item>
+        <item>Angkat lengan ke samping, tidak lebih tinggi dari bahu. Turunkan dengan halus.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Berbaring tengkurap, rol tepat di atas tumit, pinggul menempel.</item>
+        <item>Tarik rol ke arah bokong tanpa mengangkat pinggul. Turunkan perlahan.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Duduk bersandar penuh, rol di tulang kering tepat di atas kaki.</item>
+        <item>Luruskan kaki, tahan sedetik, lalu turunkan tanpa sentakan.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Kaki selebar bahu. Turunkan papan, lutut ke arah dada, pinggul tetap di kursi.</item>
+        <item>Dorong dengan seluruh telapak kaki. Di atas, biarkan lutut sedikit tertekuk.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Ambil langkah lebar. Badan tegak, pandangan ke depan, berat di antara kedua kaki.</item>
+        <item>Turun sampai lutut belakang hampir menyentuh lantai. Bangkit lewat tumit depan.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Bar setinggi tulang selangka, siku di bawahnya, perut dan bokong kencang.</item>
+        <item>Bawa bar dekat wajah dan luruskan lengan di atas kepala. Jangan melengkungkan punggung.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Punggung menempel, lengan terbuka, siku setinggi bahu.</item>
+        <item>Satukan pegangan, tahan sedetik, lalu kembali dengan halus.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Lengan bawah di lantai, siku di bawah bahu, kaki rapat.</item>
+        <item>Jaga satu garis lurus dari kepala ke tumit. Bernapas teratur.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Bergantung dengan lengan lurus, pegangan sedikit lebih lebar dari bahu.</item>
+        <item>Tarik siku ke bawah sampai dagu melewati palang. Turun dengan terkendali.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Telapak tangan di bawah bahu, tubuh segaris dari kepala ke tumit.</item>
+        <item>Tekuk siku sampai dada hampir menyentuh lantai. Buang napas dan dorong ke atas.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Duduk menghadap sandaran, pegangan di depan setinggi bahu.</item>
+        <item>Buka lengan ke samping dan belakang, rapatkan tulang belikat. Jangan mengangkat bahu.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Lutut ditekuk, lengan terulur, badan sedikit condong ke depan.</item>
+        <item>Kaki dulu, lalu badan, terakhir tangan ke perut. Kembali dengan urutan terbalik.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Kaki di pijakan, lutut sedikit ditekuk, punggung lurus. Ulurkan badan ke depan.</item>
+        <item>Tarik gagang ke perut, siku ke belakang. Badan tetap di tempat.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Punggung menempel sandaran, pegangan di bahu, siku di bawahnya.</item>
+        <item>Sambil buang napas, luruskan lengan. Turunkan pegangan sampai setinggi telinga.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Bar di punggung atas, kaki selebar bahu, ujung kaki sedikit ke luar.</item>
+        <item>Dorong pinggul ke belakang dan turun, lutut mengikuti ujung kaki. Bangkit dengan seluruh telapak kaki.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Pijak dengan tumit, pandangan ke depan, bahu rileks.</item>
+        <item>Pindah ke seluruh telapak; kaki belakang lepas dari anak tangga.</item>
+        <item>Berat di satu kaki saat kaki lain lewat. Badan tegak.</item>
+        <item>Tolak dengan ujung kaki belakang, lengan berayun berlawanan dengan kaki.</item>
+        <item>Kaki lain mendarat dengan tumit. Bernapas teratur.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Satu lengan terulur ke depan, lengan lain melewati atas air. Ambil napas ke samping.</item>
+        <item>Tangan masuk air di depan bahu, tangan lain menarik di bawah badan. Kaki menendang dari pinggul.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Tangan di tepi bangku di belakang Anda, lengan lurus, pinggul dekat bangku.</item>
+        <item>Tekuk siku ke belakang sampai kira-kira siku-siku lalu dorong ke atas.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Duduk tegak, dumbel di belakang kepala, siku mengarah ke atas.</item>
+        <item>Angkat dumbel ke atas kepala tanpa membuka siku.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>Berdiri di depan katrol, siku dekat badan, gagang di dada.</item>
+        <item>Luruskan lengan sepenuhnya, hanya lengan bawah yang bergerak. Kembali perlahan.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Anjing menghadap ke bawah: dorong pinggul ke atas dan belakang, lengan dan punggung segaris, tumit ke lantai.</item>
+        <item>Kobra: turunkan pinggul ke lantai dan buka dada. Bahu turun, pandangan ke depan.</item>
+    </string-array>
+    <string name="gym_history">Riwayat dan rekor</string>
+    <string name="gym_history_sub">12 minggu, tiap batang satu minggu</string>
+    <string name="gym_history_empty">Belum ada latihan dalam 12 minggu terakhir. Latihan pertama yang selesai akan muncul di sini.</string>
+    <string name="gym_week_empty">Tidak ada latihan pada minggu ini.</string>
+    <string name="gym_week_from">Pekan mulai %1$s</string>
+    <string name="gym_records">Rekor pribadi</string>
+    <string name="gym_today_plan">Rencana hari ini: %1$s</string>
+    <string name="gym_no_templates">Belum ada templat. Susun latihan, set, dan istirahat sekali, lalu mulai dengan satu ketukan.</string>
+    <string name="gym_choose">Pilih latihan ini</string>
+    <string name="gym_muscle_filter">Saring menurut kelompok otot</string>
+    <string name="gym_filter_off">Hapus saringan: %1$s</string>
+    <string name="gym_details">Rincian latihan</string>
+    <plurals name="gym_sets">
+        <item quantity="other">%1$d set</item>
+    </plurals>
+</resources>

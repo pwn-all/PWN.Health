@@ -550,6 +550,11 @@ uniform float sizeAt;
 uniform float lumAt;
 uniform float sizeGain;
 
+// How much of its cell a dot takes of the size its ground gives it: small enough that the slate
+// between the dots is the ground and the walk's line stands out on it. The solid map, which spreads
+// each dot over its cell, keeps the whole size.
+const float DOT = 0.62;
+
 float2 ahead() { return float2(look.x, -look.y); }
 float2 rightward() { return float2(look.y, look.x); }
 
@@ -760,13 +765,15 @@ half4 main(float2 p) {
             && abs(mod(fineNearest.w, 2.0) - mod(fineNearest.z * 0.5, 2.0)) < 0.5;
         if (!alsoCoarse) {
             half4 fineDot = dotAt(anchor + fineNearest.xy);
-            float fineCover = clamp((float(fineDot.a) * sized * fine - distance(q, fineNearest.xy)) / pixel + 0.5, 0.0, 1.0);
+            float fineRadius = float(fineDot.a) * DOT * sized * fine;
+            float fineCover = clamp((fineRadius - distance(q, fineNearest.xy)) / pixel + 0.5, 0.0, 1.0);
             colour = mix(colour, fineDot.rgb, half(fineCover * haze));
         }
     }
     float4 coarseNearest = nearestPoint(q, coarse);
     half4 coarseDot = dotAt(anchor + coarseNearest.xy);
-    float coarseCover = clamp((float(coarseDot.a) * sized - distance(q, coarseNearest.xy)) / pixel + 0.5, 0.0, 1.0);
+    float coarseRadius = float(coarseDot.a) * DOT * sized;
+    float coarseCover = clamp((coarseRadius - distance(q, coarseNearest.xy)) / pixel + 0.5, 0.0, 1.0);
     return half4(mix(colour, coarseDot.rgb, half(coarseCover * haze)), 1.0);
 }
 """

@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">تسجّل هذه المحادثة حالك أنت، وتذهب سجلاتها إلى يومياتك أنت. إذا كان هناك شخص آخر قد يحتاج إلى مساعدة عاجلة، فاتصل بخدمات الطوارئ.</string>
     <string name="symptom_chat_queued">شكرًا. لننهِ هذا أولًا، ثم ننتقل إلى ذاك.</string>
     <string name="symptom_chat_title">المحادثة</string>
-    <string name="symptom_chat_add_body">ألم، أو مزاجك، أو دواء، أو أي شيء يزعجك</string>
     <string name="symptom_chat_carry_on">متابعة المحادثة الأخيرة</string>
     <string name="symptom_chat_for_day">كل ما يُسجَّل هنا سيُحفظ بتاريخ %1$s.</string>
     <string name="symptom_chat_that_is_all">هذا كل شيء الآن</string>

@@ -8,32 +8,19 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
@@ -227,7 +214,7 @@ class PermissionsRationaleActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             PwnFitTheme(darkTheme = isSystemInDarkTheme()) {
-                Surface(Modifier.fillMaxSize()) {
+                PwnWindow(PwnGround.AZURE) {
                     HealthRationalePage(onPolicy = { showPrivacyPolicy() }, onClose = ::finish)
                 }
             }
@@ -236,65 +223,44 @@ class PermissionsRationaleActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HealthRationalePage(onPolicy: () -> Unit, onClose: () -> Unit) {
-    // The bars and a display cutout both, since the activity draws edge to edge and a landscape
-    // window reaches under a side cutout. The scroll keeps the whole window; the column in it is
-    // centred at the width a panel stands at, so a tablet does not stretch the table across it.
-    Column(
-        Modifier.fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-            .panelVerticalScroll(rememberScrollState())
-            .padding(20.dp)
-            .wrapContentWidth(Alignment.CenterHorizontally)
-            .widthIn(max = PwnDimensions.maxPaneWidth),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text(
+internal fun HealthRationalePage(onPolicy: () -> Unit, onClose: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        PwnTopBar(
             stringResource(R.string.health_rationale_title),
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            onClose,
+            scene = FlowScene(done = true, running = false),
+            share = 0.34f,
         )
-        Text(stringResource(R.string.health_rationale_body), color = PwnMuted)
-        PwnSectionTitle(stringResource(R.string.health_rationale_types_title))
-        PwnCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HEALTH_RATIONALE_ROWS.forEachIndexed { index, row ->
-                    HealthRationaleRowView(row)
-                    if (index != HEALTH_RATIONALE_ROWS.lastIndex) HorizontalDivider()
-                }
-            }
-        }
-        // Each button is as wide as its own label and drops onto a second line when the pair no
-        // longer fits, rather than taking half the row each. Split 50/50 a 360dp phone leaves 107dp
-        // of text width per button, and "Datenschutzerklärung" is a single unbreakable word about
-        // 141dp wide at labelLarge, so German would break mid-word with no hyphen and Russian
-        // would run to three lines. At their own widths German needs 189 + 10 + 111 = 310dp of the 320dp
-        // between the page's 20dp margins, and the longer Russian label simply sends Close to the
-        // next line whole. A weight would not help: a weighted child is capped at its share of the
-        // row, which is the squeeze itself.
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier.weight(1f)
+                .fillMaxWidth()
+                .panelVerticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp),
         ) {
-            OutlinedButton(onClick = onPolicy) {
-                Text(stringResource(R.string.health_rationale_privacy_policy))
-            }
-            Button(onClick = onClose) {
-                Text(stringResource(R.string.common_close))
-            }
+            Text(stringResource(R.string.health_rationale_body), color = PwnMuted)
+            PwnRow(
+                stringResource(R.string.health_rationale_privacy_policy),
+                icon = Icons.Outlined.Shield,
+                rule = false,
+                onClick = onPolicy,
+            )
+            SheetSection(stringResource(R.string.health_rationale_types_title))
+            HEALTH_RATIONALE_ROWS.forEachIndexed { index, row -> HealthRationaleRowView(row, index) }
         }
+        FootButton(stringResource(R.string.common_close), onClick = onClose)
     }
 }
 
 @Composable
-private fun HealthRationaleRowView(row: HealthRationaleRow) {
+private fun HealthRationaleRowView(row: HealthRationaleRow, index: Int) {
     val resources = LocalResources.current
     val heading = row.title?.let { resources.getString(it) }
         ?: row.types.joinToString(" · ") { resources.getString(HEALTH_RECORD_TYPE_NAMES.getValue(it)) }
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(
+        Modifier.fillMaxWidth().striped(index).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
         Text(heading, style = MaterialTheme.typography.titleSmall)
         Text(
             stringResource(row.purpose),

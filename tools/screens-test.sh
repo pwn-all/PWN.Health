@@ -1,12 +1,12 @@
 #!/bin/bash
-# Screenshot sweep of the home cards across phone screens and value magnitudes.
+# Screenshot sweep of the home page across phone screens and value magnitudes.
 #
 # The testing rule (see docs/SCREENSHOT_TESTING.md): every home-screen change is swept on the
 # smallest and largest current Pixel screens — Pixel 9a (1080x2424 @420dpi) through
 # Pixel 10 Pro XL (1344x2992 @480dpi) — with kcal values from X to XXXX (1..9999) and step
 # values from X to XXXXX (1..99999), in the Russian locale (its strings are the longest).
 # Screenshots land in ScreensTest/ as <avd>-kcal<K>-steps<S>[-idle][-burn|-food|-open].png:
-# the steps card, then the two the carousel is swiped to, then the page a tap opens.
+# the page on the steps, then on the two other figures, and the steps' own page.
 #
 # Usage: tools/screens-test.sh <avd-name> [more-avd-names...]
 # Requires: the AVD exists, a sideload debug APK is built, sqlite3 on the host.
@@ -19,7 +19,7 @@ EMU="$SDK/emulator/emulator"
 # adb happens to pick.
 PORT=5580
 ADB=("$SDK/platform-tools/adb" -s "emulator-$PORT")
-# The sideload flavor: emulators have no Play Store, and the home cards are flavor-identical.
+# The sideload flavor: emulators have no Play Store, and the home page is flavor-identical.
 # One APK per architecture, so the arm64 one is named rather than assumed — every AVD this sweep
 # runs on is arm64, and an x86 image has no build to install.
 APK="app/build/outputs/apk/sideload/debug/app-sideload-arm64-v8a-debug.apk"
@@ -105,24 +105,15 @@ SQL
   if [ "$idle" = 1 ]; then suffix="-idle"; fi
   shoot "$avd-kcal$kcal-steps$steps$suffix"
 
-  # The other two cards, and the page one of them opens. All three carry the swept magnitudes —
-  # kcal on two of them — so a number that overruns its column does it here as readily as on the
-  # steps card, and the opened page prints the same figures again at a larger size.
-  local w h
-  read -r w h <<< "$("${ADB[@]}" shell wm size | tr -d '\r' | sed 's/.*: //; s/x/ /')"
-  local mid=$((w / 2)) card=$((h * 42 / 100))
-  # The steps card is opened, not one of the two the carousel is swiped to: it is the one the
-  # seed gives a full day of hours, so the opened page's chart, its rulings and the pill naming
-  # the fullest hour are all drawn against real values rather than against an empty day.
-  await_app
-  "${ADB[@]}" shell input tap "$mid" "$card"
-  sleep 2
+  # The steps' own page, then the home page on the two other figures. All carry the swept magnitudes,
+  # kcal on two of them, so a number that overruns its place does it here as readily as on the steps.
+  tap_text "Активность по часам"
   shoot "$avd-kcal$kcal-steps$steps$suffix-open"
   "${ADB[@]}" shell input keyevent 4
   sleep 2
-  swipe_card "$w" "$card"
+  tap_text "Еда"
   shoot "$avd-kcal$kcal-steps$steps$suffix-food"
-  swipe_card "$w" "$card"
+  tap_text "Сожжено"
   shoot "$avd-kcal$kcal-steps$steps$suffix-burn"
 }
 
@@ -149,7 +140,7 @@ await_app() {
     fi
   done
   # The splash holds focus before the first frame of content is drawn, and the app's own
-  # "Loading…" page holds it after that, so focus alone would photograph that page for the steps card.
+  # "Loading…" page holds it after that, so focus alone would photograph that page instead.
   local loading=0
   while "${ADB[@]}" exec-out uiautomator dump /dev/tty 2>/dev/null | grep -q "Загрузка"; do
     sleep 1
@@ -162,12 +153,18 @@ await_app() {
   sleep 2
 }
 
-# One page of the carousel. A page is about 45% of the width, so the drag covers 30%: past the
-# half-page the pager snaps forward from, short of a whole page — a 56% drag plus its fling
-# carries two pages, and the file named for the food card would hold the calories one. Short of the
-# screen edges too, so the gesture belongs to the pager and not to the system's back swipe.
-swipe_card() { # $1=width $2=y
-  "${ADB[@]}" shell input swipe $(($1 * 65 / 100)) "$2" $(($1 * 35 / 100)) "$2" 300
+# Taps the first thing on the page that says exactly $1, and stops the run when nothing does.
+tap_text() { # $1=text
+  local at
+  await_app
+  at=$("${ADB[@]}" exec-out uiautomator dump /dev/tty 2>/dev/null | tr '>' '\n' | grep -m1 "text=\"$1\"" |
+    sed 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/') || true
+  if [ -z "$at" ]; then
+    echo "nothing on the page says \"$1\"" >&2
+    exit 1
+  fi
+  read -r left top right bottom <<< "$at"
+  "${ADB[@]}" shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
   sleep 2
 }
 

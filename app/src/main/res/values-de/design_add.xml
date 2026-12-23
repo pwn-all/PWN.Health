@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">Mit einem Tipp erfassen</string>
+    <string name="measurement_month">Letzte 30 Tage</string>
+    <string name="pulse_measure_again">Erneut messen</string>
+    <string name="pulse_how_lie">Auf den Rücken legen</string>
+    <string name="pulse_how_lie_body">Erst eine Minute ruhig liegen</string>
+    <string name="pulse_how_phone">Telefon auf die Brust</string>
+    <string name="pulse_how_phone_body">Display nach oben, über dem Herzen</string>
+    <string name="pulse_how_sounds">Auf die Töne achten</string>
+    <string name="pulse_how_sounds_body">Drei kurze Töne und ein langer: Es geht los. Zwei hintereinander: fertig.</string>
+    <string name="food_find">Suchen</string>
+    <string name="drink_own_amount">Andere Menge</string>
+</resources>

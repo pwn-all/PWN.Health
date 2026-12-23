@@ -1,27 +1,14 @@
 package com.pwnall.health
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -30,15 +17,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -119,14 +103,28 @@ internal fun VitaminsScreen(modifier: Modifier, profile: UserProfile, onBack: ()
             )
         }
     }
-    Column(
-        modifier.fillMaxSize()
-            .panelVerticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = LocalBottomBarInset.current + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    val resources = LocalResources.current
+    val title = stringResource(R.string.report_part_micronutrients)
+    val shown = table?.takeUnless { it.empty }
+    FormPage(
+        title = title,
+        modifier = modifier,
+        onBack = onBack,
+        sub = shown?.let { foodLoggedText(it).resolve(resources) },
+        // The field keeps its room while the table is being counted, so the sheet does not jump when it is.
+        share = if (table?.empty == true) 0f else CELLS_SHARE,
+        scene = remember(shown) {
+            shown?.let { CellsScene("vitamins", CELL_COLUMNS, it.rows.map(NutrientRow::cell)) }
+        },
+        actions = {
+            // What the table is read from, and what its figures cannot say, is worth reading once. The page
+            // always reads both halves, so the caveat is the one for meals and doses together.
+            HelpDot(title) {
+                Text(stringResource(R.string.vitamins_intro))
+                Text(stringResource(micronutrientCaveatRes(food = true, supplements = true)))
+            }
+        },
     ) {
-        VitaminsHero(onBack)
         // Two short answers to one question, so the segmented control: the window in force is a
         // filled pill, not a tint, and a screen reader hears one chosen out of a pair.
         PwnSegmentedControl(
@@ -134,85 +132,30 @@ internal fun VitaminsScreen(modifier: Modifier, profile: UserProfile, onBack: ()
             selected = VITAMIN_PERIODS.indexOf(days),
             onSelected = { days = VITAMIN_PERIODS[it] },
         )
-        val shown = table
         when {
             // Being counted: said here, where the table will stand, rather than by an empty page.
-            shown == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            table == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
 
-            shown.empty -> PwnCard(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.vitamins_nothing_yet), Modifier.padding(18.dp))
-            }
+            shown == null -> Text(stringResource(R.string.vitamins_nothing_yet), Modifier.padding(vertical = 16.dp))
 
-            else -> NutrientTableCard(shown)
+            else -> shown.rows.forEach { NutrientLine(it, shown.foodIncluded) }
         }
     }
 }
 
-/**
- * The page's own head, as the report's is drawn: the way back in a disc, the title large, and the
- * drawing beside it — a page of its own rather than a section of another.
- */
-@Composable
-private fun VitaminsHero(onBack: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Spacer(Modifier.size(4.dp))
-        Box(
-            // The disc stays the report's 46dp; what a finger reaches grows to the 48dp minimum.
-            Modifier.minimumInteractiveComponentSize()
-                .size(46.dp)
-                .background(PwnSurfaceElevated, CircleShape)
-                .clickable(role = Role.Button, onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.ArrowBack,
-                stringResource(R.string.common_back),
-                tint = PwnMuted,
-            )
-        }
-        val title = stringResource(R.string.report_part_micronutrients)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The question mark follows the title's last word rather than standing out beside the
-            // drawing, so it reads as belonging to the words it explains.
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    title,
-                    Modifier.weight(1f, fill = false).semantics { heading() },
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                // What the table is read from, and what its figures cannot say, is worth reading
-                // once; it sits behind the question mark instead of standing open over the figures
-                // on every visit. The page always reads both halves, so the caveat is the one for
-                // meals and doses together.
-                HelpDot(title) {
-                    Text(stringResource(R.string.vitamins_intro))
-                    Text(stringResource(micronutrientCaveatRes(food = true, supplements = true)))
-                }
-            }
-            Image(themePainterResource(R.drawable.ic_art_fruit), contentDescription = null, Modifier.size(96.dp))
-        }
-    }
+/** What is known to have been taken, out of the daily figure; null where there is no figure or nothing is known. */
+private fun NutrientRow.share(): Float? =
+    reference?.let { (floorPerDay / it.amount).toFloat() }?.takeIf { it > 0f }
+
+/** A nutrient on the field: larger with the share of its day it reached, yellow once it reached all of it. */
+private fun NutrientRow.cell(): DotCell {
+    val share = share() ?: return DotCell(0.2f, 0.35f)
+    return if (share >= 1f) DotCell(CELL_WHOLE, 1f, DotTone.SUN) else DotCell(0.3f + (CELL_WHOLE - 0.3f) * share, 0.75f)
 }
 
-/** The rows in one card, with the food's days over them. */
-@Composable
-private fun NutrientTableCard(table: NutrientTable) {
-    val resources = LocalResources.current
-    Text(
-        foodLoggedText(table).resolve(resources),
-        color = PwnMuted,
-        style = MaterialTheme.typography.bodySmall,
-    )
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column {
-            table.rows.forEachIndexed { index, row ->
-                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = PwnBorder)
-                NutrientLine(row, table.foodIncluded)
-            }
-        }
-    }
-}
+private const val CELL_COLUMNS = 6
+private const val CELL_WHOLE = 0.8f
+private const val CELLS_SHARE = 0.4f
 
 /**
  * One nutrient: its name and what may be said about it, the daily figure and the upper levels, and
@@ -222,7 +165,7 @@ private fun NutrientTableCard(table: NutrientTable) {
 private fun NutrientLine(row: NutrientRow, foodIncluded: Boolean) {
     val resources = LocalResources.current
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().padding(vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
@@ -230,6 +173,8 @@ private fun NutrientLine(row: NutrientRow, foodIncluded: Boolean) {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
+        // Drawn only: the lines under it say the same in figures.
+        row.share()?.let { PwnMeter(it, Modifier.padding(vertical = 4.dp)) }
         row.statusText()?.let {
             Text(it.resolve(resources), color = PwnAccentInk, fontWeight = FontWeight.Medium)
         }
@@ -249,6 +194,7 @@ private fun NutrientLine(row: NutrientRow, foodIncluded: Boolean) {
             )
         }
     }
+    HorizontalDivider(color = PwnBorder)
 }
 
 /** Where some of it came from, the figure on the right, and the counts it stands on under both. */

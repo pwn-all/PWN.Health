@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>仰向けになり、膝を曲げて足裏を床につけます。手は頭の横、肘は外へ。</item>
+        <item>息を吐きながら肩を腰のほうへ丸めます。腰は床につけたまま。</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>骨盤をパッドに、足をローラーの下に。背中をまっすぐにして上体を倒します。</item>
+        <item>上体が脚と一直線になるまで起こします。それ以上は反らしません。</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>腕を伸ばして体を支え、肩を下げ、脚は自然に垂らします。</item>
+        <item>息を吐きながら伸ばした脚を水平まで上げ、反動をつけずにゆっくり下ろします。</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>背中をまっすぐにして前傾し、膝を軽く曲げます。バーは伸ばした腕に下げます。</item>
+        <item>肘を体に沿って後ろへ引き、バーを腰へ寄せます。コントロールしながら下ろします。</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>膝を曲げ、重心はつま先寄り。体の横でドリブルし、視線は前へ。</item>
+        <item>横へ踏み出し、体で守りながら前でボールを持ち替えます。</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>足を床につけ、肩甲骨を寄せます。バーを胸の中央へ下ろします。</item>
+        <item>息を吐きながら胸の上で腕を伸ばします。腰と肩甲骨はベンチにつけたまま。</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>まっすぐ立ち、肘を体に寄せ、ダンベルを太ももの横に。</item>
+        <item>肘を動かさずにダンベルを肩まで上げ、ゆっくり下ろします。</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>肩甲骨を床から浮かせます。片方の肘を反対の膝へ寄せ、もう一方の脚は伸ばします。</item>
+        <item>なめらかに脚を入れ替え、上体をひねります。腰は床につけたまま。</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>足を肩幅に開いてまっすぐ立ちます。</item>
+        <item>しゃがんで両手を体の前の床につきます。</item>
+        <item>足を後ろへ跳ばし、体を一直線にします。</item>
+        <item>足を手元へ戻し、腕を頭上に伸ばして跳び上がります。</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>プーリーの間に立ち、一歩前へ。肘を軽く曲げ、胸を開きます。</item>
+        <item>肘の角度を変えずに弧を描いてハンドルを合わせ、ゆっくり戻します。</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>つま先を台の端に乗せ、かかとを下げます。</item>
+        <item>できるだけ高く上がり、1秒止めてなめらかに下ろします。</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>背中をパッドにつけ、ハンドルは胸の位置、肘は肩より少し下に。</item>
+        <item>息を吐きながら腕がほぼ伸びるまで前へ押します。肩甲骨はパッドにつけたまま。</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>バーは足の中央の真上。お尻を引き、背中と腕をまっすぐに。</item>
+        <item>床を押し、バーを脚に沿わせながらまっすぐ立ち上がります。</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>腕を伸ばして体を支え、肩を下げ、上体をやや前に傾けます。</item>
+        <item>肘をほぼ直角まで曲げ、体を押し上げます。</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>深く座って背中をつけ、ローラーを膝の外側に当てます。</item>
+        <item>ローラーをゆっくり外へ押し、止めてから静かに戻します。</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>深く座って脚を開き、ローラーを膝の内側に当てます。</item>
+        <item>息を吐きながら膝を閉じ、ゆっくり戻します。</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>肩甲骨をベンチに、バーを腰に乗せ、足は膝の真下に。</item>
+        <item>かかとで押し、上体と太ももを一直線にします。あごは胸のほうへ。</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>肘を体に寄せ、縄は後ろで床に触れています。</item>
+        <item>手首で回し、つま先で低く跳びます。やわらかく着地します。</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>足をそろえてまっすぐ立ち、腕は体の横に。</item>
+        <item>跳んで足を肩幅より広く開き、腕を横から上へ。跳んで戻ります。</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>バーを肩幅より広く握り、太ももをローラーの下に。腕を上へ伸ばします。</item>
+        <item>肘を下げてバーを胸の上部へ引きます。体を揺らしません。</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>狭いハンドルを手のひらが向き合うように持ち、腕を上へ伸ばします。</item>
+        <item>肘を体に沿って下げ、ハンドルを胸へ。ゆっくり戻します。</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>まっすぐ立ち、肘を軽く曲げ、ダンベルを太ももの横に。</item>
+        <item>腕を横へ上げます。肩より高くしません。なめらかに下ろします。</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>うつ伏せになり、ローラーはかかとのすぐ上、腰はパッドにつけます。</item>
+        <item>腰を浮かせずにローラーをお尻へ引き寄せ、ゆっくり下ろします。</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>深く座り、ローラーを足首のすぐ上のすねに当てます。</item>
+        <item>脚を伸ばして1秒止め、反動をつけずに下ろします。</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>足は肩幅。膝を胸へ近づけて台を下ろし、腰はシートにつけたまま。</item>
+        <item>足裏全体で押します。上では膝を少し曲げたままにします。</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>大きく一歩踏み出します。上体はまっすぐ、視線は前、重心は両脚の間に。</item>
+        <item>後ろの膝が床に触れる寸前まで下ろし、前のかかとで立ち上がります。</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>バーは鎖骨の高さ、肘はその下。お腹とお尻を締めます。</item>
+        <item>バーを顔の近くに通し、頭上で腕を伸ばします。腰は反らしません。</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>背中をつけ、腕を開き、肘は肩の高さに。</item>
+        <item>ハンドルを合わせて1秒止め、なめらかに戻します。</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>前腕を床につけ、肘は肩の真下、足をそろえます。</item>
+        <item>頭からかかとまで一直線を保ち、呼吸は一定に。</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>腕を伸ばしてぶら下がります。手幅は肩より少し広く。</item>
+        <item>あごがバーを越えるまで肘を引き下げます。コントロールしながら下ります。</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>手は肩の真下、頭からかかとまで一直線に。</item>
+        <item>胸が床に触れる寸前まで肘を曲げ、息を吐いて押し上げます。</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>パッドに向かって座り、ハンドルは前で肩の高さに。</item>
+        <item>肩甲骨を寄せながら腕を横から後ろへ開きます。肩はすくめません。</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>膝を曲げ、腕を伸ばし、上体をやや前へ。</item>
+        <item>まず脚、次に上体、最後に手をお腹へ。逆の順に戻ります。</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>足を台に置き、膝を軽く曲げ、背中をまっすぐにして前へ伸びます。</item>
+        <item>肘を後ろへ引き、ハンドルをお腹へ。上体は動かしません。</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>背中をパッドにつけ、ハンドルは肩の位置、肘はその下に。</item>
+        <item>息を吐きながら腕を伸ばします。ハンドルは耳の高さまで下ろします。</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>バーは背中の上部、足は肩幅、つま先はやや外へ。</item>
+        <item>お尻を引いてしゃがみ、膝はつま先の向きに。足裏全体で立ち上がります。</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>かかとから踏み、視線は前、肩の力を抜きます。</item>
+        <item>足裏全体に体重を移すと、後ろの足が段を離れます。</item>
+        <item>片脚に体重を乗せ、もう一方の脚が横を通ります。上体はまっすぐ。</item>
+        <item>後ろのつま先で押し出し、腕は脚と逆に振ります。</item>
+        <item>もう一方の足がかかとから着きます。呼吸は一定に。</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>片腕を前へ伸ばし、もう一方の腕は水の上を運びます。横を向いて息を吸います。</item>
+        <item>手は肩の前で水に入り、もう一方は体の下をかきます。脚は股関節から動かします。</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>手を後ろのベンチの端に置き、腕を伸ばし、お尻はベンチの近くに。</item>
+        <item>肘を後ろへほぼ直角まで曲げ、体を押し上げます。</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>まっすぐ座り、ダンベルを頭の後ろに。肘は上へ向けます。</item>
+        <item>肘を開かずにダンベルを頭上へ上げます。</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>プーリーの前に立ち、肘を体に寄せ、ハンドルを胸の高さに。</item>
+        <item>腕を最後まで伸ばします。動かすのは前腕だけ。ゆっくり戻します。</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>下向きの犬：お尻を上と後ろへ押し、腕と背中を一直線に、かかとを床へ近づけます。</item>
+        <item>コブラ：腰を床へ下ろして胸を開きます。肩を下げ、視線は前へ。</item>
+    </string-array>
+    <string name="gym_history">履歴と記録</string>
+    <string name="gym_history_sub">12週間、1本が1週</string>
+    <string name="gym_history_empty">この12週間のトレーニングはありません。最初に終えたものがここに表示されます。</string>
+    <string name="gym_week_empty">この週のトレーニングはありません。</string>
+    <string name="gym_week_from">%1$sからの週</string>
+    <string name="gym_records">自己ベスト</string>
+    <string name="gym_today_plan">今日の予定：%1$s</string>
+    <string name="gym_no_templates">テンプレートはまだありません。種目、セット、休憩を一度まとめれば、ワンタップで始められます。</string>
+    <string name="gym_choose">この種目を選ぶ</string>
+    <string name="gym_muscle_filter">筋肉部位で絞り込む</string>
+    <string name="gym_filter_off">絞り込みを解除：%1$s</string>
+    <string name="gym_details">種目の詳細</string>
+    <plurals name="gym_sets">
+        <item quantity="other">%1$dセット</item>
+    </plurals>
+</resources>

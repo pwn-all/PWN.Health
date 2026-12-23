@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">このチャットが記録するのはご自身の様子で、記録はご自分の日誌に入ります。ほかの誰かに緊急の助けが必要かもしれないときは、救急車を呼んでください。</string>
     <string name="symptom_chat_queued">ありがとうございます。まずこちらを終えてから、そちらに移りましょう。</string>
     <string name="symptom_chat_title">チャット</string>
-    <string name="symptom_chat_add_body">痛み、気分、薬、そのほか気になること</string>
     <string name="symptom_chat_carry_on">前回のチャットを続ける</string>
     <string name="symptom_chat_for_day">ここで記録する内容は、すべて %1$s の記録として保存されます。</string>
     <string name="symptom_chat_that_is_all">今はこれで全部です</string>

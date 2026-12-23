@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">Zapsat jedním klepnutím</string>
+    <string name="measurement_month">Posledních 30 dní</string>
+    <string name="pulse_measure_again">Změřit znovu</string>
+    <string name="pulse_how_lie">Lehněte si na záda</string>
+    <string name="pulse_how_lie_body">Nejdřív minutu klidně ležte</string>
+    <string name="pulse_how_phone">Telefon na hrudník</string>
+    <string name="pulse_how_phone_body">Displejem nahoru, nad srdcem</string>
+    <string name="pulse_how_sounds">Poslouchejte zvuky</string>
+    <string name="pulse_how_sounds_body">Tři krátká pípnutí a jedno dlouhé: měření začalo. Dvě za sebou: hotovo.</string>
+    <string name="food_find">Hledat</string>
+    <string name="drink_own_amount">Jiné množství</string>
+</resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">Makin besar titik, makin banyak langkah</string>
+    <string name="cal_dots_filtered">Titik besar: hari dengan “%1$s”</string>
+    <string name="cal_one_day">Satu hari</string>
+    <string name="cal_whole_month">Sebulan penuh</string>
+    <string name="cal_to_today">Kembali ke hari ini</string>
+    <string name="cal_filter_clear">Hapus filter</string>
+    <string name="cal_steps_in_hour">%1$s, langkah dalam satu jam</string>
+    <string name="prize_day_part">langkah, %1$s dari target</string>
+    <string name="prize_day_done">langkah, target tercapai</string>
+    <string name="prize_month">langkah dalam sebulan</string>
+    <string name="prize_year">langkah dalam setahun</string>
+    <string name="prize_average">rata-rata per hari</string>
+    <string name="prize_goal_days">hari capai target</string>
+    <string name="prize_best_day">hari terbaik</string>
+    <string name="prize_best_month">bulan terbaik</string>
+    <string name="poster_title">Gambar pencapaian</string>
+    <string name="poster_note">Gambar tidak memuat nama atau data lain, hanya yang terlihat.</string>
+    <string name="poster_open">Bagikan gambar</string>
+    <string name="poster_send">Kirim</string>
+    <string name="poster_saved">Gambar disimpan</string>
+    <string name="level_dots">Setiap titik adalah satu hari dalam setahun</string>
+    <string name="level_step_medals">Medali langkah</string>
+    <string name="level_rule_opens">1 XP per hari; 2 sejak hari ke-7 berturut-turut, 3 sejak hari ke-30</string>
+    <string name="level_rule_steps">1 XP untuk setiap seribu langkah</string>
+    <string name="level_rule_meals">1 XP untuk setiap catatan</string>
+    <string name="level_rule_workouts">2 XP per hari</string>
+    <string name="level_rule_visits">2 XP untuk setiap kunjungan ke dokter</string>
+    <string name="level_rule_medals">50 XP untuk setiap medali</string>
+    <string name="medal_left">Sisa langkah: %1$s</string>
+</resources>

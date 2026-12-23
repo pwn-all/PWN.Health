@@ -73,7 +73,7 @@ private val CYCLE_CHART_HEIGHT = 168.dp
 private val STICK_INSET = 10.dp
 
 /**
- * The cycle over a window of time, drawn straight onto the violet: a stick at every date the axis
+ * The cycle over a window of time, drawn straight onto the sheet: a stick at every date the axis
  * names, and the curve of what she recorded with its own light spilling under it carried on by what her
  * own past cycles do.
  *
@@ -93,14 +93,7 @@ internal fun CycleChart(chart: CycleChart, modifier: Modifier = Modifier) {
     // the abbreviation as one, and the sentence it sits in ends in a full stop of its own, so the
     // two would come out as "18 сент..". The marks under the plot keep the short form; they are looked at.
     val spokenDate = rememberDayMonthLong()
-    val look = PlotLook(
-        ink = CycleOnViolet,
-        peach = CyclePeach,
-        mint = CycleMint,
-        gold = CycleEstimate,
-        grid = CycleGrid,
-        muted = CycleOnVioletMuted,
-    )
+    val look = plotLook()
     val spoken = remember(chart) { spokenCycleChart(resources, chart, spokenDate) }
     val measurer = rememberTextMeasurer()
     val locale = LocalLocale.current.platformLocale
@@ -138,7 +131,7 @@ internal fun CycleChart(chart: CycleChart, modifier: Modifier = Modifier) {
                 stringResource(R.string.cycle_chart_empty),
                 Modifier.padding(vertical = 28.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                color = CycleOnVioletMuted,
+                color = PwnMuted,
             )
             return@Column
         }
@@ -162,7 +155,7 @@ internal fun CycleChart(chart: CycleChart, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(6.dp))
         val kind = held
         if (kind == null) {
-            CycleChartLegend(chart)
+            CycleChartLegend(chart, look)
         } else {
             // While a day is held the key gives way to the answer: what that one day is. Said
             // politely as it changes, with its date, so stepping along the plot from a keyboard is
@@ -178,21 +171,38 @@ internal fun CycleChart(chart: CycleChart, modifier: Modifier = Modifier) {
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = CycleOnViolet,
                 textAlign = TextAlign.Center,
             )
         }
     }
 }
 
-/** The colours the plot is drawn in, all of them read off the white the hero carries. */
+/**
+ * The colours the plot is drawn in: her own record in the section's accent, the second thing she
+ * notes in a quiet grey, and everything the calendar works out — the window, the ovulation and the
+ * line of them — in the blue those days have on the ring.
+ */
 private class PlotLook(
-    val ink: Color,
-    val peach: Color,
-    val mint: Color,
-    val gold: Color,
+    val own: Color,
+    val second: Color,
+    val estimate: Color,
+    val bleed: Color,
     val grid: Color,
+    val ink: Color,
     val muted: Color,
+    val disc: Color,
+)
+
+@Composable
+private fun plotLook() = PlotLook(
+    own = MaterialTheme.colorScheme.primary,
+    second = PwnMuted,
+    estimate = PwnBlueInk,
+    bleed = PwnBleed,
+    grid = MaterialTheme.colorScheme.outlineVariant,
+    ink = PwnInk,
+    muted = PwnMuted,
+    disc = MaterialTheme.colorScheme.surfaceContainerHighest,
 )
 
 /**
@@ -244,20 +254,20 @@ private fun DrawScope.drawCyclePlot(
     val marks = axisMarks(chart, labels, forecast, ::x, slot)
     held?.let { drawHeldBand(chart.bandOf(it), slot, plot, look.ink) }
     chart.stickColumns().forEach { drawDayStick(x(it), plot, look.grid) }
-    chart.fertile.forEach { drawFertileRibbon(ribbonSpan(it, slot, plot), look.ink) }
-    chart.bleeding.forEach { drawBleedingRibbon(ribbonSpan(it, slot, plot), look.peach, filled = true) }
-    chart.predicted.forEach { drawBleedingRibbon(ribbonSpan(it, slot, plot), look.peach, filled = false) }
-    chart.ovulation?.let { drawOvulationMark(x(it), plot, look.ink) }
+    chart.fertile.forEach { drawFertileRibbon(ribbonSpan(it, slot, plot), look.estimate) }
+    chart.bleeding.forEach { drawBleedingRibbon(ribbonSpan(it, slot, plot), look.bleed, filled = true) }
+    chart.predicted.forEach { drawBleedingRibbon(ribbonSpan(it, slot, plot), look.bleed, filled = false) }
+    chart.ovulation?.let { drawOvulationMark(x(it), plot, look.estimate) }
 
     // The comparison first and the record over it, so a day that went exactly as it usually does
-    // shows the peach as an edge either side of the white rather than vanishing under it.
+    // shows the comparison as an edge either side of the record rather than vanishing under it.
     chart.series.withIndex()
         .sortedBy { it.value.role == CycleSeriesRole.RECORDED }
         .forEach { (index, series) ->
             drawCycleSeries(
                 series = series,
                 plot = plot,
-                colour = seriesColour(index, series.role, look.ink, look.mint, look.gold),
+                colour = seriesColour(index, series.role, look),
                 x = ::x,
                 allEstimate = series.role != CycleSeriesRole.RECORDED,
                 leading = index == 0,
@@ -266,9 +276,9 @@ private fun DrawScope.drawCyclePlot(
         }
     if (held != null && heldLabel != null) {
         drawHeldColumn(x(held), plot, look.ink)
-        drawAxisMark(heldMark(held, heldLabel, x(held)), CYCLE_CHART_HEIGHT.toPx(), look.ink, look.muted)
+        drawAxisMark(heldMark(held, heldLabel, x(held)), CYCLE_CHART_HEIGHT.toPx(), look)
     } else {
-        marks.forEach { drawAxisMark(it, CYCLE_CHART_HEIGHT.toPx(), look.ink, look.muted) }
+        marks.forEach { drawAxisMark(it, CYCLE_CHART_HEIGHT.toPx(), look) }
     }
 }
 
@@ -281,16 +291,16 @@ private fun heldStep(event: KeyEvent): Int? = when {
 }
 
 /** Which of the three a line is drawn in: hers, the second thing she notes, the calendar's. */
-private fun seriesColour(index: Int, role: CycleSeriesRole, ink: Color, mint: Color, gold: Color): Color = when {
-    role == CycleSeriesRole.ESTIMATE -> gold
-    index == 0 -> ink
-    else -> mint
+private fun seriesColour(index: Int, role: CycleSeriesRole, look: PlotLook): Color = when {
+    role == CycleSeriesRole.ESTIMATE -> look.estimate
+    index == 0 -> look.own
+    else -> look.second
 }
 
 /**
  * And the stroke it is drawn with, which is what actually tells the lines apart: her record solid,
- * the second thing she notes dotted, the calendar's estimate dashed. The two record colours are a
- * white and a near-white, and nobody should have to tell those apart to read the plot.
+ * the second thing she notes dotted, the calendar's estimate dashed. Nobody should have to tell the
+ * colours apart to read the plot.
  */
 private enum class SeriesStroke { SOLID, DOTTED, DASHED }
 
@@ -309,8 +319,7 @@ private fun seriesStroke(index: Int, role: CycleSeriesRole): SeriesStroke = when
  *
  * The three kinds differ in shape, each at full strength: recorded bleeding a solid bar, forecast
  * bleeding the same bar in outline — the app's rule that what was written down and what was worked
- * out differ in shape — and the fertile days a row of dots. As three strengths of two pale colours
- * they would be within a shade of each other, and the forecast would barely show at all.
+ * out differ in shape — and the fertile days a row of dots.
  */
 private val RIBBON = 6.dp
 private val RIBBON_OUTLINE = 1.5.dp
@@ -378,9 +387,9 @@ private fun DrawScope.drawFertileRibbon(span: Rect, colour: Color) {
  * reading as a broken chart rather than as a cycle. Drawn twice, the shape is continuous and what
  * changes across it is the stroke: solid is measured, dashed is worked out from her own cycles.
  *
- * A [dotted] line is the second thing she notes, drawn beside her first in a near-identical white:
- * its record is close dots and its forecast sparse ones, and its dots are rings, so it is never
- * mistaken for the first line by colour alone.
+ * A [dotted] line is the second thing she notes, drawn beside her first: its record is close dots
+ * and its forecast sparse ones, and its dots are rings, so it is never mistaken for the first line
+ * by colour alone.
  */
 @Suppress("LongParameterList")
 private fun DrawScope.drawCycleSeries(
@@ -526,8 +535,8 @@ private fun runsOfIndices(indices: List<Int>): List<List<Int>> {
  * The estimated ovulation: one stick standing clear of the others with a ring at the top of it.
  *
  * The one day in the window a woman trying or avoiding actually looks for, so the plot marks it
- * before it arrives. It is drawn in the same white as the curve because it is the same kind of
- * thing — an estimate off her own dates — and named in the card below.
+ * before it arrives. It is drawn in the colour of the window it stands in because it is the same kind
+ * of thing — an estimate off her own dates — and named in words under the plot.
  */
 private fun DrawScope.drawOvulationMark(x: Float, plot: Rect, colour: Color) {
     drawLine(
@@ -775,16 +784,12 @@ private const val HELD_BAND_ALPHA = 0.16f
 
 /**
  * A date under the plot: today inside a disc, the forecast in full ink, the rest dimmed.
- *
- * The disc darkens the blue rather than lightening it. A white one would put today's own date — the
- * mark the axis is read from — under the 4.5:1 text owes and make it the least legible date on the
- * axis.
  */
-private fun DrawScope.drawAxisMark(mark: AxisMark, top: Float, ink: Color, muted: Color) {
+private fun DrawScope.drawAxisMark(mark: AxisMark, top: Float, look: PlotLook) {
     val label = mark.label
     if (mark.kind == AxisMarkKind.TODAY) {
         drawRoundRect(
-            color = CycleTodayDisc,
+            color = look.disc,
             topLeft = Offset(mark.left - TODAY_DISC.toPx(), top),
             size = Size(label.size.width + TODAY_DISC.toPx() * 2f, label.size.height + 9.dp.toPx()),
             cornerRadius = CornerRadius(label.size.height / 2f + 5.dp.toPx()),
@@ -792,7 +797,7 @@ private fun DrawScope.drawAxisMark(mark: AxisMark, top: Float, ink: Color, muted
     }
     drawText(
         label,
-        color = if (mark.kind == AxisMarkKind.TICK) muted else ink,
+        color = if (mark.kind == AxisMarkKind.TICK) look.muted else look.ink,
         topLeft = Offset(mark.left, top + 5.dp.toPx()),
     )
 }
@@ -825,19 +830,15 @@ private fun monthDay(locale: java.util.Locale): DateTimeFormatter = localizedDat
  * floor.
  *
  * Each entry's swatch is the mark itself — a stroke of the line in its own pattern, a piece of the
- * ribbon in its own shape — rather than a dot of colour, because the colours on the blue are all
- * pale and near each other and the shapes are what tell them apart. The fertility estimate and the
- * fertile ribbon mark the same days, so they share one entry with both marks in front of it.
+ * ribbon in its own shape — rather than a dot of colour, because the shapes are what tell them apart.
+ * The fertility estimate and the fertile ribbon mark the same days, so they share one entry with both
+ * marks in front of it.
  *
  * A flowing row rather than a plain one: four entries in Russian are wider than a phone, and a
  * legend that runs off the edge names nothing.
  */
 @Composable
-private fun CycleChartLegend(chart: CycleChart) {
-    val ink = CycleOnViolet
-    val peach = CyclePeach
-    val mint = CycleMint
-    val gold = CycleEstimate
+private fun CycleChartLegend(chart: CycleChart, look: PlotLook) {
     val fertileShared = chart.fertile.isNotEmpty() && chart.series.any { it.role == CycleSeriesRole.ESTIMATE }
     FlowRow(
         Modifier.fillMaxWidth(),
@@ -845,32 +846,32 @@ private fun CycleChartLegend(chart: CycleChart) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         chart.series.forEachIndexed { index, series ->
-            val colour = seriesColour(index, series.role, ink, mint, gold)
+            val colour = seriesColour(index, series.role, look)
             val stroke = seriesStroke(index, series.role)
             val withRibbon = fertileShared && series.role == CycleSeriesRole.ESTIMATE
             CycleLegendEntry(stringResource(series.legendRes())) {
                 drawLegendLine(colour, stroke, if (withRibbon) size.height / 4f else size.height / 2f)
-                if (withRibbon) drawFertileRibbon(legendRibbon(centred = false), ink)
+                if (withRibbon) drawFertileRibbon(legendRibbon(centred = false), look.estimate)
             }
         }
         if (chart.bleeding.isNotEmpty()) {
             CycleLegendEntry(stringResource(R.string.cycle_legend_period)) {
-                drawBleedingRibbon(legendRibbon(centred = true), peach, filled = true)
+                drawBleedingRibbon(legendRibbon(centred = true), look.bleed, filled = true)
             }
         }
         if (chart.predicted.isNotEmpty()) {
             CycleLegendEntry(stringResource(R.string.cycle_legend_predicted)) {
-                drawBleedingRibbon(legendRibbon(centred = true), peach, filled = false)
+                drawBleedingRibbon(legendRibbon(centred = true), look.bleed, filled = false)
             }
         }
         if (chart.fertile.isNotEmpty() && !fertileShared) {
             CycleLegendEntry(stringResource(R.string.cycle_legend_fertile)) {
-                drawFertileRibbon(legendRibbon(centred = true), ink)
+                drawFertileRibbon(legendRibbon(centred = true), look.estimate)
             }
         }
         if (chart.ovulation != null) {
             CycleLegendEntry(stringResource(R.string.cycle_legend_ovulation)) {
-                drawCircle(ink, OVULATION_RING.toPx(), center, style = Stroke(2.dp.toPx()))
+                drawCircle(look.estimate, OVULATION_RING.toPx(), center, style = Stroke(2.dp.toPx()))
             }
         }
     }
@@ -884,8 +885,6 @@ private fun CycleLegendEntry(name: String, swatch: DrawScope.() -> Unit) {
         Text(
             name,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = CycleOnViolet,
         )
     }
 }

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">Czas przed ekranem</string>
-    <string name="screen_time_add_body">Czas w mediach społecznościowych, wideo, komunikatorach i grach, z przerwami dla oczu i głowy</string>
     <string name="screen_time_help">Jak długo media społecznościowe i feedy, wideo, komunikatory i gry były na ekranie dziś i w tym tygodniu, według historii użycia Androida. Przypomnienia o oczach i głowie śledzą tylko media społecznościowe i feedy; przechodzenie między nimi bez przerwy liczy się jako jedno posiedzenie. Reszta jest tylko liczona. Nic nie trafia do dziennika i nic nie opuszcza telefonu.</string>
     <string name="screen_time_channel">Przerwy od ekranu</string>
     <string name="screen_time_access_title">Potrzebny dostęp do danych o użyciu</string>

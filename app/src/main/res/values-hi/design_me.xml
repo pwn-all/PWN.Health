@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">सुरक्षा</string>
+    <string name="security_body">ऐप लॉक, स्क्रीनशॉट, एन्क्रिप्शन</string>
+    <string name="security_locked">ऐप आपके फ़िंगरप्रिंट या चेहरे से खुलता है</string>
+    <string name="security_open">ऐप बिना लॉक के खुलता है</string>
+    <string name="backup_bring_back">फ़ाइल से वापस लाएँ</string>
+    <string name="backup_merge_body">बैकअप के रिकॉर्ड यहाँ के रिकॉर्ड में जोड़ता है</string>
+    <string name="backup_profile_body">लंबाई, वज़न, लक्ष्य और सेटिंग, रिकॉर्ड के बिना</string>
+    <string name="health_advice_title">सुझाव</string>
+    <string name="health_page_sub">आपके रिकॉर्ड और प्रकाशित सीमाएँ</string>
+    <string name="onboarding_tagline">एक सेहत डायरी जो केवल आपके फ़ोन पर रहती है</string>
+</resources>

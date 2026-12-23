@@ -22,25 +22,14 @@
     <string name="m3_editor_attachment_remove">%1$s entfernen</string>
     <string name="m3_editor_attachment_read_result">Ergebnis aus %1$s hinzufügen</string>
     <string name="m3_editor_energy_share">Anteil am heutigen Energieziel</string>
-    <string name="bathroom_kind_previous">Vorherige Art</string>
-    <string name="bathroom_kind_next">Nächste Art</string>
-    <string name="smoking_bowl_smaller">Kleinerer Kopf</string>
-    <string name="smoking_bowl_larger">Größerer Kopf</string>
-    <string name="smoking_less_nicotine">Weniger Nikotin</string>
-    <string name="smoking_more_nicotine">Mehr Nikotin</string>
     <string name="progress_photo_delete_dated">Foto vom %1$s löschen</string>
     <string name="home_notice_dismiss">„%1$s“ ausblenden</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">Karte %1$d von %2$d</string>
-    <string name="home_chart_busiest">%1$s: Spitzenstunde %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">Erkannte Seiten anzeigen</string>
     <string name="m3_labs_open_chart">Diagramm öffnen</string>
     <string name="m3_labs_chart_sideways">Diagramm ins Querformat drehen</string>
     <string name="m3_labs_chart_earlier">Frühere Werte</string>
     <string name="m3_labs_chart_later">Spätere Werte</string>
-    <string name="med_a11y_mark_dose">%1$s, %2$s bestätigen</string>
-    <string name="med_a11y_undo_dose">%1$s, %2$s zurücknehmen</string>
     <string name="med_a11y_edit_course">%1$s bearbeiten</string>
-    <string name="med_a11y_delete_course">%1$s löschen</string>
     <string name="med_history_current">Aktuell</string>
     <string name="m3_pain_time_left">Noch %1$s</string>
     <string name="m3_pain_remove_area">Entfernen</string>
@@ -60,7 +49,6 @@
     <string name="m3_sync_error_generic">Keine Verbindung zum Gerät möglich. Versuchen Sie es erneut.</string>
     <string name="m3_sync_no_skin_contact">Der Gurt meldet keinen Hautkontakt. Befeuchten Sie die Elektroden und legen Sie ihn eng an.</string>
     <string name="m3_sync_reading_incomplete">Das Gerät hat keinen vollständigen Messwert gesendet, deshalb kann er nicht gespeichert werden.</string>
-    <string name="m3_sync_connect_named">%1$s verbinden</string>
     <string name="m3_sync_firmware">Firmware %1$s</string>
     <string name="m3_sync_scale_clock_unset">Beim Empfang datiert: Die Uhr der Waage war nicht gestellt</string>
     <string name="m3_sync_health_running">Austausch mit Health Connect auf diesem Telefon…</string>

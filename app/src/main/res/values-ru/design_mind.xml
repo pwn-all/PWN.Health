@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">Лёгкий</string>
+    <string name="breathing_pace_calm">Спокойный</string>
+    <string name="breathing_pace_slow">Медленный</string>
+    <string name="breathing_pace_deep">Глубокий</string>
+    <string name="breathing_pace_very_deep">Очень глубокий</string>
+    <string name="breathing_sound_body">Или вибрация, если телефон без звука</string>
+    <string name="work_this_week">эта неделя</string>
+    <string name="work_last_week">прошлая неделя</string>
+</resources>

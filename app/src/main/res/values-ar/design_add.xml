@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">تسجيل بلمسة واحدة</string>
+    <string name="measurement_month">آخر 30 يومًا</string>
+    <string name="pulse_measure_again">القياس مرة أخرى</string>
+    <string name="pulse_how_lie">استلقِ على ظهرك</string>
+    <string name="pulse_how_lie_body">استرح بهدوء لمدة دقيقة أولًا</string>
+    <string name="pulse_how_phone">الهاتف على صدرك</string>
+    <string name="pulse_how_phone_body">الشاشة إلى الأعلى، فوق القلب</string>
+    <string name="pulse_how_sounds">أنصت إلى الأصوات</string>
+    <string name="pulse_how_sounds_body">ثلاث صفارات قصيرة ثم واحدة طويلة: بدأ القياس. اثنتان متتاليتان: انتهى.</string>
+    <string name="food_find">بحث</string>
+    <string name="drink_own_amount">كمية أخرى</string>
+</resources>

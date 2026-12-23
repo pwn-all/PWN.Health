@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Lie on your back, knees bent, feet on the floor. Hands by your head, elbows out.</item>
+        <item>Breathe out and curl your shoulders towards your hips. The lower back stays on the floor.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Hips on the pad, feet under the roller. Lean down with a straight back.</item>
+        <item>Raise your torso until it is in line with your legs, and no further.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Hold yourself on straight arms, shoulders down, legs hanging free.</item>
+        <item>Breathe out and raise your straight legs to the horizontal. Lower them slowly, without swinging.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Lean forward with a straight back, knees slightly bent. The bar hangs from straight arms.</item>
+        <item>Pull the bar to your waist, elbows back along the body. Lower it under control.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Knees bent, weight on the balls of your feet. Dribble at your side, eyes forward.</item>
+        <item>Step out to the side and switch the ball in front of you, covering it with your body.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Feet on the floor, shoulder blades together. Lower the bar to the middle of the chest.</item>
+        <item>Breathe out and straighten your arms above the chest. Hips and shoulder blades stay on the bench.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>Stand straight, elbows close to the body, dumbbells at your thighs.</item>
+        <item>Lift the dumbbells to your shoulders without moving the elbows. Lower them slowly.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Shoulder blades off the floor. Bring an elbow to the opposite knee, the other leg stretched out.</item>
+        <item>Switch legs smoothly and turn your torso. The lower back stays on the floor.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>Stand straight, feet shoulder-width apart.</item>
+        <item>Squat down and put your palms on the floor in front of you.</item>
+        <item>Jump your feet back until the body is one straight line.</item>
+        <item>Jump your feet back to your hands and leap up, arms overhead.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Stand between the pulleys and step forward. Elbows slightly bent, chest open.</item>
+        <item>Bring the handles together in an arc without changing the bend of the elbows. Go back slowly.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Balls of the feet on the edge of the platform. Lower your heels.</item>
+        <item>Rise as high as you can, hold for a second and come down smoothly.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Back against the pad, handles at your chest, elbows just below the shoulders.</item>
+        <item>Breathe out and push forward until your arms are almost straight. The shoulder blades stay on the pad.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>The bar over the middle of the foot. Hips back, back and arms straight.</item>
+        <item>Push the floor away and lead the bar along your legs until you stand upright.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Hold yourself on straight arms, shoulders down, leaning slightly forward.</item>
+        <item>Bend your elbows to about a right angle and push yourself back up.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Sit deep in the seat, back against the pad, the rollers outside your knees.</item>
+        <item>Push the rollers apart smoothly, hold, and come back without a bang.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Sit deep in the seat, legs apart, the rollers inside your knees.</item>
+        <item>Breathe out, bring your knees together and let go slowly.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Shoulder blades on the bench, the bar on your hips, feet under your knees.</item>
+        <item>Push through your heels until torso and thighs are in one line. Chin to chest.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Elbows close to the body, the rope behind you touches the floor.</item>
+        <item>Turn the rope from the wrists and jump low on the balls of your feet. Land softly.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>Stand straight, feet together, arms at your sides.</item>
+        <item>Jump your feet wider than your shoulders, arms up through the sides. Jump back.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Hold the bar wider than your shoulders, thighs under the roller, arms stretched up.</item>
+        <item>Pull the bar to the top of your chest, elbows down. Do not swing your body.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Take the narrow handle, palms facing each other, arms stretched up.</item>
+        <item>Lead your elbows down along the body to the chest. Let go slowly.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>Stand straight, elbows slightly bent, dumbbells at your thighs.</item>
+        <item>Raise your arms out to the sides, no higher than the shoulders. Lower them smoothly.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Lie face down, the roller just above your heels, hips pressed to the pad.</item>
+        <item>Pull the roller to your buttocks without lifting the hips. Lower it slowly.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Sit deep in the seat, the roller on your shins just above the feet.</item>
+        <item>Straighten your legs, hold for a second and lower without a jerk.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Feet shoulder-width apart. Lower the platform, knees towards the chest, hips on the seat.</item>
+        <item>Push with the whole foot. At the top leave your knees slightly bent.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Take a wide step. Torso upright, eyes forward, weight between your legs.</item>
+        <item>Go down until the back knee almost touches the floor. Rise through the front heel.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>The bar at your collarbones, elbows under it, abdomen and buttocks tight.</item>
+        <item>Lead the bar close to your face and straighten your arms overhead. Do not arch your back.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Back against the pad, arms open, elbows at shoulder height.</item>
+        <item>Bring the handles together, hold for a second and go back smoothly.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Forearms on the floor, elbows under the shoulders, feet together.</item>
+        <item>Keep one straight line from head to heels. Breathe evenly.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Hang on straight arms, hands just wider than the shoulders.</item>
+        <item>Pull your elbows down until your chin is over the bar. Come down under control.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Palms under the shoulders, the body in one line from head to heels.</item>
+        <item>Bend your elbows until the chest almost touches the floor. Breathe out and push back up.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Sit facing the pad, the handles in front of you at shoulder height.</item>
+        <item>Move your arms out and back, bringing the shoulder blades together. Do not shrug.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Knees bent, arms stretched out, torso slightly forward.</item>
+        <item>Legs first, then the torso, then the hands to the stomach. Return in the reverse order.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Feet on the rests, knees slightly bent, back straight. Reach forward.</item>
+        <item>Pull the handle to your stomach, elbows back. The torso stays in place.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Back against the pad, handles at your shoulders, elbows under them.</item>
+        <item>Breathe out and straighten your arms. Lower the handles to ear height.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>The bar on your upper back, feet shoulder-width apart, toes slightly out.</item>
+        <item>Move your hips back and go down, knees following the toes. Stand up through the whole foot.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Step onto the heel, eyes forward, shoulders relaxed.</item>
+        <item>Roll onto the whole foot; the back foot leaves the step.</item>
+        <item>Weight on one leg while the other passes it. Torso upright.</item>
+        <item>Push off with the back toes, arms swinging opposite to the legs.</item>
+        <item>The other foot lands on its heel. Breathe evenly.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>One arm stretched forward, the other passes over the water. Breathe in to the side.</item>
+        <item>The hand enters the water in front of the shoulder, the other pulls under the body. Kick from the hips.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Hands on the edge of the bench behind you, arms straight, hips close to it.</item>
+        <item>Bend your elbows back to about a right angle and push yourself up.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Sit straight, the dumbbell behind your head, elbows pointing up.</item>
+        <item>Lift the dumbbell overhead without letting the elbows drift apart.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>Stand at the pulley, elbows close to the body, the handle at your chest.</item>
+        <item>Straighten your arms fully, moving only the forearms. Go back slowly.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Downward dog: push your hips up and back, arms and back in one line, heels towards the floor.</item>
+        <item>Cobra: lower your hips to the floor and open the chest. Shoulders down, eyes forward.</item>
+    </string-array>
+    <string name="gym_history">History and records</string>
+    <string name="gym_history_sub">12 weeks, each bar is a week</string>
+    <string name="gym_history_empty">No workouts in the last 12 weeks. The first one you finish will stand here.</string>
+    <string name="gym_week_empty">No workouts this week.</string>
+    <string name="gym_week_from">Week of %1$s</string>
+    <string name="gym_records">Personal records</string>
+    <string name="gym_today_plan">Today’s plan: %1$s</string>
+    <string name="gym_no_templates">No templates yet. Put your exercises, sets and rests together once and start them with one tap.</string>
+    <string name="gym_choose">Choose this exercise</string>
+    <string name="gym_muscle_filter">Filter by muscle group</string>
+    <string name="gym_filter_off">Remove the filter: %1$s</string>
+    <string name="gym_details">Exercise details</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d sets</item>
+    </plurals>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">Noter en un geste</string>
+    <string name="measurement_month">30 derniers jours</string>
+    <string name="pulse_measure_again">Mesurer à nouveau</string>
+    <string name="pulse_how_lie">Allongez-vous sur le dos</string>
+    <string name="pulse_how_lie_body">Restez d’abord une minute au calme</string>
+    <string name="pulse_how_phone">Téléphone sur la poitrine</string>
+    <string name="pulse_how_phone_body">Écran vers le haut, sur le cœur</string>
+    <string name="pulse_how_sounds">Écoutez les signaux</string>
+    <string name="pulse_how_sounds_body">Trois bips courts et un long : c’est parti. Deux de suite : c’est fini.</string>
+    <string name="food_find">Trouver</string>
+    <string name="drink_own_amount">Autre quantité</string>
+</resources>

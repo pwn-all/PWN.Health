@@ -83,7 +83,6 @@ internal fun MoodDialReply(reply: ChatReply.MoodDial, report: SymptomReport, act
         enabled = true,
         faceHeight = CHAT_FACE_HEIGHT,
         given = held != null || !dragged.isNaN(),
-        compact = true,
         interactionSource = interaction,
     ) { value ->
         dragged = value

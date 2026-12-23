@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="other">回／日</item>
+    </plurals>
+    <string name="visit_search">医師・場所・メモ</string>
+    <string name="visit_filter">絞り込み</string>
+    <string name="visit_none_found">該当する通院はありません。</string>
+</resources>

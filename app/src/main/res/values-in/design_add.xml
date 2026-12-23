@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">Catat sekali ketuk</string>
+    <string name="measurement_month">30 hari terakhir</string>
+    <string name="pulse_measure_again">Ukur lagi</string>
+    <string name="pulse_how_lie">Berbaring telentang</string>
+    <string name="pulse_how_lie_body">Tenangkan diri dulu selama satu menit</string>
+    <string name="pulse_how_phone">Ponsel di dada</string>
+    <string name="pulse_how_phone_body">Layar menghadap atas, di atas jantung</string>
+    <string name="pulse_how_sounds">Dengarkan bunyinya</string>
+    <string name="pulse_how_sounds_body">Tiga bip pendek dan satu panjang: dimulai. Dua berturut-turut: selesai.</string>
+    <string name="food_find">Cari</string>
+    <string name="drink_own_amount">Jumlah lain</string>
+</resources>

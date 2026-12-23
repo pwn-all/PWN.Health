@@ -13,10 +13,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -45,7 +41,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -61,28 +56,25 @@ import java.util.Locale
 import kotlin.math.abs
 
 /**
- * The automatic start by location, the Work settings page's third block: off until the person turns
+ * The automatic start by location, the Work settings page's third part: off until the person turns
  * it on, and asked one thing at a time. First the point — where they stand, saved when they say so —
  * then how far from it counts, then the switch, then whatever Android still has to allow, one grant
  * at a time and each said for before it is asked. What the feature does with the position, when it
- * checks and when it stops a session is behind the block's "?" ([WorkPlaceHelp]).
+ * checks and when it stops a session is behind the part's "?" ([WorkPlaceHelp]).
  *
  * Location all the time is asked for only from here, after precise location, and its card says
  * what it is for before the tap that asks: Android shows its own screen for it, and nothing else
  * the app does needs it.
  */
 @Composable
-internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
+internal fun WorkPlaceSection(locating: Boolean, onLocating: (Boolean) -> Unit, onFlash: (String) -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext
     val activity = LocalActivity.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    // As it lands, whoever wrote it: the fix a page turned away from was waiting for is saved all the same.
-    val state by remember { WorkPlaceStore.flow(app) }
-        .collectAsStateWithLifecycle(remember { WorkPlaceStore.snapshot(app) })
+    val state = rememberWorkPlace()
     var missing by remember { mutableStateOf(missingWorkPlaceAccess(app)) }
-    var locating by remember { mutableStateOf(false) }
     var asked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // Set when a Save or a Move found no position with location off for the phone. The switch's own cards say
     // so too, but only once it is on.
@@ -98,12 +90,12 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
     }
 
     fun locate() {
-        locating = true
+        onLocating(true)
         val moving = state.place != null
         scope.launch {
             // A fix the person waited for is not dropped because the page was left.
             val fix = withContext(NonCancellable) { workplaceFix(app, WORK_FIX_TIMEOUT_MS, orLastKnown = false) }
-            locating = false
+            onLocating(false)
             if (moving && WorkPlaceStore.place(app) == null) {
                 // Removed while the new place was being found: nothing is left to move.
                 refresh()
@@ -230,7 +222,7 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val place = state.place
         if (place == null) {
-            OutlinedButton(
+            PwnOutlinedButton(
                 onClick = saveHere,
                 enabled = !locating,
                 modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.minimumTarget),
@@ -277,26 +269,38 @@ internal fun WorkPlaceSection(onFlash: (String) -> Unit) {
 private fun Context.hasPermission(permission: String): Boolean =
     checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-/** Everything the automatic start does, behind the "?" at the end of its block's header. */
+/** The saved place and the switch, as they stand in the store, whoever writes them. */
+@Composable
+internal fun rememberWorkPlace(): WorkPlaceState {
+    val app = LocalContext.current.applicationContext
+    // As it lands: the fix a page turned away from was waiting for is saved all the same.
+    val state by remember { WorkPlaceStore.flow(app) }
+        .collectAsStateWithLifecycle(remember { WorkPlaceStore.snapshot(app) })
+    return state
+}
+
+/** How large the circle round the place is drawn: a share of the way from the smallest radius to the largest. */
+internal fun workRadiusShare(radiusM: Int): Float =
+    ((radiusM - WORK_RADII_M.first()) / (WORK_RADII_M.last() - WORK_RADII_M.first()).toFloat()).coerceIn(0f, 1f)
+
+/** Everything the automatic start does, behind the "?" beside its part's heading. */
 @Composable
 internal fun WorkPlaceHelp() {
-    HelpDot(stringResource(R.string.work_place_title)) {
-        Text(stringResource(R.string.work_place_help_what))
-        Text(
-            stringResource(
-                // The round, the four weeks and the three sessions are written into the words,
-                // which WorkPlaceTest holds to the constants; the clock times are formatted here.
-                R.string.work_place_help_when,
-                clockText(WORK_MORNING_DEFAULT_MINUTE),
-                clockText(WORK_MORNING_LATEST_MINUTE),
-                clockText(WORK_EVENING_MINUTE),
-                clockText(WORK_PHONE_WAKE_FLOOR_MINUTE),
-            ),
-        )
-        Text(stringResource(R.string.work_place_help_leave))
-        Text(stringResource(R.string.work_place_help_yours))
-        Text(stringResource(R.string.work_place_help_access))
-    }
+    Text(stringResource(R.string.work_place_help_what))
+    Text(
+        stringResource(
+            // The round, the four weeks and the three sessions are written into the words,
+            // which WorkPlaceTest holds to the constants; the clock times are formatted here.
+            R.string.work_place_help_when,
+            clockText(WORK_MORNING_DEFAULT_MINUTE),
+            clockText(WORK_MORNING_LATEST_MINUTE),
+            clockText(WORK_EVENING_MINUTE),
+            clockText(WORK_PHONE_WAKE_FLOOR_MINUTE),
+        ),
+    )
+    Text(stringResource(R.string.work_place_help_leave))
+    Text(stringResource(R.string.work_place_help_yours))
+    Text(stringResource(R.string.work_place_help_access))
 }
 
 /** The saved point: when it was saved and how sure Android was, moved or removed from here. */
@@ -304,57 +308,38 @@ internal fun WorkPlaceHelp() {
 private fun WorkPlaceCard(place: WorkPlace, locating: Boolean, onMove: () -> Unit, onRemove: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
     val saved = remember(place.savedAt, locale) { savedText(place.savedAt, locale) }
-    // On the page's own surface: inside its numbered block, a card in the block's tone would vanish.
-    PwnCard(Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.work_place_point), fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (place.accuracyM.isFinite()) {
-                            stringResource(R.string.work_place_saved_within, saved, place.accuracyM.toInt())
-                        } else {
-                            stringResource(R.string.work_place_saved, saved)
-                        },
-                        color = PwnMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                IconButton(onClick = onRemove, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                    Icon(Icons.Outlined.Delete, stringResource(R.string.work_place_remove))
-                }
+    Column {
+        PwnRow(
+            title = stringResource(R.string.work_place_point),
+            sub = if (place.accuracyM.isFinite()) {
+                stringResource(R.string.work_place_saved_within, saved, place.accuracyM.toInt())
+            } else {
+                stringResource(R.string.work_place_saved, saved)
+            },
+            icon = Icons.Outlined.MyLocation,
+            rule = false,
+        ) {
+            IconButton(onClick = onRemove, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
+                Icon(Icons.Outlined.Delete, stringResource(R.string.work_place_remove))
             }
-            TextButton(onClick = onMove, enabled = !locating) {
-                Text(stringResource(if (locating) R.string.work_place_locating else R.string.work_place_move))
-            }
+        }
+        TextButton(onClick = onMove, enabled = !locating) {
+            Text(stringResource(if (locating) R.string.work_place_locating else R.string.work_place_move))
         }
     }
 }
 
-/** How far from the point still counts as being there, on the same large ruler as the long day. */
+/** How far from the point still counts as being there; the circle on the field is as large. */
 @Composable
 private fun WorkPlaceRadius(radiusM: Int, onRadius: (Int) -> Unit) {
     val resources = LocalResources.current
     val value = WORK_RADII_M.minBy { abs(it - radiusM) }
+    val title = stringResource(R.string.work_place_radius)
     Column {
-        Text(stringResource(R.string.work_place_radius), fontWeight = FontWeight.SemiBold)
-        Text(
-            stringResource(R.string.work_place_radius_value, value),
-            Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(4.dp))
-        RulerPicker(
-            values = WORK_RADII_M,
-            value = value,
-            onValue = onRadius,
-            label = { resources.getString(R.string.work_place_radius_value, it) },
-            height = 104.dp,
-            spacing = 26.dp,
-            major = { it % 100 == 0 },
-        )
+        SheetHeading(title) {
+            Text(stringResource(R.string.work_place_radius_value, value), style = MaterialTheme.typography.titleLarge)
+        }
+        StepSlider(title, WORK_RADII_M, value, { resources.getString(R.string.work_place_radius_value, it) }, onRadius)
     }
 }
 
@@ -389,7 +374,7 @@ private fun WorkPlaceAccessCard(access: WorkPlaceAccess, onAllow: () -> Unit) {
                     stringResource(R.string.work_place_notice_channel),
                 )
     }
-    PwnCard(Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surface) {
+    PwnCard(Modifier.fillMaxWidth(), containerColor = PwnIndigoSoft) {
         Column(
             Modifier.fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onAllow)

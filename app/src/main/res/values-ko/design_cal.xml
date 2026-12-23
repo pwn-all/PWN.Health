@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">점이 클수록 걸음 수가 많습니다</string>
+    <string name="cal_dots_filtered">큰 점: “%1$s” 기록이 있는 날</string>
+    <string name="cal_one_day">하루</string>
+    <string name="cal_whole_month">한 달 전체</string>
+    <string name="cal_to_today">오늘로 돌아가기</string>
+    <string name="cal_filter_clear">필터 해제</string>
+    <string name="cal_steps_in_hour">%1$s, 한 시간 걸음 수</string>
+    <string name="prize_day_part">걸음, 목표의 %1$s</string>
+    <string name="prize_day_done">걸음, 목표 달성</string>
+    <string name="prize_month">한 달 걸음 수</string>
+    <string name="prize_year">한 해 걸음 수</string>
+    <string name="prize_average">하루 평균</string>
+    <string name="prize_goal_days">목표 달성일</string>
+    <string name="prize_best_day">최고 기록일</string>
+    <string name="prize_best_month">최고 기록 달</string>
+    <string name="poster_title">달성 사진</string>
+    <string name="poster_note">사진에는 이름이나 다른 데이터가 없으며 보이는 내용만 들어 있습니다.</string>
+    <string name="poster_open">사진 공유</string>
+    <string name="poster_send">보내기</string>
+    <string name="poster_saved">사진을 저장했습니다</string>
+    <string name="level_dots">점 하나가 한 해의 하루입니다</string>
+    <string name="level_step_medals">걸음 메달</string>
+    <string name="level_rule_opens">하루 1 XP, 연속 7일째부터 2, 30일째부터 3</string>
+    <string name="level_rule_steps">천 걸음마다 1 XP</string>
+    <string name="level_rule_meals">기록마다 1 XP</string>
+    <string name="level_rule_workouts">하루 2 XP</string>
+    <string name="level_rule_visits">진료 한 번에 2 XP</string>
+    <string name="level_rule_medals">메달 하나에 50 XP</string>
+    <string name="medal_left">남은 걸음: %1$s</string>
+</resources>

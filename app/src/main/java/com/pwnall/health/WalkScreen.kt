@@ -3,15 +3,15 @@ package com.pwnall.health
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
@@ -32,13 +32,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,12 +51,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -60,13 +65,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -77,18 +84,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -109,16 +115,16 @@ private class WalkFixes(
 )
 
 /**
- * One walk from the history, opened out: the map over the whole panel, and over its foot a sheet —
- * the walk's name, how long and how far it was and what it burned, the button that sends it on as a
- * file, what the line's colours stand for, its elevation and speed along the way, and the
- * photographs taken on it.
+ * One walk from the history, opened out: the map over the whole page under the walk's name, and over
+ * its foot a sheet — how long and how far it was and what it burned, what the line's colours stand for,
+ * its elevation and speed along the way, and the photographs taken on it.
  *
- * The sheet stops at [WALK_SHEET_MAX_SHARE] of the panel, so the map is never covered whole, and a
- * pull down lowers it to the name alone rather than closing the page: the page holds its panel
- * open, and its back arrow and the system back are the ways out. The map is the track page's
- * control — pinch, drag, double tap, plus and minus — with the route framed in the part the sheet
- * leaves showing, wherever the sheet stands.
+ * The sheet stops at [WALK_SHEET_MAX_SHARE] of the page, so the map is never covered whole, and a pull
+ * down lowers it to the figures alone rather than closing the page: the back arrow and the system back
+ * are the ways out. Full screen puts the sheet away. The map is the track page's control — pinch, drag,
+ * double tap, plus and minus — with the route framed in the part left showing, wherever the sheet
+ * stands, and a button flies the camera over it. The place picked on the chart is marked on the map, and
+ * a flight carries both along.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -151,12 +157,13 @@ internal fun WalkScreen(modifier: Modifier, profile: UserProfile, trackId: Long,
     val camera = rememberSaveable(saver = MapCamera.Saver) { MapCamera() }
     val tilt = rememberSaveable(saver = MapTilt.Saver) { MapTilt() }
     val style = mapStyle()
-    var fullScreen by rememberSaveable { mutableStateOf(false) }
-    // Back to the whole walk on the way out of full screen: the picture on the page has no button
-    // that would bring it back from wherever the fingers left the camera.
-    val closeMap = {
-        fullScreen = false
-        camera.follow()
+    var whole by rememberSaveable { mutableStateOf(false) }
+    // The moment of the walk picked on its chart, or passed over in flight; null for its end.
+    var spotAt by rememberSaveable(trackId) { mutableStateOf<Long?>(null) }
+    val spot = remember(points, spotAt) { spotAt?.let { at -> points.minByOrNull { abs(it.timestamp - at) } } }
+    var flying by remember { mutableStateOf(false) }
+    val path by produceState<FlightPath?>(null, points) {
+        value = withContext(Dispatchers.Default) { flightPath(points) }
     }
     // At the body and the age of the walk's own day: a new weighing does not change what it cost.
     val startedAt = track?.startedAt
@@ -175,54 +182,87 @@ internal fun WalkScreen(modifier: Modifier, profile: UserProfile, trackId: Long,
     // tapped away or a share goes, since a file that never left is read, not glimpsed.
     var failure by remember { mutableStateOf<String?>(null) }
 
-    // A pull on the sheet is for the sheet. Handed on to the panel, it would be taken for the gesture
-    // that shuts the page, and the walk would close under a finger that only wanted the map.
-    HoldPanelOpen()
     val sheet = rememberBottomSheetState(SheetValue.Expanded, setOf(SheetValue.PartiallyExpanded, SheetValue.Expanded))
-    // What the lowered sheet keeps showing: the handle and the walk's name with its figures, as tall
-    // as they turn out at this font scale and with a name long enough to wrap.
+    // What the lowered sheet keeps showing: the handle and the walk's figures, as tall as they turn out
+    // at this font scale.
     var peek by remember { mutableStateOf(WALK_SHEET_PEEK) }
+    val scope = rememberCoroutineScope()
+    fun showSheet() {
+        whole = false
+        val _ = scope.launch { sheet.expand() }
+    }
+    LaunchedEffect(whole) { if (whole) sheet.partialExpand() }
+    BackHandler(whole) { showSheet() }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val panel = maxHeight
         val density = LocalDensity.current
-        // How much of the map the sheet stands over in this frame, the strip of the panel's handle
-        // row included: the route is framed in what is left, and the zoom rides on the sheet's edge.
-        val scaffoldPx = constraints.maxHeight + with(density) { SHEET_HANDLE_ROW.roundToPx() }
+        val lowered = if (whole) 0.dp else peek
+        // How much of the map the sheet stands over in this frame: the route is framed in what is
+        // left, and the zoom rides on the sheet's edge.
+        val scaffoldPx = constraints.maxHeight
         val covered = sheet.topOrNull()?.let { top -> with(density) { (scaffoldPx - top).coerceAtLeast(0f).toDp() } }
-            ?: peek
+            ?: lowered
+        var barPx by remember { mutableIntStateOf(0) }
+        val bar = with(density) { barPx.toDp() }
+        val frame by rememberUpdatedState(
+            MapCover(barPx.toFloat(), with(density) { covered.toPx() })
+                .frame(Size(constraints.maxWidth.toFloat(), scaffoldPx.toFloat())),
+        )
+        LaunchedEffect(flying) {
+            val over = path
+            if (!flying || over == null) return@LaunchedEffect
+            camera.follow()
+            // A finger on the map takes the camera out of the flight and keeps it where it is.
+            val done = coroutineScope {
+                val flight = async { flyOver(over, camera, tilt, { frame }) { spotAt = it } }
+                val hand = launch {
+                    val _ = snapshotFlow { camera.manual || camera.zoomed || tilt.held }.first { it }
+                    flight.cancel()
+                }
+                flight.join()
+                hand.cancel()
+                !flight.isCancelled
+            }
+            if (done) spotAt = null
+            flying = false
+        }
         BottomSheetScaffold(
             sheetContent = {
                 WalkSheet(
                     track = track,
-                    allPoints = allPoints,
                     points = points.takeIf { loaded != null },
                     heights = heights,
                     photos = photos,
                     kcal = kcal,
                     imperial = profile.imperial,
+                    spotAt = spotAt,
+                    onSpot = {
+                        flying = false
+                        spotAt = it
+                    },
                     maxHeight = panel * WALK_SHEET_MAX_SHARE - WALK_SHEET_HANDLE,
                     onPeek = { peek = it },
-                ) { failure = it }
+                )
             },
-            // From the panel's very edge, over the row its handle stands in — this page holds the
-            // panel open, so that row is empty — and on under the sheet's rounded corners.
-            modifier = Modifier.overHandleRow(),
             scaffoldState = rememberBottomSheetScaffoldState(sheet),
-            sheetPeekHeight = peek,
-            sheetShape = RoundedCornerShape(topStart = PwnCorners.extraLarge, topEnd = PwnCorners.extraLarge),
+            sheetPeekHeight = lowered,
+            sheetShape = RoundedCornerShape(
+                topStart = PwnCorners.extraLargeIncreased,
+                topEnd = PwnCorners.extraLargeIncreased,
+            ),
             sheetContainerColor = MaterialTheme.colorScheme.background,
-            sheetShadowElevation = PwnElevation.level2,
-            // The panel's own handle, at Material's 48dp height: the row is what a screen reader
+            sheetShadowElevation = 0.dp,
+            // At its own height, slim, but as wide as the sheet: the row is what a screen reader
             // focuses to raise or lower the sheet, and what a finger finds to drag it.
             sheetDragHandle = {
                 BottomSheetDefaults.DragHandle(
-                    width = SHEET_HANDLE_WIDTH,
-                    height = SHEET_HANDLE_HEIGHT,
+                    width = 36.dp,
+                    height = 4.dp,
                     color = MaterialTheme.colorScheme.outline,
                 )
             },
-            containerColor = style.water,
+            containerColor = style.land,
         ) {
             RouteMap(
                 points = points,
@@ -230,50 +270,66 @@ internal fun WalkScreen(modifier: Modifier, profile: UserProfile, trackId: Long,
                 tilt = tilt,
                 style = style,
                 description = description,
-                follow = !fullScreen,
-                expanded = false,
-                onToggle = { fullScreen = true },
-                drawn = !fullScreen,
+                // In flight the page has the camera.
+                follow = !flying,
                 loading = loaded == null,
                 modifier = Modifier.fillMaxSize(),
-                // Level with the back disc, which stands under the handle row.
-                controlsInset = Modifier.padding(horizontal = 12.dp).padding(top = SHEET_HANDLE_ROW),
+                controlsInset = Modifier.padding(start = 12.dp, top = bar, end = 12.dp, bottom = 12.dp)
+                    .then(if (whole) Modifier.navigationBarsPadding() else Modifier),
                 photos = photos,
+                spot = spot,
+                fitTopInset = bar,
                 fitBottomInset = covered,
                 // Read as the map draws: the sheet's expanded edge is laid out after this composes,
                 // and a sheet shorter than it was would bare a strip of unmarched paper for a frame.
                 coveredNow = {
-                    sheet.topOrNull()?.let { (scaffoldPx - it).coerceAtLeast(0f) } ?: with(density) { peek.toPx() }
+                    sheet.topOrNull()?.let { (scaffoldPx - it).coerceAtLeast(0f) } ?: with(density) { lowered.toPx() }
                 },
             )
         }
         // Over everything else, so the sheet raised under it never hides the way out; first for a
         // screen reader, as a top bar's arrow would be.
-        WalkBackButton(
-            onBack,
-            Modifier.align(Alignment.TopStart).padding(start = 16.dp).semantics { traversalIndex = -1f },
-        )
-        if (fullScreen) {
-            Dialog(onDismissRequest = closeMap, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Box(Modifier.fillMaxSize().background(style.water)) {
-                    RouteMap(
-                        points = points,
-                        camera = camera,
-                        tilt = tilt,
-                        style = style,
-                        description = description,
-                        follow = true,
-                        expanded = true,
-                        onToggle = closeMap,
-                        loading = loaded == null,
-                        controlsInset = Modifier.safeDrawingPadding().padding(12.dp),
-                        modifier = Modifier.fillMaxSize(),
-                        photos = photos,
-                    )
-                }
+        MapBar(
+            title = track?.title(resources).orEmpty(),
+            sub = track?.let { routeDate(context, it.startedAt) },
+            ground = style.land,
+            onBack = onBack,
+            onHeight = { barPx = it },
+            modifier = Modifier.padding(top = LocalPageTop.current).semantics { traversalIndex = -1f },
+        ) {
+            track?.let { WalkShareButton(it, it.title(resources), allPoints) { words -> failure = words } }
+            IconButton({ if (whole) showSheet() else whole = true }) {
+                Icon(
+                    if (whole) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                    stringResource(if (whole) R.string.track_map_close else R.string.track_map_expand),
+                )
             }
         }
+        if (path != null) {
+            FlyButton(
+                flying,
+                { flying = !flying },
+                Modifier.align(Alignment.BottomStart)
+                    .padding(start = 16.dp, bottom = covered + 12.dp)
+                    .then(if (whole) Modifier.navigationBarsPadding() else Modifier),
+            )
+        }
         PwnFailureFlash(failure) { failure = null }
+    }
+}
+
+/** Flies the camera over the walk, and brings it down again while it flies: in the sun's yellow, as what is now. */
+@Composable
+private fun FlyButton(flying: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick,
+        modifier.heightIn(min = DISC_SIZE).dropShadow(CircleShape, BAR_SHADOW),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = PwnSun, contentColor = PwnOnSun),
+    ) {
+        Icon(if (flying) Icons.Filled.Stop else Icons.Outlined.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(if (flying) R.string.widget_track_stop else R.string.walk_fly))
     }
 }
 
@@ -286,39 +342,27 @@ private fun SheetState.topOrNull(): Float? = try {
 }
 
 /**
- * Laid out [SHEET_HANDLE_ROW] taller and that much higher, over the panel's handle row: the map
- * then runs to the panel's rounded edge instead of stopping a strip of ground short of it.
- */
-private fun Modifier.overHandleRow(): Modifier = layout { measurable, constraints ->
-    val row = SHEET_HANDLE_ROW.roundToPx()
-    val tall = constraints.maxHeight + row
-    val placeable = measurable.measure(constraints.copy(minHeight = tall, maxHeight = tall))
-    layout(placeable.width, constraints.maxHeight) { placeable.place(0, -row) }
-}
-
-/**
  * The walk itself, under the sheet's handle. Nothing in it waits for the rest — the chart and the
- * photographs come in as their rows arrive, and the head once the walk's own row has.
+ * photographs come in as their rows arrive, and the figures once the walk's own row has.
  *
- * Never taller than [maxHeight]; what does not fit scrolls inside it, which only happens with the
- * photographs at a large font scale. [onPeek] gets the height the lowered sheet needs to keep the
- * head in view above the navigation bar, handle included. [onFailure] gets the words of a share
- * that failed, and null for one that went.
+ * Never taller than [maxHeight]; what does not fit scrolls inside it. [onPeek] gets the height the
+ * lowered sheet needs to keep the figures in view above the navigation bar, handle included.
  */
 @Composable
 private fun WalkSheet(
     track: TrackEntity?,
-    allPoints: List<TrackPointEntity>,
     points: List<TrackPointEntity>?,
     heights: List<Double?>,
     photos: List<TrackPhotoEntity>,
     kcal: Double,
     imperial: Boolean,
+    spotAt: Long?,
+    onSpot: (Long) -> Unit,
     maxHeight: Dp,
     onPeek: (Dp) -> Unit,
-    onFailure: (String?) -> Unit,
 ) {
     val density = LocalDensity.current
+    val resources = LocalResources.current
     val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
         Modifier.fillMaxWidth()
@@ -326,89 +370,30 @@ private fun WalkSheet(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = navigation + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         track?.let {
-            WalkHeader(
-                it,
-                allPoints,
-                kcal,
-                imperial,
-                onFailure,
+            MapFigures(
+                listOf(
+                    // A walk in the history has ended; a recording would read as long as it had run when
+                    // drawn. The time it stood paused is not walking, and is left out of both.
+                    walkClock(it.movingMillis(System.currentTimeMillis())) to stringResource(R.string.walk_figure_time),
+                    formatDistance(resources, it.distanceMeters, imperial) to
+                        stringResource(R.string.walk_figure_distance),
+                    // Through the template the journal prints an entry's energy with ([walkCalories]).
+                    stringResource(R.string.entry_energy, kcal) to stringResource(R.string.walk_figure_energy),
+                ),
                 Modifier.onSizeChanged { size ->
                     onPeek(WALK_SHEET_HANDLE + with(density) { size.height.toDp() } + WALK_PEEK_GAP + navigation)
                 },
             )
         }
         RouteLegend(mapStyle())
-        points?.let { WalkProfile(it, imperial, Modifier.fillMaxWidth(), heights) }
+        points?.let { WalkProfile(it, imperial, spotAt, onSpot, Modifier.fillMaxWidth(), heights) }
         if (photos.isNotEmpty()) WalkPhotos(photos)
+        // A walk still recording has no bin: its row is the one the service is writing into.
+        if (track?.endedAt != null) WalkDeleteButton(track)
     }
-}
-
-/**
- * The walk's name, the line of figures under it, and at their right the button that sends the walk on
- * and the one that deletes it. The name and the figures take whatever the buttons' 48dp each leave
- * them. A walk still recording has no bin: its row is the one the service is writing into.
- */
-@Composable
-private fun WalkHeader(
-    track: TrackEntity,
-    points: List<TrackPointEntity>,
-    kcal: Double,
-    imperial: Boolean,
-    onFailure: (String?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val title = track.title(LocalResources.current)
-    Row(modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f).padding(top = 4.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                title,
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            // One stop for a screen reader: the clock's name, then the figures.
-            Row(Modifier.semantics(mergeDescendants = true) { }) {
-                Icon(
-                    Icons.Outlined.Timer,
-                    contentDescription = stringResource(R.string.breathing_duration),
-                    // Level with the middle of the first line, however the figures wrap.
-                    modifier = Modifier.padding(top = 2.dp).size(16.dp),
-                    tint = PwnMuted,
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(walkFacts(track, kcal, imperial), style = MaterialTheme.typography.bodyMedium, color = PwnMuted)
-            }
-        }
-        WalkShareButton(track, title, points, onFailure)
-        if (track.endedAt != null) WalkDeleteButton(track)
-    }
-}
-
-/** How long, how far, what it burned ([walkCalories]) and which day: the line under the walk's name. */
-@Composable
-private fun walkFacts(track: TrackEntity, kcal: Double, imperial: Boolean): String {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    // A walk in the history has ended; a recording would read as long as it had run when drawn. The
-    // time it stood paused is not walking, and is left out of both.
-    val millis = track.movingMillis(System.currentTimeMillis())
-    return listOf(
-        DateUtils.formatElapsedTime(millis.coerceAtLeast(0L) / 1_000),
-        formatDistance(resources, track.distanceMeters, imperial),
-        // Through the template the journal prints an entry's energy with: the figure in the digits
-        // the language writes, and the unit where the language puts it.
-        resources.getString(R.string.entry_energy, kcal),
-        // The platform's own date, in the digits the language writes, as the duration and the
-        // distance beside it are: java.time's localized date stays in ASCII digits in Arabic.
-        DateUtils.formatDateTime(
-            context,
-            track.startedAt,
-            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH,
-        ),
-    ).joinToString(" · ")
 }
 
 /**
@@ -433,7 +418,6 @@ private fun WalkShareButton(
             onClick = { choosing = true },
             modifier = Modifier.opensMenu(choosing) { choosing = it },
             enabled = RouteFormat.entries.any { it.availableFor(points) },
-            colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
         ) {
             Icon(Icons.Outlined.Share, stringResource(R.string.walk_share))
         }
@@ -447,7 +431,7 @@ private fun WalkShareButton(
 }
 
 /**
- * The bin beside the share glyph, and the question it asks first, because a walk cannot be taken
+ * The bin at the sheet's foot, and the question it asks first, because a walk cannot be taken
  * again. The walk goes whole — its row, its fixes, its photographs and their files, see [deleteWalk]
  * — and the page then closes itself, as it does for any walk that is not there.
  */
@@ -456,11 +440,14 @@ private fun WalkDeleteButton(track: TrackEntity) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
-    IconButton(
+    TextButton(
         onClick = { asking = true },
-        colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
     ) {
-        Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.walk_delete))
+        Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.walk_delete))
     }
     if (asking) {
         DestructiveDialog(
@@ -598,20 +585,22 @@ private fun WalkPhotoTile(photo: TrackPhotoEntity, number: Int, onRemove: () -> 
     }
 }
 
-/** A photograph's number in the disc the map draws it in: the accent, the figure in the ink on it. */
+/** A photograph's number in the disc the map draws it in: white, ringed and numbered in the map's slate. */
 @Composable
 private fun PhotoBadge(number: Int, modifier: Modifier = Modifier) {
+    val slate = mapStyle().land
     Box(
         modifier
             .clearAndSetSemantics { }
             .sizeIn(minWidth = PHOTO_BADGE_SIZE, minHeight = PHOTO_BADGE_SIZE)
-            .background(MaterialTheme.colorScheme.primary, CircleShape)
+            .background(Color.White, CircleShape)
+            .border(1.5.dp, slate, CircleShape)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             photoNumber(number),
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = slate,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
         )
@@ -740,32 +729,14 @@ private fun Context.openWalkPhoto(photo: TrackPhotoEntity) {
     openAttachment(FileProvider.getUriForFile(this, "$packageName.photos", file).toString())
 }
 
-/**
- * The way back, in a disc over the map as the vitamins page draws its own: there is no top bar here,
- * the map runs to the panel's edge, and the arrow needs ground of its own to be seen on.
- */
-@Composable
-private fun WalkBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        // The disc stays 46dp; what a finger reaches grows to the 48dp minimum.
-        modifier.minimumInteractiveComponentSize()
-            .size(46.dp)
-            .background(PwnSurfaceElevated, CircleShape)
-            .clickable(role = Role.Button, onClick = onBack),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back), tint = PwnMuted)
-    }
-}
-
 /** As much of the panel as the raised sheet may cover: the map above it always stays in view. */
-private const val WALK_SHEET_MAX_SHARE = 0.7f
+private const val WALK_SHEET_MAX_SHARE = 0.56f
 
 /** Material's drag handle row: the 4dp bar and 22dp above and below it. */
 private val WALK_SHEET_HANDLE = 48.dp
 
 /** The lowered sheet before the head has been measured, and the room it keeps under the head. */
-private val WALK_SHEET_PEEK = 140.dp
+private val WALK_SHEET_PEEK = 120.dp
 private val WALK_PEEK_GAP = 16.dp
 
 /**

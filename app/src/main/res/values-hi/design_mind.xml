@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">हल्की</string>
+    <string name="breathing_pace_calm">शांत</string>
+    <string name="breathing_pace_slow">धीमी</string>
+    <string name="breathing_pace_deep">गहरी</string>
+    <string name="breathing_pace_very_deep">बहुत गहरी</string>
+    <string name="breathing_sound_body">या फ़ोन साइलेंट होने पर कंपन</string>
+    <string name="work_this_week">इस सप्ताह</string>
+    <string name="work_last_week">पिछला सप्ताह</string>
+</resources>

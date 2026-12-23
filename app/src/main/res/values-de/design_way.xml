@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">Überfliegen</string>
+    <string name="track_map_flat">Von oben ansehen</string>
+    <string name="track_map_tilted">Schräg ansehen</string>
+    <string name="track_map_north">Karte nach Norden drehen</string>
+    <string name="track_map_turn">Karte mit dem Handy drehen</string>
+    <string name="walk_open_route">Route öffnen</string>
+    <string name="walk_from_start">%1$s vom Start, %2$s</string>
+    <string name="walk_month_distance">%1$s in diesem Monat</string>
+    <string name="walk_figure_time">Zeit</string>
+    <string name="walk_figure_distance">Strecke</string>
+    <string name="walk_figure_speed">Tempo</string>
+    <string name="walk_figure_energy">verbrannt</string>
+    <plurals name="device_nearby">
+        <item quantity="one">In der Nähe: %1$d Gerät</item>
+        <item quantity="other">In der Nähe: %1$d Geräte</item>
+    </plurals>
+    <string name="device_looking">Suche Geräte…</string>
+    <string name="device_search_hint">Name oder Art des Geräts</string>
+    <string name="device_filter">Nach Art filtern</string>
+    <string name="device_filter_clear">Filter entfernen: %1$s</string>
+    <string name="device_group_scale">Waagen</string>
+    <string name="device_group_vital">Blutdruck, Puls, Blutzucker</string>
+    <string name="device_group_sport">Sport</string>
+    <string name="device_group_wearable">Ringe und Uhren</string>
+    <string name="device_state_connecting">Verbinde…</string>
+    <string name="device_state_waiting">Warte auf Daten…</string>
+    <string name="device_state_received">Daten empfangen</string>
+    <string name="device_state_failed">Keine Verbindung</string>
+    <string name="device_state_connected">Verbunden</string>
+    <string name="device_state_nearby">In der Nähe</string>
+    <string name="device_sends">Was es sendet</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

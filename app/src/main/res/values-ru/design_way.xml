@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">Облёт</string>
+    <string name="track_map_flat">Вид сверху</string>
+    <string name="track_map_tilted">Вид под углом</string>
+    <string name="track_map_north">Повернуть карту на север</string>
+    <string name="track_map_turn">Поворачивать карту вместе с телефоном</string>
+    <string name="walk_open_route">Открыть маршрут</string>
+    <string name="walk_from_start">%1$s от старта, %2$s</string>
+    <string name="walk_month_distance">%1$s за этот месяц</string>
+    <string name="walk_figure_time">время</string>
+    <string name="walk_figure_distance">расстояние</string>
+    <string name="walk_figure_speed">скорость</string>
+    <string name="walk_figure_energy">сожжено</string>
+    <plurals name="device_nearby">
+        <item quantity="one">Рядом: %1$d устройство</item>
+        <item quantity="few">Рядом: %1$d устройства</item>
+        <item quantity="many">Рядом: %1$d устройств</item>
+        <item quantity="other">Рядом: %1$d устройства</item>
+    </plurals>
+    <string name="device_looking">Ищу приборы…</string>
+    <string name="device_search_hint">Название или вид прибора</string>
+    <string name="device_filter">Фильтр по виду</string>
+    <string name="device_filter_clear">Убрать фильтр: %1$s</string>
+    <string name="device_group_scale">Весы</string>
+    <string name="device_group_vital">Давление, пульс, глюкоза</string>
+    <string name="device_group_sport">Спорт</string>
+    <string name="device_group_wearable">Кольца и часы</string>
+    <string name="device_state_connecting">Подключаюсь…</string>
+    <string name="device_state_waiting">Жду данные…</string>
+    <string name="device_state_received">Данные получены</string>
+    <string name="device_state_failed">Нет связи</string>
+    <string name="device_state_connected">Подключено</string>
+    <string name="device_state_nearby">Рядом</string>
+    <string name="device_sends">Что передаёт</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

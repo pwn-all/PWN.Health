@@ -93,20 +93,16 @@
     <string name="editor_edit_title">Upravit záznam</string>
     <string name="add_sheet_title">Přidat</string>
     <string name="add_sheet_subtitle">Vyberte, co chcete přidat</string>
-    <string name="add_section_food">Jídlo a návyky</string>
     <string name="quick_log_added">Zapsáno</string>
     <string name="quick_log_not_saved">Neuloženo</string>
     <string name="quick_log_added_named">%1$s · zapsáno</string>
     <string name="add_section_activity">Aktivita</string>
-    <string name="add_section_health">Zdraví</string>
     <string name="add_meal">Jídlo</string>
     <string name="add_meal_body">Snídaně, oběd, večeře nebo svačina</string>
     <string name="add_workout">Trénink</string>
     <string name="add_workout_body">Silový, kardio nebo jiná aktivita</string>
     <string name="add_walk_route">Procházka / trasa</string>
     <string name="add_walk_route_body">Zaznamenat trasu chůze</string>
-    <string name="add_bathroom_body">Stolice a močení, jedno klepnutí na každé</string>
-    <string name="add_intimate_body">Akty, poznámky a to, s čím souvisejí</string>
     <string name="add_local_body">Uloženo v tomto zařízení. Aplikace sama nemá přístup k internetu; záznamy opustí telefon, jen když je exportujete nebo sdílíte, ukládáte denní kopie do synchronizované složky, přecházíte na nový telefon nebo necháte jiné aplikace číst je přes Health Connect.</string>
     <string name="editor_note">Poznámka</string>
     <string name="editor_food_name">Potravina nebo pokrm</string>
@@ -194,7 +190,6 @@
     <string name="food_add_another">Přidat další</string>
     <string name="food_add">Přidat jídlo</string>
     <string name="food_catalog_title">Katalog potravin</string>
-    <string name="food_catalog_search">Hledat potravinu nebo pokrm</string>
     <string name="food_catalog_empty">Žádná shoda. Potravinu můžete zadat i ručně.</string>
     <string name="food_enter_manually">Zadat ručně</string>
     <string name="food_catalog_suggestions">Shody z offline katalogu</string>
@@ -247,7 +242,6 @@
     <string name="editor_sets">Série</string>
     <string name="editor_reps">Opakování</string>
     <string name="editor_reps_support">na sérii</string>
-    <string name="editor_count_support">počet</string>
     <string name="editor_working_weight">Pracovní zátěž</string>
     <string name="editor_save_changes">Uložit změny</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × klidová energie za hodinu (hmotnost, výška, věk) × doba trvání. Série a hmotnost náčiní se ukládají, ale nenahrazují měření MET.</string>
@@ -255,9 +249,7 @@
     <string name="add_measurement">Zapsat údaje</string>
     <string name="add_measurement_body">Váha, výška, tep, obvody nebo spánek</string>
     <string name="measurement_history">Historie</string>
-    <string name="measurement_history_all">Zobrazit vše</string>
     <string name="measurement_history_empty">Zatím nic zapsáno.</string>
-    <string name="measurement_tip">Tip</string>
     <string name="measurement_tip_weight">Važte se vždy ve stejnou denní dobu; váha se mění víc podle hodiny než podle týdne.</string>
     <string name="measurement_tip_height">Po dvacítce se výška téměř nemění. Zapište ji jednou a opravte ji, pokud měření ukáže něco jiného.</string>
     <string name="measurement_tip_heart_rate">Klidový tep se měří vsedě nebo vleže, před kávou a po několika klidných minutách.</string>
@@ -276,7 +268,6 @@
     <string name="sleep_dial_end_later">Posunout probuzení později</string>
     <string name="sleep_dial_end_earlier">Posunout probuzení dříve</string>
     <string name="sleep_clock_summary">%1$s – %2$s</string>
-    <string name="sleep_time_label">Doba spánku</string>
     <string name="sleep_duration_label">Délka spánku</string>
     <string name="sleep_duration_mismatch">Ciferník níže ukazuje %1$s min. Pro uložení sem napište tuto délku, nebo posuňte ručičku, aby se obojí shodovalo.</string>
     <string name="measurement_source_value">Zdroj: %1$s</string>
@@ -294,8 +285,6 @@
     <string name="measurement_source_ring">Chytrý prsten</string>
     <string name="measurement_source_bluetooth">Bluetooth zařízení</string>
     <string name="measurement_device_sync">Načíst ze zařízení</string>
-    <string name="measurement_device_sync_body">Bluetooth váhy posílají hmotnost a složení těla rovnou do deníku.</string>
-    <string name="measurement_device_sync_heart_rate">Hrudní pásy a pulzní oxymetry posílají tep, oxymetry k tomu i SpO₂.</string>
     <string name="measurement_source_watch">Hodinky</string>
     <string name="measurement_source_machine">Fitness stroj</string>
     <string name="measurement_source_phone_estimate">Odhad z nečinnosti telefonu</string>
@@ -368,7 +357,6 @@
     <string name="muscle_glutes">Hýždě</string>
     <string name="muscle_legs">Nohy</string>
     <string name="editor_pick_activity">Vyberte aktivitu</string>
-    <string name="muscle_map_note">Svalové skupiny, ne jednotlivé svaly.</string>
     <string name="muscle_map_front">Přední strana těla</string>
     <string name="muscle_map_back">Zadní strana těla</string>
     <string name="activity_yoga">Jóga</string>
@@ -394,7 +382,6 @@
     <string name="profile_title">Profil</string>
     <string name="profile_summary_menu">Osobní přehled</string>
     <string name="profile_summary_menu_body">BMI, hmotnost a denní energie</string>
-    <string name="profile_data_menu_body">Export a import vašich dat</string>
     <string name="report_menu">Zpráva pro lékaře</string>
     <string name="report_menu_body">Trendy za tři, šest nebo dvanáct měsíců jako PDF</string>
     <string name="report_intro">Vyberte období, lékaře a data, která má zpráva obsahovat.</string>
@@ -863,7 +850,6 @@
     <string name="profile_days">Dny</string>
     <string name="profile_with_steps">s kroky</string>
     <string name="profile_energy_guide">Orientační energie</string>
-    <string name="profile_energy_value">%1$.0f kcal / den</string>
     <string name="profile_energy_note">Klidová energie (Mifflin–St Jeor; do 18 let Schofield) × 1,2 za sedavý den, posunutá podle zvoleného režimu; kroky a tréninky se připisují navíc, jak přibývají. Jde o odhad.</string>
     <string name="profile_settings">Nastavení</string>
     <string name="profile_step_goal">Cíl kroků</string>
@@ -1175,19 +1161,12 @@
     <string name="breathing_hold_hint">Zadržte dech</string>
     <string name="breathing_exhale_hint">Vydechněte ústy</string>
     <string name="breathing_pause_hint">Pauza</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">Udělejte si pauzu a vraťte se ke klidu</string>
-    <string name="breathing_subtitle">Hluboké dýchání pomáhá snižovat stres a zlepšuje soustředění i celkovou pohodu</string>
-    <string name="breathing_tab_practice">Dýchání</string>
     <string name="breathing_tab_stats">Statistika</string>
     <string name="breathing_pause">Pauza</string>
     <string name="breathing_duration">Doba trvání</string>
-    <string name="breathing_duration_value">%1$d min</string>
     <string name="breathing_tempo">Tempo dechu</string>
-    <string name="breathing_tempo_value">%1$d s</string>
-    <string name="breathing_tempo_pattern">nádech – pauza – výdech – pauza</string>
     <string name="breathing_sound">Zvukové signály</string>
-    <string name="breathing_info">Dechové cvičení</string>
     <string name="breathing_info_body">Nadechujte se na zvolený počet, zadržte dech na polovinu z něj, vydechujte o polovinu déle a znovu zadržte. Právě dlouhý výdech zklidňuje tep i pozornost.</string>
     <string name="breathing_suggestion">Poslední záznamy byly nízké. Kolo pomalého dýchání teď může pomoci.</string>
     <string name="breathing_suggestion_tense">Poslední dny byly napjaté. Kolo pomalého dýchání teď může pomoci.</string>
@@ -1205,9 +1184,7 @@
     <string name="breathing_minutes">Minuty</string>
     <string name="breathing_never">Zatím žádné cvičení</string>
     <string name="add_mood">Nálada</string>
-    <string name="add_mood_body">Jak se právě teď cítíte</string>
     <string name="add_breathing">Dýchání</string>
-    <string name="add_breathing_body">Pomalé vedené kolo</string>
     <string name="add_labs">Laboratorní testy</string>
     <string name="add_labs_body">Krev nebo moč, opsáno z výsledkového listu laboratoře</string>
 
@@ -1250,7 +1227,6 @@
     <string name="labs_panel_filled">vyplněno: %1$d</string>
     <string name="labs_age_note_title">Pásma se řídí věkem a pohlavím</string>
     <string name="labs_age_note_body">Věk v den testu se odvodí z data na výsledkovém listu</string>
-    <string name="labs_norm">Rozmezí: %1$s</string>
     <string name="labs_diet_title">Vaše jídlo za %1$s před odběrem %2$s</string>
     <string name="labs_diet_logged">Z %1$s v tomto období se zapsaným jídlem.</string>
     <string name="labs_diet_thin">Jídlo jste zapsali %1$s z %2$s před tímto odběrem. To nestačí k popisu toho, co jste tehdy jedli.</string>
@@ -1269,7 +1245,6 @@
     <string name="labs_norm_up_to">do %1$s</string>
     <string name="labs_norm_from">od %1$s</string>
     <string name="labs_age">Věk: %1$s</string>
-    <string name="labs_current_age">Váš věk</string>
     <string name="labs_norm_status">Stav vůči pásmu</string>
     <plurals name="labs_years">
         <item quantity="one">%1$d rok</item>
@@ -1424,8 +1399,6 @@
     <string name="stool_loose_detail">vodnatá, naléhavá</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">Močení</string>
-    <string name="urination_detail">jedna návštěva</string>
-    <string name="bathroom_pick">Jaká byla?</string>
     <string name="bathroom_notes_title">Jak to probíhalo</string>
     <string name="bathroom_note_burning">Pálení</string>
     <string name="bathroom_note_tingling">Brnění</string>
@@ -1582,12 +1555,9 @@
     <string name="editor_saturated_fat">Nasycené tuky</string>
 
     <string name="achievement_year_value">%1$s letos</string>
-    <string name="achievement_progress_value">%1$d %%</string>
-    <string name="achievement_year_section">Letos</string>
     <string name="achievement_earned_value">Dosaženo %1$s</string>
     <string name="achievement_locked">Zatím nedosaženo</string>
     <string name="achievement_share">Sdílet</string>
-    <string name="achievement_share_title">Medaile za kroky</string>
 
     <string name="permission_intro_title">PWN.Health potřebuje několik oprávnění</string>
     <string name="permission_intro_body">Tělesnou aktivitu pro počítání kroků, polohu pro záznam tras a oznámení pro průběžné počítadlo. Vše zůstává v tomto zařízení.</string>
@@ -1753,7 +1723,6 @@
       sentence has exactly one grammatical form in every locale this app ships.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">Stiskněte Změřit, lehněte si a položte telefon obrazovkou vzhůru na hrudník nad srdce – nebo si na něj lehněte, což funguje také a trvá déle. Po pípnutí 3–2–1 spustí jedno delší pípnutí poslech, přibližně %1$d sekund; dvě pípnutí znamenají konec. Dýchejte normálně – jen se nehýbejte.</string>
-    <string name="pulse_measure_ready">Až budete připraveni</string>
     <string name="pulse_measure_place">Položte telefon na hrudník</string>
     <string name="pulse_measure_hold">Poslech – ležte klidně</string>
     <string name="pulse_measure_done">Změřeno. V případě potřeby upravte hodnotu posuvníkem.</string>
@@ -1815,9 +1784,6 @@
     <string name="cycle_mucus_egg_white">Vaječný bílek</string>
     <string name="cycle_sex_protected">S ochranou</string>
     <string name="cycle_sex_unprotected">Bez ochrany</string>
-    <string name="cycle_window_week">t</string>
-    <string name="cycle_window_month">m</string>
-    <string name="cycle_window_quarter">3m</string>
     <string name="cycle_section_pain">Menstruační bolest</string>
     <string name="cycle_section_desire">Touha</string>
     <string name="cycle_pain_none">Bez bolesti</string>
@@ -2185,7 +2151,6 @@
         <item quantity="many">%1$d měření</item>
         <item quantity="other">%1$d měření</item>
     </plurals>
-    <string name="routines_empty">Zatím žádné šablony. Klepněte na +, abyste nějakou vytvořili.</string>
     <string name="routines_name">Název šablony</string>
     <string name="routines_create">Vytvořit šablonu</string>
     <string name="routines_add_exercise">Přidat cvik</string>
@@ -2232,7 +2197,6 @@
     <string name="home_notices_empty">Teď vám nemám co sdělit.</string>
     <string name="home_dose_missed">%1$s: dávka ještě není zaškrtnutá</string>
     <string name="home_dose_missed_at">Čas: %1$s. Klepnutím ji zaškrtnete.</string>
-    <string name="med_subtitle">Užívání léků, návštěvy lékaře a prohlídky, kterým přišel čas.</string>
     <string name="med_disclaimer">Aplikace vede jen plán, který zadáte: nic nepředepisuje, nekontroluje dávku a nenahrazuje toho, kdo recept napsal.</string>
     <string name="med_today_title">Dnes</string>
     <string name="med_today_all_done">Vše zaškrtnuto</string>
@@ -2245,7 +2209,6 @@
     <string name="med_dose_at">V %1$s</string>
     <string name="med_dose_on_waking">Po probuzení</string>
     <string name="med_dose_taken_at">Zaškrtnuto v %1$s</string>
-    <string name="med_dose_take">Zaškrtnout</string>
     <string name="med_dose_undo">Vrátit</string>
     <string name="med_dose_late">Čas už minul</string>
     <string name="med_entry_value">Užití léku</string>
@@ -2271,13 +2234,11 @@
     <string name="med_schedule_clock">Podle hodin</string>
     <string name="med_schedule_wake">Po probuzení</string>
     <string name="med_schedule_wake_hint">Čas se bere ze záznamu nočního spánku. Dokud žádný není, připomínka přijde v %1$s; odhad z nečinnosti telefonu se počítá až při otevření aplikace.</string>
-    <string name="med_times">Časy</string>
     <string name="med_add_time">Přidat čas</string>
     <string name="med_times_empty">Zatím není vybrán žádný čas.</string>
     <string name="med_course_until">do %1$s</string>
     <string name="med_end_open">Bez data konce</string>
     <string name="med_end_clear">Odebrat datum konce</string>
-    <string name="med_step_medicine">Lék</string>
     <string name="med_step_dates">Termíny léčby</string>
     <string name="med_history">Ukončená léčba</string>
     <string name="med_history_empty">Tady se objeví ukončená léčba.</string>
@@ -2309,7 +2270,6 @@
     <string name="visit_past">Datum je v minulosti. Uložením zapíšete návštěvu, která už proběhla.</string>
     <string name="visit_reminder_title">Návštěva lékaře</string>
     <string name="visit_reminder_body">%1$s v %2$s.</string>
-    <string name="visit_details">Podrobnosti návštěvy</string>
     <string name="visit_when">Datum a čas</string>
     <string name="visit_note">Poznámka</string>
     <string name="visit_not_set">Neuvedeno</string>
@@ -2369,9 +2329,6 @@
         <item quantity="many">před %1$d dne</item>
         <item quantity="other">před %1$d dny</item>
     </plurals>
-    <string name="med_chart_full">Celé</string>
-    <string name="med_chart_partial">Částečně</string>
-    <string name="med_chart_none">Nic</string>
     <string name="med_course_edit_title">Upravit léčbu</string>
     <string name="med_course_blood_tests_body">Uložené výsledky ukazatelů, vůči kterým se čte etiketa této léčby, postavené vedle jejích dat. Není to hodnocení léčby.</string>
     <string name="med_start_label">Začátek</string>
@@ -2554,7 +2511,6 @@
     <string name="vitals_source_waist">WHO 2008: riziko je zvýšené od 94 cm u mužů a 80 cm u žen, výrazně zvýšené nad 102 a 88 cm. Čísla pocházejí od dospělých Evropanů.</string>
     <string name="direct_bluetooth_hrv">Variabilita (RMSSD)</string>
     <string name="history_title">Zdravotní historie</string>
-    <string name="history_card_body">Diagnózy, operace, očkování — na co se lékař ptá dřív, než cokoli předepíše.</string>
     <string name="history_open">Otevřít</string>
     <string name="history_none">Nic zapsáno</string>
     <string name="history_caveat">Zůstává tu to, co vám řekli, tak jak jste to zapsali. Aplikace nic nekontroluje, nehodnotí a nedoplňuje vlastní kódy.</string>
@@ -2612,12 +2568,6 @@
     <string name="report_symptom_consent_note">Zaškrtáváte je při zápisu sexu, takže potíž ve zprávě říká, že k sexu došlo. Víc neříká.</string>
     <string name="report_symptom_consent_agree">Zahrnout potíže</string>
     <string name="report_caveat_sexual_symptoms">Uvádí pacient. Tento oddíl neobsahuje počet, data ani nic o ochraně. Aplikace zapisuje stejná slova u záznamu o samotě i u styku a zde je nerozlišuje.</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="one">%1$d ze čtrnácti</item>
-        <item quantity="few">%1$d ze čtrnácti</item>
-        <item quantity="many">%1$d ze čtrnácti</item>
-        <item quantity="other">%1$d ze čtrnácti</item>
-    </plurals>
     <string name="nutrient_vitamin_a">Vitamin A</string>
     <string name="nutrient_vitamin_c">Vitamin C</string>
     <string name="nutrient_vitamin_d">Vitamin D</string>
@@ -2692,7 +2642,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">Zatím není co ukázat. Den se počítá, jakmile jsou alespoň dvě jeho jídla vybrána z katalogu potravin; doplněk stravy se počítá, jakmile jeho léčba uvádí, co obsahuje jedna dávka, a dávky jsou zaškrtnuté.</string>
     <string name="work_title">Práce</string>
-    <string name="work_add_body">Spusťte a zastavte časovač, nebo přidejte záznam dodatečně</string>
     <string name="work_start">Spustit</string>
     <string name="work_pause">Pozastavit</string>
     <string name="work_resume">Pokračovat</string>
@@ -2706,7 +2655,6 @@
     <string name="work_widget_since">od %1$s · %2$s</string>
     <string name="work_hours_short">%1$d h %2$02d</string>
     <string name="work_today">Dnes %1$s</string>
-    <string name="work_week">Tento týden %1$s</string>
     <plurals name="work_pauses">
         <item quantity="one">%1$d pauza</item>
         <item quantity="few">%1$d pauzy</item>
@@ -2727,7 +2675,6 @@
     <string name="work_capped_card">Časovač se sám zastavil po %1$d h (%2$s).</string>
     <string name="work_set_end">Nastavit skutečný konec</string>
     <string name="work_history_title">Historie práce</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">Týden od %1$s</string>
     <plurals name="work_history_window">
         <item quantity="one">Zobrazen poslední %1$d týden</item>
@@ -2761,7 +2708,6 @@
     <string name="work_settings_note">Slouží ke čtení vašich týdnů: které dny bývají volné a kde začíná dlouhý den. Jde o výchozí hodnoty aplikace, ne o zdravotní limit.</string>
     <string name="widget_work_description">Spuštění, pauza a zastavení časovače práce z domovské obrazovky</string>
     <string name="pain_title">Bolest</string>
-    <string name="pain_add_body">Kde to bolí, vybarvené na těle</string>
     <string name="pain_door_body">Kde a jak často bolelo za posledních 30 dní</string>
     <string name="pain_log">Zapsat bolest</string>
     <string name="pain_none_today">Dnes bez bolesti</string>

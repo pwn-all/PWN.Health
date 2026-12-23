@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">Tempo davanti allo schermo</string>
-    <string name="screen_time_add_body">Tempo in social, video, messaggistica e giochi, con pause per occhi e mente</string>
     <string name="screen_time_help">Quanto tempo social e feed, video, messaggistica e giochi sono rimasti sullo schermo oggi e questa settimana, dalla cronologia di utilizzo di Android. I promemoria per occhi e mente seguono solo social e feed; passare dall’uno all’altro senza pause conta come una sola sessione. Il resto viene solo contato. Nulla viene scritto nel diario e nulla lascia il telefono.</string>
     <string name="screen_time_channel">Pause dallo schermo</string>
     <string name="screen_time_access_title">Serve l’accesso ai dati di utilizzo</string>

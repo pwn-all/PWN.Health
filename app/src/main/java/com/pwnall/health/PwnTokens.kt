@@ -1,11 +1,16 @@
 package com.pwnall.health
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.dp
@@ -31,9 +36,6 @@ internal object PwnDimensions {
 
     /** A thing's picture beside its name: a drawing of the set, or a line icon in its tinted disc. */
     val glyphSize = 54.dp
-
-    /** The line icon inside a [glyphSize] disc. */
-    val glyphIconSize = 29.dp
 
     /**
      * Widest a page or a panel is drawn. Material's bottom-sheet maximum, used as the single-pane
@@ -69,7 +71,6 @@ internal object PwnCorners {
 internal object PwnElevation {
     val level0 = 0.dp
     val level1 = 1.dp
-    val level2 = 3.dp
     val level3 = 6.dp
     val level4 = 8.dp
     val level5 = 12.dp
@@ -83,6 +84,9 @@ internal object PwnMotion {
 
     /** Small, quick movements the finger is waiting on, such as a pressed button's corners. */
     fun <T> fastSpatial(): SpringSpec<T> = spring(dampingRatio = 0.6f, stiffness = 800f)
+
+    /** What crosses the whole page: the day's reading going back to the hour it is. */
+    fun <T> slowSpatial(): SpringSpec<T> = spring(dampingRatio = 0.8f, stiffness = 200f)
 }
 
 internal val PwnShapes = Shapes(
@@ -92,6 +96,18 @@ internal val PwnShapes = Shapes(
     large = RoundedCornerShape(PwnCorners.large),
     extraLarge = RoundedCornerShape(PwnCorners.extraLarge),
 )
+
+/** The face of titles and figures. Scripts it has no letters for are set in the system's own face. */
+@OptIn(ExperimentalTextApi::class)
+internal val PwnHeadFont = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+        Font(R.font.geologica, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    },
+)
+
+/** A title or a figure: the head face, a little closer set the larger it is. */
+private fun headRole(size: Int, line: Int, weight: FontWeight = FontWeight.SemiBold) =
+    typeRole(size, line, -size * 0.02f, weight).copy(fontFamily = PwnHeadFont)
 
 private fun typeRole(size: Int, line: Int, tracking: Float = 0f, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.sp, fontWeight = weight)
@@ -105,15 +121,15 @@ private fun typeRole(size: Int, line: Int, tracking: Float = 0f, weight: FontWei
 private fun TextStyle.hyphenated() = copy(hyphens = Hyphens.Auto)
 
 internal val PwnTypography = Typography(
-    displayLarge = typeRole(57, 64, -0.2f).hyphenated(),
-    displayMedium = typeRole(45, 52).hyphenated(),
-    displaySmall = typeRole(36, 44).hyphenated(),
-    headlineLarge = typeRole(32, 40).hyphenated(),
-    headlineMedium = typeRole(28, 36).hyphenated(),
-    headlineSmall = typeRole(24, 32).hyphenated(),
-    titleLarge = typeRole(22, 28).hyphenated(),
-    titleMedium = typeRole(16, 24, 0.2f, FontWeight.Medium).hyphenated(),
-    titleSmall = typeRole(14, 20, 0.1f, FontWeight.Medium).hyphenated(),
+    displayLarge = headRole(57, 60).hyphenated(),
+    displayMedium = headRole(45, 50).hyphenated(),
+    displaySmall = headRole(36, 42).hyphenated(),
+    headlineLarge = headRole(32, 38).hyphenated(),
+    headlineMedium = headRole(28, 34).hyphenated(),
+    headlineSmall = headRole(23, 29, FontWeight.Medium).hyphenated(),
+    titleLarge = headRole(20, 26, FontWeight.Medium).hyphenated(),
+    titleMedium = headRole(16, 22, FontWeight.Medium).hyphenated(),
+    titleSmall = headRole(14, 20, FontWeight.Medium).hyphenated(),
     bodyLarge = typeRole(16, 24, 0.5f),
     bodyMedium = typeRole(14, 20, 0.2f),
     bodySmall = typeRole(12, 16, 0.4f),
@@ -121,3 +137,25 @@ internal val PwnTypography = Typography(
     labelMedium = typeRole(12, 16, 0.5f, FontWeight.Medium),
     labelSmall = typeRole(11, 16, 0.5f, FontWeight.Medium),
 )
+
+/**
+ * The same scale for Arabic, with the head face's tracking off: letters that join are never set closer,
+ * and with it on, a figure given exactly its own width still loses its last digit to the next line.
+ */
+internal val PwnJoinedTypography = with(PwnTypography) {
+    fun TextStyle.untracked() = copy(letterSpacing = 0.sp)
+    copy(
+        displayLarge = displayLarge.untracked(),
+        displayMedium = displayMedium.untracked(),
+        displaySmall = displaySmall.untracked(),
+        headlineLarge = headlineLarge.untracked(),
+        headlineMedium = headlineMedium.untracked(),
+        headlineSmall = headlineSmall.untracked(),
+        titleLarge = titleLarge.untracked(),
+        titleMedium = titleMedium.untracked(),
+        titleSmall = titleSmall.untracked(),
+    )
+}
+
+/** The spatial spring's stiffness with no bounce, for movement that ends against an edge. */
+internal fun <T> settleSpring() = spring<T>(Spring.DampingRatioNoBouncy, PwnMotion.spatial<T>().stiffness)

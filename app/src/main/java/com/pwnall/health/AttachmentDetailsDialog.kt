@@ -14,9 +14,9 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,11 +59,13 @@ internal fun AttachmentDetailsForm(
                 Text(stringResource(R.string.attachment_details_hint))
             }
         }
-        OutlinedTextField(
+        TextField(
             value = description,
             // Held to the length a place's name is: the description is a cell of the doctor's sheet.
             onValueChange = { description = it.take(PLACE_MAX_CHARS) },
             label = { Text(stringResource(R.string.attachment_description)) },
+            shape = SheetFieldShape,
+            colors = sheetFieldColors(),
             modifier = Modifier.fillMaxWidth(),
         )
         // Picked, not typed. A field that took `2026-09-27` as text and nothing else would refuse the
@@ -79,7 +81,7 @@ internal fun AttachmentDetailsForm(
         )
         // The date is optional, and a calendar has no way to answer "none".
         if (day.isNotBlank()) {
-            TextButton(onClick = { day = "" }) { Text(stringResource(R.string.attachment_study_day_clear)) }
+            ClearTextButton(stringResource(R.string.attachment_study_day_clear)) { day = "" }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
@@ -122,12 +124,14 @@ private fun StudyDayDialog(initial: LocalDate?, onDismiss: () -> Unit, onPick: (
 private fun AttachmentKindField(kind: AttachmentKind, onKind: (AttachmentKind) -> Unit, modifier: Modifier = Modifier) {
     var choosing by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = choosing, onExpandedChange = { choosing = it }, modifier = modifier) {
-        OutlinedTextField(
+        TextField(
             value = stringResource(kind.titleRes),
             onValueChange = {},
             readOnly = true,
             singleLine = true,
             label = { Text(stringResource(R.string.m3_editor_attachment_kind)) },
+            shape = SheetFieldShape,
+            colors = sheetFieldColors(),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = choosing) },
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )

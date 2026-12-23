@@ -467,8 +467,9 @@ class RouteRecordingTest {
         assertTrue("sendToService(StepService.ACTION_START_TRACK)" in screen)
         listOf("ACTION_STOP_TRACK", "ACTION_PAUSE_TRACK", "ACTION_RESUME_TRACK").forEach { action ->
             assertFalse(action, "sendToService(StepService.$action)" in screen)
-            assertTrue(action, "setAction(StepService.$action)" in screen)
+            assertTrue(action, "tell(StepService.$action)" in screen)
         }
+        assertTrue("context.startService(Intent(context, StepService::class.java).setAction(action))" in screen)
     }
 
     /**

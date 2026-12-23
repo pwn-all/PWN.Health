@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">Tiempo de pantalla</string>
-    <string name="screen_time_add_body">Tiempo en redes, vídeo, mensajería y juegos, con pausas para los ojos y la mente</string>
     <string name="screen_time_help">Cuánto tiempo estuvieron en pantalla las redes y feeds, el vídeo, la mensajería y los juegos hoy y esta semana, según el historial de uso de Android. Los recordatorios de ojos y mente solo vigilan las redes y feeds; pasar de una a otra sin descanso cuenta como una sola sesión. Lo demás solo se cuenta. No se escribe nada en el diario y nada sale del teléfono.</string>
     <string name="screen_time_channel">Pausas de pantalla</string>
     <string name="screen_time_access_title">Se necesita acceso al uso</string>

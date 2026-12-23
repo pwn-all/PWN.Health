@@ -72,10 +72,10 @@ class CiWorkflowTest {
         val published = step("Publish a release for a version tag")
         val apks = published.lines().filter { ".apk" in it }
         assertTrue(published, apks.isNotEmpty() && apks.all { it.trim().endsWith("*-release.apk") })
-        assertTrue(published, published.lines().any { it.trim() == "aab/**/*-release.aab" })
+        assertTrue(published, "'aab/**/*-release.aab'" in published)
         assertEquals(
             "run: ./gradlew --build-cache --max-workers=2 bundlePlayRelease -PrequireReleaseSigning",
-            step("Bundle for Play, signed").trim(),
+            step("Bundle for Play, signed").trim().lines().last().trim(),
         )
         assertTrue("app/build/outputs/bundle/playRelease/*.aab" in step("Keep the Play bundle"))
     }
@@ -83,9 +83,29 @@ class CiWorkflowTest {
     /** A release says what the changelog's section for its version says (ChangelogVersionTest holds that heading). */
     @Test
     fun aReleaseIsDescribedByItsChangelogSection() {
-        assertTrue(build, "awk -v head=\"## \${TAG#v}\"" in step("Take the notes from the changelog"))
+        assertTrue(build, "awk -v head=\"## \$version\"" in step("Take the notes from the changelog"))
         assertTrue(build, "body_path: \${{ runner.temp }}/notes.md" in step("Publish a release for a version tag"))
         assertFalse(build, "generate_release_notes" in build)
+    }
+
+    /**
+     * A tag with a suffix, v2.1.0-test.1, is a test release: built under a package of its own, so that
+     * nobody's app is replaced by it, kept from the Play Console and published as a pre-release, so
+     * that GitHub does not name it the latest version.
+     */
+    @Test
+    fun aTestReleaseReplacesNobodysAppAndIsNotTheLatest() {
+        assertTrue(build, "test=(\"-PtestRelease=\${GITHUB_REF_NAME#*-}\")" in step("Check and build, signed"))
+        listOf("Bundle for Play, signed", "Keep the Play bundle").forEach { name ->
+            assertTrue(name, "if: \${{ !contains(github.ref_name, '-') }}" in step(name))
+        }
+        val published = step("Publish a release for a version tag")
+        assertTrue(published, "prerelease: \${{ contains(github.ref_name, '-') }}" in published)
+        val release = File("build.gradle.kts").readText().substringAfter("        release {")
+        assertTrue(
+            "applicationIdSuffix = \".preview\"" in
+                release.substringAfter("if (testRelease != null) {").substringBefore("}"),
+        )
     }
 
     /**

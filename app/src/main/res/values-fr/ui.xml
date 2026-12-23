@@ -93,8 +93,6 @@
     <string name="editor_edit_title">Modifier l’enregistrement</string>
     <string name="add_sheet_title">Ajouter</string>
     <string name="add_sheet_subtitle">Choisissez ce que vous voulez ajouter</string>
-    <string name="add_bathroom_body">Selles et passages, un appui pour chacun</string>
-    <string name="add_intimate_body">Actes, notes et ce à quoi ils sont associés</string>
     <string name="bathroom_title">Toilettes</string>
     <string name="bathroom_subtitle">Un appui par passage. Ce que fait l’intestin est la moitié de ce sur quoi se juge une alimentation, et aucune des deux moitiés ne se devine.</string>
     <string name="bathroom_disclaimer">Rien de tout cela ne quitte l’appareil : Health Connect n’a aucun type d’enregistrement pour quoi que ce soit qui se compte aux toilettes.</string>
@@ -102,9 +100,7 @@
     <string name="quick_log_added">Ajouté</string>
     <string name="quick_log_not_saved">Non enregistré</string>
     <string name="quick_log_added_named">%1$s · ajouté</string>
-    <string name="add_section_food">Alimentation et habitudes</string>
     <string name="add_section_activity">Activité</string>
-    <string name="add_section_health">Santé</string>
     <string name="add_meal">Repas</string>
     <string name="add_meal_body">Petit-déjeuner, déjeuner, dîner ou collation</string>
     <string name="add_workout">Séance</string>
@@ -198,7 +194,6 @@
     <string name="food_add_another">En ajouter un autre</string>
     <string name="food_add">Ajouter l’aliment</string>
     <string name="food_catalog_title">Catalogue d’aliments</string>
-    <string name="food_catalog_search">Rechercher un aliment ou un plat</string>
     <string name="food_catalog_empty">Aucun résultat. Vous pouvez tout de même saisir l’aliment manuellement.</string>
     <string name="food_enter_manually">Saisir à la main</string>
     <string name="food_catalog_suggestions">Résultats du catalogue hors ligne</string>
@@ -251,7 +246,6 @@
     <string name="editor_sets">Séries</string>
     <string name="editor_reps">Répétitions</string>
     <string name="editor_reps_support">par série</string>
-    <string name="editor_count_support">nombre</string>
     <string name="editor_working_weight">Charge de travail</string>
     <string name="editor_save_changes">Enregistrer les modifications</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × énergie de repos par heure (poids, taille, âge) × durée. Les séries et la charge du matériel sont enregistrées, mais ne remplacent pas une mesure en MET.</string>
@@ -259,9 +253,7 @@
     <string name="add_measurement">Enregistrer une donnée</string>
     <string name="add_measurement_body">Poids, taille, fréquence cardiaque, mensurations ou sommeil</string>
     <string name="measurement_history">Historique</string>
-    <string name="measurement_history_all">Tout afficher</string>
     <string name="measurement_history_empty">Rien d’enregistré pour l’instant.</string>
-    <string name="measurement_tip">Conseil</string>
     <string name="measurement_tip_weight">Pesez-vous à la même heure de la journée ; une balance bouge davantage d’une heure à l’autre que d’une semaine à l’autre.</string>
     <string name="measurement_tip_height">La taille ne change presque plus après vingt ans. Enregistrez-la une fois et corrigez-la si une mesure la contredit.</string>
     <string name="measurement_tip_heart_rate">Le pouls de repos se mesure assis ou allongé sans bouger, avant le café et après quelques minutes de calme.</string>
@@ -280,7 +272,6 @@
     <string name="sleep_dial_end_later">Réveil plus tard</string>
     <string name="sleep_dial_end_earlier">Réveil plus tôt</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">Heure de sommeil</string>
     <string name="sleep_duration_label">Durée du sommeil</string>
     <string name="sleep_duration_mismatch">L’horloge ci-dessous indique %1$s min. Pour enregistrer, saisissez cette durée ici ou déplacez une aiguille jusqu’à ce que les deux concordent.</string>
     <string name="measurement_source_value">Source : %1$s</string>
@@ -295,8 +286,6 @@
     <string name="measurement_source_ring">Bague connectée</string>
     <string name="measurement_source_bluetooth">Appareil Bluetooth</string>
     <string name="measurement_device_sync">Récupérer depuis un appareil</string>
-    <string name="measurement_device_sync_body">Les balances Bluetooth envoient le poids et la composition corporelle directement dans le journal.</string>
-    <string name="measurement_device_sync_heart_rate">Les ceintures cardio et les oxymètres transmettent le pouls, et les oxymètres la SpO₂ en plus.</string>
     <string name="measurement_source_watch">Montre</string>
     <string name="measurement_source_machine">Appareil de fitness</string>
     <string name="measurement_source_phone_estimate">Estimation d’après l’inactivité du téléphone</string>
@@ -369,7 +358,6 @@
     <string name="muscle_glutes">Fessiers</string>
     <string name="muscle_legs">Jambes</string>
     <string name="editor_pick_activity">Choisir une activité</string>
-    <string name="muscle_map_note">Des groupes musculaires, pas des muscles isolés.</string>
     <string name="muscle_map_front">Avant du corps</string>
     <string name="muscle_map_back">Arrière du corps</string>
     <string name="activity_yoga">Yoga</string>
@@ -395,7 +383,6 @@
     <string name="profile_title">Profil</string>
     <string name="profile_summary_menu">Bilan personnel</string>
     <string name="profile_summary_menu_body">IMC, poids et énergie quotidienne</string>
-    <string name="profile_data_menu_body">Exporter et importer vos données</string>
     <string name="report_menu">Rapport pour le médecin</string>
     <string name="report_menu_body">Trois, six ou douze mois de tendances en PDF</string>
     <string name="report_intro">Choisissez la période, le médecin et les données du rapport.</string>
@@ -845,7 +832,6 @@
     <string name="profile_days">Jours</string>
     <string name="profile_with_steps">avec des pas</string>
     <string name="profile_energy_guide">Repère énergétique</string>
-    <string name="profile_energy_value">%1$.0f kcal / jour</string>
     <string name="profile_energy_note">Énergie de repos (Mifflin–St Jeor ; Schofield avant 18 ans) × 1,2 pour une journée sédentaire, décalée selon l’objectif ; les pas et les séances s’ajoutent par-dessus au fil de la journée. C’est une estimation.</string>
     <string name="profile_settings">Paramètres</string>
     <string name="profile_step_goal">Objectif de pas</string>
@@ -1148,19 +1134,12 @@
     <string name="breathing_hold_hint">Retenez votre souffle</string>
     <string name="breathing_exhale_hint">Expirez par la bouche</string>
     <string name="breathing_pause_hint">Pause</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">Faites une pause et retrouvez votre calme</string>
-    <string name="breathing_subtitle">La respiration profonde aide à réduire le stress et à améliorer la concentration et le bien-être</string>
-    <string name="breathing_tab_practice">Respiration</string>
     <string name="breathing_tab_stats">Statistiques</string>
     <string name="breathing_pause">Pause</string>
     <string name="breathing_duration">Durée</string>
-    <string name="breathing_duration_value">%1$d min</string>
     <string name="breathing_tempo">Rythme respiratoire</string>
-    <string name="breathing_tempo_value">%1$d s</string>
-    <string name="breathing_tempo_pattern">inspiration — pause — expiration — pause</string>
     <string name="breathing_sound">Repères sonores</string>
-    <string name="breathing_info">Exercice de respiration</string>
     <string name="breathing_info_body">Inspirez sur le compte choisi, retenez la moitié de ce temps, expirez une fois et demie plus longtemps, retenez de nouveau. C’est la longue expiration qui apaise le pouls et l’attention.</string>
     <string name="breathing_suggestion">Les dernières entrées sont basses. Une série de respirations lentes peut aider dès maintenant.</string>
     <string name="breathing_suggestion_tense">Les derniers jours ont été tendus. Une série de respirations lentes peut aider dès maintenant.</string>
@@ -1178,9 +1157,7 @@
     <string name="breathing_minutes">Minutes</string>
     <string name="breathing_never">Aucune pratique pour l’instant</string>
     <string name="add_mood">Humeur</string>
-    <string name="add_mood_body">Comment vous vous sentez en ce moment</string>
     <string name="add_breathing">Respiration</string>
-    <string name="add_breathing_body">Une série guidée, lente</string>
     <string name="add_labs">Analyses</string>
     <string name="add_labs_body">Sang ou urine, recopiés du compte rendu du laboratoire</string>
 
@@ -1223,7 +1200,6 @@
     <string name="labs_panel_filled">renseignés : %1$d</string>
     <string name="labs_age_note_title">Les intervalles suivent l’âge et le sexe</string>
     <string name="labs_age_note_body">L’âge le jour de l’analyse est calculé d’après la date portée sur le compte rendu</string>
-    <string name="labs_norm">Intervalle : %1$s</string>
     <string name="labs_diet_title">Votre alimentation dans les %1$s précédant le %2$s</string>
     <string name="labs_diet_logged">D’après les %1$s de cette période avec des repas enregistrés.</string>
     <string name="labs_diet_thin">Vous avez enregistré des repas pendant %1$s sur les %2$s précédant ce prélèvement. Cela ne suffit pas à décrire ce que vous mangiez à cette période.</string>
@@ -1242,7 +1218,6 @@
     <string name="labs_norm_up_to">jusqu’à %1$s</string>
     <string name="labs_norm_from">à partir de %1$s</string>
     <string name="labs_age">Âge : %1$s</string>
-    <string name="labs_current_age">Votre âge</string>
     <string name="labs_norm_status">Situation dans l’intervalle</string>
     <plurals name="labs_years">
         <item quantity="one">%1$d an</item>
@@ -1379,8 +1354,6 @@
     <string name="stool_loose_detail">aqueuses, urgentes</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">Miction</string>
-    <string name="urination_detail">un passage</string>
-    <string name="bathroom_pick">Comment étaient-elles ?</string>
     <string name="bathroom_notes_title">Ce que vous avez ressenti</string>
     <string name="bathroom_note_burning">Brûlures</string>
     <string name="bathroom_note_tingling">Picotements</string>
@@ -1529,12 +1502,9 @@
     <string name="editor_saturated_fat">Acides gras saturés</string>
 
     <string name="achievement_year_value">%1$s cette année</string>
-    <string name="achievement_progress_value">%1$d%%</string>
-    <string name="achievement_year_section">Cette année</string>
     <string name="achievement_earned_value">Atteint le %1$s</string>
     <string name="achievement_locked">Pas encore atteint</string>
     <string name="achievement_share">Partager</string>
-    <string name="achievement_share_title">Médaille des pas</string>
 
     <string name="permission_intro_title">PWN.Health a besoin de quelques autorisations</string>
     <string name="permission_intro_body">L’activité physique pour le compteur de pas, la localisation pour l’enregistrement des itinéraires, et les notifications pour le compteur permanent. Tout reste sur cet appareil.</string>
@@ -1700,7 +1670,6 @@
       donc la phrase n’a qu’une seule forme grammaticale dans chaque langue livrée avec l’app.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">Appuyez sur Mesurer, allongez-vous et posez le téléphone écran vers le haut sur votre poitrine, au-dessus du cœur — ou allongez-vous dessus, ce qui marche aussi et prend plus de temps. Après les bips 3–2–1, un bip plus long lance l’écoute, environ %1$d secondes ; deux bips signalent la fin. Respirez normalement — surtout, ne bougez pas.</string>
-    <string name="pulse_measure_ready">Quand vous voulez</string>
     <string name="pulse_measure_place">Posez le téléphone sur votre poitrine</string>
     <string name="pulse_measure_hold">Écoute en cours — restez immobile</string>
     <string name="pulse_measure_done">Mesuré. Ajustez la valeur avec le curseur si nécessaire.</string>
@@ -1762,9 +1731,6 @@
     <string name="cycle_mucus_egg_white">Blanc d’œuf</string>
     <string name="cycle_sex_protected">Protégé</string>
     <string name="cycle_sex_unprotected">Non protégé</string>
-    <string name="cycle_window_week">s</string>
-    <string name="cycle_window_month">m</string>
-    <string name="cycle_window_quarter">3m</string>
     <string name="cycle_section_pain">Douleurs de règles</string>
     <string name="cycle_section_desire">Désir</string>
     <string name="cycle_pain_none">Aucune douleur</string>
@@ -2118,7 +2084,6 @@
         <item quantity="many">%1$d mesures</item>
         <item quantity="other">%1$d mesures</item>
     </plurals>
-    <string name="routines_empty">Aucun modèle pour l’instant. Touchez + pour en créer un.</string>
     <string name="routines_name">Nom du modèle</string>
     <string name="routines_create">Créer un modèle</string>
     <string name="routines_add_exercise">Ajouter un exercice</string>
@@ -2162,7 +2127,6 @@
     <string name="home_notices_empty">Rien à vous signaler pour l’instant.</string>
     <string name="home_dose_missed">%1$s : la prise n’est pas encore notée</string>
     <string name="home_dose_missed_at">Prévue : %1$s. Touchez pour la noter.</string>
-    <string name="med_subtitle">Prises, rendez-vous médicaux et examens à faire.</string>
     <string name="med_disclaimer">L’application tient seulement le plan que vous saisissez : elle ne prescrit rien, ne vérifie aucune dose et ne remplace pas la personne qui a rédigé l’ordonnance.</string>
     <string name="med_today_title">Aujourd’hui</string>
     <string name="med_today_all_done">Tout est noté</string>
@@ -2174,7 +2138,6 @@
     <string name="med_dose_at">À %1$s</string>
     <string name="med_dose_on_waking">Au réveil</string>
     <string name="med_dose_taken_at">Notée à %1$s</string>
-    <string name="med_dose_take">Noter</string>
     <string name="med_dose_undo">Annuler</string>
     <string name="med_dose_late">L’heure est passée</string>
     <string name="med_entry_value">Prise de médicament</string>
@@ -2200,13 +2163,11 @@
     <string name="med_schedule_clock">À heures fixes</string>
     <string name="med_schedule_wake">Au réveil</string>
     <string name="med_schedule_wake_hint">L’heure vient de l’enregistrement du sommeil de la nuit. Tant qu’il n’y en a pas, le rappel arrive à %1$s ; l’estimation d’après l’inactivité du téléphone n’est calculée qu’à l’ouverture de l’application.</string>
-    <string name="med_times">Heures</string>
     <string name="med_add_time">Ajouter une heure</string>
     <string name="med_times_empty">Aucune heure choisie pour l’instant.</string>
     <string name="med_course_until">jusqu’au %1$s</string>
     <string name="med_end_open">Sans date de fin</string>
     <string name="med_end_clear">Retirer la date de fin</string>
-    <string name="med_step_medicine">Médicament</string>
     <string name="med_step_dates">Dates du traitement</string>
     <string name="med_history">Traitements terminés</string>
     <string name="med_history_empty">Les traitements terminés apparaîtront ici.</string>
@@ -2237,7 +2198,6 @@
     <string name="visit_past">La date est dans le passé. En enregistrant, vous notez une visite déjà faite.</string>
     <string name="visit_reminder_title">Rendez-vous médical</string>
     <string name="visit_reminder_body">Le %1$s à %2$s.</string>
-    <string name="visit_details">Détails du rendez-vous</string>
     <string name="visit_when">Date et heure</string>
     <string name="visit_note">Note</string>
     <string name="visit_not_set">Non renseigné</string>
@@ -2292,9 +2252,6 @@
         <item quantity="many">il y a %1$d jours</item>
         <item quantity="other">il y a %1$d jours</item>
     </plurals>
-    <string name="med_chart_full">Tout noté</string>
-    <string name="med_chart_partial">En partie</string>
-    <string name="med_chart_none">Rien</string>
     <string name="med_course_edit_title">Modifier le traitement</string>
     <string name="med_course_blood_tests_body">Résultats enregistrés pour les marqueurs au regard desquels se lit l’étiquette de ce traitement, placés à côté de ses dates. Pas un verdict sur le traitement.</string>
     <string name="med_start_label">Début</string>
@@ -2475,7 +2432,6 @@
     <string name="vitals_source_waist">OMS 2008 : risque accru à partir de 94 cm chez l’homme et 80 cm chez la femme, nettement accru au-delà de 102 et 88 cm. Les chiffres viennent d’adultes européens.</string>
     <string name="direct_bluetooth_hrv">Variabilité (RMSSD)</string>
     <string name="history_title">Antécédents médicaux</string>
-    <string name="history_card_body">Diagnostics, opérations, vaccinations — ce que le médecin demande avant toute prescription.</string>
     <string name="history_open">Ouvrir</string>
     <string name="history_none">Rien de noté</string>
     <string name="history_caveat">Ici figure ce qu’on vous a dit, tel que vous l’avez saisi. L’application ne vérifie rien, n’évalue rien et n’ajoute aucun code.</string>
@@ -2532,11 +2488,6 @@
     <string name="report_symptom_consent_note">Vous les cochez en enregistrant un rapport, donc un symptôme sur le compte rendu dit qu’il y a eu un rapport. Il ne dit rien de plus.</string>
     <string name="report_symptom_consent_agree">Inclure les symptômes</string>
     <string name="report_caveat_sexual_symptoms">Déclaré par le patient. Cette section ne porte aucun nombre, aucune date et rien sur la protection. L’application note les mêmes mots pour une entrée solitaire et pour un rapport, et ne les distingue pas ici.</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="one">%1$d sur quatorze</item>
-        <item quantity="many">%1$d sur quatorze</item>
-        <item quantity="other">%1$d sur quatorze</item>
-    </plurals>
     <string name="nutrient_vitamin_a">Vitamine A</string>
     <string name="nutrient_vitamin_c">Vitamine C</string>
     <string name="nutrient_vitamin_d">Vitamine D</string>
@@ -2608,7 +2559,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">Rien à afficher pour l’instant. Un jour compte dès qu’au moins deux de ses repas ont été choisis dans le catalogue d’aliments ; un complément compte dès que son traitement indique ce que contient une prise et que ses prises sont notées.</string>
     <string name="work_title">Travail</string>
-    <string name="work_add_body">Lancer et arrêter un chronomètre, ou ajouter une période après coup</string>
     <string name="work_start">Démarrer</string>
     <string name="work_pause">Pause</string>
     <string name="work_resume">Reprendre</string>
@@ -2622,7 +2572,6 @@
     <string name="work_widget_since">depuis %1$s · %2$s</string>
     <string name="work_hours_short">%1$d h %2$02d</string>
     <string name="work_today">Aujourd’hui %1$s</string>
-    <string name="work_week">Cette semaine %1$s</string>
     <plurals name="work_pauses">
         <item quantity="one">%1$d pause</item>
         <item quantity="many">%1$d pauses</item>
@@ -2642,7 +2591,6 @@
     <string name="work_capped_card">Le chronomètre s’est arrêté de lui-même au bout de %1$d h, le %2$s.</string>
     <string name="work_set_end">Indiquer la fin réelle</string>
     <string name="work_history_title">Historique du travail</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">Semaine du %1$s</string>
     <plurals name="work_history_window">
         <item quantity="one">Affichage de la dernière %1$d semaine</item>
@@ -2675,7 +2623,6 @@
     <string name="work_settings_note">Sert à lire vos semaines : quels jours sont d’habitude libres, et à partir de combien d’heures une journée est longue. Ce sont les repères de l’application elle-même, pas une limite pour la santé.</string>
     <string name="widget_work_description">Démarrer, mettre en pause et arrêter un chronomètre de travail depuis l’écran d’accueil</string>
     <string name="pain_title">Douleur</string>
-    <string name="pain_add_body">Les zones douloureuses, coloriées sur le corps</string>
     <string name="pain_door_body">Où vous avez eu mal et combien de fois, sur les 30 derniers jours</string>
     <string name="pain_log">Noter une douleur</string>
     <string name="pain_none_today">Aucune douleur aujourd’hui</string>

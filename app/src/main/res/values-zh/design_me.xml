@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">安全</string>
+    <string name="security_body">应用锁、截屏、加密</string>
+    <string name="security_locked">应用使用指纹或面容打开</string>
+    <string name="security_open">应用打开时无需解锁</string>
+    <string name="backup_bring_back">从文件恢复</string>
+    <string name="backup_merge_body">把备份中的记录加入现有记录</string>
+    <string name="backup_profile_body">仅身高、体重、目标和设置，不含记录</string>
+    <string name="health_advice_title">建议</string>
+    <string name="health_page_sub">您的记录与公布的参考范围</string>
+    <string name="onboarding_tagline">只存在于您手机上的健康日记</string>
+</resources>

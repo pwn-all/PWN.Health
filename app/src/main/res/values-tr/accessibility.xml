@@ -22,25 +22,14 @@
     <string name="m3_editor_attachment_remove">%1$s dosyasını kaldır</string>
     <string name="m3_editor_attachment_read_result">%1$s dosyasından sonuç ekle</string>
     <string name="m3_editor_energy_share">Bugünkü enerji hedefindeki payı</string>
-    <string name="bathroom_kind_previous">Önceki tür</string>
-    <string name="bathroom_kind_next">Sonraki tür</string>
-    <string name="smoking_bowl_smaller">Daha küçük lüle</string>
-    <string name="smoking_bowl_larger">Daha büyük lüle</string>
-    <string name="smoking_less_nicotine">Daha az nikotin</string>
-    <string name="smoking_more_nicotine">Daha fazla nikotin</string>
     <string name="progress_photo_delete_dated">%1$s tarihli fotoğrafı sil</string>
     <string name="home_notice_dismiss">“%1$s” bildirimini kapat</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">Kart %1$d / %2$d</string>
-    <string name="home_chart_busiest">%1$s: en yoğun saat %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">Tanınan sayfaları göster</string>
     <string name="m3_labs_open_chart">Grafiği aç</string>
     <string name="m3_labs_chart_sideways">Grafiği yan çevir</string>
     <string name="m3_labs_chart_earlier">Önceki sonuçlar</string>
     <string name="m3_labs_chart_later">Sonraki sonuçlar</string>
-    <string name="med_a11y_mark_dose">İşaretle: %1$s, %2$s</string>
-    <string name="med_a11y_undo_dose">İşareti geri al: %1$s, %2$s</string>
     <string name="med_a11y_edit_course">%1$s kürünü düzenle</string>
-    <string name="med_a11y_delete_course">%1$s kürünü sil</string>
     <string name="med_history_current">Güncel</string>
     <string name="m3_pain_time_left">%1$s kaldı</string>
     <string name="m3_pain_remove_area">Kaldır</string>
@@ -60,7 +49,6 @@
     <string name="m3_sync_error_generic">Cihaza bağlanılamadı. Yeniden deneyin.</string>
     <string name="m3_sync_no_skin_contact">Göğüs bandı cilt teması olmadığını bildiriyor. Elektrotları nemlendirin ve bandı sıkıca takın.</string>
     <string name="m3_sync_reading_incomplete">Cihaz eksiksiz bir ölçüm göndermedi, bu yüzden kaydedilemez.</string>
-    <string name="m3_sync_connect_named">%1$s cihazına bağlan</string>
     <string name="m3_sync_firmware">Ürün yazılımı %1$s</string>
     <string name="m3_sync_scale_clock_unset">Alındığı ana göre tarihlendi: tartının saati ayarlanmamıştı</string>
     <string name="m3_sync_health_running">Bu telefondaki Health Connect ile eşitleniyor…</string>

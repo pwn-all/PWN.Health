@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">Log in one tap</string>
+    <string name="measurement_month">Last 30 days</string>
+    <string name="pulse_measure_again">Measure again</string>
+    <string name="pulse_how_lie">Lie on your back</string>
+    <string name="pulse_how_lie_body">Rest quietly for a minute first</string>
+    <string name="pulse_how_phone">Phone on your chest</string>
+    <string name="pulse_how_phone_body">Screen up, over the heart</string>
+    <string name="pulse_how_sounds">Listen for the sounds</string>
+    <string name="pulse_how_sounds_body">Three short beeps and a long one: it has begun. Two in a row: it is done.</string>
+    <string name="food_find">Find</string>
+    <string name="drink_own_amount">Other amount</string>
+</resources>

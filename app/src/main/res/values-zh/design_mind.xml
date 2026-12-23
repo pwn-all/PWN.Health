@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">轻柔</string>
+    <string name="breathing_pace_calm">平静</string>
+    <string name="breathing_pace_slow">缓慢</string>
+    <string name="breathing_pace_deep">深长</string>
+    <string name="breathing_pace_very_deep">非常深长</string>
+    <string name="breathing_sound_body">手机静音时改为振动</string>
+    <string name="work_this_week">本周</string>
+    <string name="work_last_week">上周</string>
+</resources>

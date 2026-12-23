@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="one">krát denně</item>
+        <item quantity="few">krát denně</item>
+        <item quantity="many">krát denně</item>
+        <item quantity="other">krát denně</item>
+    </plurals>
+    <string name="visit_search">Lékař, místo nebo poznámka</string>
+    <string name="visit_filter">Filtr</string>
+    <string name="visit_none_found">Žádná návštěva neodpovídá.</string>
+</resources>

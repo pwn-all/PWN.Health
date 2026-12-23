@@ -143,8 +143,6 @@
     <string name="editor_edit_title">Edit record</string>
     <string name="add_sheet_title">Add</string>
     <string name="add_sheet_subtitle">Choose what you want to add</string>
-    <string name="add_bathroom_body">Bowel movements and visits, one tap each</string>
-    <string name="add_intimate_body">Acts, notes, and what they are associated with</string>
     <string name="bathroom_title">Bathroom</string>
     <string name="bathroom_subtitle">One tap per visit. What the gut is doing is half of what a diet is judged by, and neither half is guesswork.</string>
     <string name="bathroom_disclaimer">None of this leaves the device: Health Connect has no record type for anything counted in a toilet.</string>
@@ -152,9 +150,7 @@
     <string name="quick_log_added">Added</string>
     <string name="quick_log_not_saved">Not saved</string>
     <string name="quick_log_added_named">%1$s · added</string>
-    <string name="add_section_food">Food and habits</string>
     <string name="add_section_activity">Activity</string>
-    <string name="add_section_health">Health</string>
     <string name="add_meal">Meal</string>
     <string name="add_meal_body">Breakfast, lunch, dinner or a snack</string>
     <string name="add_workout">Workout</string>
@@ -248,7 +244,6 @@
     <string name="food_add_another">Add another</string>
     <string name="food_add">Add food</string>
     <string name="food_catalog_title">Food catalog</string>
-    <string name="food_catalog_search">Search food or dish</string>
     <string name="food_catalog_empty">No matches. You can still enter the food manually.</string>
     <string name="food_enter_manually">Enter manually</string>
     <string name="food_catalog_suggestions">Matches from the offline catalog</string>
@@ -305,7 +300,6 @@
     <string name="editor_sets">Sets</string>
     <string name="editor_reps">Repetitions</string>
     <string name="editor_reps_support">per set</string>
-    <string name="editor_count_support">count</string>
     <string name="editor_working_weight">Working weight</string>
     <string name="editor_save_changes">Save changes</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × resting energy an hour (weight, height, age) × duration. Sets and equipment weight are stored but do not replace a MET measurement.</string>
@@ -313,9 +307,7 @@
     <string name="add_measurement">Record data</string>
     <string name="add_measurement_body">Weight, height, heart rate, tape measurements or sleep</string>
     <string name="measurement_history">History</string>
-    <string name="measurement_history_all">See all</string>
     <string name="measurement_history_empty">Nothing recorded yet.</string>
-    <string name="measurement_tip">Tip</string>
     <string name="measurement_tip_weight">Weigh yourself at the same time of day; a scale moves more with the hour than with the week.</string>
     <string name="measurement_tip_height">Height barely moves after twenty. Record it once and correct it if a measurement disagrees.</string>
     <string name="measurement_tip_heart_rate">A resting pulse is measured sitting or lying still, before coffee and after a few quiet minutes.</string>
@@ -334,7 +326,6 @@
     <string name="sleep_dial_end_later">Woke up later</string>
     <string name="sleep_dial_end_earlier">Woke up earlier</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">Sleep time</string>
     <string name="sleep_duration_label">Sleep duration</string>
     <string name="sleep_duration_mismatch">The clock below shows %1$s min. To save, type that length here or move a hand until the two agree.</string>
     <string name="measurement_source_value">Source: %1$s</string>
@@ -353,8 +344,6 @@
     <string name="measurement_source_ring">Smart ring</string>
     <string name="measurement_source_bluetooth">Bluetooth device</string>
     <string name="measurement_device_sync">Take it from a device</string>
-    <string name="measurement_device_sync_body">Bluetooth scales send weight and body composition straight into the diary.</string>
-    <string name="measurement_device_sync_heart_rate">Chest straps and pulse oximeters deliver heart rate, and oximeters SpO₂ with it.</string>
     <string name="measurement_source_watch">Watch</string>
     <string name="measurement_source_machine">Fitness machine</string>
     <string name="measurement_source_phone_estimate">Phone inactivity estimate</string>
@@ -430,7 +419,6 @@
     <string name="muscle_glutes">Glutes</string>
     <string name="muscle_legs">Legs</string>
     <string name="editor_pick_activity">Choose an activity</string>
-    <string name="muscle_map_note">Muscle groups, not individual heads.</string>
     <string name="muscle_map_front">Front of the body</string>
     <string name="muscle_map_back">Back of the body</string>
     <string name="activity_yoga">Yoga</string>
@@ -456,7 +444,6 @@
     <string name="profile_title">Profile</string>
     <string name="profile_summary_menu">Personal summary</string>
     <string name="profile_summary_menu_body">BMI, weight and daily energy</string>
-    <string name="profile_data_menu_body">Export and import your data</string>
     <!-- The report for the doctor: a PDF of the last months, built from the same rows the vitals,
          blood tests, medicine and sleep screens read. Section titles reuse those screens’ own
          names; the verdict words are the vitals_status_* lines. report_note_* are the paragraphs
@@ -995,7 +982,6 @@
     <string name="profile_days">Days</string>
     <string name="profile_with_steps">with steps</string>
     <string name="profile_energy_guide">Energy guide</string>
-    <string name="profile_energy_value">%1$.0f kcal / day</string>
     <string name="profile_energy_note">Resting energy (Mifflin–St Jeor; under 18, Schofield) × 1.2 for a sedentary day, shifted by the goal; steps and workouts are credited on top as they happen. This is an estimate.</string>
     <string name="profile_settings">Settings</string>
     <string name="profile_step_goal">Step goal</string>
@@ -1321,19 +1307,12 @@
     <string name="breathing_hold_hint">Hold your breath</string>
     <string name="breathing_exhale_hint">Breathe out through your mouth</string>
     <string name="breathing_pause_hint">Pause</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">Take a pause and restore your calm</string>
-    <string name="breathing_subtitle">Deep breathing helps lower stress and improve focus and wellbeing</string>
-    <string name="breathing_tab_practice">Breathing</string>
     <string name="breathing_tab_stats">Statistics</string>
     <string name="breathing_pause">Pause</string>
     <string name="breathing_duration">Duration</string>
-    <string name="breathing_duration_value">%1$d min</string>
     <string name="breathing_tempo">Breathing pace</string>
-    <string name="breathing_tempo_value">%1$d s</string>
-    <string name="breathing_tempo_pattern">inhale — pause — exhale — pause</string>
     <string name="breathing_sound">Sound cues</string>
-    <string name="breathing_info">Breathing exercise</string>
     <string name="breathing_info_body">Inhale on the chosen count, hold for half of it, exhale half as long again, hold once more. The long exhale is the part that settles the pulse and the attention.</string>
     <string name="breathing_suggestion">Recent entries have been low. A slow breathing round can help right now.</string>
     <string name="breathing_suggestion_tense">The last few days have been tense. A slow breathing round can help right now.</string>
@@ -1351,9 +1330,7 @@
     <string name="breathing_minutes">Minutes</string>
     <string name="breathing_never">No practice yet</string>
     <string name="add_mood">Mood</string>
-    <string name="add_mood_body">How you feel right now</string>
     <string name="add_breathing">Breathing</string>
-    <string name="add_breathing_body">A slow guided round</string>
     <string name="add_labs">Lab tests</string>
     <string name="add_labs_body">Blood or urine, copied from the lab’s sheet</string>
 
@@ -1421,7 +1398,6 @@
     <string name="lab_library_source_micronutrients">Institute of Medicine 2011, Endocrine Society 2024, NICE NG239 2024, WHO folate guidance 2015, BSG 2021, EASL 2022, Pathology Harmony, Jahnen-Dechent &amp; Ketteler 2012</string>
     <string name="labs_age_note_title">Bands follow age and sex</string>
     <string name="labs_age_note_body">The age on the day of the test is worked out from the date on the sheet</string>
-    <string name="labs_norm">Range: %1$s</string>
     <string name="labs_diet_title">Your food in the %1$s before %2$s</string>
     <string name="labs_diet_logged">From the %1$s in that stretch with food written down.</string>
     <string name="labs_diet_thin">You wrote down food on %1$s of the %2$s before this draw. That is not enough to describe what you were eating then.</string>
@@ -1445,7 +1421,6 @@
     <string name="labs_norm_up_to">up to %1$s</string>
     <string name="labs_norm_from">from %1$s</string>
     <string name="labs_age">Age: %1$s</string>
-    <string name="labs_current_age">Your age</string>
     <string name="labs_norm_status">Band status</string>
     <plurals name="labs_years">
         <item quantity="one">%1$d yr</item>
@@ -1606,8 +1581,6 @@
     <string name="stool_loose_detail">watery, urgent</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">Urination</string>
-    <string name="urination_detail">one visit</string>
-    <string name="bathroom_pick">Which was it?</string>
     <string name="bathroom_notes_title">How it felt</string>
     <string name="bathroom_note_burning">Burning</string>
     <string name="bathroom_note_tingling">Tingling</string>
@@ -1751,12 +1724,9 @@
     <string name="editor_saturated_fat">Saturated fat</string>
 
     <string name="achievement_year_value">%1$s this year</string>
-    <string name="achievement_progress_value">%1$d%%</string>
-    <string name="achievement_year_section">This year</string>
     <string name="achievement_earned_value">Reached %1$s</string>
     <string name="achievement_locked">Not earned yet</string>
     <string name="achievement_share">Share</string>
-    <string name="achievement_share_title">Step medal</string>
 
     <string name="permission_intro_title">PWN.Health needs a few permissions</string>
     <string name="permission_intro_body">Physical activity for the step counter, location for route recording, and notifications for the ongoing counter. Everything stays on this device.</string>
@@ -1925,7 +1895,6 @@
       sentence has exactly one grammatical form in every locale this app ships.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">Press Measure, lie down and put the phone screen-up on your chest over the heart — or lie on it, which also works and takes longer. After the 3–2–1 beeps, one longer beep starts the listening, about %1$d seconds; two beeps mean it is done. Breathe normally — just do not move.</string>
-    <string name="pulse_measure_ready">Ready when you are</string>
     <string name="pulse_measure_place">Put the phone on your chest</string>
     <string name="pulse_measure_hold">Listening — lie still</string>
     <string name="pulse_measure_done">Measured. Adjust the value with the slider if needed.</string>
@@ -1987,11 +1956,6 @@
     <string name="cycle_mucus_egg_white">Egg white</string>
     <string name="cycle_sex_protected">Protected</string>
     <string name="cycle_sex_unprotected">Unprotected</string>
-    <!-- Cycle screen: the window selector's five spans, kept to three glyphs so five of them fit a
-         narrow phone. Abbreviations in the language showing, not letters copied from English. -->
-    <string name="cycle_window_week">w</string>
-    <string name="cycle_window_month">m</string>
-    <string name="cycle_window_quarter">3m</string>
     <string name="cycle_section_pain">Period pain</string>
     <string name="cycle_section_desire">Desire</string>
     <string name="cycle_pain_none">No pain</string>
@@ -2321,7 +2285,6 @@
         <item quantity="one">%1$d reading</item>
         <item quantity="other">%1$d readings</item>
     </plurals>
-    <string name="routines_empty">No templates yet. Tap + to create one.</string>
     <string name="routines_name">Template name</string>
     <string name="routines_create">Create template</string>
     <string name="routines_add_exercise">Add exercise</string>
@@ -2362,7 +2325,6 @@
     <string name="home_notices_empty">Nothing to tell you right now.</string>
     <string name="home_dose_missed">%1$s is not marked yet</string>
     <string name="home_dose_missed_at">Due %1$s. Tap to mark it.</string>
-    <string name="med_subtitle">Doses, appointments and the check-ups that fall due.</string>
     <string name="med_disclaimer">The app keeps the plan you type in and nothing more: it prescribes nothing, checks no dose, and does not stand in for the person who wrote the prescription.</string>
     <string name="med_today_title">Today</string>
     <string name="med_today_all_done">All marked</string>
@@ -2373,7 +2335,6 @@
     <string name="med_dose_at">At %1$s</string>
     <string name="med_dose_on_waking">On waking</string>
     <string name="med_dose_taken_at">Marked at %1$s</string>
-    <string name="med_dose_take">Mark</string>
     <string name="med_dose_undo">Undo</string>
     <string name="med_dose_late">Past its time</string>
     <string name="med_entry_value">Dose taken</string>
@@ -2399,13 +2360,11 @@
     <string name="med_schedule_clock">By the clock</string>
     <string name="med_schedule_wake">On waking</string>
     <string name="med_schedule_wake_hint">The time comes from the night’s sleep record. Until there is one, the reminder comes at %1$s; the estimate from phone inactivity is worked out only when you open the app.</string>
-    <string name="med_times">Times</string>
     <string name="med_add_time">Add a time</string>
     <string name="med_times_empty">No time chosen yet.</string>
     <string name="med_course_until">until %1$s</string>
     <string name="med_end_open">No end date</string>
     <string name="med_end_clear">Remove the end date</string>
-    <string name="med_step_medicine">Medicine</string>
     <string name="med_step_dates">Course dates</string>
     <string name="med_history">Past courses</string>
     <string name="med_history_empty">Courses that have ended appear here.</string>
@@ -2437,7 +2396,6 @@
     <string name="visit_past">This date is in the past. Saving records a visit that already happened.</string>
     <string name="visit_reminder_title">Appointment</string>
     <string name="visit_reminder_body">%1$s at %2$s.</string>
-    <string name="visit_details">Appointment details</string>
     <string name="visit_when">Date and time</string>
     <string name="visit_note">Note</string>
     <string name="visit_not_set">Not set</string>
@@ -2487,9 +2445,6 @@
         <item quantity="one">%1$d day ago</item>
         <item quantity="other">%1$d days ago</item>
     </plurals>
-    <string name="med_chart_full">All marked</string>
-    <string name="med_chart_partial">Some marked</string>
-    <string name="med_chart_none">None</string>
     <string name="med_course_edit_title">Edit course</string>
     <!-- Above the read-only block of blood results on a course whose label says what it holds. -->
     <string name="med_course_blood_tests_body">Results on file for the markers this course’s label is read against, set beside its dates. Not a verdict on the course.</string>
@@ -2628,7 +2583,6 @@
 
     <!-- Medical history: the five answers a patient summary asks for that no measurement gives. -->
     <string name="history_title">Medical history</string>
-    <string name="history_card_body">Diagnoses, operations, vaccinations — what a doctor asks before prescribing anything.</string>
     <string name="history_open">Open</string>
     <string name="history_none">Nothing written down</string>
     <string name="history_caveat">What you write here is what you were told, kept as you typed it. The app checks nothing, grades nothing and adds no codes of its own.</string>
@@ -2674,10 +2628,6 @@
     <plurals name="direct_bluetooth_hrv_samples">
         <item quantity="one">over %1$d interval</item>
         <item quantity="other">over %1$d intervals</item>
-    </plurals>
-    <plurals name="allergy_chosen_count">
-        <item quantity="one">%1$d of fourteen</item>
-        <item quantity="other">%1$d of fourteen</item>
     </plurals>
     <string name="nutrient_vitamin_a">Vitamin A</string>
     <string name="nutrient_vitamin_c">Vitamin C</string>
@@ -2748,7 +2698,6 @@
     <string name="vitamins_nothing_yet">Nothing to show yet. A day counts once two or more of its meals were picked from the food catalogue; a supplement counts once its course says what one dose holds and its doses are marked.</string>
     <!-- Work timer and its widget -->
     <string name="work_title">Work</string>
-    <string name="work_add_body">Start and stop a timer, or add a session afterwards</string>
     <string name="work_start">Start</string>
     <string name="work_pause">Pause</string>
     <string name="work_resume">Resume</string>
@@ -2762,7 +2711,6 @@
     <string name="work_widget_since">since %1$s · %2$s</string>
     <string name="work_hours_short">%1$d h %2$02d</string>
     <string name="work_today">Today %1$s</string>
-    <string name="work_week">This week %1$s</string>
     <plurals name="work_pauses">
         <item quantity="one">%1$d pause</item>
         <item quantity="other">%1$d pauses</item>
@@ -2781,7 +2729,6 @@
     <string name="work_capped_card">The timer stopped itself at %1$d h on %2$s.</string>
     <string name="work_set_end">Set the real end</string>
     <string name="work_history_title">Work history</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">Week of %1$s</string>
     <plurals name="work_history_window">
         <item quantity="one">Showing the last %1$d week</item>
@@ -2814,7 +2761,6 @@
     <string name="widget_work_description">Start, pause and stop a work timer from the home screen</string>
     <!-- Pain map. Co-occurrence and timing only: no condition names, no advice, no causes. -->
     <string name="pain_title">Pain</string>
-    <string name="pain_add_body">Where it hurts, painted on the body</string>
     <string name="pain_door_body">Where it hurt and how often, over the last 30 days</string>
     <string name="pain_log">Log pain</string>
     <string name="pain_none_today">No pain today</string>

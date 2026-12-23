@@ -134,7 +134,7 @@ class CycleAgeGateTest {
     }
 
     /**
-     * The buttons that file an act are composed only behind [sexLogOffered], rule and heading with
+     * The buttons that file an act are composed only behind [sexLogOffered], their heading with
      * them, and the calendar is handed the same answer. Pinned in the source because the decision
      * is one `if` inside a composable: nothing on the JVM would notice it gone.
      */
@@ -144,8 +144,10 @@ class CycleAgeGateTest {
         val screen = text.substringAfter("fun CycleScreen(").substringBefore("\n}\n")
 
         assertTrue("the gate is read", "val acts = sexLogOffered(profile?.birthDate, today)" in screen)
-        val gated = Regex("""if \(acts\) \{\s+HorizontalDivider\(color = CycleCell\)\s+CycleIntimateRow\(""")
-        assertTrue("the row stands behind it", gated.containsMatchIn(screen))
+        assertTrue("and told to what a day is asked", "CycleDayBlock(facts, day, acts, quickLog, scope)" in screen)
+        assertEquals("which is composed nowhere else", 1, Regex("""(?<!fun )CycleDayBlock\(""").findAll(text).count())
+        val gated = Regex("""if \(acts\) \{\s+CycleIntimateRow\(""")
+        assertTrue("the row stands behind it", gated.containsMatchIn(text))
         assertEquals("and is composed nowhere else", 1, Regex("""(?<!fun )CycleIntimateRow\(""").findAll(text).count())
         val calendar = screen.substringAfter("CycleCalendarPage(").substringBefore("onBack")
         // At the start of its own line: "facts = facts," ends in nearly the same letters.

@@ -93,9 +93,7 @@
     <string name="editor_edit_title">기록 수정</string>
     <string name="add_sheet_title">추가</string>
     <string name="add_sheet_subtitle">무엇을 추가할지 고르세요</string>
-    <string name="add_section_food">음식과 습관</string>
     <string name="add_section_activity">활동</string>
-    <string name="add_section_health">건강</string>
     <string name="add_meal">식사</string>
     <string name="add_meal_body">아침, 점심, 저녁 또는 간식</string>
     <string name="add_workout">운동</string>
@@ -192,7 +190,6 @@
     <string name="food_add_another">더 추가</string>
     <string name="food_add">음식 추가</string>
     <string name="food_catalog_title">식품 카탈로그</string>
-    <string name="food_catalog_search">식품 또는 요리 검색</string>
     <string name="food_catalog_empty">일치하는 항목이 없습니다. 직접 입력할 수도 있습니다.</string>
     <string name="food_enter_manually">직접 입력</string>
     <string name="food_catalog_suggestions">오프라인 카탈로그의 일치 항목</string>
@@ -245,7 +242,6 @@
     <string name="editor_sets">세트</string>
     <string name="editor_reps">반복 횟수</string>
     <string name="editor_reps_support">세트당</string>
-    <string name="editor_count_support">횟수</string>
     <string name="editor_working_weight">사용 중량</string>
     <string name="editor_save_changes">변경 사항 저장</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × 시간당 안정 시 에너지(체중, 키, 나이) × 시간. 세트와 기구 중량은 저장되지만 MET 측정을 대신하지는 않습니다.</string>
@@ -253,9 +249,7 @@
     <string name="add_measurement">측정값 기록</string>
     <string name="add_measurement_body">체중, 키, 심박, 줄자 치수 또는 수면</string>
     <string name="measurement_history">기록</string>
-    <string name="measurement_history_all">전체 보기</string>
     <string name="measurement_history_empty">아직 기록이 없습니다.</string>
-    <string name="measurement_tip">도움말</string>
     <string name="measurement_tip_weight">매일 같은 시각에 재세요. 체중계 숫자는 주 단위보다 시간 단위로 더 많이 움직입니다.</string>
     <string name="measurement_tip_height">키는 스무 살 이후 거의 변하지 않습니다. 한 번 기록해 두고, 측정값이 다르면 고치세요.</string>
     <string name="measurement_tip_heart_rate">안정 시 맥박은 앉거나 누운 자세에서, 커피를 마시기 전에, 몇 분 조용히 쉰 뒤에 잽니다.</string>
@@ -274,7 +268,6 @@
     <string name="sleep_dial_end_later">일어난 시각 늦추기</string>
     <string name="sleep_dial_end_earlier">일어난 시각 앞당기기</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">수면 시각</string>
     <string name="sleep_duration_label">수면 시간</string>
     <string name="sleep_duration_mismatch">아래 시계는 %1$s분을 가리킵니다. 저장하려면 이 길이를 여기에 입력하거나 바늘을 움직여 둘을 맞추세요.</string>
     <string name="measurement_source_value">출처: %1$s</string>
@@ -292,8 +285,6 @@
     <string name="measurement_source_ring">스마트 링</string>
     <string name="measurement_source_bluetooth">블루투스 기기</string>
     <string name="measurement_device_sync">기기에서 가져오기</string>
-    <string name="measurement_device_sync_body">블루투스 체중계가 체중과 체성분을 일지로 바로 보냅니다.</string>
-    <string name="measurement_device_sync_heart_rate">가슴 스트랩과 맥박 산소측정기가 심박수를, 산소측정기는 SpO₂까지 보냅니다.</string>
     <string name="measurement_source_watch">워치</string>
     <string name="measurement_source_machine">운동 기구</string>
     <string name="measurement_source_phone_estimate">휴대폰 미사용 추정</string>
@@ -366,7 +357,6 @@
     <string name="muscle_glutes">둔근</string>
     <string name="muscle_legs">다리</string>
     <string name="editor_pick_activity">활동 선택</string>
-    <string name="muscle_map_note">개별 근육이 아니라 근육 그룹입니다.</string>
     <string name="muscle_map_front">몸의 앞면</string>
     <string name="muscle_map_back">몸의 뒷면</string>
     <string name="activity_yoga">요가</string>
@@ -392,7 +382,6 @@
     <string name="profile_title">프로필</string>
     <string name="profile_summary_menu">개인 요약</string>
     <string name="profile_summary_menu_body">BMI, 체중, 하루 에너지</string>
-    <string name="profile_data_menu_body">데이터 내보내기와 가져오기</string>
     <string name="report_menu">의사에게 드릴 보고서</string>
     <string name="report_menu_body">3, 6 또는 12개월의 추이를 PDF로</string>
     <string name="report_intro">기간과 의사, 보고서에 들어갈 내용을 고르세요.</string>
@@ -804,7 +793,6 @@
     <string name="profile_days">일수</string>
     <string name="profile_with_steps">걸음이 기록된</string>
     <string name="profile_energy_guide">에너지 기준</string>
-    <string name="profile_energy_value">%1$.0f kcal / 일</string>
     <string name="profile_energy_note">안정 시 에너지(Mifflin–St Jeor, 18세 미만은 Schofield) × 1.2(앉아서 지내는 하루 기준)에 목표만큼 조정한 값. 걸음과 운동은 기록되는 대로 그 위에 더해집니다. 추정값입니다.</string>
     <string name="profile_settings">설정</string>
     <string name="profile_step_goal">걸음 목표</string>
@@ -1089,19 +1077,12 @@
     <string name="breathing_hold_hint">숨을 멈추세요</string>
     <string name="breathing_exhale_hint">입으로 숨을 내쉬세요</string>
     <string name="breathing_pause_hint">멈춤</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">잠시 멈추고 평온을 되찾으세요</string>
-    <string name="breathing_subtitle">깊은 호흡은 스트레스를 낮추고 집중과 컨디션을 좋게 하는 데 도움이 됩니다</string>
-    <string name="breathing_tab_practice">호흡</string>
     <string name="breathing_tab_stats">통계</string>
     <string name="breathing_pause">멈춤</string>
     <string name="breathing_duration">시간</string>
-    <string name="breathing_duration_value">%1$d분</string>
     <string name="breathing_tempo">호흡 속도</string>
-    <string name="breathing_tempo_value">%1$d초</string>
-    <string name="breathing_tempo_pattern">들숨 — 멈춤 — 날숨 — 멈춤</string>
     <string name="breathing_sound">소리 안내</string>
-    <string name="breathing_info">호흡 운동</string>
     <string name="breathing_info_body">정한 박자만큼 들이쉬고, 그 절반만큼 멈추고, 반 배 더 길게 내쉬고, 다시 한 번 멈춥니다. 맥박과 주의를 가라앉히는 것은 긴 날숨입니다.</string>
     <string name="breathing_suggestion">최근 기록이 낮은 편입니다. 지금 느린 호흡을 한 차례 하면 도움이 될 수 있습니다.</string>
     <string name="breathing_suggestion_tense">최근 며칠은 긴장된 날이 많았습니다. 지금 느린 호흡을 한 차례 하면 도움이 될 수 있습니다.</string>
@@ -1119,9 +1100,7 @@
     <string name="breathing_minutes">분</string>
     <string name="breathing_never">아직 연습 기록이 없습니다</string>
     <string name="add_mood">기분</string>
-    <string name="add_mood_body">지금 느끼는 기분</string>
     <string name="add_breathing">호흡</string>
-    <string name="add_breathing_body">천천히 안내받는 한 차례</string>
     <string name="add_labs">검사 결과</string>
     <string name="add_labs_body">혈액 또는 소변, 검사실 결과지에서 그대로 옮겨 적기</string>
 
@@ -1164,7 +1143,6 @@
     <string name="labs_panel_filled">입력됨: %1$d</string>
     <string name="labs_age_note_title">기준 범위는 나이와 성별을 따릅니다</string>
     <string name="labs_age_note_body">검사 당일의 나이는 검사지에 적힌 날짜로 계산합니다</string>
-    <string name="labs_norm">기준: %1$s</string>
     <string name="labs_diet_title">%2$s 이전 %1$s 동안의 식사</string>
     <string name="labs_diet_logged">그 기간 중 음식을 적어 둔 %1$s에서 계산한 값입니다.</string>
     <string name="labs_diet_thin">이번 채혈 전 %2$s 중 %1$s에 음식을 적어 두었습니다. 그때 무엇을 먹었는지 설명하기에는 부족합니다.</string>
@@ -1183,7 +1161,6 @@
     <string name="labs_norm_up_to">%1$s 이하</string>
     <string name="labs_norm_from">%1$s 이상</string>
     <string name="labs_age">나이: %1$s</string>
-    <string name="labs_current_age">현재 나이</string>
     <string name="labs_norm_status">기준 범위 상태</string>
     <plurals name="labs_years">
         <item quantity="other">%1$d세</item>
@@ -1322,7 +1299,6 @@
 
     <string name="habits_subtitle">한 번 있었던 일마다 한 번 누르세요. 간이나 지질 수치가 올라갔을 때 가장 먼저 지목되는 것이 술과 담배이므로, 이 둘을 빼고 읽은 혈액검사는 반쯤 눈을 감고 읽는 셈입니다.</string>
     <string name="habits_disclaimer">어느 것도 기기를 떠나지 않습니다. Health Connect에는 술에도, 담배에도 해당하는 기록 유형이 없습니다. 담배의 그램 수는 양을 재는 값이지 해로움을 재는 값이 아닙니다. 궐련형 스틱과 담배는 그램당 같지 않으며, 이 앱은 그 차이를 저울질하는 척하지 않습니다.</string>
-    <string name="add_bathroom_body">배변과 화장실에 간 횟수, 각각 한 번 누르면 됩니다</string>
     <string name="bathroom_title">화장실</string>
     <string name="bathroom_subtitle">한 번 갈 때마다 한 번 누르세요. 식단을 판단하는 기준의 절반은 장이 어떻게 움직이는지이며, 어느 쪽 절반도 짐작으로 채울 것이 아닙니다.</string>
     <string name="bathroom_disclaimer">어느 것도 기기를 떠나지 않습니다. Health Connect에는 화장실에서 세는 어떤 것에도 해당하는 기록 유형이 없습니다.</string>
@@ -1335,8 +1311,6 @@
     <string name="stool_loose_detail">물기 많고 급함</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">배뇨</string>
-    <string name="urination_detail">한 번</string>
-    <string name="bathroom_pick">어느 것이었나요?</string>
     <string name="bathroom_notes_title">어떤 느낌이었는지</string>
     <string name="bathroom_note_burning">화끈거림</string>
     <string name="bathroom_note_tingling">따끔거림</string>
@@ -1373,7 +1347,6 @@
     <plurals name="count_times">
         <item quantity="other">%1$d회</item>
     </plurals>
-    <string name="add_intimate_body">성생활 기록과 체크 항목, 그리고 그것이 무엇과 연관되는지</string>
     <string name="sexual_title">성생활</string>
     <string name="sexual_masturbation">자위</string>
     <string name="sexual_synced">Health Connect로 전달됨</string>
@@ -1473,12 +1446,9 @@
     <string name="editor_saturated_fat">포화지방</string>
 
     <string name="achievement_year_value">올해 %1$s</string>
-    <string name="achievement_progress_value">%1$d%%</string>
-    <string name="achievement_year_section">올해</string>
     <string name="achievement_earned_value">%1$s 달성</string>
     <string name="achievement_locked">아직 달성 전</string>
     <string name="achievement_share">공유</string>
-    <string name="achievement_share_title">걸음 메달</string>
 
     <string name="permission_intro_title">PWN.Health에는 몇 가지 권한이 필요합니다</string>
     <string name="permission_intro_body">걸음 수 계산을 위한 신체 활동, 경로 기록을 위한 위치, 진행 중인 카운터 표시를 위한 알림입니다. 모든 것은 이 기기에 남습니다.</string>
@@ -1644,7 +1614,6 @@
       sentence has exactly one grammatical form in every locale this app ships.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">「측정」을 누르고 누운 다음, 화면이 위를 향하게 휴대폰을 심장 위 가슴에 올려두세요. 그 위에 엎드려 누워도 되지만 시간이 더 걸립니다. 3–2–1 신호음이 끝나고 긴 신호음이 한 번 울리면 약 %1$d초 동안 측정이 시작되고, 신호음이 두 번 울리면 끝난 것입니다. 숨은 평소대로 쉬고, 움직이지만 마세요.</string>
-    <string name="pulse_measure_ready">준비되면 시작하세요</string>
     <string name="pulse_measure_place">휴대폰을 가슴에 올려두세요</string>
     <string name="pulse_measure_hold">측정 중 — 가만히 누워 계세요</string>
     <string name="pulse_measure_done">측정했습니다. 필요하면 슬라이더로 값을 조정하세요.</string>
@@ -1706,9 +1675,6 @@
     <string name="cycle_mucus_egg_white">달걀흰자 같음</string>
     <string name="cycle_sex_protected">피임함</string>
     <string name="cycle_sex_unprotected">피임하지 않음</string>
-    <string name="cycle_window_week">주</string>
-    <string name="cycle_window_month">월</string>
-    <string name="cycle_window_quarter">3개월</string>
     <string name="cycle_section_pain">생리통</string>
     <string name="cycle_section_desire">성욕</string>
     <string name="cycle_pain_none">없음</string>
@@ -2034,7 +2000,6 @@
     <plurals name="count_readings">
         <item quantity="other">측정 %1$d건</item>
     </plurals>
-    <string name="routines_empty">아직 템플릿이 없습니다. +를 눌러 만드세요.</string>
     <string name="routines_name">템플릿 이름</string>
     <string name="routines_create">템플릿 만들기</string>
     <string name="routines_add_exercise">운동 추가</string>
@@ -2072,7 +2037,6 @@
     <string name="home_notices_empty">지금은 알릴 것이 없습니다.</string>
     <string name="home_dose_missed">%1$s: 아직 기록되지 않았습니다</string>
     <string name="home_dose_missed_at">%1$s 복용 예정. 눌러서 기록하세요.</string>
-    <string name="med_subtitle">복약, 진료 예약, 그리고 때가 된 검진.</string>
     <string name="med_disclaimer">앱은 입력한 일정만 관리합니다. 처방하지 않고, 용량을 확인하지 않으며, 처방한 사람을 대신하지 않습니다.</string>
     <string name="med_today_title">오늘</string>
     <string name="med_today_all_done">모두 기록됨</string>
@@ -2082,7 +2046,6 @@
     <string name="med_dose_at">%1$s에</string>
     <string name="med_dose_on_waking">일어난 뒤</string>
     <string name="med_dose_taken_at">%1$s에 기록</string>
-    <string name="med_dose_take">기록</string>
     <string name="med_dose_undo">되돌리기</string>
     <string name="med_dose_late">시간이 지났습니다</string>
     <string name="med_entry_value">복약</string>
@@ -2108,13 +2071,11 @@
     <string name="med_schedule_clock">시각에 맞춰</string>
     <string name="med_schedule_wake">일어난 뒤</string>
     <string name="med_schedule_wake_hint">시각은 그날 밤의 수면 기록에서 가져옵니다. 기록이 없으면 %1$s에 알려 드립니다. 휴대폰 미사용 추정은 앱을 열 때만 계산됩니다.</string>
-    <string name="med_times">시각</string>
     <string name="med_add_time">시각 추가</string>
     <string name="med_times_empty">아직 시각을 고르지 않았습니다.</string>
     <string name="med_course_until">%1$s까지</string>
     <string name="med_end_open">종료일 없음</string>
     <string name="med_end_clear">종료일 지우기</string>
-    <string name="med_step_medicine">약</string>
     <string name="med_step_dates">복약 기간</string>
     <string name="med_history">끝난 복약</string>
     <string name="med_history_empty">끝난 복약이 여기에 표시됩니다.</string>
@@ -2143,7 +2104,6 @@
     <string name="visit_past">날짜가 과거입니다. 저장하면 이미 다녀온 진료로 기록됩니다.</string>
     <string name="visit_reminder_title">진료 예약</string>
     <string name="visit_reminder_body">%1$s %2$s.</string>
-    <string name="visit_details">예약 정보</string>
     <string name="visit_when">날짜와 시간</string>
     <string name="visit_note">메모</string>
     <string name="visit_not_set">미입력</string>
@@ -2188,9 +2148,6 @@
     <plurals name="med_chart_days_ago">
         <item quantity="other">%1$d일 전</item>
     </plurals>
-    <string name="med_chart_full">전부</string>
-    <string name="med_chart_partial">일부</string>
-    <string name="med_chart_none">없음</string>
     <string name="med_course_edit_title">복약 편집</string>
     <string name="med_course_blood_tests_body">이 복약의 라벨과 짝지어 읽는 검사 항목의 저장된 결과를 복용 날짜 옆에 나란히 둔 것입니다. 이 복약에 대한 판정이 아닙니다.</string>
     <string name="med_start_label">시작일</string>
@@ -2367,7 +2324,6 @@
     <string name="vitals_source_waist">WHO 2008: 남성 94cm, 여성 80cm부터 위험이 높아지고 102cm와 88cm를 넘으면 크게 높아집니다. 수치는 유럽 성인에게서 얻은 것입니다.</string>
     <string name="direct_bluetooth_hrv">변이도 (RMSSD)</string>
     <string name="history_title">병력</string>
-    <string name="history_card_body">진단, 수술, 예방접종 — 의사가 무엇을 처방하기 전에 묻는 것들.</string>
     <string name="history_open">열기</string>
     <string name="history_none">적어 둔 것 없음</string>
     <string name="history_caveat">여기에는 들은 내용이 적은 그대로 남습니다. 앱은 확인하지도, 판정하지도, 자체 코드를 붙이지도 않습니다.</string>
@@ -2422,9 +2378,6 @@
     <string name="report_symptom_consent_note">이 항목은 성관계를 기록할 때 선택하므로, 보고서에 증상이 있다는 것은 성관계가 있었다는 뜻입니다. 그 이상은 아닙니다.</string>
     <string name="report_symptom_consent_agree">증상 포함</string>
     <string name="report_caveat_sexual_symptoms">환자 진술입니다. 이 항목에는 횟수도 날짜도 피임에 관한 내용도 없습니다. 앱은 혼자 한 기록과 성관계에 같은 단어를 쓰며 여기서는 둘을 구분하지 않습니다.</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="other">열넷 중 %1$d</item>
-    </plurals>
     <string name="nutrient_vitamin_a">비타민 A</string>
     <string name="nutrient_vitamin_c">비타민 C</string>
     <string name="nutrient_vitamin_d">비타민 D</string>
@@ -2490,7 +2443,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">아직 보여 드릴 것이 없습니다. 하루는 그날 식사 중 두 끼 이상을 식품 카탈로그에서 골라 기록해야 집계됩니다. 보충제는 복약 항목에 1회분 함량이 적혀 있고 복용이 기록되어야 집계됩니다.</string>
     <string name="work_title">업무</string>
-    <string name="work_add_body">타이머를 켜고 끄거나, 지난 세션을 나중에 추가합니다</string>
     <string name="work_start">시작</string>
     <string name="work_pause">일시정지</string>
     <string name="work_resume">재개</string>
@@ -2504,7 +2456,6 @@
     <string name="work_widget_since">%1$s부터 · %2$s</string>
     <string name="work_hours_short">%1$d시간 %2$02d분</string>
     <string name="work_today">오늘 %1$s</string>
-    <string name="work_week">이번 주 %1$s</string>
     <plurals name="work_pauses">
         <item quantity="other">일시정지 %1$d회</item>
     </plurals>
@@ -2522,7 +2473,6 @@
     <string name="work_capped_card">%2$s에 타이머가 %1$d시간이 되어 스스로 멈췄습니다.</string>
     <string name="work_set_end">실제 종료 시각 설정</string>
     <string name="work_history_title">업무 기록</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">%1$s 주</string>
     <plurals name="work_history_window">
         <item quantity="other">최근 %1$d주 표시</item>
@@ -2553,7 +2503,6 @@
     <string name="work_settings_note">한 주를 읽을 때 씁니다: 평소 어느 요일에 쉬는지, 몇 시간부터를 긴 하루로 보는지. 앱이 정한 출발점일 뿐, 건강상의 한도가 아닙니다.</string>
     <string name="widget_work_description">홈 화면에서 업무 타이머를 시작, 일시정지, 정지하기</string>
     <string name="pain_title">통증</string>
-    <string name="pain_add_body">아픈 곳을 몸 그림에 칠해서 기록</string>
     <string name="pain_door_body">지난 30일 동안 어디가 얼마나 자주 아팠는지</string>
     <string name="pain_log">통증 기록</string>
     <string name="pain_none_today">오늘은 통증 없음</string>

@@ -62,11 +62,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// The Work charts page's cards, under its chart ([WorkChartsPage]): the counts of evenings, worked
+// The Work charts page's parts under its chart ([WorkChartsPage]): the counts of evenings, worked
 // days off, runs and short gaps, which have no week-by-week shape to draw, and long work days beside
 // the evening, night and day after, which the weekly lines cannot show. Every number is read off
-// [workSummary] and [workDayComparisons]; the cards draw it as bars, and what the bars leave out is
-// behind each card's "?".
+// [workSummary] and [workDayComparisons]; the parts draw it as bars, and what the bars leave out is
+// behind each part's "?".
 
 /**
  * The cards read the thirteen weeks to yesterday: twelve whole weeks at least, whichever day the week
@@ -126,7 +126,7 @@ internal fun Resources.weekHours(hours: Double): String = getString(R.string.ins
  * A chart's row of bars as one target rather than one per bar, for the Work page's week of days.
  *
  * A tap picks the bar under it — the gap beside a bar counts as that bar's — and a second tap on it
- * lets go; a drag along the row runs the pick across the bars. Thirteen weeks in a phone's card leave
+ * lets go; a drag along the row runs the pick across the bars. Thirteen weeks in a phone leave
  * each bar's own column narrower than a fingertip, with gaps between them, so the row is the target.
  * Arrow keys step the pick for a keyboard or a D-pad, and in a right-to-left layout both the taps and
  * the keys follow the row, which runs the other way.
@@ -194,7 +194,7 @@ internal fun steppedBar(from: Int?, step: Int, count: Int): Int =
 /**
  * One bar of a chart whose bars can be picked: [fraction] of its column, never less than [stub], so
  * an empty column still reads as one. The picked bar is outlined in ink rather than the others
- * being faded: faded, they would fall under the 3:1 a chart's marks owe the card, and an outline
+ * being faded: faded, they would fall under the 3:1 a chart's marks owe the page, and an outline
  * marks the pick by shape as well as by colour.
  */
 @Composable
@@ -224,7 +224,7 @@ internal fun WorkCountsCard(insights: WorkInsights, longDay: String, locale: Loc
     val stretchHours = WORK_LONG_STRETCH_HOURS.toInt()
     val enoughGaps = summary.gapPairs >= WORK_MIN_GAP_PAIRS
     val enoughSessions = summary.timedSessions >= WORK_MIN_SESSIONS
-    PatternCard(
+    SheetPart(
         stringResource(R.string.insight_work_counts_title),
         help = {
             PatternNote(stringResource(R.string.insight_work_counts_days, summary.workDays, longDay, summary.longDays))
@@ -318,7 +318,7 @@ internal fun LongWorkDaysCard(found: WorkDayComparisons, longDay: String, alcoho
         mean?.let { resources.getString(R.string.insight_grams_value, oneDecimal(it, locale)) }
     }
     val groups = workDayGroups()
-    PatternCard(
+    SheetPart(
         stringResource(R.string.insight_work_long_title),
         help = {
             PatternNote(
@@ -346,7 +346,7 @@ internal fun LongWorkDaysCard(found: WorkDayComparisons, longDay: String, alcoho
     ) {
         if (found.longDays + found.otherDays == 0) {
             PatternNote(stringResource(R.string.insight_work_long_none))
-            return@PatternCard
+            return@SheetPart
         }
         val off = found.daysOff
         ChartLegend {
@@ -384,9 +384,9 @@ internal fun LongWorkDaysCard(found: WorkDayComparisons, longDay: String, alcoho
 }
 
 /**
- * The three groups the long-days card compares, each with its name and its bars' colour: long work
- * days in the hours' own colour, other work days in the card's secondary ink, days off in green. All
- * three clear 3:1 on the card (DesignContrastTest).
+ * The three groups the long days are compared as, each with its name and its bars' colour: long work
+ * days in the hours' own colour, other work days in the page's secondary ink, days off in green. All
+ * three clear 3:1 on the page (DesignContrastTest).
  */
 @Composable
 private fun workDayGroups(): List<Pair<String, Color>> = listOf(
@@ -470,13 +470,13 @@ private fun CompareBar(
     }
 }
 
-/** A count of a card: its name and "4 of 20" over a track filled to that share. */
+/** A count: its name and "4 of 20" over a track filled to that share. */
 @Composable
 private fun CountMeter(label: String, count: Int, of: Int, grow: () -> Float) {
     val figure = stringResource(R.string.insight_count_of, count, of)
     val spoken = stringResource(R.string.intimate_charts_spoken_value, label, figure)
     val fill = PwnPurple
-    val track = PwnBorder
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
     Column(
         Modifier.fillMaxWidth().padding(vertical = 2.dp).clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -554,8 +554,8 @@ private fun DrawScope.drawLegendPill(colour: Color) {
 }
 
 /**
- * 0 to 1 as a card first shows, so its bars grow from their start together; once each time it opens.
- * Read only while drawing, so the growth redraws the bars without recomposing the card.
+ * 0 to 1 as a part first shows, so its bars grow from their start together; once each time it opens.
+ * Read only while drawing, so the growth redraws the bars without recomposing the page.
  */
 @Composable
 private fun rememberChartGrow(): () -> Float {

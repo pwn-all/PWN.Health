@@ -753,6 +753,13 @@ class MapCamera(internal val closest: Double = MAX_PIXELS_PER_UNIT) {
         clampTo(size)
     }
 
+    /** Stands the middle on [x], [y] at [scale] pixels a unit: flown by the page, and so nobody's hand on the map. */
+    fun stand(x: Double, y: Double, scale: Double, size: Size) {
+        if (pixelsPerUnit <= 0.0 || size.minDimension <= 0f) return
+        pixelsPerUnit = scale
+        centreOn(x, y, size)
+    }
+
     /** Where a map point lands on a canvas of [size]. The drawing loops inline this for speed. */
     fun screenPosition(x: Double, y: Double, size: Size): Offset = Offset(
         (size.width / 2 + (x - centerX) * pixelsPerUnit).toFloat(),

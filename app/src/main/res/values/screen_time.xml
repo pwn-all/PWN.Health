@@ -2,7 +2,6 @@
 <!-- Screen time: the feed apps' time and the eye and brain reminders (ScreenTime.kt). -->
 <resources>
     <string name="screen_time_title">Screen time</string>
-    <string name="screen_time_add_body">Time in social apps, video, messengers and games, with eye and brain breaks</string>
     <string name="screen_time_help">How long social and feed apps, video, messengers and games were on the screen today and this week, read from Android’s usage history. The eye and brain reminders watch the social and feed apps only, where hopping from one to another without a break counts as one sitting; the rest is only counted. Nothing is written to the journal and nothing leaves the phone.</string>
     <string name="screen_time_channel">Screen time breaks</string>
     <string name="screen_time_access_title">Usage access needed</string>

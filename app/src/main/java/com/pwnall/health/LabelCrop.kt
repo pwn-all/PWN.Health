@@ -95,7 +95,7 @@ internal fun LabelCropDialog(photo: Uri, onDismiss: () -> Unit, onCrop: (Uri) ->
     val marked = stringResource(R.string.photo_crop_marked)
     val source by produceState<Photograph>(initialValue = Photograph.Loading, photo) {
         value = withContext(Dispatchers.Default) {
-            runCatching { Photograph.Ready(decode(context, photo, PREVIEW_SIDE)) }
+            runCatching { Photograph.Ready(decodePhotograph(context, photo, PREVIEW_SIDE)) }
                 .onFailure { Log.w("LabelCrop", "cannot show the photograph", it) }
                 .getOrDefault(Photograph.Failed)
         }
@@ -322,7 +322,7 @@ private sealed interface Photograph {
 private fun markedBox(selection: Rect?): Rect? =
     selection?.let(::tidy)?.takeIf { it.width >= MIN_BOX_PX && it.height >= MIN_BOX_PX }
 
-/** The box as drawn: everything outside it dimmed, the box itself in red. */
+/** The box as drawn: everything outside it dimmed, and the box itself framed. */
 private fun DrawScope.drawSelection(selection: Rect?) {
     val box = markedBox(selection) ?: return
     val scrim = Color.Black.copy(alpha = 0.55f)
@@ -385,7 +385,7 @@ private fun cropped(context: Context, photo: Uri, selection: Rect?, shown: IntSi
     val drawn = selection
     if (drawn == null && turns == 0) return photo
     return runCatching {
-        val decoded = decode(context, photo, CROP_DECODE_SIDE)
+        val decoded = decodePhotograph(context, photo, CROP_DECODE_SIDE)
         // Up to 64 MB at this side: the unturned copy goes the moment a turned one exists, rather
         // than standing beside it and the cut through the whole compression.
         val image = decoded.turnedBy(turns).also { if (it !== decoded) decoded.recycle() }
@@ -421,7 +421,7 @@ private fun Bitmap.turnedBy(turns: Int): Bitmap {
 private val IntSize.measured: Boolean get() = width > 0 && height > 0
 
 /** [ImageDecoder] applies the camera's EXIF rotation, so the box is drawn over what is stored. */
-private fun decode(context: Context, photo: Uri, longSide: Int): Bitmap =
+internal fun decodePhotograph(context: Context, photo: Uri, longSide: Int): Bitmap =
     ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, photo)) { decoder, info, _ ->
         decoder.setTargetSampleSize(sampleSizeFor(maxOf(info.size.width, info.size.height), longSide))
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -446,9 +446,9 @@ private const val CONTROL_SCRIM_ALPHA = 0.55f
 /** The narrowest the Read button is drawn, so a short label still makes a button worth aiming at. */
 private val READ_BUTTON_WIDTH = 200.dp
 
-/** Red: over a photograph no theme colour reads better. */
-private val ScanFrame = Color(0xFFE53935)
-private const val FRAME_STROKE_PX = 4f
+/** The one colour of what is chosen, which is read best over a photograph dimmed around it too. */
+private val ScanFrame = PwnSun
+private const val FRAME_STROKE_PX = 6f
 
 /** Four of them to a full circle, ninety degrees apiece. */
 private const val QUARTER_TURNS = 4

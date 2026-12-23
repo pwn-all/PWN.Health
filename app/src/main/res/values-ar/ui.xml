@@ -93,17 +93,13 @@
     <string name="editor_edit_title">تعديل السجل</string>
     <string name="add_sheet_title">إضافة</string>
     <string name="add_sheet_subtitle">اختر ما تريد إضافته</string>
-    <string name="add_section_food">الطعام والعادات</string>
     <string name="add_section_activity">النشاط</string>
-    <string name="add_section_health">الصحة</string>
     <string name="add_meal">وجبة</string>
     <string name="add_meal_body">فطور أو غداء أو عشاء أو وجبة خفيفة</string>
     <string name="add_workout">تمرين</string>
     <string name="add_workout_body">قوة أو كارديو أو نشاط آخر</string>
     <string name="add_walk_route">مشي / مسار</string>
     <string name="add_walk_route_body">سجّل مسار مشي</string>
-    <string name="add_bathroom_body">التبرّز والتبوّل، نقرة واحدة لكل مرة</string>
-    <string name="add_intimate_body">الأفعال والعلامات وما تقترن به</string>
     <string name="quick_log_added">أُضيف</string>
     <string name="quick_log_not_saved">لم يُحفظ</string>
     <string name="quick_log_added_named">%1$s · أُضيف</string>
@@ -194,7 +190,6 @@
     <string name="food_add_another">إضافة المزيد</string>
     <string name="food_add">إضافة طعام</string>
     <string name="food_catalog_title">كتالوج الأطعمة</string>
-    <string name="food_catalog_search">ابحث عن طعام أو طبق</string>
     <string name="food_catalog_empty">لا نتائج مطابقة. لا يزال بإمكانك إدخال الطعام يدويًا.</string>
     <string name="food_enter_manually">إدخال يدوي</string>
     <string name="food_catalog_suggestions">نتائج من الكتالوج دون اتصال</string>
@@ -247,7 +242,6 @@
     <string name="editor_sets">المجموعات</string>
     <string name="editor_reps">التكرارات</string>
     <string name="editor_reps_support">لكل مجموعة</string>
-    <string name="editor_count_support">العدد</string>
     <string name="editor_working_weight">وزن العمل</string>
     <string name="editor_save_changes">حفظ التغييرات</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × طاقة الراحة في الساعة (الوزن والطول والعمر) × المدة. تُحفَظ المجموعات ووزن المعدات، لكنها لا تحل محل قياس MET.</string>
@@ -255,9 +249,7 @@
     <string name="add_measurement">تسجيل بيانات</string>
     <string name="add_measurement_body">الوزن والطول ونبض القلب وقياسات الشريط أو النوم</string>
     <string name="measurement_history">السجل</string>
-    <string name="measurement_history_all">عرض الكل</string>
     <string name="measurement_history_empty">لا شيء مسجَّل بعد.</string>
-    <string name="measurement_tip">نصيحة</string>
     <string name="measurement_tip_weight">زِن نفسك في الوقت نفسه من اليوم؛ فالميزان يتحرك مع الساعة أكثر مما يتحرك مع الأسبوع.</string>
     <string name="measurement_tip_height">الطول لا يكاد يتغير بعد العشرين. سجّله مرة واحدة وصحّحه إن خالفه قياس لاحق.</string>
     <string name="measurement_tip_heart_rate">يُقاس نبض الراحة جلوسًا أو مستلقيًا بلا حركة، قبل القهوة وبعد بضع دقائق من الهدوء.</string>
@@ -276,7 +268,6 @@
     <string name="sleep_dial_end_later">تأخير وقت الاستيقاظ</string>
     <string name="sleep_dial_end_earlier">تقديم وقت الاستيقاظ</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">وقت النوم</string>
     <string name="sleep_duration_label">مدة النوم</string>
     <string name="sleep_duration_mismatch">الساعة أدناه تُظهر %1$s د. للحفظ، اكتب هذه المدة هنا أو حرّك أحد العقربين حتى يتطابقا.</string>
     <string name="measurement_source_value">المصدر: %1$s</string>
@@ -294,8 +285,6 @@
     <string name="measurement_source_ring">خاتم ذكي</string>
     <string name="measurement_source_bluetooth">جهاز بلوتوث</string>
     <string name="measurement_device_sync">الحصول عليه من جهاز</string>
-    <string name="measurement_device_sync_body">ترسل موازين البلوتوث الوزن وتكوين الجسم مباشرة إلى اليوميات.</string>
-    <string name="measurement_device_sync_heart_rate">ترسل أحزمة الصدر وأجهزة قياس التأكسج النبض، وتضيف أجهزة التأكسج نسبة الأكسجين.</string>
     <string name="measurement_source_watch">ساعة</string>
     <string name="measurement_source_machine">جهاز رياضي</string>
     <string name="measurement_source_phone_estimate">تقدير من خمول الهاتف</string>
@@ -368,7 +357,6 @@
     <string name="muscle_glutes">الأليتان</string>
     <string name="muscle_legs">الساقان</string>
     <string name="editor_pick_activity">اختر نشاطًا</string>
-    <string name="muscle_map_note">مجموعات عضلية، لا عضلات مفردة.</string>
     <string name="muscle_map_front">الجسم من الأمام</string>
     <string name="muscle_map_back">الجسم من الخلف</string>
     <string name="activity_yoga">اليوغا</string>
@@ -394,7 +382,6 @@
     <string name="profile_title">الملف الشخصي</string>
     <string name="profile_summary_menu">الملخص الشخصي</string>
     <string name="profile_summary_menu_body">مؤشر كتلة الجسم والوزن والطاقة اليومية</string>
-    <string name="profile_data_menu_body">تصدير بياناتك واستيرادها</string>
     <string name="report_menu">تقرير للطبيب</string>
     <string name="report_menu_body">اتجاهات ثلاثة أو ستة أو اثني عشر شهرًا بصيغة PDF</string>
     <string name="report_intro">اختر الفترة والطبيب والبيانات التي تريد أن يحملها التقرير.</string>
@@ -894,7 +881,6 @@
     <string name="profile_days">الأيام</string>
     <string name="profile_with_steps">بخطوات مسجَّلة</string>
     <string name="profile_energy_guide">دليل الطاقة</string>
-    <string name="profile_energy_value">%1$.0f سعرة / يوم</string>
     <string name="profile_energy_note">طاقة الراحة (معادلة Mifflin–St Jeor، أو Schofield دون 18 عامًا) × 1.2 ليوم قليل الحركة، معدَّلة حسب الغاية؛ وتُضاف الخطوات والتمارين فوقها عند حدوثها. هذا تقدير.</string>
     <string name="profile_settings">الإعدادات</string>
     <string name="profile_step_goal">هدف الخطوات</string>
@@ -1224,19 +1210,12 @@
     <string name="breathing_hold_hint">احبس نَفَسك</string>
     <string name="breathing_exhale_hint">ازفر من فمك</string>
     <string name="breathing_pause_hint">توقف</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">خذ استراحة واستعد هدوءك</string>
-    <string name="breathing_subtitle">يساعد التنفس العميق على خفض التوتر وتحسين التركيز والعافية</string>
-    <string name="breathing_tab_practice">التنفس</string>
     <string name="breathing_tab_stats">الإحصاءات</string>
     <string name="breathing_pause">توقف</string>
     <string name="breathing_duration">المدة</string>
-    <string name="breathing_duration_value">%1$d د</string>
     <string name="breathing_tempo">وتيرة التنفس</string>
-    <string name="breathing_tempo_value">%1$d ث</string>
-    <string name="breathing_tempo_pattern">شهيق — توقف — زفير — توقف</string>
     <string name="breathing_sound">إشارات صوتية</string>
-    <string name="breathing_info">تمرين التنفس</string>
     <string name="breathing_info_body">خذ شهيقًا بالعدّ المختار، واحبس نصف مدته، وازفر مدةً ونصفًا، ثم احبس مرة أخرى. الزفير الطويل هو الجزء الذي يهدّئ النبض والانتباه.</string>
     <string name="breathing_suggestion">المدخلات الأخيرة كانت منخفضة. جولة تنفس بطيئة قد تساعد الآن.</string>
     <string name="breathing_suggestion_tense">الأيام الأخيرة كانت متوترة. جولة تنفس بطيئة قد تساعد الآن.</string>
@@ -1254,9 +1233,7 @@
     <string name="breathing_minutes">الدقائق</string>
     <string name="breathing_never">لا تمرين بعد</string>
     <string name="add_mood">المزاج</string>
-    <string name="add_mood_body">كيف تشعر الآن</string>
     <string name="add_breathing">التنفس</string>
-    <string name="add_breathing_body">جولة موجَّهة بطيئة</string>
     <string name="add_labs">التحاليل</string>
     <string name="add_labs_body">الدم أو البول، منقولًا من ورقة المختبر</string>
 
@@ -1299,7 +1276,6 @@
     <string name="labs_panel_filled">مملوء: %1$d</string>
     <string name="labs_age_note_title">النطاقات تتبع العمر والجنس</string>
     <string name="labs_age_note_body">يُستخرَج العمر في يوم التحليل من التاريخ المدوَّن على الورقة</string>
-    <string name="labs_norm">النطاق: %1$s</string>
     <string name="labs_diet_title">طعامك خلال %1$s قبل %2$s</string>
     <string name="labs_diet_logged">من %1$s في تلك الفترة سُجل فيها الطعام.</string>
     <string name="labs_diet_thin">سجّلت الطعام في %1$s من %2$s قبل هذا السحب. وهذا لا يكفي لوصف ما كنت تأكله حينها.</string>
@@ -1318,7 +1294,6 @@
     <string name="labs_norm_up_to">حتى %1$s</string>
     <string name="labs_norm_from">من %1$s</string>
     <string name="labs_age">العمر: %1$s</string>
-    <string name="labs_current_age">عمرك</string>
     <string name="labs_norm_status">الموقع من النطاق</string>
     <plurals name="labs_years">
         <item quantity="zero">%1$d سنة</item>
@@ -1488,8 +1463,6 @@
     <string name="stool_loose_detail">مائي، ملحّ</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">التبوّل</string>
-    <string name="urination_detail">مرة واحدة</string>
-    <string name="bathroom_pick">أيّها كان؟</string>
     <string name="bathroom_notes_title">كيف كان الشعور</string>
     <string name="bathroom_note_burning">حرقة</string>
     <string name="bathroom_note_tingling">وخز</string>
@@ -1660,12 +1633,9 @@
     <string name="editor_saturated_fat">الدهون المشبعة</string>
 
     <string name="achievement_year_value">%1$s هذه السنة</string>
-    <string name="achievement_progress_value">%1$d%%</string>
-    <string name="achievement_year_section">هذه السنة</string>
     <string name="achievement_earned_value">تحقق في %1$s</string>
     <string name="achievement_locked">لم يتحقق بعد</string>
     <string name="achievement_share">مشاركة</string>
-    <string name="achievement_share_title">ميدالية الخطوات</string>
 
     <string name="permission_intro_title">يحتاج PWN.Health إلى بضعة أذونات</string>
     <string name="permission_intro_body">النشاط البدني لعدّاد الخطوات، والموقع لتسجيل المسارات، والإشعارات للعدّاد المستمر. وكل شيء يبقى على هذا الجهاز.</string>
@@ -1831,7 +1801,6 @@
       لها صيغة نحوية واحدة بالضبط في كل لغة يُطرح بها هذا التطبيق.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">اضغط «قِس»، واستلقِ وضع الهاتف على صدرك فوق القلب وشاشته إلى الأعلى — أو استلقِ عليه، وهذا يعمل أيضًا لكنه يستغرق وقتًا أطول. بعد نغمات 3–2–1، تبدأ نغمة أطول فترة الإنصات، نحو %1$d ثانية؛ ونغمتان تعنيان أنه انتهى. تنفس بشكل طبيعي — فقط لا تتحرك.</string>
-    <string name="pulse_measure_ready">جاهز متى شئت</string>
     <string name="pulse_measure_place">ضع الهاتف على صدرك</string>
     <string name="pulse_measure_hold">إنصات — استلقِ بلا حركة</string>
     <string name="pulse_measure_done">تم القياس. عدّل القيمة بالمنزلق عند الحاجة.</string>
@@ -1893,9 +1862,6 @@
     <string name="cycle_mucus_egg_white">كبياض البيض</string>
     <string name="cycle_sex_protected">بوقاية</string>
     <string name="cycle_sex_unprotected">دون وقاية</string>
-    <string name="cycle_window_week">أ</string>
-    <string name="cycle_window_month">ش</string>
-    <string name="cycle_window_quarter">3ش</string>
     <string name="cycle_section_pain">ألم الحيض</string>
     <string name="cycle_section_desire">الرغبة</string>
     <string name="cycle_pain_none">بلا ألم</string>
@@ -2291,7 +2257,6 @@
         <item quantity="many">%1$d قراءةً</item>
         <item quantity="other">%1$d قراءة</item>
     </plurals>
-    <string name="routines_empty">لا قوالب بعد. اضغط + لإنشاء قالب.</string>
     <string name="routines_name">اسم القالب</string>
     <string name="routines_create">إنشاء قالب</string>
     <string name="routines_add_exercise">إضافة تمرين</string>
@@ -2344,7 +2309,6 @@
     <string name="home_notices_empty">لا جديد الآن.</string>
     <string name="home_dose_missed">جرعة %1$s لم تُعلَّم بعد</string>
     <string name="home_dose_missed_at">موعدها %1$s. انقر لتعليمها.</string>
-    <string name="med_subtitle">مواعيد الأدوية، وزيارات الطبيب، والفحوص التي حان وقتها.</string>
     <string name="med_disclaimer">التطبيق يحفظ الخطة التي تكتبها فقط: لا يصف دواءً، ولا يتحقق من الجرعة، ولا يحل محل من كتب الوصفة.</string>
     <string name="med_today_title">اليوم</string>
     <string name="med_today_all_done">تم تعليم الكل</string>
@@ -2359,7 +2323,6 @@
     <string name="med_dose_at">في %1$s</string>
     <string name="med_dose_on_waking">عند الاستيقاظ</string>
     <string name="med_dose_taken_at">معلَّمة في %1$s</string>
-    <string name="med_dose_take">تعليم</string>
     <string name="med_dose_undo">تراجع</string>
     <string name="med_dose_late">فات الوقت</string>
     <string name="med_entry_value">تناول دواء</string>
@@ -2385,13 +2348,11 @@
     <string name="med_schedule_clock">بحسب الساعة</string>
     <string name="med_schedule_wake">عند الاستيقاظ</string>
     <string name="med_schedule_wake_hint">يؤخذ الوقت من سجل نوم الليلة. وإلى أن يوجد سجل يأتي التذكير عند %1$s؛ والتقدير من خمول الهاتف لا يُحسب إلا عند فتح التطبيق.</string>
-    <string name="med_times">الأوقات</string>
     <string name="med_add_time">إضافة وقت</string>
     <string name="med_times_empty">لم يُختر وقت بعد.</string>
     <string name="med_course_until">إلى %1$s</string>
     <string name="med_end_open">بلا تاريخ انتهاء</string>
     <string name="med_end_clear">إزالة تاريخ الانتهاء</string>
-    <string name="med_step_medicine">الدواء</string>
     <string name="med_step_dates">مدة العلاج</string>
     <string name="med_history">العلاجات المنتهية</string>
     <string name="med_history_empty">ستظهر هنا العلاجات المنتهية.</string>
@@ -2425,7 +2386,6 @@
     <string name="visit_past">التاريخ في الماضي. الحفظ يسجّل زيارة حدثت فعلاً.</string>
     <string name="visit_reminder_title">موعد طبيب</string>
     <string name="visit_reminder_body">%1$s في %2$s.</string>
-    <string name="visit_details">تفاصيل الموعد</string>
     <string name="visit_when">التاريخ والوقت</string>
     <string name="visit_note">ملاحظة</string>
     <string name="visit_not_set">غير محدد</string>
@@ -2495,9 +2455,6 @@
         <item quantity="many">قبل %1$d يومًا</item>
         <item quantity="other">قبل %1$d يوم</item>
     </plurals>
-    <string name="med_chart_full">كاملة</string>
-    <string name="med_chart_partial">جزئية</string>
-    <string name="med_chart_none">لا شيء</string>
     <string name="med_course_edit_title">تعديل العلاج</string>
     <string name="med_course_blood_tests_body">النتائج المسجَّلة للمؤشرات التي يُقرأ ملصق هذا العلاج مقابلها، موضوعة إلى جانب تواريخه. وليست حكمًا على العلاج.</string>
     <string name="med_start_label">بداية العلاج</string>
@@ -2684,7 +2641,6 @@
     <string name="vitals_source_waist">منظمة الصحة العالمية 2008: يرتفع الخطر من 94 سم لدى الرجال و80 سم لدى النساء، ويرتفع كثيرًا فوق 102 و88 سم. الأرقام مأخوذة من بالغين أوروبيين.</string>
     <string name="direct_bluetooth_hrv">التغيّر (RMSSD)</string>
     <string name="history_title">التاريخ المرضي</string>
-    <string name="history_card_body">التشخيصات والعمليات والتطعيمات — ما يسأل عنه الطبيب قبل وصف أي شيء.</string>
     <string name="history_open">فتح</string>
     <string name="history_none">لم يُدوَّن شيء</string>
     <string name="history_caveat">هنا يبقى ما قيل لك كما كتبته. لا يتحقق التطبيق من شيء ولا يقيّمه ولا يضيف رموزًا من عنده.</string>
@@ -2744,14 +2700,6 @@
     <string name="report_symptom_consent_note">تحدّدها أثناء تسجيل الجماع، فوجود عرض في التقرير يعني أن الجماع حدث. ولا يعني أكثر من ذلك.</string>
     <string name="report_symptom_consent_agree">أدرج الأعراض</string>
     <string name="report_caveat_sexual_symptoms">بحسب قول المريض. لا يحمل هذا القسم عددًا ولا تواريخ ولا شيئًا عن الوقاية. ويسجّل التطبيق الكلمات نفسها للتسجيل المنفرد وللجماع، ولا يفرّق بينهما هنا.</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="zero">%1$d من أربعة عشر</item>
-        <item quantity="one">واحد من أربعة عشر</item>
-        <item quantity="two">اثنان من أربعة عشر</item>
-        <item quantity="few">%1$d من أربعة عشر</item>
-        <item quantity="many">%1$d من أربعة عشر</item>
-        <item quantity="other">%1$d من أربعة عشر</item>
-    </plurals>
     <string name="nutrient_vitamin_a">فيتامين أ</string>
     <string name="nutrient_vitamin_c">فيتامين ج</string>
     <string name="nutrient_vitamin_d">فيتامين د</string>
@@ -2832,7 +2780,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">لا شيء لعرضه بعد. يُحتسب اليوم حين تُختار وجبتان أو أكثر من وجباته من كتالوج الأطعمة؛ ويُحتسب المكمّل حين يذكر علاجه ما تحتويه الجرعة الواحدة وتُعلَّم جرعاته.</string>
     <string name="work_title">العمل</string>
-    <string name="work_add_body">شغّل مؤقتًا وأوقفه، أو أضف جلسة لاحقًا</string>
     <string name="work_start">بدء</string>
     <string name="work_pause">إيقاف مؤقت</string>
     <string name="work_resume">استئناف</string>
@@ -2846,7 +2793,6 @@
     <string name="work_widget_since">منذ %1$s · %2$s</string>
     <string name="work_hours_short">%1$d س %2$02d</string>
     <string name="work_today">اليوم %1$s</string>
-    <string name="work_week">هذا الأسبوع %1$s</string>
     <plurals name="work_pauses">
         <item quantity="zero">%1$d توقّف</item>
         <item quantity="one">%1$d توقّف</item>
@@ -2869,7 +2815,6 @@
     <string name="work_capped_card">توقف المؤقت من تلقاء نفسه عند %1$d س في %2$s.</string>
     <string name="work_set_end">ضبط النهاية الفعلية</string>
     <string name="work_history_title">سجل العمل</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">أسبوع %1$s</string>
     <plurals name="work_history_window">
         <item quantity="zero">يُعرض آخر %1$d أسبوع</item>
@@ -2905,7 +2850,6 @@
     <string name="work_settings_note">تُستخدم لقراءة أسابيعك: أيّ الأيام تكون عادةً عطلة، ومن أين يبدأ اليوم الطويل. وهي نقاط انطلاق يضعها التطبيق نفسه، لا حدٌّ صحي.</string>
     <string name="widget_work_description">ابدأ مؤقت العمل أو أوقفه مؤقتًا أو أنهِه من الشاشة الرئيسية</string>
     <string name="pain_title">الألم</string>
-    <string name="pain_add_body">موضع الألم، مرسومًا على الجسم</string>
     <string name="pain_door_body">أين آلمك وكم مرة، خلال آخر 30 يومًا</string>
     <string name="pain_log">تسجيل ألم</string>
     <string name="pain_none_today">بلا ألم اليوم</string>

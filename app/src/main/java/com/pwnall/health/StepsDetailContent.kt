@@ -3,15 +3,8 @@ package com.pwnall.health
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.NavigateNext
 import androidx.compose.material.icons.outlined.AccessTime
@@ -19,28 +12,30 @@ import androidx.compose.material.icons.outlined.Chair
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.format.TextStyle
 import kotlin.math.roundToInt
 
 @Composable
@@ -69,7 +64,6 @@ internal fun StepsDetailContent(face: MetricFace, imperial: Boolean, motion: Ste
         val end = if (it.last == now.hour) clockText(now.hour * 60 + now.minute) else hourText(it.last + 1)
         "\u2066${hourText(it.first)}–$end\u2069"
     } ?: "—"
-    MetricRing(face)
     StatRow(listOf(time to stringResource(R.string.steps_activity_label)) + face.stats.drop(1))
     // A phone with no pedometer counts nothing, and the card above simply reads zero for ever. The
     // service already declines to start in that case (HomeScreen's PermissionGate); this is the
@@ -86,8 +80,15 @@ internal fun StepsDetailContent(face: MetricFace, imperial: Boolean, motion: Ste
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         )
     }
-    HorizontalDivider(color = PwnBorder)
-    StepsActivityHistory(face)
+    if (face.hoursPartial) {
+        Text(
+            stringResource(R.string.home_hourly_partial),
+            Modifier.fillMaxWidth(),
+            color = PwnMuted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    WeekOfSteps()
     StepDetailRow(
         Icons.Outlined.LocationOn,
         stringResource(R.string.steps_distance_title),
@@ -146,30 +147,53 @@ internal fun Modifier.disclosureSemantics(expanded: Boolean, state: String, onCh
 internal fun disclosureState(expanded: Boolean): String =
     stringResource(if (expanded) R.string.a11y_state_expanded else R.string.a11y_state_collapsed)
 
+/** The last seven days beside the goal; a tap says what one of them came to. */
+@Composable
+private fun WeekOfSteps() {
+    val context = LocalContext.current
+    val locale = LocalLocale.current.platformLocale
+    val dao = remember(context) { StepsDb.get(context).dao() }
+    val today = rememberToday()
+    val week = (WEEK - 1L downTo 0L).map(today::minusDays)
+    val rows by remember(today) { dao.daysBetween(week.first().toString(), today.toString()) }
+        .collectAsStateWithLifecycle(emptyList())
+    val profile by remember { dao.profile() }.collectAsStateWithLifecycle(null)
+    var chosen by rememberSaveable(today.toString()) { mutableIntStateOf(WEEK - 1) }
+    val steps = week.map { day -> rows.firstOrNull { it.day == day.toString() }?.steps ?: 0L }
+    val named = remember(locale) { localizedDatePattern(locale, "MMMMEEEEd", "EEEE, d MMMM") }
+    val names = week.map { it.format(named).replaceFirstChar(Char::uppercase) }
+    BarsChart(
+        title = stringResource(R.string.mood_week_title),
+        reading = names[chosen],
+        values = steps,
+        chosen = chosen,
+        labels = week.map { it.dayOfWeek.getDisplayName(TextStyle.SHORT, locale) },
+        spoken = spokenSteps(LocalResources.current, names, steps),
+        onChoose = { chosen = it },
+        goal = profile?.dailyStepGoal,
+    )
+}
+
+private const val WEEK = 7
+
 @Composable
 private fun StepDetailRow(icon: ImageVector, title: String, value: String, explanation: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    PwnCard(
-        Modifier.fillMaxWidth().animateContentSize()
+    PwnRow(
+        title,
+        Modifier.animateContentSize()
             .disclosureSemantics(expanded, disclosureState(expanded)) { expanded = it },
+        sub = explanation.takeIf { expanded },
+        icon = icon,
         onClick = { expanded = !expanded },
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(36.dp).background(PwnBlueSoft, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = PwnInk, modifier = Modifier.size(24.dp))
-                }
-                Text(title, Modifier.weight(1f), color = PwnMuted, style = MaterialTheme.typography.bodyMedium)
-                Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                // The mirrored chevron: shut, it points the way the language reads, which in Arabic
-                // is to the left.
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandMore else Icons.AutoMirrored.Outlined.NavigateNext,
-                    contentDescription = null,
-                    tint = PwnMuted,
-                )
-            }
-            if (expanded) Text(explanation, color = PwnMuted, style = MaterialTheme.typography.bodySmall)
-        }
+        Text(value, style = MaterialTheme.typography.titleMedium)
+        // The mirrored chevron: shut, it points the way the language reads, which in Arabic
+        // is to the left.
+        Icon(
+            if (expanded) Icons.Outlined.ExpandMore else Icons.AutoMirrored.Outlined.NavigateNext,
+            contentDescription = null,
+            tint = PwnMuted,
+        )
     }
 }

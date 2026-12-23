@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">Dieser Chat hält fest, wie es Ihnen selbst geht, und seine Einträge kommen in Ihr eigenes Tagebuch. Wenn jemand anderes dringend Hilfe brauchen könnte, rufen Sie den Notruf.</string>
     <string name="symptom_chat_queued">Danke. Bringen wir zuerst das hier zu Ende, dann kommen wir dazu.</string>
     <string name="symptom_chat_title">Chat</string>
-    <string name="symptom_chat_add_body">Schmerzen, Ihre Stimmung, ein Medikament oder alles, was Sie beschäftigt</string>
     <string name="symptom_chat_carry_on">Letzten Chat fortsetzen</string>
     <string name="symptom_chat_for_day">Alles, was Sie hier eintragen, wird für den %1$s gespeichert.</string>
     <string name="symptom_chat_that_is_all">Das ist erst einmal alles</string>

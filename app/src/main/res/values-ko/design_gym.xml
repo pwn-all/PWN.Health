@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>등을 대고 누워 무릎을 굽히고 발을 바닥에 둡니다. 손은 머리 옆, 팔꿈치는 바깥으로.</item>
+        <item>숨을 내쉬며 어깨를 골반 쪽으로 말아 올립니다. 허리는 바닥에 붙입니다.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>골반은 패드에, 발은 롤러 아래에 둡니다. 등을 펴고 상체를 숙입니다.</item>
+        <item>상체가 다리와 일직선이 될 때까지만 올립니다.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>팔을 펴 몸을 지탱하고 어깨는 내리고 다리는 늘어뜨립니다.</item>
+        <item>숨을 내쉬며 편 다리를 수평까지 올립니다. 흔들지 말고 천천히 내립니다.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>등을 펴고 숙이며 무릎은 살짝 굽힙니다. 바벨은 편 팔에 매달립니다.</item>
+        <item>팔꿈치를 몸을 따라 뒤로 보내며 바벨을 허리로 당깁니다. 천천히 내립니다.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>무릎을 굽히고 체중은 발 앞쪽에. 옆에서 드리블하며 앞을 봅니다.</item>
+        <item>옆으로 내디디며 몸으로 공을 가리고 앞에서 손을 바꿉니다.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>발은 바닥에, 날개뼈는 모읍니다. 바를 가슴 가운데로 내립니다.</item>
+        <item>숨을 내쉬며 가슴 위로 팔을 폅니다. 골반과 날개뼈는 벤치에 붙입니다.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>똑바로 서서 팔꿈치를 몸에 붙이고 덤벨은 허벅지 옆에 둡니다.</item>
+        <item>팔꿈치를 고정하고 덤벨을 어깨까지 올립니다. 천천히 내립니다.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>날개뼈를 바닥에서 띄웁니다. 팔꿈치를 반대쪽 무릎으로 가져가고 다른 다리는 폅니다.</item>
+        <item>부드럽게 다리를 바꾸며 상체를 돌립니다. 허리는 바닥에 붙입니다.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>발을 어깨너비로 벌리고 똑바로 섭니다.</item>
+        <item>쪼그려 앉아 손바닥을 앞쪽 바닥에 댑니다.</item>
+        <item>발을 뒤로 뛰어 몸을 일직선으로 만듭니다.</item>
+        <item>발을 손 쪽으로 가져온 뒤 팔을 머리 위로 뻗으며 뛰어오릅니다.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>도르래 사이에 서서 한 걸음 나옵니다. 팔꿈치는 살짝 굽히고 가슴을 엽니다.</item>
+        <item>팔꿈치 각도를 유지하며 손잡이를 호를 그려 모읍니다. 천천히 돌아갑니다.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>발 앞쪽을 발판 끝에 두고 뒤꿈치를 내립니다.</item>
+        <item>최대한 높이 올라 1초 멈췄다가 부드럽게 내려옵니다.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>등을 패드에 붙이고 손잡이는 가슴 옆, 팔꿈치는 어깨보다 조금 아래에 둡니다.</item>
+        <item>숨을 내쉬며 팔이 거의 펴질 때까지 밉니다. 날개뼈는 패드에 붙입니다.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>바는 발 가운데 위에. 엉덩이를 뒤로 빼고 등과 팔을 폅니다.</item>
+        <item>바닥을 밀며 바를 다리를 따라 올려 똑바로 섭니다.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>팔을 펴 몸을 지탱하고 어깨는 내리고 상체를 살짝 숙입니다.</item>
+        <item>팔꿈치를 직각 정도까지 굽혔다가 밀어 올라옵니다.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>깊숙이 앉아 등을 붙이고 롤러를 무릎 바깥쪽에 댑니다.</item>
+        <item>롤러를 부드럽게 벌리고 멈췄다가 부딪치지 않게 돌아옵니다.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>깊숙이 앉아 다리를 벌리고 롤러를 무릎 안쪽에 댑니다.</item>
+        <item>숨을 내쉬며 무릎을 모으고 천천히 풀어 줍니다.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>날개뼈는 벤치에, 바는 골반 위에, 발은 무릎 아래에 둡니다.</item>
+        <item>뒤꿈치로 밀어 상체와 허벅지를 일직선으로 만듭니다. 턱은 가슴 쪽으로.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>팔꿈치를 몸에 붙이고 줄은 뒤에서 바닥에 닿게 둡니다.</item>
+        <item>손목으로 돌리며 발 앞쪽으로 낮게 뜁니다. 부드럽게 착지합니다.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>발을 모으고 똑바로 서서 팔은 몸 옆에 둡니다.</item>
+        <item>발을 어깨보다 넓게 벌려 뛰고 팔은 옆으로 올립니다. 뛰어서 돌아옵니다.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>바를 어깨보다 넓게 잡고 허벅지는 롤러 아래, 팔은 위로 뻗습니다.</item>
+        <item>팔꿈치를 내리며 바를 가슴 위쪽으로 당깁니다. 몸을 흔들지 않습니다.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>좁은 손잡이를 손바닥이 마주 보게 잡고 팔을 위로 뻗습니다.</item>
+        <item>팔꿈치를 몸을 따라 내리며 손잡이를 가슴으로 당깁니다. 천천히 놓습니다.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>똑바로 서서 팔꿈치를 살짝 굽히고 덤벨은 허벅지 옆에 둡니다.</item>
+        <item>팔을 옆으로 어깨 높이까지만 올립니다. 부드럽게 내립니다.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>엎드려 롤러를 뒤꿈치 바로 위에 두고 골반을 붙입니다.</item>
+        <item>골반을 들지 않고 롤러를 엉덩이 쪽으로 당깁니다. 천천히 내립니다.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>깊숙이 앉아 롤러를 발 바로 위 정강이에 댑니다.</item>
+        <item>다리를 펴고 1초 멈췄다가 반동 없이 내립니다.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>발은 어깨너비. 무릎을 가슴 쪽으로 하며 발판을 내리고 골반은 좌석에 붙입니다.</item>
+        <item>발 전체로 밉니다. 위에서는 무릎을 살짝 굽힌 채로 둡니다.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>크게 한 걸음 내딛습니다. 상체는 세우고 시선은 앞, 체중은 두 다리 사이에.</item>
+        <item>뒤 무릎이 바닥에 거의 닿을 때까지 내려갑니다. 앞 뒤꿈치로 일어섭니다.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>바는 쇄골 높이, 팔꿈치는 그 아래. 배와 엉덩이에 힘을 줍니다.</item>
+        <item>바를 얼굴 가까이 지나 머리 위로 팔을 폅니다. 허리를 꺾지 않습니다.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>등을 붙이고 팔을 벌리며 팔꿈치는 어깨 높이에 둡니다.</item>
+        <item>손잡이를 모아 1초 멈췄다가 부드럽게 돌아갑니다.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>아래팔은 바닥에, 팔꿈치는 어깨 아래, 발은 모읍니다.</item>
+        <item>머리부터 뒤꿈치까지 일직선을 유지하고 고르게 숨 쉽니다.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>어깨보다 조금 넓게 잡고 팔을 펴 매달립니다.</item>
+        <item>턱이 바 위로 올라올 때까지 팔꿈치를 당겨 내립니다. 천천히 내려옵니다.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>손은 어깨 아래, 머리부터 뒤꿈치까지 일직선으로 둡니다.</item>
+        <item>가슴이 바닥에 거의 닿을 때까지 팔꿈치를 굽힙니다. 숨을 내쉬며 밀어 올립니다.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>패드를 보고 앉아 손잡이를 어깨 높이에서 앞으로 잡습니다.</item>
+        <item>날개뼈를 모으며 팔을 옆과 뒤로 벌립니다. 어깨를 으쓱하지 않습니다.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>무릎을 굽히고 팔을 뻗고 상체는 살짝 앞으로.</item>
+        <item>다리, 상체, 마지막에 손을 배로 당깁니다. 반대 순서로 돌아갑니다.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>발은 발판에, 무릎은 살짝 굽히고 등을 펴고 앞으로 뻗습니다.</item>
+        <item>팔꿈치를 뒤로 보내며 손잡이를 배로 당깁니다. 상체는 움직이지 않습니다.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>등을 패드에 붙이고 손잡이는 어깨 옆, 팔꿈치는 그 아래에 둡니다.</item>
+        <item>숨을 내쉬며 팔을 폅니다. 손잡이는 귀 높이까지 내립니다.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>바는 등 위쪽, 발은 어깨너비, 발끝은 살짝 바깥으로.</item>
+        <item>엉덩이를 뒤로 빼며 앉고 무릎은 발끝 방향으로. 발 전체로 일어섭니다.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>뒤꿈치부터 딛고 시선은 앞, 어깨는 편하게.</item>
+        <item>발 전체로 체중을 옮기면 뒷발이 계단에서 떨어집니다.</item>
+        <item>한 다리에 체중을 싣고 다른 다리가 지나갑니다. 상체는 곧게.</item>
+        <item>뒷발 끝으로 밀고 팔은 다리와 반대로 흔듭니다.</item>
+        <item>다른 발이 뒤꿈치부터 닿습니다. 고르게 숨 쉽니다.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>한 팔은 앞으로 뻗고 다른 팔은 물 위로 넘깁니다. 옆으로 숨을 들이쉽니다.</item>
+        <item>손은 어깨 앞에서 물에 들어가고 다른 손은 몸 아래로 당깁니다. 발차기는 골반에서.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>손은 뒤쪽 벤치 끝에, 팔은 펴고 골반은 벤치 가까이 둡니다.</item>
+        <item>팔꿈치를 뒤로 직각 정도까지 굽혔다가 밀어 올립니다.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>똑바로 앉아 덤벨을 머리 뒤에 두고 팔꿈치는 위를 향합니다.</item>
+        <item>팔꿈치를 벌리지 않고 덤벨을 머리 위로 올립니다.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>도르래 앞에 서서 팔꿈치를 몸에 붙이고 손잡이는 가슴 높이에 둡니다.</item>
+        <item>팔을 끝까지 폅니다. 아래팔만 움직입니다. 천천히 돌아갑니다.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>다운독: 골반을 위와 뒤로 밀고 팔과 등을 일직선으로, 뒤꿈치는 바닥 쪽으로.</item>
+        <item>코브라: 골반을 바닥에 내리고 가슴을 엽니다. 어깨는 내리고 시선은 앞으로.</item>
+    </string-array>
+    <string name="gym_history">기록과 신기록</string>
+    <string name="gym_history_sub">12주, 막대 하나가 한 주</string>
+    <string name="gym_history_empty">최근 12주 동안 운동이 없습니다. 처음 마친 운동이 여기에 표시됩니다.</string>
+    <string name="gym_week_empty">이 주에는 운동이 없습니다.</string>
+    <string name="gym_week_from">%1$s 시작 주</string>
+    <string name="gym_records">개인 최고 기록</string>
+    <string name="gym_today_plan">오늘 계획: %1$s</string>
+    <string name="gym_no_templates">아직 템플릿이 없습니다. 운동과 세트, 휴식을 한 번 묶어 두면 한 번의 탭으로 시작할 수 있습니다.</string>
+    <string name="gym_choose">이 운동 선택</string>
+    <string name="gym_muscle_filter">근육 부위로 거르기</string>
+    <string name="gym_filter_off">필터 해제: %1$s</string>
+    <string name="gym_details">운동 세부 정보</string>
+    <plurals name="gym_sets">
+        <item quantity="other">%1$d세트</item>
+    </plurals>
+</resources>

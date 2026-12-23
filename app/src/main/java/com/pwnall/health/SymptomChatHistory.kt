@@ -1,28 +1,22 @@
 package com.pwnall.health
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
@@ -98,13 +92,12 @@ internal fun SymptomChatHistoryPage(onBack: () -> Unit, onOpen: (ChatRow) -> Uni
     val listState = rememberLazyListState()
     RegisterPanelScroll(listState)
     Column(Modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(R.string.symptom_chat_history), onBack)
+        VoiceBar(stringResource(R.string.symptom_chat_history), onBack)
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             state = listState,
             // The foot under the last row: 18dp, and the 20dp around the list.
-            contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 38.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 38.dp),
         ) {
             // Nothing in the list until the chats are read: a list that has had no item keeps the
             // place a rotation brought back, or the way back from a chat opened here.
@@ -123,7 +116,7 @@ private fun chatWhen(row: ChatRow, dayFormat: DateTimeFormatter, zone: ZoneId): 
     return day.format(dayFormat) + historyMinute(row, zone)?.let { " · ${clockText(it)}" }.orEmpty()
 }
 
-/** One chat of the history: its first record's drawing, what it was about, when, and how it stood. */
+/** One chat of the history: its first record's icon, what it was about, when, and how it stood. */
 @Composable
 private fun SymptomChatRow(row: ChatRow, dayFormat: DateTimeFormatter, zone: ZoneId, onOpen: () -> Unit) {
     val resources = LocalResources.current
@@ -141,26 +134,10 @@ private fun SymptomChatRow(row: ChatRow, dayFormat: DateTimeFormatter, zone: Zon
         else -> ""
     }
     val visual = kindVisual(log.threads.firstNotNullOfOrNull { it.recordKind() } ?: KIND_SYMPTOM)
-    PwnCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-        Row(
-            Modifier.fillMaxWidth().padding(PwnDimensions.cardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            PwnGlyph(visual.art, visual.icon, PwnIndigoSoft, null, Modifier.size(40.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(chatWhen(row, dayFormat, zone), style = MaterialTheme.typography.bodyMedium)
-                if (detail.isNotEmpty()) {
-                    Text(detail, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-                }
-            }
-            Text(
-                "›",
-                style = MaterialTheme.typography.headlineSmall,
-                color = PwnMuted,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
-    }
+    PwnRow(
+        title,
+        sub = listOf(chatWhen(row, dayFormat, zone), detail).filter(String::isNotEmpty).joinToString("\n"),
+        icon = visual.icon,
+        onClick = onOpen,
+    )
 }

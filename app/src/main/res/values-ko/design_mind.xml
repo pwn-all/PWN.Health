@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">가볍게</string>
+    <string name="breathing_pace_calm">차분하게</string>
+    <string name="breathing_pace_slow">느리게</string>
+    <string name="breathing_pace_deep">깊게</string>
+    <string name="breathing_pace_very_deep">아주 깊게</string>
+    <string name="breathing_sound_body">휴대전화가 무음이면 진동으로 알려 줍니다</string>
+    <string name="work_this_week">이번 주</string>
+    <string name="work_last_week">지난주</string>
+</resources>

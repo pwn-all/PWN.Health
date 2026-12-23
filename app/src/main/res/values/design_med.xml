@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="one">time a day</item>
+        <item quantity="other">times a day</item>
+    </plurals>
+    <string name="visit_search">Doctor, place or note</string>
+    <string name="visit_filter">Filter</string>
+    <string name="visit_none_found">No visits match.</string>
+</resources>

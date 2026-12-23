@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">यह चैट आपका अपना हाल दर्ज करती है, और इसकी प्रविष्टियाँ आपकी अपनी डायरी में जाती हैं। अगर किसी और को तुरंत मदद की ज़रूरत हो सकती है, तो आपातकालीन सेवाओं को फ़ोन करें।</string>
     <string name="symptom_chat_queued">धन्यवाद। पहले इसे पूरा कर लें, उसकी बारी इसके बाद आएगी।</string>
     <string name="symptom_chat_title">चैट</string>
-    <string name="symptom_chat_add_body">दर्द, आपकी मनोदशा, कोई दवा, या जो भी आपको परेशान कर रहा हो</string>
     <string name="symptom_chat_carry_on">पिछली चैट जारी रखें</string>
     <string name="symptom_chat_for_day">यहाँ दर्ज होने वाली हर चीज़ %1$s की तारीख़ पर सहेजी जाएगी।</string>
     <string name="symptom_chat_that_is_all">अभी के लिए इतना ही</string>

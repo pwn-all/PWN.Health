@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The number stands above the word, as large as the page allows. -->
+    <plurals name="med_times_a_day" tools:ignore="ImpliedQuantity">
+        <item quantity="one">बार रोज़</item>
+        <item quantity="other">बार रोज़</item>
+    </plurals>
+    <string name="visit_search">डॉक्टर, जगह या नोट</string>
+    <string name="visit_filter">फ़िल्टर</string>
+    <string name="visit_none_found">कोई मेल खाता अपॉइंटमेंट नहीं।</string>
+</resources>

@@ -1,21 +1,23 @@
 package com.pwnall.health
 
 import android.os.SystemClock
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.retain.RetainedEffect
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
@@ -26,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -111,6 +114,7 @@ internal fun MachineSection(
     onOpen: (Boolean) -> Unit,
     imperial: Boolean,
     onResult: (MachineResult, hangUp: () -> Unit) -> Unit,
+    onLive: (FitnessMachineMeasurement?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val session = retain { MachineSession() }
@@ -189,37 +193,31 @@ internal fun MachineSection(
         connection = DirectConnectionState.IDLE
     }
 
+    val told by rememberUpdatedState(onLive)
+    LaunchedEffect(measurement, connection) {
+        told(measurement.takeIf { connection != DirectConnectionState.IDLE })
+    }
     if (connection == DirectConnectionState.IDLE) return
-    Spacer(Modifier.height(10.dp))
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding)) {
-            Text(
-                deviceName ?: stringResource(R.string.direct_bluetooth_live_workout),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                kind.machineProtocol(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            val live = measurement
-            MachineStatus(connection, waiting = live == null, deviceName, errorDetail)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PwnRow(
+            deviceName ?: stringResource(R.string.direct_bluetooth_live_workout),
+            sub = kind.machineProtocol(),
+            icon = Icons.Outlined.Bluetooth,
+            rule = false,
+        )
+        val live = measurement
+        MachineStatus(connection, waiting = live == null, deviceName, errorDetail)
+        live?.let { MachineMetrics(it, imperial) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PwnOutlinedButton(onClick = ::hangUp, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.direct_bluetooth_disconnect), textAlign = TextAlign.Center)
+            }
             if (live != null) {
-                MachineMetrics(live, imperial)
-                Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = { onResult(live.toResult(kind, deviceName, startedAt, session.lastPacketAt), ::hangUp) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.machine_take_result)) }
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.machine_take_result), textAlign = TextAlign.Center) }
             }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = ::hangUp,
-                modifier = Modifier.fillMaxWidth(),
-                // An outline edge: Material's default tonal hairline all but vanishes on a card.
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            ) { Text(stringResource(R.string.direct_bluetooth_disconnect)) }
         }
     }
 }
@@ -268,36 +266,58 @@ private fun MachineStatus(
 internal fun hangUpEcho(shown: DirectConnectionState, reported: DirectConnectionState): Boolean =
     shown == DirectConnectionState.IDLE && reported == DirectConnectionState.DISCONNECTED
 
+/**
+ * The ride's figures, three to a row. Each figure through a string of its own, so a unit reads in the
+ * reader's language rather than as an English abbreviation on every locale.
+ */
 @Composable
 private fun MachineMetrics(measurement: FitnessMachineMeasurement, imperial: Boolean) {
-    DirectMetric(
-        stringResource(R.string.editor_time),
-        measurement.elapsedSeconds?.let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" },
-    )
-    // Each figure through a string of its own, so a unit reads in the reader's language rather
-    // than as an English abbreviation on every locale.
-    DirectMetric(
-        stringResource(R.string.direct_bluetooth_distance),
-        measurement.totalDistanceMeters?.let { formatDistance(LocalResources.current, it.toDouble(), imperial) },
-    )
-    DirectMetric(
-        stringResource(R.string.direct_bluetooth_energy),
-        measurement.totalEnergyKcal?.let { "$it ${stringResource(R.string.unit_kcal)}" },
-    )
-    DirectMetric(
-        stringResource(R.string.direct_bluetooth_power),
-        measurement.powerWatts?.let { stringResource(R.string.machine_power_value, it) },
-    )
-    DirectMetric(
-        stringResource(R.string.direct_bluetooth_cadence),
-        measurement.cadenceRpm?.let { stringResource(R.string.machine_cadence_rpm, it.roundToInt()) }
-            ?: measurement.strokeRateSpm?.let { stringResource(R.string.machine_stroke_rate, it.roundToInt()) },
-    )
-    DirectMetric(
-        stringResource(R.string.heart_rate),
-        measurement.heartRateBpm?.let { stringResource(R.string.measurement_heart_rate_value, it) },
-    )
+    listOfNotNull(
+        measurement.elapsedSeconds?.let {
+            "${it / 60}:${(it % 60).toString().padStart(2, '0')}" to stringResource(R.string.editor_time)
+        },
+        measurement.totalDistanceMeters?.let {
+            formatDistance(LocalResources.current, it.toDouble(), imperial) to
+                stringResource(R.string.direct_bluetooth_distance)
+        },
+        measurement.totalEnergyKcal?.let {
+            "$it ${stringResource(R.string.unit_kcal)}" to stringResource(R.string.direct_bluetooth_energy)
+        },
+        measurement.powerWatts?.let {
+            stringResource(R.string.machine_power_value, it) to stringResource(R.string.direct_bluetooth_power)
+        },
+        machineCadence(measurement)?.let { it to stringResource(R.string.direct_bluetooth_cadence) },
+        measurement.heartRateBpm?.let {
+            stringResource(R.string.measurement_heart_rate_value, it) to stringResource(R.string.heart_rate)
+        },
+    ).chunked(3).forEach { StatRow(it) }
 }
+
+@Composable
+private fun machineCadence(measurement: FitnessMachineMeasurement): String? =
+    measurement.cadenceRpm?.let { stringResource(R.string.machine_cadence_rpm, it.roundToInt()) }
+        ?: measurement.strokeRateSpm?.let { stringResource(R.string.machine_stroke_rate, it.roundToInt()) }
+
+/**
+ * What the machine is doing now, for the dial on the field: its power, or on a machine that tells
+ * none its pace, and how far round the dial that is; null for one that tells neither.
+ */
+@Composable
+internal fun machineFace(measurement: FitnessMachineMeasurement): Triple<String, String, Float>? =
+    measurement.powerWatts?.let {
+        Triple(
+            stringResource(R.string.machine_power_value, it),
+            stringResource(R.string.direct_bluetooth_power),
+            it / DIAL_WATTS,
+        )
+    } ?: machineCadence(measurement)?.let {
+        val pace = measurement.cadenceRpm ?: measurement.strokeRateSpm ?: 0.0
+        Triple(it, stringResource(R.string.direct_bluetooth_cadence), pace.toFloat() / DIAL_PACE)
+    }
+
+/** The whole of the dial: hard work for a trained rider, and a fast pair of legs. */
+private const val DIAL_WATTS = 250f
+private const val DIAL_PACE = 120f
 
 /**
  * The machine's reading as the form's own numbers.

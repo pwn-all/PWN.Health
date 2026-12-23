@@ -2,23 +2,35 @@ package com.pwnall.health
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.text.Collator
-import java.time.Instant
 import java.time.ZoneId
 
 internal fun completedVisits(
@@ -47,12 +59,11 @@ internal fun visitDoctors(
     .plus(listOfNotNull(doctor)).distinct()
 
 /**
- * The visits that happened, newest first, narrowed by who was seen.
+ * The visits that happened, newest first, narrowed by who was seen and by what is typed.
  *
- * Laid out as the other medicine pages are — the top bar first and full width, the page's own
- * margin only under it — so the arrow does not jump sideways between this list and the appointment
- * it opens. The two filters are the app's choice field, which says what it filters and what it is
- * set to, and marks the chosen line in its list, where two identical outlined buttons would say neither.
+ * What it is narrowed by stands as pills over the list, each with a cross: a page opened from an
+ * examination comes already narrowed to it, and the pill says so. The doctors and the kinds to
+ * choose from are behind the icon in the search field.
  */
 @Composable
 internal fun MedicalVisitHistory(
@@ -67,70 +78,140 @@ internal fun MedicalVisitHistory(
     onBack: () -> Unit,
     onOpen: (Appointment) -> Unit,
 ) {
-    val all = completedVisits(appointments, null, null, nowMs)
-    val visits = completedVisits(all, specialty, doctor, nowMs)
+    var typed by rememberSaveable { mutableStateOf("") }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val all = remember(appointments, nowMs) { completedVisits(appointments, null, null, nowMs) }
+    val resources = LocalResources.current
+    val visits = remember(all, specialty, doctor, typed, resources) {
+        completedVisits(all, specialty, doctor, nowMs).filter {
+            choiceMatches(
+                listOf(resources.getString(specialtyTitleRes(it.specialty)), it.doctor, it.place).joinToString(" "),
+                typed,
+                also = it.note,
+            )
+        }
+    }
+    MedFrame(
+        modifier,
+        hero = {
+            PwnTopBar(
+                stringResource(R.string.visit_history),
+                onBack,
+                sub = if (all.isEmpty()) null else pluralStringResource(R.plurals.backup_records, all.size, all.size),
+                scene = remember(all.size) { PaperScene(all.size) },
+                share = 0.38f,
+            )
+        },
+    ) {
+        if (all.isEmpty()) {
+            Text(stringResource(R.string.visit_history_empty), Modifier.padding(top = 8.dp), color = PwnMuted)
+            return@MedFrame
+        }
+        TextField(
+            value = typed,
+            onValueChange = { typed = it },
+            placeholder = { Text(stringResource(R.string.visit_search)) },
+            leadingIcon = { Icon(Icons.Outlined.Search, null, tint = PwnMuted) },
+            trailingIcon = {
+                IconButton(onClick = { choosing = true }) {
+                    Icon(
+                        Icons.Outlined.Tune,
+                        stringResource(R.string.visit_filter),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
+            singleLine = true,
+            shape = CircleShape,
+            colors = sheetFieldColors(),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        )
+        if (specialty != null || doctor != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                specialty?.let { ChosenPill(specialtyLabel(it)) { onSpecialty(null) } }
+                doctor?.let { ChosenPill(it) { onDoctor(null) } }
+            }
+        }
+        if (visits.isEmpty()) Text(stringResource(R.string.visit_none_found), color = PwnMuted)
+        Column {
+            visits.forEachIndexed { index, visit ->
+                VisitRow(visit, zone, rule = index != visits.lastIndex, onOpen)
+            }
+        }
+    }
+    if (choosing) {
+        VisitFilterSheet(all, specialty, doctor, onSpecialty, onDoctor) { choosing = false }
+    }
+}
+
+/** What the list is narrowed by. The whole pill takes it away, and says so. */
+@Composable
+internal fun ChosenPill(label: String, onRemove: () -> Unit) {
+    val remove = stringResource(R.string.med_contents_remove, label)
+    PwnFilterChip(
+        selected = true,
+        onClick = onRemove,
+        label = label,
+        modifier = Modifier.semantics { onClick(label = remove, action = null) },
+        trailingIcon = Icons.Outlined.Close,
+    )
+}
+
+/** Every kind of doctor and every doctor on record; a second tap on the one chosen lets it go. */
+@Composable
+private fun VisitFilterSheet(
+    visits: List<Appointment>,
+    specialty: String?,
+    doctor: String?,
+    onSpecialty: (String?) -> Unit,
+    onDoctor: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val locale = LocalLocale.current.platformLocale
     val order = remember(locale) { Collator.getInstance(locale) }
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    val specialties = (visits.map { it.specialty } + listOfNotNull(specialty)).distinct()
+    PwnPickerSheet(
+        title = stringResource(R.string.visit_filter),
+        subtitle = stringResource(R.string.visit_history),
+        onDismiss = onDismiss,
+        action = null,
     ) {
-        PwnTopBar(stringResource(R.string.visit_history), onBack)
-        Column(
-            Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            val specialties = (all.map { it.specialty } + listOfNotNull(specialty)).distinct()
-            VisitHistoryFilter(
-                label = stringResource(R.string.visit_specialty),
-                allLabel = stringResource(R.string.visit_all_specialties),
-                options = specialties,
-                optionLabels = specialties.map { specialtyLabel(it) },
-                selected = specialty,
-                onSelect = onSpecialty,
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            VisitFilter(
+                stringResource(R.string.visit_specialty),
+                specialties,
+                specialties.map { specialtyLabel(it) },
+                specialty,
+                onSpecialty,
             )
-            val doctors = visitDoctors(all, specialty, doctor, order)
-            VisitHistoryFilter(
-                label = stringResource(R.string.visit_doctor),
-                allLabel = stringResource(R.string.visit_all_doctors),
-                options = doctors,
-                optionLabels = doctors,
-                selected = doctor,
-                onSelect = onDoctor,
-            )
-            Text(stringResource(R.string.visit_all_time), color = PwnMuted)
-            if (visits.isEmpty()) Text(stringResource(R.string.visit_history_empty), color = PwnMuted)
-            visits.groupBy { Instant.ofEpochMilli(it.atMs).atZone(zone).toLocalDate() }.forEach { (date, dayVisits) ->
-                Text(
-                    date.formatLongDay(),
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                dayVisits.forEach { appointment ->
-                    PwnCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) { VisitRow(appointment, zone, onOpen) }
-                    }
-                }
+            val doctors = visitDoctors(visits, specialty, doctor, order)
+            if (doctors.isNotEmpty()) {
+                VisitFilter(stringResource(R.string.visit_doctor), doctors, doctors, doctor, onDoctor)
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
-/** One filter: "all" first, then each value on record, with [optionLabels] saying each as shown. */
 @Composable
-private fun VisitHistoryFilter(
+private fun VisitFilter(
     label: String,
-    allLabel: String,
     options: List<String>,
-    optionLabels: List<String>,
+    names: List<String>,
     selected: String?,
     onSelect: (String?) -> Unit,
 ) {
-    PwnChoiceField(
-        label = label,
-        options = listOf(allLabel) + optionLabels,
-        selected = selected?.let { options.indexOf(it) + 1 } ?: 0,
-        onSelected = { index -> onSelect(options.getOrNull(index - 1)) },
+    Text(
+        label,
+        Modifier.padding(top = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
     )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEachIndexed { index, option ->
+            PwnFilterChip(
+                selected = option == selected,
+                onClick = { onSelect(option.takeIf { it != selected }) },
+                label = names[index],
+            )
+        }
+    }
 }

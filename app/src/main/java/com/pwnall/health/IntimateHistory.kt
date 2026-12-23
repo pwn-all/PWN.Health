@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,12 +15,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,11 +32,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -182,19 +182,25 @@ internal fun IntimateHistoryPage(status: String?, onBack: () -> Unit, onOpen: (L
     }.collectAsStateWithLifecycle<List<JournalEntry>?>(null)
     val shown = acts
     // Only the rows in view are drawn: the history is every act there has ever been, and a column
-    // of them all would compose every card before the page's first frame. The panel's pull to close
+    // of them all would compose every row before the page's first frame. The panel's pull to close
     // is told where the list stands — the chats' history does the same.
     val listState = rememberLazyListState()
     RegisterPanelScroll(listState)
     Column(Modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(R.string.intimate_history_title), onBack)
+        PwnTopBar(
+            stringResource(R.string.intimate_history_title),
+            onBack,
+            sub = shown?.takeIf { it.isNotEmpty() }?.let {
+                pluralStringResource(R.plurals.mood_entries, it.size, it.size)
+            },
+            scene = remember { TwoScene() },
+            share = HISTORY_SHARE,
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
-                // The foot under the page's last row: 18dp, and the 20dp around the list.
-                contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 38.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
             ) {
                 if (shown != null && shown.isEmpty()) {
                     item { Text(stringResource(R.string.intimate_history_empty), color = PwnMuted) }
@@ -221,35 +227,29 @@ internal fun actWhen(row: JournalEntry, dayFormat: DateTimeFormatter, zone: Zone
     return day.format(dayFormat) + time
 }
 
-/** One act of the history: its drawing, what it was, when, and the ticks it carried. */
+/** One act of the history: what it was, when, and the ticks it carried. */
 @Composable
 private fun IntimateActRow(row: JournalEntry, dayFormat: DateTimeFormatter, zone: ZoneId, onOpen: () -> Unit) {
     val act = row.intimateAct() ?: return
     val notes = sexNotesOf(row.measurementPayloadJson).map { stringResource(it.titleRes) }
-    PwnCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-        Row(
-            Modifier.fillMaxWidth().padding(PwnDimensions.cardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            PwnGlyph(act.art, Icons.Outlined.Circle, PwnIndigoSoft, null, Modifier.size(40.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(act.titleRes), style = MaterialTheme.typography.titleSmall)
-                Text(actWhen(row, dayFormat, zone), style = MaterialTheme.typography.bodyMedium)
-                if (notes.isNotEmpty()) {
-                    Text(
-                        notes.joinToString(stringResource(R.string.list_comma)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PwnMuted,
-                    )
-                }
-            }
-            // Drawing only, and mirrored with the layout: a "›" typed as text would point the same way in
-            // Arabic, against the reading order the row opens in.
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = PwnMuted)
-        }
-    }
+    PwnRow(
+        title = stringResource(act.titleRes),
+        sub = listOf(
+            actWhen(row, dayFormat, zone),
+            notes.joinToString(stringResource(R.string.list_comma)),
+        ).filter { it.isNotEmpty() }.joinToString(" \u00b7 "),
+        icon = act.icon,
+        onClick = onOpen,
+    )
 }
+
+/** The act's line icon, the same thing its drawing on the tiles is of. */
+private val IntimateAct.icon: ImageVector
+    get() = when (this) {
+        IntimateAct.PROTECTED -> Icons.Outlined.Shield
+        IntimateAct.UNPROTECTED -> Icons.Outlined.FavoriteBorder
+        IntimateAct.SOLO -> Icons.Outlined.PersonOutline
+    }
 
 /**
  * One act on a page of its own, read fresh from the journal so an edit starts from the row as it
@@ -339,7 +339,13 @@ private fun IntimateActForm(
     }
 
     Column(Modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(R.string.intimate_act_title), onBack) {
+        PwnTopBar(
+            stringResource(R.string.intimate_act_title),
+            onBack,
+            sub = actWhen(original, dayFormat, zone),
+            scene = remember { TwoScene() },
+            share = HISTORY_SHARE,
+        ) {
             IconButton(
                 enabled = !busy,
                 onClick = {
@@ -357,12 +363,12 @@ private fun IntimateActForm(
                             .onFailure(failed)
                     }
                 },
-                colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
             ) { Icon(Icons.Outlined.Delete, stringResource(R.string.common_delete)) }
         }
         if (imported) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(stringResource(act.titleRes), style = MaterialTheme.typography.titleMedium)
@@ -385,27 +391,24 @@ private fun IntimateActForm(
             return@Column
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState()).padding(20.dp),
+            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                stringResource(R.string.intimate_act_kind),
-                style = MaterialTheme.typography.labelLarge,
-                color = PwnMuted,
-            )
-            PwnTileGrid(IntimateAct.entries.size) { index ->
-                val option = IntimateAct.entries[index]
-                PwnTile(
-                    art = option.art,
-                    title = stringResource(option.titleRes),
-                    detail = stringResource(
-                        if (option.reachesHealthConnect) R.string.sexual_synced else R.string.sexual_local_only,
-                    ),
-                    selected = option == act,
-                ) {
-                    if (option != act) {
-                        act = option
-                        revision++
+            SheetPart(stringResource(R.string.intimate_act_kind)) {
+                PwnTileGrid(IntimateAct.entries.size) { index ->
+                    val option = IntimateAct.entries[index]
+                    PwnTile(
+                        art = option.art,
+                        title = stringResource(option.titleRes),
+                        detail = stringResource(
+                            if (option.reachesHealthConnect) R.string.sexual_synced else R.string.sexual_local_only,
+                        ),
+                        selected = option == act,
+                    ) {
+                        if (option != act) {
+                            act = option
+                            revision++
+                        }
                     }
                 }
             }
@@ -419,25 +422,22 @@ private fun IntimateActForm(
                     revision++
                 },
             )
-            Text(
-                stringResource(R.string.intimate_act_day),
-                style = MaterialTheme.typography.labelLarge,
-                color = PwnMuted,
-            )
-            // One day to an act, so the chips are a group of radio buttons to a screen reader.
-            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                workDayChoices(today, originalDay, day).forEach { option ->
-                    PwnFilterChip(
-                        selected = option == day,
-                        onClick = {
-                            if (option != day) {
-                                dayText = option.toString()
-                                revision++
-                            }
-                        },
-                        label = option.format(dayFormat),
-                        modifier = Modifier.semantics { role = Role.RadioButton },
-                    )
+            SheetPart(stringResource(R.string.intimate_act_day)) {
+                // One day to an act, so the chips are a group of radio buttons to a screen reader.
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    workDayChoices(today, originalDay, day).forEach { option ->
+                        PwnFilterChip(
+                            selected = option == day,
+                            onClick = {
+                                if (option != day) {
+                                    dayText = option.toString()
+                                    revision++
+                                }
+                            },
+                            label = option.format(dayFormat),
+                            modifier = Modifier.semantics { role = Role.RadioButton },
+                        )
+                    }
                 }
             }
             ClockTimePickerCard(
@@ -495,6 +495,9 @@ private fun IntimateActForm(
         }
     }
 }
+
+/** How much of the window the drawing takes over the history and over one act. */
+private const val HISTORY_SHARE = 0.3f
 
 /** The history reads every act there is: the whole of the journal's range of days. */
 private const val HISTORY_FROM = "0000-01-01"

@@ -24,7 +24,6 @@
     <plurals name="routines_exercises">
         <item quantity="other">%1$d 種目</item>
     </plurals>
-    <string name="routines_menu">テンプレートの操作</string>
     <string name="routines_overall">全体の進み具合</string>
     <string name="routines_left">残り</string>
     <string name="routines_set">セット</string>
@@ -36,8 +35,6 @@
     <string name="routines_leave_title">運動をやめますか？</string>
     <string name="routines_leave_body">ここまでの内容は保存されません。保存するには「終了」をタップしてください。</string>
     <string name="routines_pick_title">エクササイズを選択</string>
-    <string name="routines_pick_lead">必要なエクササイズを探す</string>
-    <string name="routines_setup_lead">エクササイズの設定</string>
     <string name="routines_sets_count">セット数</string>
     <string name="routines_sets_count_lead">このエクササイズを行う回数を選択</string>
     <string name="routines_not_done">未実施</string>

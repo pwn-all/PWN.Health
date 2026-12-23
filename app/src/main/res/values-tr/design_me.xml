@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">Güvenlik</string>
+    <string name="security_body">Uygulama kilidi, ekran görüntüleri, şifreleme</string>
+    <string name="security_locked">Uygulama parmak izinizle veya yüzünüzle açılır</string>
+    <string name="security_open">Uygulama kilitsiz açılır</string>
+    <string name="backup_bring_back">Dosyadan geri yükle</string>
+    <string name="backup_merge_body">Yedekteki kayıtları buradakilere ekler</string>
+    <string name="backup_profile_body">Boy, kilo, hedefler ve ayarlar; kayıtlar hariç</string>
+    <string name="health_advice_title">Öneriler</string>
+    <string name="health_page_sub">Kayıtlarınız ve yayımlanmış aralıklar</string>
+    <string name="onboarding_tagline">Yalnızca telefonunuzda yaşayan bir sağlık günlüğü</string>
+</resources>

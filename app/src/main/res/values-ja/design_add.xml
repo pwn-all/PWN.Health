@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">ワンタップで記録</string>
+    <string name="measurement_month">過去30日間</string>
+    <string name="pulse_measure_again">もう一度測る</string>
+    <string name="pulse_how_lie">仰向けに寝る</string>
+    <string name="pulse_how_lie_body">まず1分ほど静かに休みます</string>
+    <string name="pulse_how_phone">スマホを胸の上に</string>
+    <string name="pulse_how_phone_body">画面を上に、心臓の上へ</string>
+    <string name="pulse_how_sounds">音を聞く</string>
+    <string name="pulse_how_sounds_body">短い音が3回と長い音が1回で開始、続けて2回で終了です。</string>
+    <string name="food_find">さがす</string>
+    <string name="drink_own_amount">ほかの量</string>
+</resources>

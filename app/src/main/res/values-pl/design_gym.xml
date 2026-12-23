@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Połóż się na plecach, kolana ugięte, stopy na podłodze. Dłonie przy głowie, łokcie na boki.</item>
+        <item>Z wydechem zwiń barki w stronę bioder. Dolna część pleców zostaje na podłodze.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Biodra na poduszce, stopy pod wałkiem. Pochyl się z prostymi plecami.</item>
+        <item>Unieś tułów do jednej linii z nogami, nie dalej.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Oprzyj się na prostych rękach, barki nisko, nogi zwisają swobodnie.</item>
+        <item>Z wydechem unieś proste nogi do poziomu. Opuszczaj powoli, bez bujania.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Pochyl się z prostymi plecami, kolana lekko ugięte. Sztanga wisi na prostych rękach.</item>
+        <item>Przyciągnij sztangę do pasa, łokcie w tył wzdłuż ciała. Opuść z kontrolą.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Kolana ugięte, ciężar na palcach. Kozłuj z boku, wzrok przed siebie.</item>
+        <item>Zrób krok w bok i zmień rękę przed sobą, osłaniając piłkę ciałem.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Stopy na podłodze, łopatki ściągnięte. Opuść sztangę na środek klatki.</item>
+        <item>Z wydechem wyprostuj ręce nad klatką. Biodra i łopatki zostają na ławce.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>Stań prosto, łokcie przy ciele, hantle przy udach.</item>
+        <item>Unieś hantle do barków, nie ruszając łokciami. Opuszczaj powoli.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Łopatki nad podłogą. Przyciągnij łokieć do przeciwnego kolana, druga noga wyprostowana.</item>
+        <item>Płynnie zmień nogi i skręć tułów. Dolna część pleców zostaje na podłodze.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>Stań prosto, stopy na szerokość barków.</item>
+        <item>Przykucnij i połóż dłonie na podłodze przed sobą.</item>
+        <item>Wyskocz nogami w tył, ciało tworzy jedną linię.</item>
+        <item>Wróć stopami do dłoni i wyskocz w górę z rękami nad głową.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Stań między wyciągami, krok do przodu. Łokcie lekko ugięte, klatka otwarta.</item>
+        <item>Złącz uchwyty po łuku, nie zmieniając kąta w łokciach. Wracaj powoli.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Przód stóp na krawędzi podestu. Opuść pięty.</item>
+        <item>Wespnij się jak najwyżej, zatrzymaj na sekundę i płynnie opuść.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Plecy przy oparciu, uchwyty przy klatce, łokcie nieco poniżej barków.</item>
+        <item>Z wydechem wypchnij do przodu, aż ręce będą prawie proste. Łopatki zostają na oparciu.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>Sztanga nad środkiem stopy. Biodra w tył, plecy i ręce proste.</item>
+        <item>Odepchnij podłogę i prowadź sztangę wzdłuż nóg, aż staniesz prosto.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Oprzyj się na prostych rękach, barki nisko, tułów lekko w przód.</item>
+        <item>Ugnij łokcie mniej więcej do kąta prostego i wypchnij się w górę.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Usiądź głęboko, plecy oparte, wałki na zewnątrz kolan.</item>
+        <item>Płynnie rozsuń wałki, zatrzymaj i wróć bez uderzenia.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Usiądź głęboko, nogi rozstawione, wałki po wewnętrznej stronie kolan.</item>
+        <item>Z wydechem złącz kolana i powoli puść.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Łopatki na ławce, sztanga na biodrach, stopy pod kolanami.</item>
+        <item>Pchaj piętami, aż tułów i uda będą w jednej linii. Broda do klatki.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Łokcie przy ciele, skakanka za plecami dotyka podłogi.</item>
+        <item>Kręć nadgarstkami i skacz nisko, na palcach. Ląduj miękko.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>Stań prosto, stopy razem, ręce wzdłuż ciała.</item>
+        <item>Wyskocz do rozkroku szerszego niż barki, ręce bokiem w górę. Wróć skokiem.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Chwyć drążek szerzej niż barki, uda pod wałkiem, ręce wyciągnięte w górę.</item>
+        <item>Przyciągnij drążek do górnej części klatki, łokcie w dół. Nie bujaj tułowiem.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Chwyć wąski uchwyt, dłonie do siebie, ręce wyciągnięte w górę.</item>
+        <item>Prowadź łokcie w dół wzdłuż ciała, uchwyt do klatki. Puszczaj powoli.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>Stań prosto, łokcie lekko ugięte, hantle przy udach.</item>
+        <item>Unieś ręce bokiem, nie wyżej niż barki. Opuszczaj płynnie.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Połóż się na brzuchu, wałek tuż nad piętami, biodra dociśnięte.</item>
+        <item>Przyciągnij wałek do pośladków, nie unosząc bioder. Opuszczaj powoli.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Usiądź głęboko, wałek na goleniach tuż nad stopami.</item>
+        <item>Wyprostuj nogi, zatrzymaj na sekundę i opuść bez szarpnięcia.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Stopy na szerokość barków. Opuść platformę, kolana do klatki, biodra na siedzisku.</item>
+        <item>Pchaj całą stopą. Na górze zostaw kolana lekko ugięte.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Zrób szeroki krok. Tułów prosto, wzrok przed siebie, ciężar między nogami.</item>
+        <item>Zejdź, aż tylne kolano prawie dotknie podłogi. Wstań przez przednią piętę.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Sztanga na wysokości obojczyków, łokcie pod nią, brzuch i pośladki napięte.</item>
+        <item>Prowadź sztangę blisko twarzy i wyprostuj ręce nad głową. Nie wyginaj pleców.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Plecy oparte, ręce rozłożone, łokcie na wysokości barków.</item>
+        <item>Złącz uchwyty, zatrzymaj na sekundę i płynnie wróć.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Przedramiona na podłodze, łokcie pod barkami, stopy razem.</item>
+        <item>Utrzymuj prostą linię od głowy do pięt. Oddychaj równo.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Zawiśnij na prostych rękach, chwyt nieco szerszy niż barki.</item>
+        <item>Ciągnij łokcie w dół, aż broda będzie nad drążkiem. Opuszczaj się z kontrolą.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Dłonie pod barkami, ciało w jednej linii od głowy do pięt.</item>
+        <item>Ugnij łokcie, aż klatka prawie dotknie podłogi. Z wydechem wróć w górę.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Usiądź twarzą do oparcia, uchwyty przed sobą na wysokości barków.</item>
+        <item>Odwiedź ręce na boki i w tył, ściągając łopatki. Nie unoś barków.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Kolana ugięte, ręce wyciągnięte, tułów lekko w przód.</item>
+        <item>Najpierw nogi, potem tułów, na końcu ręce do brzucha. Wracaj w odwrotnej kolejności.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Stopy na podpórkach, kolana lekko ugięte, plecy proste. Sięgnij do przodu.</item>
+        <item>Przyciągnij uchwyt do brzucha, łokcie w tył. Tułów zostaje w miejscu.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Plecy przy oparciu, uchwyty przy barkach, łokcie pod nimi.</item>
+        <item>Z wydechem wyprostuj ręce. Opuść uchwyty do wysokości uszu.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Sztanga na górze pleców, stopy na szerokość barków, palce lekko na zewnątrz.</item>
+        <item>Cofnij biodra i zejdź w dół, kolana podążają za palcami. Wstań przez całą stopę.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Postaw piętę, wzrok przed siebie, barki luźno.</item>
+        <item>Przetocz się na całą stopę; tylna noga odrywa się od stopnia.</item>
+        <item>Ciężar na jednej nodze, druga przechodzi obok. Tułów prosto.</item>
+        <item>Odbij się palcami tylnej nogi, ręce pracują przeciwnie do nóg.</item>
+        <item>Druga stopa ląduje na pięcie. Oddychaj równo.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Jedna ręka wyciągnięta w przód, druga przechodzi nad wodą. Wdech w bok.</item>
+        <item>Dłoń wchodzi do wody przed barkiem, druga ciągnie pod ciałem. Nogi pracują z bioder.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Dłonie na krawędzi ławki za plecami, ręce proste, biodra blisko ławki.</item>
+        <item>Ugnij łokcie w tył mniej więcej do kąta prostego i wypchnij się w górę.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Usiądź prosto, hantel za głową, łokcie skierowane w górę.</item>
+        <item>Unieś hantel nad głowę, nie rozchylając łokci.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>Stań przy wyciągu, łokcie przy ciele, uchwyt przy klatce.</item>
+        <item>Wyprostuj ręce do końca, ruszają się tylko przedramiona. Wracaj powoli.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Pies z głową w dół: wypchnij biodra w górę i w tył, ręce i plecy w jednej linii, pięty do podłogi.</item>
+        <item>Kobra: opuść biodra na podłogę i otwórz klatkę. Barki w dół, wzrok przed siebie.</item>
+    </string-array>
+    <string name="gym_history">Historia i rekordy</string>
+    <string name="gym_history_sub">12 tygodni, słupek to tydzień</string>
+    <string name="gym_history_empty">Brak treningów w ostatnich 12 tygodniach. Pierwszy ukończony pojawi się tutaj.</string>
+    <string name="gym_week_empty">W tym tygodniu bez treningów.</string>
+    <string name="gym_week_from">Tydzień od %1$s</string>
+    <string name="gym_records">Rekordy osobiste</string>
+    <string name="gym_today_plan">Plan na dziś: %1$s</string>
+    <string name="gym_no_templates">Nie ma jeszcze szablonów. Zbierz raz ćwiczenia, serie i przerwy, a potem zaczynaj jednym dotknięciem.</string>
+    <string name="gym_choose">Wybierz to ćwiczenie</string>
+    <string name="gym_muscle_filter">Filtruj według partii mięśni</string>
+    <string name="gym_filter_off">Usuń filtr: %1$s</string>
+    <string name="gym_details">Szczegóły ćwiczenia</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d seria</item>
+        <item quantity="few">%1$d serie</item>
+        <item quantity="many">%1$d serii</item>
+        <item quantity="other">%1$d serii</item>
+    </plurals>
+</resources>

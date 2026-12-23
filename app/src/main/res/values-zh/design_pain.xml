@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pain_last_days">最近 30 天</string>
+    <string name="pain_around_title">疼痛前后的情况</string>
+    <string name="symptom_chat_new">新聊天</string>
+</resources>

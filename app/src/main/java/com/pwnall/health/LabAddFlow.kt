@@ -3,29 +3,19 @@ package com.pwnall.health
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Bloodtype
 import androidx.compose.material.icons.outlined.Description
@@ -37,11 +27,7 @@ import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.Waves
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,9 +50,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -147,78 +130,49 @@ internal fun labDocumentEntry(
 }
 
 /**
- * The flow's top bar: the way back, which of the [count] pages this is ([step] from 0), and a line
- * that fills as they pass. In place of a title, because each page names itself in large type under
- * it. A workout template is added through the same bar, with an action of its own in [content] at
- * the far end.
+ * The top of a page of the flow: what the page asks, which of the pages it is, and a drop that fills
+ * as they pass — a sheet of paper for what has no figures, and a star once it is written down.
  */
 @Composable
-internal fun LabStepBar(step: Int, count: Int, onBack: () -> Unit, content: (@Composable () -> Unit)? = null) {
-    val filled by animateFloatAsState((step + 1f) / count, PwnMotion.spatial(), label = "lab step")
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = PwnDimensions.topBarHeight)
-            // An icon button carries its own inset; bare, the line keeps the page's margin.
-            .padding(start = 4.dp, end = if (content == null) 20.dp else 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back))
+internal fun LabAddBar(step: LabAddStep, type: LabAddType?, title: String, onBack: () -> Unit) {
+    val count = LabAddStep.entries.size
+    val scene = remember(step, type) {
+        when {
+            step == LabAddStep.DONE -> StarScene("labs")
+            type?.document != null -> PaperScene(PAPER_LINES * step.ordinal)
+            else -> VesselScene(Vessel.DROP, (step.ordinal + 1f) / count)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.lab_add_step, step + 1, count),
-                style = MaterialTheme.typography.labelLarge,
-                color = PwnMuted,
-            )
-            LinearProgressIndicator(
-                progress = { filled },
-                modifier = Modifier.fillMaxWidth().height(6.dp),
-                gapSize = 0.dp,
-                drawStopIndicator = {},
-            )
-        }
-        content?.invoke()
     }
+    PwnTopBar(
+        title = title,
+        onBack = onBack,
+        sub = stringResource(R.string.lab_add_step, step.ordinal + 1, count),
+        scene = scene,
+        // The form is long and the pages before it are one question each.
+        share = if (step == LabAddStep.ENTRY) ENTRY_SHARE else STEP_SHARE,
+    )
 }
 
-/** A page's name in large type, and the one line under it saying what to do there. */
+private const val STEP_SHARE = 0.38f
+private const val ENTRY_SHARE = 0.32f
+
+/** The lines written on the sheet of paper with every page passed. */
+private const val PAPER_LINES = 3
+
+/** The one line under a page's name saying what to do there. */
 @Composable
-internal fun LabStepTitle(title: String, lead: String?) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            title,
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        lead?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
+internal fun LabStepLead(text: String) {
+    Text(text, color = PwnMuted, style = MaterialTheme.typography.bodyLarge)
 }
 
 /** One answer on a page that asks one question: a tap answers it and the next page comes up. */
 @Composable
 internal fun LabChoiceRow(icon: ImageVector, title: String, body: String?, onClick: () -> Unit) {
-    PwnCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PwnIconBubble(icon, PwnMuted, PwnIndigoSoft, null)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                body?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = PwnMuted) }
-            }
-            // Drawn, not said: the card is one button already.
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = PwnMuted)
-        }
-    }
+    PwnRow(title = title, sub = body, icon = icon, onClick = onClick)
 }
 
 /**
- * The first page's answer, carried over the pages after it, and the way back to it. In the text ink
- * of the accent: the accent itself is a fill, and as words on this pale ground it falls under 3:1.
+ * The first page's answer, carried over the pages after it, and the way back to it.
  */
 @Composable
 internal fun LabChosenType(type: LabAddType, onChange: () -> Unit) {
@@ -229,21 +183,18 @@ internal fun LabChosenType(type: LabAddType, onChange: () -> Unit) {
             .background(PwnIndigoSoft)
             .clickable(role = Role.Button, onClickLabel = change, onClick = onChange)
             .heightIn(min = PwnDimensions.minimumTarget)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(36.dp).background(PwnSurfaceElevated, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(type.icon, contentDescription = null, tint = PwnMuted, modifier = Modifier.size(20.dp))
-        }
+        Icon(type.icon, contentDescription = null, tint = PwnIndigo, modifier = Modifier.size(24.dp))
         Text(
             stringResource(type.titleRes),
             Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
         )
-        Text(change, color = PwnBlueInk, style = MaterialTheme.typography.labelLarge)
-        Icon(Icons.Outlined.Edit, contentDescription = null, tint = PwnBlueInk, modifier = Modifier.size(18.dp))
+        Text(change, color = PwnIndigo, style = MaterialTheme.typography.labelLarge)
+        Icon(Icons.Outlined.Edit, contentDescription = null, tint = PwnIndigo, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -276,11 +227,10 @@ internal fun LabCaptureZone(icon: ImageVector, title: String, hint: String, enab
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PwnIconBubble(icon, PwnMuted, PwnIndigoSoft, null)
+        PwnDisc(icon)
         Text(
             title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
         Text(hint, style = MaterialTheme.typography.bodySmall, color = PwnMuted, textAlign = TextAlign.Center)
@@ -359,10 +309,7 @@ internal fun LabDocumentEntry(
     content: @Composable () -> Unit = {},
 ) {
     val capture = rememberDocumentCapture(onFile)
-    LabStepTitle(
-        stringResource(if (photo) R.string.lab_add_photo_title else R.string.lab_add_file_title),
-        stringResource(if (photo) R.string.lab_add_photo_lead else R.string.lab_add_document_lead),
-    )
+    LabStepLead(stringResource(if (photo) R.string.lab_add_photo_lead else R.string.lab_add_document_lead))
     LabCaptureZone(
         icon = if (photo) LabAddMethod.PHOTO.icon else LabAddMethod.FILE.icon,
         title = file?.let { labFileName(it) }
@@ -372,7 +319,7 @@ internal fun LabDocumentEntry(
         enabled = capture.ready && !saving,
     ) { if (photo) capture.photo() else capture.files() }
     content()
-    OutlinedButton(onClick = onPickDay, modifier = Modifier.fillMaxWidth()) {
+    PwnOutlinedButton(onClick = onPickDay, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.lab_add_study_day, day.formatLong()), Modifier.weight(1f))
         Text(stringResource(R.string.labs_change_date), color = PwnMuted)
     }
@@ -387,73 +334,20 @@ internal fun LabDocumentEntry(
 
 /**
  * The last page: the results are saved, and the two things worth doing next — reading them, or
- * adding the next sheet. The same rosette and salute the meal and the workout end on: one app, one
- * mark for "it is written down".
+ * adding the next sheet.
  */
 @Composable
-internal fun LabDonePage(
-    type: LabAddType,
-    method: LabAddMethod,
-    onResults: () -> Unit,
-    onMore: () -> Unit,
-    @StringRes title: Int = R.string.lab_add_done_title,
-) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        DoneHeading(title)
-        LabChoiceRow(type.icon, stringResource(type.titleRes), stringResource(method.titleRes), onResults)
-        Spacer(Modifier.height(20.dp))
+internal fun LabDonePage(type: LabAddType, method: LabAddMethod, onResults: () -> Unit, onMore: () -> Unit) {
+    LabStepLead(stringResource(R.string.lab_add_done_body))
+    LabChoiceRow(type.icon, stringResource(type.titleRes), stringResource(method.titleRes), onResults)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(
             onClick = onResults,
             modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
         ) { Text(stringResource(R.string.lab_add_open_results)) }
-        Spacer(Modifier.height(10.dp))
         PwnOutlinedButton(
             onClick = onMore,
             modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
         ) { Text(stringResource(R.string.lab_add_more)) }
     }
 }
-
-/**
- * The rosette springing up over the salute: what every flow that writes something down ends on — lab
- * results, a template saved, a session done from one. One app, one mark for "it is written down".
- */
-@Composable
-internal fun DoneBadge() {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    Box(Modifier.fillMaxWidth().height(DONE_BADGE_BOX), contentAlignment = Alignment.Center) {
-        WorkoutSalute(Modifier.fillMaxWidth().height(DONE_BADGE_BOX), running = shown)
-        androidx.compose.animation.AnimatedVisibility(
-            visible = shown,
-            enter = scaleIn(spring(dampingRatio = 0.55f)) + fadeIn(),
-        ) {
-            Image(themePainterResource(R.drawable.ic_art_done), null, Modifier.size(DONE_BADGE_ART))
-        }
-    }
-}
-
-/** How every "it is written down" page opens: the badge, its [title], and the one line under it. */
-@Composable
-internal fun DoneHeading(@StringRes title: Int) {
-    DoneBadge()
-    Spacer(Modifier.height(8.dp))
-    Text(
-        stringResource(title),
-        Modifier.fillMaxWidth().semantics { heading() },
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(8.dp))
-    Text(
-        stringResource(R.string.lab_add_done_body),
-        Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(22.dp))
-}
-
-private val DONE_BADGE_BOX = 150.dp
-private val DONE_BADGE_ART = 120.dp

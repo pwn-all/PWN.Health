@@ -159,18 +159,22 @@ class PainMarksTest {
     }
 
     /**
-     * An area chosen from the list is lit from faint at one day to full colour at the most-hurt area's
-     * days, and no further: a first-map "Knee" counts its days on the back of the knee too, which can
-     * then come to more days than the most. No day counted at all lights nothing, and is not a number.
+     * The body glows warmer with each entry painted over the same place and with each day an area was
+     * chosen from the list; a stroke of one view lights nothing on the other, and a dab finer than the
+     * grid is still a dot.
      */
     @Test
-    fun anAreaFromTheListIsLitOnTheMostHurtAreasScale() {
-        assertEquals(1f, painHeatStrength(count = 10, most = 10), 0f)
-        assertEquals(0.415f, painHeatStrength(count = 1, most = 10), 1e-5f)
-        assertTrue(painHeatStrength(count = 2, most = 10) > painHeatStrength(count = 1, most = 10))
-        assertEquals(1f, painHeatStrength(count = 12, most = 10), 0f)
-        assertEquals(0f, painHeatStrength(count = 0, most = 0), 0f)
-        assertEquals(0f, painHeatStrength(count = 3, most = 0), 0f)
+    fun aPlaceGlowsByHowManyTimesItHurt() {
+        val belly = stroke(PainView.FRONT, wholeFigureBrush, 0.5f to 0.3f)
+        val fine = stroke(PainView.BACK, 0.0001f, 0.5f to 0.5f)
+        val glow = painGlow(listOf(listOf(belly, belly), listOf(belly), listOf(fine)), mapOf(leftKnee to 3))
+        val front = glow.fine.getValue(PainView.FRONT)
+        assertEquals(2, front[rowOf(0.3f) * GRID_COLUMNS + columnOf(0.5f)])
+        assertEquals(1, glow.fine.getValue(PainView.BACK).sum())
+        val knee = front.indices.filter { front[it] == 3 }
+        assertTrue(knee.isNotEmpty())
+        assertTrue(knee.all { areaAt(PainView.FRONT, cellCentre(it % GRID_COLUMNS, it / GRID_COLUMNS)) == leftKnee })
+        assertEquals(3, glow.coarse.getValue(PainView.FRONT).max())
     }
 
     /**

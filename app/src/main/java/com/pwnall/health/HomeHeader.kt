@@ -1,9 +1,12 @@
 package com.pwnall.health
 
 import android.content.Context
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,37 +15,47 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 /** Morning from five, afternoon from noon, evening from six, and night from eleven round to five. */
 internal fun greetingForHour(hour: Int): Int = when (hour) {
@@ -52,56 +65,174 @@ internal fun greetingForHour(hour: Int): Int = when (hour) {
     else -> R.string.home_good_night
 }
 
-/** The greeting and encouragement, with the notices and the annual level on the right. */
+/**
+ * The top of the home page: the greeting and the day, the figure of the metric chosen under it, and
+ * the day drawn as hills behind them, one an hour, with what was written down standing on its hour.
+ * A finger along the hills reads the figure back as it was at that hour.
+ */
 @Composable
-internal fun HomeGreeting(xp: AnnualXp, unread: Int, onNotices: () -> Unit, onLevels: () -> Unit) {
+internal fun HomeHero(
+    today: HomeToday,
+    face: MetricFace,
+    doses: List<PlannedDose>,
+    zone: ZoneId,
+    content: @Composable () -> Unit,
+) {
     // Read again every minute: a screen left open across noon says good afternoon on its own. Only
     // while it can be seen, and at once on the way back to it, rather than through a night in the
     // background the step service keeps the process for.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val hour by produceState(LocalTime.now().hour, lifecycle) {
+    val minute by produceState(minuteNow(), lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                value = LocalTime.now().hour
+                value = minuteNow()
                 delay(60_000)
             }
         }
     }
-    Row(
-        // The same air over the greeting that the profile page keeps over its own title: the two
-        // are the top of a tab each, and so start the same distance below the clock.
-        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 26.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // A second line preserves the greeting at large font sizes beside the fixed controls.
-            Text(
-                stringResource(greetingForHour(hour)),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 28.sp, stepSize = 1.sp),
-            )
-            // One short line a day, in turn: the hour read above recomposes this at midnight too.
+    val now = minute / 60f
+    val cursor = remember { DayCursor(now) }
+    SideEffect { cursor.tick(now) }
+    val stage = LocalDotStage.current
+    LaunchedEffect(cursor, stage) { snapshotFlow { cursor.at }.collect { stage?.ask() } }
+    val hills = remember(face.hours) {
+        val top = face.hours.maxOrNull()?.takeIf { it > 0f } ?: 1f
+        face.hours.map { it / top }
+    }
+    val scene = remember(hills, now) { ReliefScene(hills, { cursor.at }, now) }
+    val pins = remember(today.journal, doses, now, zone) { dayPins(today.journal, doses, now, zone) }
+    val pattern = localizedDatePattern(LocalLocale.current.platformLocale, "EEEEdMMMM", "EEEE, d MMMM")
+    PwnHero(
+        title = stringResource(greetingForHour(minute / 60)),
+        sub = LocalDate.now().format(pattern).replaceFirstChar { it.titlecase(LocalLocale.current.platformLocale) },
+        scene = scene,
+        share = HOME_SHARE,
+        below = { DayFigure(face, cursor) },
+        over = { DayHills(hills, pins, cursor) },
+        actions = content,
+    )
+}
+
+private fun minuteNow(): Int = LocalTime.now().let { it.hour * 60 + it.minute }
+
+/** What stands on the hills: the day's meals, workouts and doses taken, and the doses still to come. */
+private fun dayPins(journal: List<JournalEntry>, doses: List<PlannedDose>, now: Float, zone: ZoneId): List<DayPin> =
+    journal.filter { it.kind == KIND_EAT || it.kind == KIND_ACTIVITY || it.kind == KIND_MED }.map {
+        val at = Instant.ofEpochMilli(it.occurredAt).atZone(zone)
+        DayPin(at.hour + at.minute / 60f, it.visual().icon, "${it.title} ${clockText(at.hour * 60 + at.minute)}")
+    } + doses.filterNot(PlannedDose::taken).map {
+        val hour = it.minuteOfDay / 60f
+        DayPin(hour, kindVisual(KIND_MED).icon, "${it.name} ${clockText(it.minuteOfDay)}", due = hour >= now)
+    }
+
+/**
+ * The one thing the home page has to say now, and what answers it. With nothing to say, a line for
+ * the day: one of a set, in turn.
+ */
+@Composable
+internal fun HomeAsk(notice: HomeNotice?) {
+    AnimatedContent(
+        notice,
+        contentKey = { it?.key },
+        transitionSpec = { fadeIn(PwnMotion.effects()) togetherWith fadeOut(PwnMotion.effects()) },
+        label = "ask",
+    ) { said ->
+        if (said == null) {
             val lines = stringArrayResource(R.array.home_motivations)
             Text(
                 lines[LocalDate.now().dayOfYear % lines.size],
+                Modifier.padding(vertical = 8.dp),
                 color = PwnMuted,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
             )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .then(said.onClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            said.headline,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = NOTICE_HEADLINE_LINES,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            said.message,
+                            color = PwnMuted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = ASK_LINES,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (said.onDismiss != null) {
+                        IconButton(said.onDismiss) {
+                            Icon(
+                                Icons.Outlined.Close,
+                                stringResource(R.string.home_notice_dismiss, said.headline),
+                                Modifier.size(NOTICE_DISMISS_GLYPH),
+                                tint = PwnMuted,
+                            )
+                        }
+                    } else if (said.onClick != null) {
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
+                    }
+                }
+                said.action?.let { (word, act) -> Button(act) { Text(word) } }
+            }
         }
-        // The bell sits inside the greeting row because the home screen has no top bar of its own
-        // to hang it from, and beside the level is where the blood work page puts it too.
-        NoticeBell(
-            unread = unread > 0,
-            contentDescription = stringResource(
-                if (unread > 0) R.string.home_notices_unread else R.string.home_notices_open,
-            ),
-            onOpen = onNotices,
-        )
-        LevelBadge(xp, onLevels)
     }
 }
+
+/** The rows under it: the water of the day with a glass to add, the figure's own page, and the chat. */
+@Composable
+internal fun HomeRows(
+    face: MetricFace,
+    journal: List<JournalEntry>,
+    profile: UserProfile,
+    quickLog: QuickLogState,
+    onOpenMetric: () -> Unit,
+    onChat: () -> Unit,
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val drunk = journal.filter { it.kind == KIND_WATER }.sumOf { it.servingG }.toInt()
+    val target = waterTargetMl(profile.weightKg)
+    val added = stringResource(R.string.water_title)
+    Column {
+        PwnRow(
+            title = stringResource(R.string.water_title),
+            sub = waterOfTargetText(resources, drunk, target, profile.imperial),
+            icon = kindVisual(KIND_WATER).icon,
+        ) {
+            FilledTonalButton(
+                onClick = {
+                    quickLog.log(scope, KIND_WATER, added) {
+                        StepsDb.get(context).logWater(waterEntry(resources, GLASS_ML, LocalDate.now().toString()))
+                    }
+                },
+                enabled = !quickLog.locked(KIND_WATER),
+            ) { Text(formatVolumeAdd(resources, GLASS_ML, profile.imperial)) }
+        }
+        PwnRow(face.chartTitle, sub = face.detail, icon = face.icon, onClick = onOpenMetric)
+        PwnRow(
+            stringResource(R.string.symptom_chat_title),
+            icon = Icons.AutoMirrored.Outlined.Chat,
+            rule = false,
+            onClick = onChat,
+        )
+    }
+}
+
+/** One tap of water. */
+private const val GLASS_ML = 250
+
+/** How much of the window the day's hills take on the home page. */
+private const val HOME_SHARE = 0.565f
+private const val ASK_LINES = 3
 
 /**
  * The notices this screen has already shown, by key.
@@ -154,7 +285,7 @@ internal data class HomeNotice(
     val label: String,
     val headline: String,
     val message: String,
-    val art: Int,
+    val icon: ImageVector,
     /**
      * Sorts above everything else and stays until it is answered rather than until it is read.
      *
@@ -164,6 +295,8 @@ internal data class HomeNotice(
      * moment the dose is marked.
      */
     val pinned: Boolean = false,
+    /** What answers it at once, without opening anything: its word and the act. */
+    val action: Pair<String, () -> Unit>? = null,
     val onDismiss: (() -> Unit)? = null,
     val onClick: (() -> Unit)? = null,
 )
@@ -232,7 +365,7 @@ internal fun HomeNoticeRow(notice: HomeNotice, unread: Boolean) {
                     .background(PwnSurfaceElevated, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Image(themePainterResource(notice.art), null, Modifier.size(30.dp))
+                Icon(notice.icon, null, Modifier.size(24.dp), tint = PwnIndigo)
             }
             Column(
                 Modifier.weight(1f),
@@ -301,43 +434,6 @@ internal fun HomeNoticeRow(notice: HomeNotice, unread: Boolean) {
                     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(22.dp), tint = PwnMuted)
                 }
             }
-        }
-    }
-}
-
-/** The height of every mark under the carousel, and the width of the ones not chosen. */
-private val PAGER_DOT = 7.dp
-
-/** The chosen card's mark, drawn long so it stands out by shape as well as by colour. */
-private val PAGER_PILL = 20.dp
-
-/**
- * Where the carousel stands: the centred card's mark drawn as a pill, the others as dots in the
- * outline colour at full strength, since a pale half-strength grey is lost on the page's gradient.
- *
- * The row is the one thing that says the position aloud. The pager's own page count is endless, so
- * a screen reader has no "two of three" to read off it; the row announces it politely each time a
- * swipe lands on another card.
- */
-@Composable
-internal fun HomePagerDots(count: Int, selected: Int) {
-    val position = stringResource(R.string.home_card_position, selected + 1, count)
-    Row(
-        Modifier.clearAndSetSemantics {
-            contentDescription = position
-            liveRegion = LiveRegionMode.Polite
-        },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(count) { index ->
-            val chosen = index == selected
-            val width by animateDpAsState(
-                if (chosen) PAGER_PILL else PAGER_DOT,
-                PwnMotion.spatial(),
-                label = "pagerMark",
-            )
-            Box(Modifier.size(width, PAGER_DOT).background(if (chosen) PwnIndigo else PwnControlEdge, CircleShape))
         }
     }
 }

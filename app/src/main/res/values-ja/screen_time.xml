@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">スクリーンタイム</string>
-    <string name="screen_time_add_body">SNS・動画・メッセージ・ゲームの利用時間と、目と頭の休憩</string>
     <string name="screen_time_help">今日と今週、SNS・フィード、動画、メッセージ、ゲームが画面に表示されていた時間を Android の使用履歴から読み取ります。目と頭の通知は SNS とフィードだけを対象にし、休憩なしにアプリを行き来した場合は 1 回の利用として数えます。その他は記録のみです。日記には何も書き込まれず、何もスマートフォンの外に出ません。</string>
     <string name="screen_time_channel">画面の休憩</string>
     <string name="screen_time_access_title">使用状況へのアクセスが必要です</string>

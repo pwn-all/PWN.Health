@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">Čas u obrazovky</string>
-    <string name="screen_time_add_body">Čas v sociálních sítích, videu, komunikátorech a hrách, s přestávkami pro oči a hlavu</string>
     <string name="screen_time_help">Jak dlouho byly sociální sítě a feedy, video, komunikátory a hry na obrazovce dnes a tento týden, podle historie používání Androidu. Připomínky pro oči a hlavu sledují jen sociální sítě a feedy; přecházení mezi nimi bez přestávky se počítá jako jedno sezení. Zbytek se jen počítá. Nic se nezapisuje do deníku a nic neopouští telefon.</string>
     <string name="screen_time_channel">Přestávky od obrazovky</string>
     <string name="screen_time_access_title">Je potřeba přístup k údajům o využití</string>

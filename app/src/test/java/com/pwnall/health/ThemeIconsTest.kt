@@ -95,7 +95,7 @@ class ThemeIconsTest {
         assertTrue(recolorsWithTheme(R.drawable.ic_art_height, "res/drawable/ic_art_height.xml"))
         // Resource optimisation shortens the path, and may collapse the name, but keeps the extension.
         assertTrue(recolorsWithTheme(R.drawable.ic_art_height, "res/-3.xml"))
-        assertFalse(recolorsWithTheme(R.drawable.ic_art_medal_1m, "res/drawable-nodpi/ic_art_medal_1m.webp"))
+        assertFalse(recolorsWithTheme(R.drawable.ic_pose_plank, "res/drawable-nodpi/ic_pose_plank.webp"))
         assertFalse(recolorsWithTheme(R.drawable.ic_art_report, "res/drawable/ic_art_report.xml"))
     }
 }

@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.content.Context
 import android.location.LocationManager
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -70,7 +71,7 @@ class WorkPagesTest {
             }
         store(flashUntil = now + 3_600_000L)
         val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
-        var refreshes by mutableStateOf(0)
+        var refreshes by mutableIntStateOf(0)
         var clock by mutableStateOf(WorkClock.snapshot(context))
         compose.setContent { KeepWorkFaceFresh(context, clock, refreshes) }
         compose.waitForIdle()
@@ -89,7 +90,10 @@ class WorkPagesTest {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         shadowOf(context.getSystemService(LocationManager::class.java)).setLocationEnabled(false)
         WorkPlaceStore.forget(context)
-        compose.setContent { ScreenShots.Themed(dark = false) { WorkPlaceSection(onFlash = {}) } }
+        var locating by mutableStateOf(false)
+        compose.setContent {
+            ScreenShots.Themed(dark = false) { WorkPlaceSection(locating, { locating = it }, onFlash = {}) }
+        }
         val off = context.getString(R.string.work_place_access_location_body)
         compose.onNodeWithText(off).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.work_place_save)).performClick()

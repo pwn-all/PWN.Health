@@ -6,10 +6,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Terrain
@@ -20,8 +24,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -32,21 +38,30 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import java.time.ZoneId
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sign
 
 // The walk page's chart: how high the ground was, or how fast the walk went, from its start to its
 // end. One measure at a time behind a two-way switch, as a smooth line with the ground under it
-// tinted in the theme's own colour. Every figure is worked out by [walkSeries], which knows nothing
+// tinted in the theme's own colour. Every figure is worked out by [walkCurve], which knows nothing
 // of Compose, so a JVM test reads what the chart will draw; the composables only place it.
 
 /**
@@ -55,11 +70,17 @@ import kotlin.math.sign
  * [points] are the walk's fixes as the database holds them, rejected ones included: the chart keeps
  * the accepted ones itself. An empty list reads as a walk with nothing to draw and prints the line
  * that says so, so the page shows this once the fixes have loaded rather than while they load.
+ *
+ * [spotAt] is the moment of the walk picked out on the page, the map marking the same place, or null for
+ * its end; a finger along the curve picks another through [onSpot]. It is a moment and not a place on
+ * the curve, so turning the switch keeps it.
  */
 @Composable
 internal fun WalkProfile(
     points: List<TrackPointEntity>,
     imperial: Boolean,
+    spotAt: Long?,
+    onSpot: (Long) -> Unit,
     modifier: Modifier = Modifier,
     heights: List<Double?>? = null,
 ) {
@@ -67,7 +88,7 @@ internal fun WalkProfile(
     val measure = WalkMeasure.entries[selected]
     // Held against the fixes: the page recomposes for its photographs, its shares and its map long
     // after the route has stopped changing, and this walks the whole recording.
-    val series = remember(points, measure, imperial, heights) { walkSeries(points, measure, imperial, heights) }
+    val curve = remember(points, measure, imperial, heights) { walkCurve(points, measure, imperial, heights) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PwnSegmentedControl(
             options = listOf(
@@ -77,15 +98,52 @@ internal fun WalkProfile(
             selected = selected,
             onSelected = { selected = it },
         )
-        if (series.isEmpty()) {
+        if (curve.isEmpty()) {
             val nothing = when (measure) {
                 WalkMeasure.ELEVATION -> R.string.walk_chart_no_elevation
                 WalkMeasure.SPEED -> R.string.walk_chart_no_speed
             }
             Text(stringResource(nothing), color = PwnMuted, style = MaterialTheme.typography.bodyMedium)
         } else {
-            WalkProfileChart(series, measure, imperial)
+            val spot = if (spotAt == null) {
+                curve.lastIndex
+            } else {
+                curve.indices.minBy { abs(curve[it].fix.timestamp - spotAt) }
+            }
+            WalkSpot(curve[spot], measure, imperial)
+            WalkProfileChart(curve, measure, imperial, spot) { onSpot(curve[it].fix.timestamp) }
         }
+    }
+}
+
+/** The place picked out along the walk: how high it was or how fast there, how far from the start, and when. */
+@Composable
+private fun WalkSpot(at: WalkStep, measure: WalkMeasure, imperial: Boolean) {
+    val resources = LocalResources.current
+    val time = skeletonDateText("Hm", LocalLocale.current.platformLocale, at.fix.timestamp, ZoneId.systemDefault())
+    Row(
+        // The chart itself says all of this to a screen reader, as its own state.
+        Modifier.fillMaxWidth().clearAndSetSemantics { },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(
+                    when (measure) {
+                        WalkMeasure.ELEVATION -> R.string.walk_chart_elevation
+                        WalkMeasure.SPEED -> R.string.walk_chart_speed
+                    },
+                ),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                stringResource(R.string.walk_from_start, formatDistance(resources, at.metres, imperial), time),
+                color = PwnMuted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Text(profileFigure(resources, at.value, measure, imperial), style = MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -94,9 +152,20 @@ internal fun WalkProfile(
  * above them. The curve and the ground under it draw in from the left each time the chart is shown
  * and each time the switch is turned, and then stay still: the figures are a measurement, and a
  * line that kept moving would ask to be read again.
+ *
+ * [spot] is the figure picked out, under a knob on the curve. A tap or a finger drawn along the chart
+ * picks another, and a screen reader steps through them as through a slider's stops.
  */
 @Composable
-private fun WalkProfileChart(series: List<Double>, measure: WalkMeasure, imperial: Boolean) {
+private fun WalkProfileChart(
+    steps: List<WalkStep>,
+    measure: WalkMeasure,
+    imperial: Boolean,
+    spot: Int,
+    onSpot: (Int) -> Unit,
+) {
+    val series = remember(steps) { steps.map { it.value } }
+    val pick by rememberUpdatedState(onSpot)
     val resources = LocalResources.current
     val locale = LocalLocale.current.platformLocale
     // Speed stands on zero, so a stroll at half the pace of a brisk stretch is drawn half as high.
@@ -115,6 +184,7 @@ private fun WalkProfileChart(series: List<Double>, measure: WalkMeasure, imperia
     val spoken = remember(series, measure, imperial, resources) { spokenProfile(resources, series, measure, imperial) }
     val curve = MaterialTheme.colorScheme.primary
     val grid = PwnBorder
+    val paper = MaterialTheme.colorScheme.background
     // Made afresh for each measure, with nothing drawn, rather than snapped back by the effect: the
     // effect starts only once the first frame after a switch is on the screen, and one kept from the
     // last measure would draw that frame with the whole of the new curve.
@@ -122,12 +192,39 @@ private fun WalkProfileChart(series: List<Double>, measure: WalkMeasure, imperia
     LaunchedEffect(measure) {
         progress.animateTo(1f, tween(WALK_PROFILE_DRAW_IN_MS, easing = FastOutSlowInEasing))
     }
-    Canvas(Modifier.fillMaxWidth().height(WALK_PROFILE_HEIGHT).semantics { contentDescription = spoken }) {
+    val here = steps[spot]
+    val time = skeletonDateText("Hm", locale, here.fix.timestamp, ZoneId.systemDefault())
+    val state = listOf(
+        profileFigure(resources, here.value, measure, imperial),
+        stringResource(R.string.walk_from_start, formatDistance(resources, here.metres, imperial), time),
+    ).joinToString(stringResource(R.string.list_comma))
+    val axis = figures.maxOfOrNull { it.size.width } ?: 0
+    Canvas(
+        Modifier.fillMaxWidth()
+            .height(WALK_PROFILE_HEIGHT)
+            .semantics {
+                contentDescription = spoken
+                stateDescription = state
+                progressBarRangeInfo =
+                    ProgressBarRangeInfo(spot.toFloat(), 0f..steps.lastIndex.toFloat(), steps.lastIndex - 1)
+                setProgress { to ->
+                    pick(to.roundToInt().coerceIn(0, steps.lastIndex))
+                    true
+                }
+            }
+            .pointerInput(steps, axis) {
+                val left = axis + WALK_PROFILE_GAP.toPx()
+                pickAlong { x ->
+                    val share = (x - left) / (size.width - left).coerceAtLeast(1f)
+                    pick((share * steps.lastIndex).roundToInt().coerceIn(0, steps.lastIndex))
+                }
+            },
+    ) {
         val gap = WALK_PROFILE_GAP.toPx()
         // A figure is centred on its ruling, so half of one can stand over the plot's top or bottom.
         val halfFigure = (figures.maxOfOrNull { it.size.height } ?: 0) / 2f
         val plot = Rect(
-            left = (figures.maxOfOrNull { it.size.width } ?: 0) + gap,
+            left = axis + gap,
             top = unit.size.height + gap + halfFigure,
             right = size.width,
             bottom = size.height - halfFigure,
@@ -168,8 +265,54 @@ private fun WalkProfileChart(series: List<Double>, measure: WalkMeasure, imperia
             )
             drawPath(line, curve, style = Stroke(width = WALK_PROFILE_STROKE.toPx(), cap = StrokeCap.Round))
         }
+        if (progress.value == 1f) {
+            val at = Offset(
+                plot.left + plot.width * spot / series.lastIndex,
+                valueY(series[spot], scale, plot.top, plot.bottom),
+            )
+            val hair = curve.copy(alpha = WALK_PROFILE_GROUND_ALPHA)
+            drawLine(hair, Offset(at.x, plot.top), Offset(at.x, plot.bottom), 1.dp.toPx())
+            drawCircle(paper, WALK_PROFILE_KNOB.toPx() + 2.dp.toPx(), at)
+            drawCircle(curve, WALK_PROFILE_KNOB.toPx(), at)
+        }
     }
 }
+
+/**
+ * A finger picking a place across a chart that stands in a page scrolling up and down: a tap picks where
+ * it landed, a drag along the chart picks as it goes, and one that starts up or down is the page's.
+ */
+private suspend fun PointerInputScope.pickAlong(pick: (Float) -> Unit) = awaitEachGesture {
+    val start = awaitFirstDown().position
+    var along = false
+    var done = false
+    while (!done) {
+        val change = awaitPointerEvent().changes.first()
+        val gone = change.position - start
+        if (!along && abs(gone.x) > viewConfiguration.touchSlop && abs(gone.x) > abs(gone.y)) along = true
+        if (along) {
+            change.consume()
+            pick(change.position.x)
+        }
+        if (!change.pressed && gone.getDistance() <= viewConfiguration.touchSlop) pick(change.position.x)
+        done = !change.pressed || (!along && change.isConsumed)
+    }
+}
+
+/** One figure of the chart with its unit, as the page prints it. */
+private fun profileFigure(resources: Resources, value: Double, measure: WalkMeasure, imperial: Boolean): String =
+    when (measure) {
+        WalkMeasure.ELEVATION -> resources.getString(
+            R.string.report_value_unit,
+            value.roundToLong().formatted(),
+            resources.getString(measure.unit(imperial)),
+        )
+
+        WalkMeasure.SPEED -> resources.getString(
+            if (imperial) R.string.track_speed_value_mph else R.string.track_speed_value,
+            value,
+        )
+    }
 
 /**
  * A smooth curve through [points], left to right, that never overshoots them: between two points it
@@ -266,24 +409,32 @@ private fun WalkMeasure.unit(imperial: Boolean): Int = when (this) {
 private fun spokenProfile(resources: Resources, series: List<Double>, measure: WalkMeasure, imperial: Boolean): String =
     when (measure) {
         WalkMeasure.ELEVATION -> {
-            val unit = resources.getString(measure.unit(imperial))
-            fun height(value: Double) =
-                resources.getString(R.string.report_value_unit, value.roundToLong().formatted(), unit)
+            fun height(value: Double) = profileFigure(resources, value, measure, imperial)
             resources.getString(R.string.walk_chart_spoken_elevation, height(series.min()), height(series.max()))
         }
 
         WalkMeasure.SPEED -> {
-            val speed = if (imperial) R.string.track_speed_value_mph else R.string.track_speed_value
             resources.getString(
                 R.string.walk_chart_spoken_speed,
-                resources.getString(speed, series.average()),
-                resources.getString(speed, series.max()),
+                profileFigure(resources, series.average(), measure, imperial),
+                profileFigure(resources, series.max(), measure, imperial),
             )
         }
     }
 
 /** What the walk's chart shows: the height of the ground, or how fast the walker went over it. */
 internal enum class WalkMeasure { ELEVATION, SPEED }
+
+/** A figure of the chart: its [value], the [fix] it stands nearest, and how far into the walk, in [metres]. */
+internal class WalkStep(val value: Double, val fix: TrackPointEntity, val metres: Double)
+
+/** The figures of [walkCurve] alone. */
+internal fun walkSeries(
+    points: List<TrackPointEntity>,
+    measure: WalkMeasure,
+    imperial: Boolean,
+    read: List<Double?>? = null,
+): List<Double> = walkCurve(points, measure, imperial, read).map { it.value }
 
 /**
  * The walk's [measure] as the chart draws it: [WALK_PROFILE_STEPS] figures at even steps from the
@@ -302,12 +453,12 @@ internal enum class WalkMeasure { ELEVATION, SPEED }
  * a height, the satellites joined to it where it is silent. The barometer follows a few metres of climb
  * that a GNSS altitude loses in its own noise. Speed is the one each fix reported.
  */
-internal fun walkSeries(
+internal fun walkCurve(
     points: List<TrackPointEntity>,
     measure: WalkMeasure,
     imperial: Boolean,
     read: List<Double?>? = null,
-): List<Double> {
+): List<WalkStep> {
     val filtered = points.filter { it.accepted }
     val inOrder = (1 until filtered.size).all { filtered[it].timestamp >= filtered[it - 1].timestamp }
     val accepted = if (inOrder) filtered else filtered.sortedBy { it.timestamp }
@@ -335,7 +486,18 @@ internal fun walkSeries(
         val at = if (byDistance) metres[index] else (fixes[index].timestamp - fixes[first].timestamp).toDouble()
         at to value
     }
-    return movingAverage(bucketMeans(readings, WALK_PROFILE_STEPS), WALK_PROFILE_SMOOTHING)
+    val series = movingAverage(bucketMeans(readings, WALK_PROFILE_STEPS), WALK_PROFILE_SMOOTHING)
+    val from = readings.first().first
+    val span = readings.last().first - from
+    var near = 0
+    return series.mapIndexed { step, value ->
+        // The reading nearest to where the figure is drawn; both run one way, so the search never goes back.
+        val at = from + span * step / series.lastIndex
+        while (near < readings.lastIndex && abs(readings[near + 1].first - at) <= abs(readings[near].first - at)) near++
+        // The fix as it was recorded: the pauses are taken out of the axis, not out of the clock.
+        val index = read[near].first
+        WalkStep(value, accepted[index], metres[index])
+    }
 }
 
 /**
@@ -475,6 +637,7 @@ private val WALK_PROFILE_HEIGHT = 180.dp
 private val WALK_PROFILE_GAP = 6.dp
 
 private val WALK_PROFILE_STROKE = 2.5.dp
+private val WALK_PROFILE_KNOB = 6.dp
 
 /** How strongly the ground under the curve is tinted at the top; it fades to nothing at the bottom. */
 private const val WALK_PROFILE_GROUND_ALPHA = 0.35f

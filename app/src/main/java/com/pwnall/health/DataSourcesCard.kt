@@ -1,13 +1,19 @@
 package com.pwnall.health
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,8 +26,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -58,31 +62,14 @@ internal fun DataSourceCards(entries: List<JournalEntry>, profile: UserProfile, 
         }
     }
     val found = metrics ?: return
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (found.isEmpty()) {
-            PwnCard(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.sources_empty), Modifier.padding(18.dp), color = PwnMuted)
-            }
-        }
-        found.forEach { MetricCard(it) }
-    }
-}
-
-@Composable
-private fun MetricCard(metric: MetricSources) {
     val locale = LocalLocale.current.platformLocale
     val format = remember(locale) { localizedDatePattern(locale, "yMMMd", "d MMM yyyy") }
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PwnGlyph(metric.art, Icons.Outlined.Storage, PwnBlueSoft, null)
-                Text(
-                    stringResource(metric.titleRes),
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+    Column(modifier.fillMaxWidth()) {
+        if (found.isEmpty()) {
+            Text(stringResource(R.string.sources_empty), Modifier.padding(vertical = 18.dp), color = PwnMuted)
+        }
+        found.forEachIndexed { index, metric ->
+            SheetSection(stringResource(metric.titleRes), first = index == 0)
             metric.shares.forEach { ShareRow(it, metric.inSteps, format) }
         }
     }
@@ -91,16 +78,29 @@ private fun MetricCard(metric: MetricSources) {
 /**
  * One writer: what it is called, what it gave, and whether this is the one being believed.
  *
- * The winner is said in a word as well as in weight, because a bold line and a plain one are the
- * same line to a screen reader — and to anybody reading two sources that gave nearly the same
+ * The winner is said in a word as well as by the tick, because a filled disc and a pale one are the
+ * same thing to a screen reader — and to anybody reading two sources that gave nearly the same
  * number, which is exactly the case this screen exists for.
  */
 @Composable
 private fun ShareRow(share: SourceShare, inSteps: Boolean, format: DateTimeFormatter) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier.size(28.dp)
+                .background(if (share.winner) scheme.primary else scheme.surfaceContainerHighest, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (share.winner) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = scheme.onPrimary)
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 sourceName(share),
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (share.winner) FontWeight.SemiBold else FontWeight.Normal,
             )
             Text(
@@ -122,7 +122,7 @@ private fun ShareRow(share: SourceShare, inSteps: Boolean, format: DateTimeForma
                 Text(
                     stringResource(R.string.sources_shown),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = scheme.primary,
                 )
             }
         }

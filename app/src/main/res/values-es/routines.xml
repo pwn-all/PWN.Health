@@ -26,7 +26,6 @@
         <item quantity="many">%1$d de ejercicios</item>
         <item quantity="other">%1$d ejercicios</item>
     </plurals>
-    <string name="routines_menu">Acciones de la plantilla</string>
     <string name="routines_overall">Progreso total</string>
     <string name="routines_left">Queda</string>
     <string name="routines_set">Serie</string>
@@ -38,8 +37,6 @@
     <string name="routines_leave_title">¿Salir del entrenamiento?</string>
     <string name="routines_leave_body">Lo que has hecho hasta ahora no se guardará. Para conservarlo, toca «Terminar».</string>
     <string name="routines_pick_title">Elegir ejercicio</string>
-    <string name="routines_pick_lead">Busca el ejercicio que necesitas</string>
-    <string name="routines_setup_lead">Configuración del ejercicio</string>
     <string name="routines_sets_count">Número de series</string>
     <string name="routines_sets_count_lead">Elige cuántas veces hacer este ejercicio</string>
     <string name="routines_not_done">No hecho</string>

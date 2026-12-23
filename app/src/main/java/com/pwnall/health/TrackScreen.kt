@@ -5,9 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -22,38 +25,45 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,8 +88,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -115,6 +126,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.text.NumberFormat
@@ -126,11 +140,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * The route recorder: a map from edge to edge, and laid over it the way back and the saved routes in
- * one top corner, the GPS signal in the other, and at the foot the camera beside Start, which parts
- * into Stop and Pause while a walk records. Before a walk the map stands over where the phone is;
- * during one, over the walk and the phone together. The walk's figures and the saved routes are
- * pages held over the map, opened from the signal pill and the history disc.
+ * The route recorder: a map from edge to edge under the page's name, and over its foot a sheet with
+ * the walk's figures, the way to what the phone knows right now, and the camera beside Start, which
+ * parts into Stop and Pause while a walk records. Before a walk the map stands over where the phone
+ * is; during one, over the walk and the phone together. Full screen folds the sheet down to its
+ * controls. The saved routes are this same map with the picked walk on it and the list in the sheet;
+ * the signal and the walk's telemetry are a page held over it.
  *
  * The map is drawn offline, from the assets the app ships with: no internet and no map tiles are
  * involved. A saved walk opens on a page of its own through [onOpenWalk], by its id.
@@ -147,9 +162,19 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
     val active = opened?.track
     val tracks by remember { dao.tracks() }.collectAsStateWithLifecycle(emptyList())
     var page by rememberSaveable(stateSaver = TRACK_PAGE_SAVER) { mutableStateOf(TrackPage.MAP) }
-    // Whose fixes are read: the recording's, which the map draws, or else the last walk's, read only
-    // while the info page shows its figures — the map draws no walk but the one recording.
-    val shown = active ?: tracks.firstOrNull().takeIf { page == TrackPage.INFO }
+    // Every route, where [tracks] is only the latest twenty: enough for the info page, but not for the
+    // saved ones once there are more walks than that. Those stand in while the table is read, and it is
+    // read again whenever they change — whenever a route starts, moves on or ends.
+    val browsing = page == TrackPage.HISTORY
+    val everyTrack by produceState(tracks, tracks, browsing) { if (browsing) value = dao.allTracks() }
+    val saved = remember(everyTrack) { savedRoutes(everyTrack) }
+    var picked by rememberSaveable { mutableStateOf<Long?>(null) }
+    val chosen = if (browsing) saved.firstOrNull { it.id == picked } ?: saved.firstOrNull() else null
+    // The walk the map draws: the one recording, or the one picked out of the saved ones.
+    val mapped = active ?: chosen
+    // Whose fixes are read: that walk's, or else the last one's, read only while the info page shows its
+    // figures.
+    val shown = mapped ?: tracks.firstOrNull().takeIf { page == TrackPage.INFO }
     // One query rather than two: a fix arrives every couple of seconds while recording and
     // invalidates the whole result set, and the accepted line is a filter over the raw rows. What
     // is counted over them is counted where they are read, see [routeFixes], and not here: every
@@ -170,13 +195,13 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
     val points = fixes.accepted
     val rejected = fixes.rejected
     val kcal = fixes.kcal
-    // The photographs taken on the walk recording, marked on the map where they were taken.
-    val photos by remember(active?.id) {
-        active?.id?.let { dao.trackPhotos(it) } ?: flowOf(emptyList())
+    // The photographs taken on the walk the map draws, marked on it where they were taken.
+    val photos by remember(mapped?.id) {
+        mapped?.id?.let { dao.trackPhotos(it) } ?: flowOf(emptyList())
     }.collectAsStateWithLifecycle(emptyList())
     // Checked against the walk as well: a query just re-aimed still holds the rows it read before,
     // and those of the last walk must not flash onto the map as a recording starts.
-    val line = points.takeIf { active != null && it.firstOrNull()?.trackId == active.id }.orEmpty()
+    val line = points.takeIf { mapped != null && it.firstOrNull()?.trackId == mapped.id }.orEmpty()
 
     var granted by remember { mutableStateOf(context.canRecordRoute()) }
 
@@ -257,13 +282,13 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
     val camera = rememberSaveable(saver = MapCamera.Saver) { MapCamera(closest = HERE_PIXELS_PER_UNIT) }
     val tilt = rememberSaveable(saver = MapTilt.Saver) { MapTilt() }
     val style = mapStyle()
-    // Which walk the camera was last aimed at, kept alongside it: a start or an end puts the map back
-    // on following, but the phone turning composes the screen again with the same walk, and that must
+    // Which walk the camera was last aimed at, kept alongside it: a start, an end or another walk picked
+    // puts the map back on following, but the phone turning composes the screen again with the same walk, and that must
     // not read as either and undo the zoom.
     var framedTrackId by rememberSaveable { mutableStateOf<Long?>(null) }
-    LaunchedEffect(opened != null, active?.id) {
-        if (opened != null && framedTrackId != active?.id) {
-            framedTrackId = active?.id
+    LaunchedEffect(opened != null, mapped?.id) {
+        if (opened != null && framedTrackId != mapped?.id) {
+            framedTrackId = mapped?.id
             camera.follow()
         }
     }
@@ -271,9 +296,9 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
     // A screen reader gets the three numbers the picture is made of, or what it is centred on.
     val stopCount = if (line.isEmpty()) 0 else fixes.stops
     val mapDescription = when {
-        active != null -> stringResource(
+        mapped != null -> stringResource(
             R.string.track_map_route,
-            formatDistance(resources, active.distanceMeters, imperial),
+            formatDistance(resources, mapped.distanceMeters, imperial),
             line.size,
             stopCount,
         )
@@ -283,16 +308,45 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
         else -> stringResource(R.string.track_map_waiting)
     }
 
-    // The map as it stood when a page was opened over it, for the page's backdrop.
-    val behind = rememberBackdropShot()
     // A page's back arrow takes the system's road, so the page falls away as a back gesture lets it.
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val closePage: () -> Unit = {
         if (backDispatcher != null) backDispatcher.onBackPressed() else page = TrackPage.MAP
     }
+    // Both under a walk's own figures, so back leaves the list and the full screen before the page.
+    var whole by rememberSaveable { mutableStateOf(false) }
+    BackHandler(browsing || whole) { if (browsing) page = TrackPage.MAP else whole = false }
+
+    fun start() {
+        if (granted) {
+            context.sendToService(StepService.ACTION_START_TRACK)
+        } else {
+            // Android 12 and later ignore a request for the precise permission that does not ask for
+            // the approximate one alongside it: no dialog appears at all, and the button does nothing.
+            request.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            )
+        }
+    }
+
+    // A plain start and not a foreground one: the screen is in front, so it is allowed, and it leaves
+    // the service owing Android no startForeground. One brought up only for a route a restart had left
+    // open has, on Android 14 without the physical activity permission, no type left to declare, and
+    // stopping without one would close the app.
+    fun tell(action: String) {
+        val _ = context.startService(Intent(context, StepService::class.java).setAction(action))
+    }
+
     val title = stringResource(R.string.track_title)
-    Box(modifier.fillMaxSize().semantics { paneTitle = title }) {
-        Box(Modifier.fillMaxSize().background(style.water).inertUnder(page != TrackPage.MAP)) {
+    BoxWithConstraints(modifier.fillMaxSize().semantics { paneTitle = title }) {
+        val room = maxHeight * TRACK_SHEET_MAX_SHARE
+        var barPx by remember { mutableIntStateOf(0) }
+        var sheetPx by remember { mutableIntStateOf(0) }
+        val density = LocalDensity.current
+        val bar = with(density) { barPx.toDp() }
+        val sheet = with(density) { sheetPx.toDp() }
+        val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        Box(Modifier.fillMaxSize().inertUnder(page == TrackPage.INFO).background(style.land)) {
             RouteMap(
                 points = line,
                 camera = camera,
@@ -300,75 +354,91 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
                 style = style,
                 description = mapDescription,
                 follow = true,
-                expanded = false,
-                onToggle = null,
                 // Drawn first and read last: a screen reader comes to the controls over it before it.
                 modifier = Modifier.fillMaxSize().semantics {
                     isTraversalGroup = true
                     traversalIndex = 1f
                 },
-                controlsInset = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(MAP_CONTROLS_CLEAR),
+                controlsInset = sides.padding(start = 12.dp, top = bar, end = 12.dp, bottom = 12.dp),
                 photos = if (line.isEmpty()) emptyList() else photos,
-                position = here,
-                // Until Room has said whether a walk records, and given its fixes.
-                loading = opened == null || (active != null && read.first != active.id),
+                position = here.takeIf { !browsing },
+                fitTopInset = bar,
+                fitBottomInset = sheet,
+                // Until Room has said whether a walk records, and given the fixes of the walk drawn.
+                loading = opened == null || (mapped != null && read.first != mapped.id),
                 // Square to the window's own edges: rounded, its corners would show the water.
                 shape = RectangleShape,
             )
-            TrackOverlays(
-                state = opened?.let { recordState(it.track) },
-                signal = signal,
-                imperial = imperial,
-                startEnabled = locationOn,
-                onBack = onBack,
-                onHistory = { behind.open { page = TrackPage.HISTORY } },
-                onSignal = { behind.open { page = TrackPage.INFO } },
-                onPhoto = photograph,
-                onStart = {
-                    if (granted) {
-                        context.sendToService(StepService.ACTION_START_TRACK)
+            MapBar(
+                title = if (browsing) stringResource(R.string.track_history) else title,
+                sub = if (browsing) monthDistance(saved, imperial) else signalWords(signal),
+                ground = style.land,
+                onBack = { if (browsing) page = TrackPage.MAP else onBack() },
+                onHeight = { barPx = it },
+                modifier = Modifier.windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                ),
+            ) {
+                TrackActions(
+                    browsing = browsing,
+                    idle = opened != null && active == null,
+                    whole = whole,
+                    onHistory = { page = TrackPage.HISTORY },
+                    onWhole = { whole = !whole },
+                )
+            }
+            if (!browsing) {
+                SignalPill(
+                    signal,
+                    imperial,
+                    { page = TrackPage.INFO },
+                    Modifier.align(Alignment.BottomStart).then(sides).padding(start = 16.dp, bottom = sheet + 12.dp),
+                )
+            }
+            Surface(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { sheetPx = it.height },
+                shape = RoundedCornerShape(topStart = SHEET_CORNER, topEnd = SHEET_CORNER),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                Column(
+                    Modifier.heightIn(max = room)
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                        )
+                        .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = OVERLAY_EDGE),
+                ) {
+                    if (browsing) {
+                        SavedRoutes(
+                            saved,
+                            chosen,
+                            imperial,
+                            onPick = { picked = it },
+                            onOpenWalk = onOpenWalk,
+                        )
                     } else {
-                        // Android 12 and later ignore a request for the precise permission that does
-                        // not ask for the approximate one alongside it: no dialog appears at all, and
-                        // the button does nothing.
-                        request.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION,
-                            ),
+                        AnimatedVisibility(!whole, Modifier.weight(1f, fill = false)) {
+                            TrackFigures(active, line.lastOrNull(), signal, imperial) { page = TrackPage.INFO }
+                        }
+                        RecordRow(
+                            state = opened?.let { recordState(it.track) },
+                            startEnabled = locationOn,
+                            onPhoto = photograph,
+                            onStart = ::start,
+                            onFinish = {
+                                tell(StepService.ACTION_STOP_TRACK)
+                                confirm(resources.getString(R.string.track_finished))
+                            },
+                            onPause = { tell(StepService.ACTION_PAUSE_TRACK) },
+                            onResume = { tell(StepService.ACTION_RESUME_TRACK) },
                         )
                     }
-                },
-                onFinish = {
-                    // A plain start and not a foreground one: the screen is in front, so it is allowed,
-                    // and it leaves the service owing Android no startForeground. One brought up only
-                    // to close a route a restart had left open has, on Android 14 without the physical
-                    // activity permission, no type left to declare, and stopping without one would
-                    // close the app.
-                    context.startService(
-                        Intent(context, StepService::class.java).setAction(StepService.ACTION_STOP_TRACK),
-                    )
-                    confirm(resources.getString(R.string.track_finished))
-                },
-                // Plain starts as well, for Finish's reason: a pause or a resume of a route a restart
-                // left open brings a service up, and with neither permission that one has no type to
-                // declare on Android 14 — stopped without one after a foreground start, it would close the app.
-                onPause = {
-                    context.startService(
-                        Intent(context, StepService::class.java).setAction(StepService.ACTION_PAUSE_TRACK),
-                    )
-                },
-                onResume = {
-                    context.startService(
-                        Intent(context, StepService::class.java).setAction(StepService.ACTION_RESUME_TRACK),
-                    )
-                },
-            )
+                }
+            }
         }
         when (page) {
-            TrackPage.MAP -> Unit
+            TrackPage.MAP, TrackPage.HISTORY -> Unit
 
-            TrackPage.INFO -> TrackPageSheet(onClose = { page = TrackPage.MAP }, backdrop = behind.backdrop) {
+            TrackPage.INFO -> TrackPageSheet(onClose = { page = TrackPage.MAP }) {
                 TrackInfoPage(
                     signal = signal,
                     route = shown,
@@ -384,22 +454,13 @@ fun TrackScreen(modifier: Modifier = Modifier, profile: UserProfile, onBack: () 
                     onFailed = ::fail,
                 )
             }
-
-            TrackPage.HISTORY -> TrackPageSheet(onClose = { page = TrackPage.MAP }, backdrop = behind.backdrop) {
-                // Every route, where [tracks] is only the latest twenty: enough for the map and the
-                // info page, but not for the history once there are more walks than that. Those
-                // stand in while the table is read, and it is read again whenever they change —
-                // whenever a route starts, moves on or ends.
-                val everyTrack by produceState(tracks, tracks) { value = dao.allTracks() }
-                TrackHistoryPage(everyTrack, imperial, onBack = closePage, onOpenWalk = onOpenWalk)
-            }
         }
         PwnActionFlash(status)
         PwnFailureFlash(failure) { failure = null }
     }
 }
 
-/** What stands on the track screen: the map alone, or one of the two pages held over it. */
+/** What stands on the track screen: the recorder, the saved routes on its map, or the page held over it. */
 private enum class TrackPage { MAP, INFO, HISTORY }
 
 /** By name, so a build that drops a page reopens on the map rather than failing to restore. */
@@ -566,14 +627,12 @@ private val NO_ROUTE = DrawnRoute(emptyList(), DoubleArray(0), FloatArray(0), Ro
  * leaves the map at once and the last one's never shows under a new recording.
  */
 @Composable
-private fun rememberDrawnRoute(points: List<TrackPointEntity>, style: MapStyle, shown: Boolean = true): DrawnRoute {
+private fun rememberDrawnRoute(points: List<TrackPointEntity>, style: MapStyle): DrawnRoute {
     // One at a time, of the newest list, each seen through: restarted at every fix, a day's walk that
     // takes longer to work out than a fix takes to come would never be drawn at all.
     val latest by rememberUpdatedState(points)
     var drawn by remember { mutableStateOf(NO_ROUTE) }
-    // A map not drawn — the page's, under the full-screen one — works nothing out; it keeps what it has.
-    LaunchedEffect(style, shown) {
-        if (!shown) return@LaunchedEffect
+    LaunchedEffect(style) {
         snapshotFlow { latest }.conflate().collect { fixes ->
             // A walk the arithmetic fails on is left undrawn rather than taking the app down with it.
             val next = if (fixes.isEmpty()) {
@@ -588,36 +647,36 @@ private fun rememberDrawnRoute(points: List<TrackPointEntity>, style: MapStyle, 
 }
 
 /**
- * A page held over the map: the app's panel, standing in an edge-to-edge screen, so it is handed the
- * window's own insets — the status bar over it, the side bars and cutouts beside it. It runs on under
- * the navigation bar, as the panel's ground, and the pages keep their last row clear of it.
+ * A page held over the map: a page of the app like any other, in an edge-to-edge screen, so it is
+ * handed the window's own insets — the status bar over its title, the side bars and cutouts beside
+ * it. It runs on under the navigation bar, and the pages keep their last row clear of it.
  */
 @Composable
-private fun TrackPageSheet(
-    onClose: () -> Unit,
-    backdrop: (@Composable () -> Unit)?,
-    content: @Composable () -> Unit,
-) {
+private fun TrackPageSheet(onClose: () -> Unit, content: @Composable () -> Unit) {
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val direction = LocalLayoutDirection.current
-    PwnSheetPage(
-        onClose = onClose,
-        topInset = safe.calculateTopPadding(),
-        backdrop = backdrop,
-        sides = PaddingValues(start = safe.calculateStartPadding(direction), end = safe.calculateEndPadding(direction)),
-        content = content,
-    )
+    CompositionLocalProvider(LocalPageTop provides safe.calculateTopPadding()) {
+        PwnSheetPage(
+            onClose = onClose,
+            modifier = Modifier.padding(
+                start = safe.calculateStartPadding(direction),
+                end = safe.calculateEndPadding(direction),
+            ),
+            content = content,
+        )
+    }
 }
 
 /**
  * The map and its controls while a page stands over them: kept composed, so the ground already read
- * is there the moment the page goes rather than a second later, but out of reach — no touch, no key
- * and no screen reader gets through the page to what it covers.
+ * is there the moment the page goes rather than a second later, but out of sight and reach — the page
+ * brings its own ground, and no touch, no key and no screen reader gets through it to what it covers.
  */
 private fun Modifier.inertUnder(covered: Boolean): Modifier = if (!covered) {
     this
 } else {
-    clearAndSetSemantics { }
+    graphicsLayer { alpha = 0f }
+        .clearAndSetSemantics { }
         .focusProperties { onEnter = { cancelFocusChange() } }
         .focusGroup()
         .pointerInput(Unit) {
@@ -634,16 +693,9 @@ private const val LOOK_INTERVAL_MS = 2_000L
 
 private const val NANOS_PER_MILLI = 1_000_000L
 
-/**
- * What the map's own buttons keep clear of: the signal pill over the one in the top corner, and the
- * camera and the recording control under the zoom.
- */
-private val MAP_CONTROLS_CLEAR = PaddingValues(
-    start = 12.dp,
-    end = 12.dp,
-    top = OVERLAY_EDGE + DISC_SIZE + 8.dp,
-    bottom = OVERLAY_EDGE + RECORD_SIZE + 8.dp,
-)
+/** As much of the window as the sheet may cover: the map over it always stays in view. */
+private const val TRACK_SHEET_MAX_SHARE = 0.6f
+private val SHEET_CORNER = PwnCorners.extraLargeIncreased
 
 /** The camera's frame key while no walk is drawn and the map follows the phone instead. */
 private const val HERE_FRAME = -1L
@@ -656,28 +708,23 @@ private const val HERE_FRAME = -1L
  * which are the ways in for one finger, a keyboard or a switch; the first of any of them takes the
  * view off the route and the button in the other corner gives it back. [follow] is false for the
  * panel behind an open full-screen dialog, so two copies of the same camera do not fight over the
- * fit. [description] is what the canvas answers a screen reader with, since none of what it draws is
- * text. [expanded], [onToggle] and [controlsInset] are the full-screen button's state, its action
- * and how far the buttons stand in from the edges; a map that already fills the screen passes no
- * [onToggle] and has no such button.
+ * fit; false as well while the page flies the camera itself. [description] is what the canvas answers a
+ * screen reader with, since none of what it draws is text. [controlsInset] is how far the buttons stand
+ * in from the edges.
  *
  * [photos] are drawn over the line as numbered discs, numbered by their place in the list — the
  * order the walk page lists them in — each with a pale wedge for the way the camera faced, where the
  * compass said. [interactive] false
  * draws a picture: nothing to pinch and no buttons, for a page that lays its own tap over the map.
- * [fitBottomInset] is how much of the map's foot something else covers; the route is framed in the
- * part left showing, and the plus and minus stand just above it.
+ * [fitTopInset] and [fitBottomInset] are how much of the map's head and foot something else covers; the
+ * route is framed in the part left showing, and the plus and minus stand just above the foot's cover.
  *
  * [position] is where the phone is, drawn over everything else as a disc in the accent inside the
  * circle its accuracy draws. It is framed with the route, a few streets of ground around it — see
  * [viewAround] — so the walker stays on the map through a pause however far they went; with no route
  * at all, the map follows the phone alone, and its button in the corner comes back to the phone.
+ * [spot] is a fix of the walk the page has picked out, on its chart or in flight, marked as the phone is.
  * [shape] is the map's outline: rounded as a card is, unless the map is the whole window.
- *
- * [drawn] false keeps the map composed but blank, for a page whose map is open in full screen over it:
- * the two share one camera, and a page map still drawn behind the dialog would render every turn of it
- * a second time, which nobody sees; its compass rests too, or the two would take turns at the heading,
- * and so do its readers of the map, the relief and the ground.
  *
  * [loading] true while the page's walk has not come from the database yet: the camera is left as it is
  * meanwhile, and a view set by hand and saved is not held to a world with no walk in it.
@@ -690,19 +737,18 @@ internal fun RouteMap(
     style: MapStyle,
     description: String,
     follow: Boolean,
-    expanded: Boolean,
-    onToggle: (() -> Unit)?,
     modifier: Modifier = Modifier,
     controlsInset: Modifier = Modifier,
     photos: List<TrackPhotoEntity> = emptyList(),
     interactive: Boolean = true,
+    fitTopInset: Dp = 0.dp,
     fitBottomInset: Dp = 0.dp,
     // The strip at the map's foot something covers, in pixels, as it stands at the moment of drawing:
     // what the ground is marched above. Without it, [fitBottomInset] as composed.
     coveredNow: (() -> Float)? = null,
     position: PhoneFix? = null,
+    spot: TrackPointEntity? = null,
     shape: Shape = RoundedCornerShape(PwnCorners.medium),
-    drawn: Boolean = true,
     loading: Boolean = false,
 ) {
     val world = rememberWorldMap()
@@ -717,7 +763,7 @@ internal fun RouteMap(
     val dotSpacing = with(LocalDensity.current) { DOT_SPACING.toPx() }
     // Everything from here on draws [fixes], the ones the arrays beside them were worked out for,
     // and never [points] as just handed in: see [rememberDrawnRoute].
-    val walk = rememberDrawnRoute(points, style, drawn)
+    val walk = rememberDrawnRoute(points, style)
     val fixes = walk.points
     val route = walk.route
     // The phone's longitude is unwrapped against the route's first fix, as the route's own are.
@@ -781,8 +827,8 @@ internal fun RouteMap(
     // again at most every WALK_REFIT_MS however often the fixes come. Another walk, or the relief
     // read at last, is laid at once; another walk's ground is never drawn.
     val latestWalk by rememberUpdatedState(walk)
-    LaunchedEffect(relief, tilted, drawn) {
-        if (tilted == null || !drawn) return@LaunchedEffect
+    LaunchedEffect(relief, tilted) {
+        if (tilted == null) return@LaunchedEffect
         var lastTrack: Long? = null
         var lastAt = 0L
         var laid: DrawnRoute? = null
@@ -825,23 +871,23 @@ internal fun RouteMap(
     // Blended once per new fix rather than on every frame a pinch draws.
     val ink = walk.ink
     val labels = rememberPhotoLabels(photos.size)
-    val markFill = MaterialTheme.colorScheme.primary
-    val markInk = MaterialTheme.colorScheme.onPrimary
+    // The phone while a walk records, or the place on a finished one its page has picked out.
+    val marked = position ?: spot?.let { PhoneFix(it.displayLat, it.displayLon, accuracyM = null, it.timestamp) }
+    val follows by rememberUpdatedState(follow)
     val path = remember { Path() }
     var canvasSize by remember { mutableStateOf(Size.Zero) }
-    // What the camera frames and zooms about: the canvas less the strip covered at its foot. The
-    // drawing below is laid on a canvas stretched up by that strip, which puts the camera's middle
-    // in the middle of the part left showing; MapCamera itself knows nothing of insets.
-    val covered = with(LocalDensity.current) { fitBottomInset.toPx() }
-    val frame = framed(canvasSize, covered)
-    if (tilted != null && interactive && drawn) {
+    // What the camera frames and zooms about: the canvas less the strips covered at its head and foot.
+    // MapCamera itself knows nothing of insets: see [MapCover].
+    val cover = with(LocalDensity.current) { MapCover(fitTopInset.toPx(), fitBottomInset.toPx()) }
+    val frame = cover.frame(canvasSize)
+    if (tilted != null && interactive) {
         val lat = fixes.firstOrNull()?.displayLat ?: position?.lat
         val lon = fixes.firstOrNull()?.displayLon ?: position?.lon
         // A degree of position changes the declination by a fraction of a degree: worth asking again past that.
-        // The map turns with the phone while the camera follows; zoomed or dragged by hand it holds
-        // still, and the arrow on the position turns instead.
+        // The map turns with the phone while the camera follows; dragged or turned by hand, or flown by
+        // the page, it holds still, and the arrow on the position turns instead.
         FollowCompass(tilt, remember(lat?.roundToInt(), lon?.roundToInt()) { mapDeclination(lat, lon) }) {
-            !camera.manual
+            follows && !camera.manual && !tilt.held
         }
     }
 
@@ -861,11 +907,10 @@ internal fun RouteMap(
     // Zoomed by hand, the middle follows the phone even where its box stays the same.
     // A route handed in but not yet worked out is no box yet: the camera, shared with the other map of
     // the walk, is left as it is rather than let out to the whole world and pulled about meanwhile.
-    // Nor does a map not drawn — the page's, under the full-screen one — move the camera they share.
     val pending = loading || (points.isNotEmpty() && !walk.isOf(points))
     val followed = if (camera.zoomed) position else null
-    LaunchedEffect(bounds, frame, follow, camera.manual, camera.zoomed, followed, pending, drawn) {
-        if (pending || !drawn) return@LaunchedEffect
+    LaunchedEffect(bounds, frame, follow, camera.manual, camera.zoomed, followed, pending) {
+        if (pending) return@LaunchedEffect
         camera.restrict(bounds, frame)
         when {
             !follow || camera.manual -> {
@@ -901,13 +946,10 @@ internal fun RouteMap(
     // boundary or the view leaves what was read. The one in hand keeps drawing meanwhile, so a
     // boundary shows as detail arriving rather than as the map blinking out. Conflated, because
     // during a pinch the view changes faster than the asset can be walked. Tilted, what is in sight
-    // reaches as far as the ground the camera looks across. Blank, the map reads nothing, nor do the
-    // relief's and the ground's readers below: the full-screen map over it reads for the same camera,
-    // and these would decode every view of it a second time. What they hold is kept for the way back.
+    // reaches as far as the ground the camera looks across.
     // A part of an asset that cannot be read leaves that layer as it was: the walk still draws.
     var level by remember(world) { mutableStateOf<MapLevel?>(null) }
-    LaunchedEffect(world, tilted, drawn) {
-        if (!drawn) return@LaunchedEffect
+    LaunchedEffect(world, tilted) {
         val map = world ?: return@LaunchedEffect
         // The camera's limit read in the snapshot too: a limit set once the route is worked out, the view
         // unmoved, is read again for.
@@ -936,9 +978,9 @@ internal fun RouteMap(
     // cells are a couple of pixels across, and again once the view leaves them or the zoom wants
     // another level. The patch in hand keeps drawing while the next is read.
     var townPatch by remember(towns) { mutableStateOf<TownPatch?>(null) }
-    LaunchedEffect(towns, tilted, drawn) {
+    LaunchedEffect(towns, tilted) {
         val mask = towns ?: return@LaunchedEffect
-        if (tilted != null || !drawn) return@LaunchedEffect
+        if (tilted != null) return@LaunchedEffect
         snapshotFlow {
             Triple(mask.levelForPixels(camera.degreesPerPixel()), camera.viewport(canvasSize), camera.limit)
         }
@@ -969,9 +1011,9 @@ internal fun RouteMap(
             if (bearingGap(wanted, lightFrom) >= RELIEF_LIGHT_STEP) lightFrom = wanted
         }
     }
-    LaunchedEffect(relief, style, shading, tilted, drawn) {
+    LaunchedEffect(relief, style, shading, tilted) {
         val source = relief ?: return@LaunchedEffect
-        if (!drawn || (shading == null && tilted == null)) return@LaunchedEffect
+        if (shading == null && tilted == null) return@LaunchedEffect
         var asked: Pair<Pair<Int, Float>, Rect>? = null
         // Whether the picture in hand was narrowed, the world too wide for one: what it holds is then
         // never all that is wanted, and it is shaded again only as the view nears its sides.
@@ -1023,8 +1065,8 @@ internal fun RouteMap(
     // levels the picture serves (see servesLattice), the view leaves what was classified, or a finer
     // map level arrives.
     var ground by remember { mutableStateOf<GroundImage?>(null) }
-    LaunchedEffect(world, towns, forest, tilted, dotSpacing, drawn) {
-        if (tilted == null || !drawn) return@LaunchedEffect
+    LaunchedEffect(world, towns, forest, tilted, dotSpacing) {
+        if (tilted == null) return@LaunchedEffect
         var classified: MapLevel? = null
         snapshotFlow {
             Triple(level to dotLevel(camera.pixelsPerUnit, dotSpacing), camera.viewport(canvasSize), camera.limit)
@@ -1066,15 +1108,14 @@ internal fun RouteMap(
                 .then(
                     when {
                         !interactive -> Modifier
-                        tilted != null -> Modifier.tiltGestures(camera, tilt, covered)
-                        else -> Modifier.mapGestures(camera, covered)
+                        tilted != null -> Modifier.tiltGestures(camera, tilt, cover)
+                        else -> Modifier.mapGestures(camera, cover)
                     },
                 ),
         ) {
-            // Blank, it reads nothing a turn or a pinch changes, so neither redraws it.
-            // Nor does a camera not yet framed, or a canvas of no size: a tilted view of either is all infinities.
-            if (!drawn || camera.pixelsPerUnit <= 0.0 || size.minDimension <= 0f) return@Canvas
-            inset(0f, -covered, 0f, 0f) {
+            // A camera not yet framed, or a canvas of no size: a tilted view of either is all infinities.
+            if (camera.pixelsPerUnit <= 0.0 || size.minDimension <= 0f) return@Canvas
+            inset(0f, -cover.above, 0f, -cover.below) {
                 if (tilted != null) {
                     val reliefHere = reliefImage.at(camera.centerX, camera.centerY)
                     // A ground picture the middle has left is not drawn: paper until the next is read.
@@ -1093,7 +1134,8 @@ internal fun RouteMap(
                     tilt.shownPitch = view.pitch
                     // Marched only above the sheet that covers the map's foot, and its rounded corners: the
                     // sheet is opaque, and the ground under it would be worked out every frame for nothing.
-                    clipRect(bottom = size.height - (coveredNow?.invoke() ?: covered) + SHEET_CORNER_ROOM.toPx()) {
+                    val sheet = size.height - cover.below - (coveredNow?.invoke() ?: cover.foot)
+                    clipRect(bottom = sheet + SHEET_CORNER_ROOM.toPx()) {
                         groundHere?.let {
                             with(tilted) { drawGround(it, reliefHere, heights, view, style.dots, solid) }
                         }
@@ -1106,7 +1148,7 @@ internal fun RouteMap(
                     }
                     val fog = picture.fogFor(view, reliefHere)
                     drawRouteTilted(walk, floors.takeIf { reliefHere != null }, heights, view, style, fog)
-                    drawPhotoMarksTilted(marks, labels, view, heights, markFill, markInk, style.land, fog)
+                    drawPhotoMarksTilted(marks, labels, view, heights, Color.White, style.land, fog)
                 } else {
                     level?.let { map ->
                         // The towns inside the land, after its relief: a town cell over a lake's shore is
@@ -1118,8 +1160,8 @@ internal fun RouteMap(
                         }
                     }
                     drawRoute(fixes, route, camera, path, style, ink)
-                    drawPhotoMarks(marks, labels, camera, markFill, markInk, style.land)
-                    position?.let { drawPosition(it, origin ?: it.lon, camera, markFill, style.land) }
+                    drawPhotoMarks(marks, labels, camera, Color.White, style.land)
+                    marked?.let { drawPosition(it, origin ?: it.lon, camera, PwnSun, Color.White) }
                 }
             }
         }
@@ -1127,10 +1169,10 @@ internal fun RouteMap(
         // many times a second, and drawn with the map every turn of it would re-project the ground, the
         // rivers and the walk underneath for an arrow's sake. While the camera follows, the map turns
         // with the phone and both layers redraw; held still by hand, only this one does.
-        if (tilted != null && position != null && drawn) {
+        if (tilted != null && marked != null) {
             Canvas(Modifier.matchParentSize().clip(shape)) {
                 if (camera.pixelsPerUnit <= 0.0 || size.minDimension <= 0f) return@Canvas
-                inset(0f, -covered, 0f, 0f) {
+                inset(0f, -cover.above, 0f, -cover.below) {
                     val reliefHere = reliefImage.at(camera.centerX, camera.centerY)
                     val (view, heights) = tiltView(
                         camera,
@@ -1141,15 +1183,15 @@ internal fun RouteMap(
                         frame,
                         ground?.covers,
                     )
-                    val from = origin ?: position.lon
                     drawPositionTilted(
-                        position,
-                        from,
+                        marked,
+                        origin ?: marked.lon,
                         view,
                         heights,
-                        markFill,
-                        style.land,
-                        tilt.facing,
+                        PwnSun,
+                        Color.White,
+                        // Only the phone faces a way: a place on a finished walk does not.
+                        tilt.facing.takeIf { position != null },
                         ground.fogFor(view, reliefHere),
                     )
                 }
@@ -1162,19 +1204,39 @@ internal fun RouteMap(
                 fixes.isEmpty() -> stringResource(R.string.track_map_follow_here)
                 else -> stringResource(R.string.track_map_fit)
             }
-            MapControls(
-                camera = camera,
-                expanded = expanded,
-                onToggle = onToggle,
-                fitLabel = fitLabel,
-                modifier = Modifier.align(Alignment.TopEnd).then(controlsInset),
-            )
+            // Side by side where the part of the map left showing is too short for both columns.
+            val low = canvasSize != Size.Zero && with(LocalDensity.current) { frame.height.toDp() } < CONTROLS_ROOM
+            ControlStrip(low, Modifier.align(Alignment.TopEnd).then(controlsInset)) {
+                if (tilted != null) TiltControls(camera, tilt)
+                // Zoomed by hand, the button is the way back to the framed walk as well as from a drag.
+                if ((camera.manual || camera.zoomed) && fitLabel != null) {
+                    OverlayDisc(
+                        Icons.Outlined.MyLocation,
+                        fitLabel,
+                        {
+                            tilt.held = false
+                            camera.follow()
+                        },
+                    )
+                }
+            }
             // Zoomed about the middle of the map, as a pinch with its fingers there would be, and
             // standing on the edge of whatever covers the map's foot rather than under it.
-            ZoomControls(
-                onZoom = { factor -> camera.zoomBy(factor, frame) },
-                modifier = Modifier.align(Alignment.BottomEnd).then(controlsInset).padding(bottom = fitBottomInset),
-            )
+            ControlStrip(
+                low,
+                Modifier.align(Alignment.BottomEnd).then(controlsInset).padding(bottom = fitBottomInset),
+            ) {
+                OverlayDisc(
+                    Icons.Outlined.Add,
+                    stringResource(R.string.a11y_zoom_in),
+                    { camera.zoomBy(MAP_ZOOM_STEP, frame) },
+                )
+                OverlayDisc(
+                    Icons.Outlined.Remove,
+                    stringResource(R.string.a11y_zoom_out),
+                    { camera.zoomBy(1f / MAP_ZOOM_STEP, frame) },
+                )
+            }
         }
     }
 }
@@ -1197,8 +1259,9 @@ private fun Rect.anyTurn(): Rect {
 
 /**
  * The tilted map's hands: one finger drags the ground under it, two pinch to zoom about the middle,
- * twist to turn the map — unless the phone's compass is turning it — and, drawn up or down together, tip
- * the camera between nearly overhead and nearly level with the ground. A double tap zooms in.
+ * twist to turn the map — out of the phone's compass's hands, once they mean it — and, drawn up or
+ * down together, tip the camera between nearly overhead and nearly level with the ground. A double tap
+ * zooms in.
  *
  * Which a two-finger move is, is told once, by its first stretch: mostly up or down with no pinch in
  * it, it tips; anything else pinches, twists and drags for the rest of the touch, as a map should.
@@ -1209,8 +1272,8 @@ private fun Rect.anyTurn(): Rect {
  * slowly still tip: at a few pixels an event no single step is long enough to tell, and the move
  * would fall to the pinch and the twist. See [dragsMap] and [tipsCamera].
  */
-private fun Modifier.tiltGestures(camera: MapCamera, tilt: MapTilt, covered: Float): Modifier =
-    pointerInput(camera, tilt, covered) {
+private fun Modifier.tiltGestures(camera: MapCamera, tilt: MapTilt, cover: MapCover): Modifier =
+    pointerInput(camera, tilt, cover) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
             val slop = viewConfiguration.touchSlop
@@ -1246,7 +1309,9 @@ private fun Modifier.tiltGestures(camera: MapCamera, tilt: MapTilt, covered: Flo
                         // middle, and their drift is not a drag that would stop the map following.
                         val drag = if (dragging) pan else Offset.Zero
                         val turn = event.calculateRotation()
-                        moveTilted(camera, tilt, event.calculateCentroid(), drag, zoom, turn, covered)
+                        // A twist meant as one takes the map from the compass; a pinch's few degrees do not.
+                        tilt.held = pair.twisted(turn) or tilt.held
+                        moveTilted(camera, tilt, event.calculateCentroid(), drag, zoom, turn, cover)
                     }
 
                     null -> Unit
@@ -1257,8 +1322,8 @@ private fun Modifier.tiltGestures(camera: MapCamera, tilt: MapTilt, covered: Flo
                 event.changes.forEach { if (taken && it.positionChanged()) it.consume() }
             } while (event.changes.any { it.pressed })
         }
-    }.pointerInput(camera, covered) {
-        detectTapGestures(onDoubleTap = { camera.zoomBy(MAP_ZOOM_STEP, framed(size.toSize(), covered)) })
+    }.pointerInput(camera, cover) {
+        detectTapGestures(onDoubleTap = { camera.zoomBy(MAP_ZOOM_STEP, cover.frame(size.toSize())) })
     }
 
 /** A two-finger move's way, pinch and twist since the second finger came down, until [tipsCamera] tells it. */
@@ -1269,6 +1334,7 @@ private class PairMove {
     private var pinch = 1f
     private var turn = 0f
     private var pitch: Float? = null
+    private var twist = 0f
 
     /**
      * The pitch this tip asks for, [by] degrees more: from the pitch on screen when it began, [shown],
@@ -1285,8 +1351,15 @@ private class PairMove {
         tipping = tipsCamera(path, pinch, turn, slop)
     }
 
+    /** Whether the fingers, [by] degrees more, have by now twisted far enough to mean it. */
+    fun twisted(by: Float): Boolean {
+        twist += by
+        return abs(twist) >= HOLD_TURN_DEG
+    }
+
     fun reset() {
         tipping = null
+        twist = 0f
         path = Offset.Zero
         pinch = 1f
         turn = 0f
@@ -1327,19 +1400,19 @@ private fun PointerInputScope.moveTilted(
     pan: Offset,
     zoom: Float,
     rotation: Float,
-    covered: Float,
+    cover: MapCover,
 ) {
-    val frame = framed(size.toSize(), covered)
-    // The compass holds the heading only while the camera follows: dragged still, the map turns by hand.
-    if (!tilt.compass || camera.manual) tilt.heading = (tilt.heading - rotation).mod(FULL_TURN_DEGREES)
+    val frame = cover.frame(size.toSize())
+    // The compass holds the heading only while the camera follows and nobody has turned the map by hand.
+    if (!tilt.compass || camera.manual || tilt.held) tilt.heading = (tilt.heading - rotation).mod(FULL_TURN_DEGREES)
     if (zoom != 1f) camera.zoomBy(zoom, frame)
     if (centroid == Offset.Unspecified || pan == Offset.Zero) return
-    val canvas = Size(size.width.toFloat(), size.height + covered)
+    val canvas = Size(size.width.toFloat(), size.height + cover.above + cover.below)
     // At the pitch the map was drawn at, which a mountainside behind may have made steeper than asked.
     val pitch = tilt.shownPitch ?: tilt.pitch
     val view = TiltCamera(camera.centerX, camera.centerY, camera.pixelsPerUnit, tilt.heading, pitch, canvas, 0f, 0f)
-    val before = view.groundUnder(centroid.x - pan.x, centroid.y + covered - pan.y)
-    val after = view.groundUnder(centroid.x, centroid.y + covered)
+    val before = view.groundUnder(centroid.x - pan.x, centroid.y + cover.above - pan.y)
+    val after = view.groundUnder(centroid.x, centroid.y + cover.above)
     if (before != null && after != null) camera.shift(before.x - after.x, before.y - after.y, frame)
 }
 
@@ -1349,6 +1422,9 @@ private const val TIP_STEEPNESS = 2f
 /** ...and pinches no more than this share. */
 private const val TIP_PINCH = 0.02f
 private const val TIP_TURN_DEG = 3f
+
+/** How far two fingers twist before the compass lets them have the map. */
+private const val HOLD_TURN_DEG = 12f
 
 /** Degrees the camera tips for each pixel two fingers are drawn up or down. */
 private const val PITCH_PER_PX = 0.15f
@@ -1368,23 +1444,36 @@ private val SHEET_CORNER_ROOM = 36.dp
 
 private const val FULL_TURN_DEGREES = 360f
 
-/** [size] less the strip [covered] at its foot: the part of a map its route is framed in. */
-private fun framed(size: Size, covered: Float): Size = Size(size.width, (size.height - covered).coerceAtLeast(0f))
+/** What stands over a map's edges, in pixels: a title bar's [head], and a sheet's [foot]. */
+@Immutable
+internal data class MapCover(val head: Float, val foot: Float) {
+    /**
+     * How far past its window the map is laid, over the top and under the bottom: what puts the camera's
+     * middle in the middle of the part left showing.
+     */
+    val above: Float get() = (foot - head).coerceAtLeast(0f)
+    val below: Float get() = (head - foot).coerceAtLeast(0f)
+
+    /** The part of a map of [size] left showing, which its route is framed in. */
+    fun frame(size: Size): Size = Size(size.width, (size.height - head - foot).coerceAtLeast(0f))
+}
 
 /**
  * Pinch, drag and double-tap, measured against the same frame the camera fits the route to, so the
  * point under the fingers is the point that stays under them even with a strip covered.
  */
-private fun Modifier.mapGestures(camera: MapCamera, covered: Float): Modifier =
-    pointerInput(camera, covered) {
+private fun Modifier.mapGestures(camera: MapCamera, cover: MapCover): Modifier {
+    val down = Offset(0f, cover.head)
+    return pointerInput(camera, cover) {
         detectTransformGestures { centroid, pan, zoom, _ ->
-            camera.transform(centroid, pan, zoom, framed(size.toSize(), covered))
+            camera.transform(centroid - down, pan, zoom, cover.frame(size.toSize()))
         }
-    }.pointerInput(camera, covered) {
+    }.pointerInput(camera, cover) {
         detectTapGestures(onDoubleTap = {
-            camera.transform(it, Offset.Zero, MAP_ZOOM_STEP, framed(size.toSize(), covered))
+            camera.transform(it - down, Offset.Zero, MAP_ZOOM_STEP, cover.frame(size.toSize()))
         })
     }
+}
 
 /**
  * Each photograph's number, laid out once rather than on every frame a pinch draws: a disc's figure
@@ -1397,60 +1486,82 @@ private fun rememberPhotoLabels(count: Int): List<TextLayoutResult> {
     return remember(count, measurer, style) { List(count) { measurer.measure(photoNumber(it + 1), style) } }
 }
 
-/**
- * Back to following — the route, or the phone where no route is drawn, as [fitLabel] says, and
- * only once the view was moved by hand and there is something to follow — and in or out of full
- * screen where the map has a [onToggle] for it. The label promises the route and not the whole of
- * it: one wider than the farthest view ([MAP_FARTHEST_ZOOM]) comes back framed about its middle,
- * with its ends past the edges. Two buttons at most, and only when they mean
- * something. No gap is set between them: each button's 48dp target already stands a little
- * outside its drawn 40dp, and a gap on top of that would only push the second one further along the map.
- */
+/** The map's own buttons, one under another, or side by side where the map showing is [low]. */
 @Composable
-private fun MapControls(
-    camera: MapCamera,
-    expanded: Boolean,
-    onToggle: (() -> Unit)?,
-    fitLabel: String?,
-    modifier: Modifier = Modifier,
-) {
-    Row(modifier) {
-        // Zoomed by hand, the button is the way back to the framed walk as well as from a drag.
-        if ((camera.manual || camera.zoomed) && fitLabel != null) {
-            MapButton(Icons.Outlined.MyLocation, fitLabel, camera::follow)
-        }
-        onToggle?.let { toggle ->
-            MapButton(
-                if (expanded) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                stringResource(if (expanded) R.string.track_map_close else R.string.track_map_expand),
-                toggle,
-            )
-        }
+private fun ControlStrip(low: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (low) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(CONTROL_GAP)) { content() }
+    } else {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(CONTROL_GAP)) { content() }
     }
 }
 
 /**
- * Minus and plus: the zoom a pinch gives, for one finger, a keyboard or a switch. Side by side rather
- * than stacked, so that in the shorter map a window on its side gets they stay clear of the buttons
- * in the top corner.
+ * How the camera stands. The compass shows where north is, and a tap brings north to the top and holds
+ * it there; once held, the next tap lets the map turn with the phone again. Under it, straight down on
+ * the map or low across it.
  */
 @Composable
-private fun ZoomControls(onZoom: (Float) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier) {
-        MapButton(Icons.Outlined.Remove, stringResource(R.string.a11y_zoom_out)) { onZoom(1f / MAP_ZOOM_STEP) }
-        MapButton(Icons.Outlined.Add, stringResource(R.string.a11y_zoom_in)) { onZoom(MAP_ZOOM_STEP) }
+private fun TiltControls(camera: MapCamera, tilt: MapTilt) {
+    val scope = rememberCoroutineScope()
+    val turning = remember { Mutex() }
+    fun move(from: Float, to: Float, set: (Float) -> Unit) {
+        val _ = scope.launch {
+            turning.withLock { animate(from, to, animationSpec = PwnMotion.effects()) { now, _ -> set(now) } }
+        }
+    }
+    // Let go again only where a compass will turn it: without one, north is all the button can bring.
+    val lets = tilt.compass && tilt.held
+    val red = MaterialTheme.colorScheme.error
+    MapDisc(
+        stringResource(if (lets) R.string.track_map_turn else R.string.track_map_north),
+        onClick = {
+            tilt.held = !lets
+            if (lets) {
+                camera.follow()
+            } else {
+                val from = if (tilt.heading > FULL_TURN_DEGREES / 2) tilt.heading - FULL_TURN_DEGREES else tilt.heading
+                move(from, 0f) { tilt.heading = it.mod(FULL_TURN_DEGREES) }
+            }
+        },
+    ) {
+        val rest = PwnMuted.copy(alpha = NEEDLE_REST_ALPHA)
+        Canvas(Modifier.size(NEEDLE_WIDTH, NEEDLE_LENGTH).graphicsLayer { rotationZ = -tilt.heading }) {
+            val half = Path().apply {
+                moveTo(size.width / 2, 0f)
+                lineTo(size.width, size.height / 2)
+                lineTo(0f, size.height / 2)
+                close()
+            }
+            drawPath(half, red)
+            rotate(FULL_TURN_DEGREES / 2) { drawPath(half, rest) }
+        }
+    }
+    val flat = tilt.pitch >= FLAT_PITCH
+    MapDisc(
+        stringResource(if (flat) R.string.track_map_tilted else R.string.track_map_flat),
+        onClick = { move(tilt.pitch, if (flat) DEFAULT_PITCH else MAX_PITCH) { tilt.pitch = it } },
+    ) {
+        Text(
+            if (flat) "3D" else "2D",
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
+            // The sign stays inside its disc however large the words of the page are set.
+            autoSize = TextAutoSize.StepBased(maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
+            maxLines = 1,
+        )
     }
 }
 
-/**
- * Material's small tonal icon button at its own size: a 40dp button with a 24dp icon inside a 48dp
- * target. Pinned to 36dp, the target would shrink with it, and on a map the Canvas under the
- * button takes every touch that misses.
- */
-@Composable
-private fun MapButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick) { Icon(icon, label, tint = PwnMuted) }
-}
+/** How much of the map must show between its title and the sheet for its five buttons to stand in columns. */
+private val CONTROLS_ROOM = 290.dp
+private val CONTROL_GAP = 8.dp
+private val NEEDLE_WIDTH = 9.dp
+private val NEEDLE_LENGTH = 26.dp
+private const val NEEDLE_REST_ALPHA = 0.55f
+
+/** From this pitch on the map counts as seen from straight above. */
+private const val FLAT_PITCH = (DEFAULT_PITCH + MAX_PITCH) / 2
 
 /** The least time between two layings of a walk still recording into the ground, in milliseconds. */
 private const val WALK_REFIT_MS = 15_000L
@@ -1637,26 +1748,37 @@ private fun DrawScope.drawRouteMarks(
 ) {
     fun at(index: Int) = camera.screenPosition(route[index * 2], route[index * 2 + 1], size)
 
-    // A stop is one mark, not the hundred fixes it was recorded as: consecutive marks of a kind
-    // landing on the same pixel are the same dot drawn again.
-    var lastStop = Offset.Infinite
+    // Consecutive spikes landing on the same pixel are the same dot drawn again.
     var lastSpike = Offset.Infinite
     points.indices.forEach { index ->
         val center = at(index)
         if (offCanvas(center, center, size)) return@forEach
-        if (points[index].movementType == RouteMovement.STOPPED.name && apart(lastStop, center)) {
-            drawCircle(style.stopped, radius = MAP_STOP_RADIUS.toPx(), center = center)
-            lastStop = center
-        }
+        if (points.stopsAt(index)) drawStopMark(center, style)
         if (points[index].environmentSpike && apart(lastSpike, center)) {
             drawCircle(style.spike, radius = 2.5.dp.toPx(), center = center)
             lastSpike = center
         }
     }
-    drawCircle(style.start, radius = MAP_END_RADIUS.toPx(), center = at(0))
-    if (points.size > 1) {
-        drawCircle(style.end, radius = MAP_END_RADIUS.toPx(), center = at(points.lastIndex))
-    }
+    if (points.size > 1) drawEndMark(at(points.lastIndex), style, start = false)
+    drawEndMark(at(0), style, start = true)
+}
+
+/** Whether the walker stopped at fix [index]: a stop is one mark, not the hundred fixes it was recorded as. */
+internal fun List<TrackPointEntity>.stopsAt(index: Int): Boolean =
+    this[index].movementType == RouteMovement.STOPPED.name &&
+        (index == 0 || this[index - 1].movementType != RouteMovement.STOPPED.name)
+
+/** Where the walker stood: a small disc ringed in the ground's colour, so it reads on a line of any ink. */
+internal fun DrawScope.drawStopMark(center: Offset, style: MapStyle) {
+    drawCircle(style.land, radius = (MAP_STOP_RADIUS + MAP_MARK_RIM).toPx(), center = center)
+    drawCircle(style.stopped, radius = MAP_STOP_RADIUS.toPx(), center = center)
+}
+
+/** An end of the walk, white on the ground's colour: the [start] a ring, the finish a full disc. */
+internal fun DrawScope.drawEndMark(center: Offset, style: MapStyle, start: Boolean) {
+    drawCircle(style.land, radius = MAP_END_RADIUS.toPx(), center = center)
+    drawCircle(Color.White, radius = (MAP_END_RADIUS - MAP_MARK_RIM).toPx(), center = center)
+    if (start) drawCircle(style.land, radius = (MAP_END_RADIUS - MAP_MARK_RIM * 3).toPx(), center = center)
 }
 
 /**
@@ -1691,8 +1813,8 @@ private fun DrawScope.drawsSegment(
 
 /**
  * Each photograph where it was taken: a pale wedge for the way the camera faced, then a numbered
- * disc ringed in the colour of the ground, so a disc lying on a line of its own colour still reads
- * as a disc. Every wedge is laid before any disc, so no wedge covers a neighbour's number.
+ * disc ringed in the colour of the ground, so a disc lying on a white line still reads as a disc. Every
+ * wedge is laid before any disc, so no wedge covers a neighbour's number.
  */
 private fun DrawScope.drawPhotoMarks(
     marks: List<PhotoMark>,
@@ -1700,7 +1822,6 @@ private fun DrawScope.drawPhotoMarks(
     camera: MapCamera,
     fill: Color,
     ink: Color,
-    ring: Color,
 ) {
     if (marks.isEmpty() || camera.pixelsPerUnit <= 0.0) return
     val reach = PHOTO_VIEW_LENGTH.toPx()
@@ -1717,16 +1838,19 @@ private fun DrawScope.drawPhotoMarks(
     }
     marks.forEach { mark ->
         val label = labels.getOrNull(mark.number - 1) ?: return@forEach
-        val center = camera.screenPosition(mark.x, mark.y, size)
-        // The disc grows with its figure, so a large font or a three-figure count still fits inside.
-        val radius = maxOf(
-            PHOTO_MARK_RADIUS.toPx(),
-            maxOf(label.size.width, label.size.height) / 2f + PHOTO_MARK_PADDING.toPx(),
-        )
-        drawCircle(ring, radius = radius + PHOTO_MARK_RING.toPx(), center = center)
-        drawCircle(fill, radius = radius, center = center)
-        drawText(label, ink, center - Offset(label.size.width / 2f, label.size.height / 2f))
+        drawPhotoDisc(label, camera.screenPosition(mark.x, mark.y, size), fill, ink)
     }
+}
+
+/** A photograph's disc in [fill], ringed and numbered in [ink]. It grows with its figure, so a large font fits. */
+internal fun DrawScope.drawPhotoDisc(label: TextLayoutResult, center: Offset, fill: Color, ink: Color) {
+    val radius = maxOf(
+        PHOTO_MARK_RADIUS.toPx(),
+        maxOf(label.size.width, label.size.height) / 2f + PHOTO_MARK_PADDING.toPx(),
+    )
+    drawCircle(ink, radius = radius + PHOTO_MARK_RING.toPx(), center = center)
+    drawCircle(fill, radius = radius, center = center)
+    drawText(label, ink, center - Offset(label.size.width / 2f, label.size.height / 2f))
 }
 
 /**
@@ -1829,9 +1953,9 @@ internal fun photoNumber(number: Int): String = NumberFormat.getIntegerInstance(
 internal const val PHOTO_VIEW_SPREAD = 60f
 
 /** How far the wedge reaches from the disc it comes out of. */
-private val PHOTO_VIEW_LENGTH = 28.dp
-private const val PHOTO_VIEW_ALPHA = 0.3f
-private val PHOTO_MARK_RADIUS = 10.dp
+internal val PHOTO_VIEW_LENGTH = 34.dp
+internal const val PHOTO_VIEW_ALPHA = 0.3f
+private val PHOTO_MARK_RADIUS = 11.dp
 private val PHOTO_MARK_PADDING = 3.dp
 private val PHOTO_MARK_RING = 1.5.dp
 
@@ -1850,10 +1974,13 @@ private fun DrawScope.offCanvas(from: Offset, to: Offset, bounds: Size): Boolean
 }
 
 /** The widest mark on the route: the dots at its two ends, drawn in [drawRouteMarks]. */
-private val MAP_END_RADIUS = 4.dp
+internal val MAP_END_RADIUS = 8.dp
+
+/** The ground's colour round a mark, and half of the start's ring. */
+private val MAP_MARK_RIM = 1.5.dp
 
 /** A stop's dot on the map, and the stops' key in the legend. */
-private val MAP_STOP_RADIUS = 3.dp
+private val MAP_STOP_RADIUS = 4.dp
 
 /**
  * How wide the line is drawn where the walker moved as [movement].
@@ -2031,24 +2158,27 @@ internal fun RouteLegend(style: MapStyle) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        LegendItem(style.walk, stringResource(R.string.track_walking_counted), RouteMovement.WALKING)
-        LegendItem(style.run, stringResource(R.string.track_running), RouteMovement.RUNNING)
-        LegendItem(style.vehicle, stringResource(R.string.track_vehicle), RouteMovement.VEHICLE)
-        LegendItem(style.stopped, stringResource(R.string.track_stops), RouteMovement.STOPPED)
+        LegendItem(style, stringResource(R.string.track_walking_counted), RouteMovement.WALKING)
+        LegendItem(style, stringResource(R.string.track_running), RouteMovement.RUNNING)
+        LegendItem(style, stringResource(R.string.track_vehicle), RouteMovement.VEHICLE)
+        LegendItem(style, stringResource(R.string.track_stops), RouteMovement.STOPPED)
     }
 }
 
-/** One key and its word. The key is a piece of the line as the map draws it, or a stop's dot. */
+/**
+ * One key and its word. The key is a piece of the line as the map draws it, or a stop's dot, on a chip
+ * of the map's own ground: the inks are light, and on a white page alone they would all but vanish.
+ */
 @Composable
-private fun LegendItem(color: Color, label: String, movement: RouteMovement) {
+private fun LegendItem(style: MapStyle, label: String, movement: RouteMovement) {
+    val color = style.of(movement.name)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.size(LEGEND_KEY_WIDTH, LEGEND_KEY_HEIGHT)) {
+        Canvas(Modifier.size(LEGEND_KEY_WIDTH, LEGEND_KEY_HEIGHT).clip(CircleShape).background(style.land)) {
             if (movement == RouteMovement.STOPPED) {
                 drawCircle(color, radius = MAP_STOP_RADIUS.toPx(), center = center)
             } else {
                 val width = routeWidth(movement.name).toPx()
-                // Inset by half the stroke, so a round end stays inside the key.
-                val inset = width / 2
+                val inset = LEGEND_KEY_INSET.toPx()
                 drawLine(color, Offset(inset, center.y), Offset(size.width - inset, center.y), width, StrokeCap.Round)
             }
         }
@@ -2056,8 +2186,9 @@ private fun LegendItem(color: Color, label: String, movement: RouteMovement) {
     }
 }
 
-private val LEGEND_KEY_WIDTH = 20.dp
-private val LEGEND_KEY_HEIGHT = 8.dp
+private val LEGEND_KEY_WIDTH = 30.dp
+private val LEGEND_KEY_HEIGHT = 16.dp
+private val LEGEND_KEY_INSET = 6.dp
 
 internal fun List<TrackPointEntity>.stopCount(): Int {
     var previousStopped = false
@@ -2074,11 +2205,9 @@ internal fun List<TrackPointEntity>.stopCount(): Int {
  * Everything the map panel is painted with, in one object because the whole set swaps together
  * when the theme does.
  *
- * The tones follow the atlas convention every phone map uses — water behind, land over it, built-up
- * ground a shade apart — so the panel reads as a map rather than as a diagram. The route sits on
- * top and has to stay legible on either ground, which is why its segment colours belong here too:
- * the daylight set is dark ink on paper, the night set is lifted so it does not disappear into the
- * land.
+ * The ground is the slate of every page about a walk, the land points of light on it, forests, towns
+ * and water each in a colour of their own. The route sits on top in the brightest inks there are, and
+ * has to stay legible on either ground, which is why its segment colours belong here too.
  */
 internal class MapStyle(
     val ground: MapGround,
@@ -2088,8 +2217,6 @@ internal class MapStyle(
     val stopped: Color,
     val unknown: Color,
     val spike: Color,
-    val start: Color,
-    val end: Color,
 ) {
     /** The water the map is laid on where it is drawn in lines and fills. */
     val water: Color get() = ground.water
@@ -2140,137 +2267,134 @@ private const val RIVER_ZOOM = 0.05
 private const val COUNTRY_ZOOM = 0.02
 private const val REGION_ZOOM = 0.006
 
+/** The slate the map's pages stand on, as it is by night. */
+private val NIGHT_PAPER = PwnGround.SLATE.dark
+
 /** The heights in metres the relief's tints are pinned to, by day and by night alike. Declared before
  * the two styles: a file's top-level values are set in the order they are written. */
 private val RELIEF_HEIGHTS = floatArrayOf(-50f, 0f, 200f, 500f, 900f, 1_400f, 2_100f, 3_000f, 4_000f, 5_200f)
 
-// Lowland sage, cream hills, tan mountains, grey rock and snow, shadowed toward slate. Tuned on
-// previews drawn with WorldRelief's own shading from the shipped heights: the Alps read at a glance,
-// a plain stays quiet under the line.
+// Pale slate rising to white snow, shadowed back toward the paper: the land is dots of light on a dark
+// ground, so the height is told by how bright they are and the slope by how big.
 private val DAY_RELIEF = ReliefPalette(
     heights = RELIEF_HEIGHTS,
     colors = listOf(
-        Color(0xFFE4EDD9), Color(0xFFE6EEDB), Color(0xFFE9EFD9), Color(0xFFEFEFD6), Color(0xFFEEE5CC),
-        Color(0xFFE5D6BA), Color(0xFFDBC8AB), Color(0xFFD1C5B7), Color(0xFFDEDAD5), Color(0xFFF6F6F6),
+        Color(0xFF9FACC0), Color(0xFFA4B1C5), Color(0xFFADB9CC), Color(0xFFB7C2D2), Color(0xFFC1CBD9),
+        Color(0xFFCCD5E0), Color(0xFFD8DFE8), Color(0xFFE3E8EE), Color(0xFFEFF2F5), Color(0xFFFCFDFE),
     ),
-    shadow = Color(0xFF6E7F96),
+    shadow = Color(0xFF5C6A82),
     light = Color(0xFFFFFFFF),
     shadowStrength = 1.6f,
     lightStrength = 0.7f,
     slopeStrength = 0.45f,
 )
 
-// The day's ramp at night: the same heights, dark and close together, lit from the same side.
+// The day's ramp at night: the same heights, a step darker, lit from the same side.
 private val NIGHT_RELIEF = ReliefPalette(
     heights = RELIEF_HEIGHTS,
     colors = listOf(
-        Color(0xFF233243), Color(0xFF243344), Color(0xFF273545), Color(0xFF2C3946), Color(0xFF303A46),
-        Color(0xFF353C46), Color(0xFF3A3E47), Color(0xFF40434B), Color(0xFF4A4D54), Color(0xFF595C62),
+        Color(0xFF75839A), Color(0xFF79879E), Color(0xFF808EA5), Color(0xFF8997AD), Color(0xFF93A0B4),
+        Color(0xFF9DA9BC), Color(0xFFA8B3C4), Color(0xFFB3BDCC), Color(0xFFC0C9D5), Color(0xFFD0D7E0),
     ),
-    shadow = Color(0xFF0A0F16),
-    light = Color(0xFF6B7C96),
-    shadowStrength = 1.5f,
-    lightStrength = 0.6f,
+    shadow = Color(0xFF3F4B5F),
+    light = Color(0xFFDCE3EC),
+    shadowStrength = 1.6f,
+    lightStrength = 0.7f,
     slopeStrength = 0.45f,
 )
 
-// Where the dots' shader runs, the map is dots on paper: the land tinted by the relief, sized by its
-// shading, forests green, towns lavender, water blue, rivers and streams rows of dots of their own —
-// see MapDots.kt. Without it, it is drawn in lines and fills: land over the water the panel is painted
-// with, the relief over the land, then what covers the ground, then the rivers across it, and each
-// town a filled circle. The layer numbers are the ones tools/world-map.py writes: land, lake, river,
-// glacier, playa, stream. Ice and salt are drawn see-through, so the relief's shading still models
-// the ice cap's dome and the basin a salt flat lies in. A great river is drawn from a continent's
-// view, a stream only from a region's, and narrower.
+/** What the line is drawn in, by day and by night: light on slate, which both grounds are. */
+private val WALK_INK = Color(0xFFFFD65C)
+private val RUN_INK = Color(0xFFFF8573)
+private val VEHICLE_INK = Color(0xFFFFFFFF)
+private val STOP_INK = Color(0xFFFFB199)
+private val UNKNOWN_INK = Color(0xFFC3CCDA)
+private val SPIKE_INK = Color(0xFF9CC8FF)
+
+// Where the dots' shader runs, the map is dots on slate, the ground every page of a walk stands on: the
+// land pale by its height and bigger where a slope is lit, forests green, towns cream, water blue,
+// rivers and streams rows of dots of their own — see MapDots.kt. Without it, it is drawn in lines and
+// fills: land over the water the panel is painted with, the relief over the land, then what covers the
+// ground, then the rivers across it, and each town a filled circle. The layer numbers are the ones
+// tools/world-map.py writes: land, lake, river, glacier, playa, stream. Ice and salt are drawn
+// see-through, so the relief's shading still models the ice cap's dome and the basin a salt flat lies
+// in. A great river is drawn from a continent's view, a stream only from a region's, and narrower.
 internal val DAY_MAP = MapStyle(
     ground = MapGround(
-        water = Color(0xFFBBD7EF),
+        water = Color(0xFF34507A),
         pens = listOf(
-            MapPen(LAND_LAYER, Color(0xFFF7F7F5), fill = true, relief = DAY_RELIEF),
-            MapPen(GLACIER_LAYER, Color(0xB8FAFCFF), fill = true),
-            MapPen(SALT_LAYER, Color(0x99EFE4CC), fill = true),
-            MapPen(LAKE_LAYER, Color(0xFFBBD7EF), fill = true),
-            // A shade deeper than the lakes: a line this thin in the lakes' own blue would vanish into
-            // the pale green of the lowlands it runs through.
-            MapPen(STREAM_LAYER, Color(0xFFA9CCEC), 0.7.dp, upTo = REGION_ZOOM),
-            MapPen(RIVER_LAYER, Color(0xFF9CC3EA), 1.3.dp, upTo = RIVER_ZOOM),
+            MapPen(LAND_LAYER, Color(0xFF48566D), fill = true, relief = DAY_RELIEF),
+            MapPen(GLACIER_LAYER, Color(0x99E4EEFA), fill = true),
+            MapPen(SALT_LAYER, Color(0x80D9CBA8), fill = true),
+            MapPen(LAKE_LAYER, Color(0xFF34507A), fill = true),
+            MapPen(STREAM_LAYER, Color(0xFF5B8FD6), 0.7.dp, upTo = REGION_ZOOM),
+            MapPen(RIVER_LAYER, Color(0xFF6FA8EE), 1.3.dp, upTo = RIVER_ZOOM),
         ),
-        town = Color(0xBFEDEDE8),
+        town = Color(0xFF4C5566),
         dots = MapDots(
-            paper = Color(0xFFF8F8F5),
+            paper = Color(0xFF48566D),
             land = DotLand(
-                flat = Color(0xFFE4EDD9),
-                ink = Color(0xFF66768C),
-                inkShare = 0.42f,
-                sizes = DotSizes(at = 0.27f, lumAt = 0.9f, gain = 1.4f),
+                flat = Color(0xFFADB9CC),
+                ink = Color(0xFFDCE3EC),
+                inkShare = 0.3f,
+                sizes = DotSizes(at = 0.27f, lumAt = 0.72f, gain = -0.9f),
             ),
-            // A full blue, a size up from the land's: pale, water would be the one thing on the map nobody sees.
-            water = Color(0xFF2F7FD6),
-            forest = Color(0xFF5FAE6E),
-            town = Color(0xFFA3ABC8),
-            ice = Color(0xFFC3D3E6),
+            water = Color(0xFF6FA8EE),
+            forest = Color(0xFF58C27C),
+            town = Color(0xFFE2DBC2),
+            ice = Color(0xFFE4F1FF),
             salt = Color(0xFFE0CFA6),
             pens = listOf(
-                MapPen(STREAM_LAYER, Color(0xFF4A8FDC), 2.4.dp, upTo = REGION_ZOOM, dots = 3.8.dp),
-                MapPen(RIVER_LAYER, Color(0xFF2F7FD6), 3.2.dp, upTo = RIVER_ZOOM, dots = 4.6.dp),
+                MapPen(STREAM_LAYER, Color(0xFF6BA1E6), 2.4.dp, upTo = REGION_ZOOM, dots = 3.8.dp),
+                MapPen(RIVER_LAYER, Color(0xFF7DB4F8), 3.2.dp, upTo = RIVER_ZOOM, dots = 4.6.dp),
             ),
         ),
     ),
-    walk = Color(0xFF1B5E20),
-    run = Color(0xFF1565C0),
-    vehicle = Color(0xFFC62828),
-    // Amber at map weight, not at signal weight. #F9A825 measures 1.84:1 on the land it is drawn
-    // on, 1.68:1 on built-up ground and 1.89:1 as the legend key on the page, against the 3:1 WCAG
-    // 1.4.11 asks of a graphical object; #B26A00 is 3.95:1, 3.61:1 and 4.06:1 on those same three.
-    stopped = Color(0xFFB26A00),
-    unknown = Color(0xFF757575),
-    spike = Color(0xFF254D9E),
-    start = Color(0xFF2E7D32),
-    end = Color(0xFF212121),
+    walk = WALK_INK,
+    run = RUN_INK,
+    vehicle = VEHICLE_INK,
+    stopped = STOP_INK,
+    unknown = UNKNOWN_INK,
+    spike = SPIKE_INK,
 )
 
-// The night values make a quiet dark map: the
-// contrast lives in the water. At night the dots are lighter than the paper, and a lit slope is the
-// bigger dot rather than a shadowed one.
 internal val NIGHT_MAP = MapStyle(
     ground = MapGround(
-        water = Color(0xFF17263C),
+        water = Color(0xFF22344F),
         pens = listOf(
-            MapPen(LAND_LAYER, Color(0xFF242F3E), fill = true, relief = NIGHT_RELIEF),
-            MapPen(GLACIER_LAYER, Color(0x8C4B576A), fill = true),
-            MapPen(SALT_LAYER, Color(0x80403E3A), fill = true),
-            MapPen(LAKE_LAYER, Color(0xFF17263C), fill = true),
-            MapPen(STREAM_LAYER, Color(0xFF1F3858), 0.7.dp, upTo = REGION_ZOOM),
-            MapPen(RIVER_LAYER, Color(0xFF26446C), 1.3.dp, upTo = RIVER_ZOOM),
+            MapPen(LAND_LAYER, NIGHT_PAPER, fill = true, relief = NIGHT_RELIEF),
+            MapPen(GLACIER_LAYER, Color(0x80A9BACF), fill = true),
+            MapPen(SALT_LAYER, Color(0x80857B62), fill = true),
+            MapPen(LAKE_LAYER, Color(0xFF22344F), fill = true),
+            MapPen(STREAM_LAYER, Color(0xFF3F6DAA), 0.7.dp, upTo = REGION_ZOOM),
+            MapPen(RIVER_LAYER, Color(0xFF4F85CB), 1.3.dp, upTo = RIVER_ZOOM),
         ),
-        town = Color(0xBF2A3547),
+        town = Color(0xFF3C434F),
         dots = MapDots(
-            paper = Color(0xFF1A2230),
+            paper = NIGHT_PAPER,
             land = DotLand(
-                flat = Color(0xFF243344),
-                ink = Color(0xFF8D9BB0),
-                inkShare = 0.4f,
-                sizes = DotSizes(at = 0.26f, lumAt = 0.22f, gain = -1.2f),
+                flat = Color(0xFF808EA5),
+                ink = Color(0xFFB4BFCE),
+                inkShare = 0.3f,
+                sizes = DotSizes(at = 0.27f, lumAt = 0.56f, gain = -0.9f),
             ),
-            water = Color(0xFF4A8FE0),
-            forest = Color(0xFF3F8F5A),
-            town = Color(0xFF6E79A4),
-            ice = Color(0xFF8FA2BC),
-            salt = Color(0xFF8C7D5E),
+            water = Color(0xFF5590DE),
+            forest = Color(0xFF43A266),
+            town = Color(0xFFBBB49C),
+            ice = Color(0xFFB4C5DA),
+            salt = Color(0xFFA99A74),
             pens = listOf(
-                MapPen(STREAM_LAYER, Color(0xFF3F7FCB), 2.4.dp, upTo = REGION_ZOOM, dots = 3.8.dp),
-                MapPen(RIVER_LAYER, Color(0xFF4A8FE0), 3.2.dp, upTo = RIVER_ZOOM, dots = 4.6.dp),
+                MapPen(STREAM_LAYER, Color(0xFF4F86CC), 2.4.dp, upTo = REGION_ZOOM, dots = 3.8.dp),
+                MapPen(RIVER_LAYER, Color(0xFF5E98E2), 3.2.dp, upTo = RIVER_ZOOM, dots = 4.6.dp),
             ),
         ),
     ),
-    walk = Color(0xFF66BB6A),
-    run = Color(0xFF64B5F6),
-    vehicle = Color(0xFFEF5350),
-    stopped = Color(0xFFFFCA28),
-    unknown = Color(0xFFBDBDBD),
-    spike = Color(0xFF9BB9F6),
-    start = Color(0xFF81C784),
-    end = Color(0xFFFAFAFA),
+    walk = WALK_INK,
+    run = RUN_INK,
+    vehicle = VEHICLE_INK,
+    stopped = STOP_INK,
+    unknown = UNKNOWN_INK,
+    spike = SPIKE_INK,
 )
 
 /**
@@ -2307,8 +2431,8 @@ internal fun routeBounds(route: DoubleArray): Rect? {
     return Rect(minX.toFloat(), minY.toFloat(), maxX.toFloat(), maxY.toFloat())
 }
 
-private val TrackPointEntity.displayLat: Double get() = correctedLat ?: lat
-private val TrackPointEntity.displayLon: Double get() = correctedLon ?: lon
+internal val TrackPointEntity.displayLat: Double get() = correctedLat ?: lat
+internal val TrackPointEntity.displayLon: Double get() = correctedLon ?: lon
 
 private fun Context.sendToService(action: String) =
     ContextCompat.startForegroundService(this, Intent(this, StepService::class.java).setAction(action))

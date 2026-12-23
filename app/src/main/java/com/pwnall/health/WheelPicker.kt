@@ -36,7 +36,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,46 +55,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
-
-/**
- * [formatter] is deliberately not `@Composable`: it runs once per visible row inside the wheel's
- * `LazyColumn`, and a composable lambda there would open a recomposition scope per row and force
- * itself into the middle of the parameter list, where Compose wants the trailing slot free for the
- * event callback. Callers that need a string resource read it before the call and capture it.
- */
-@Composable
-internal fun WheelPickerCard(
-    label: String,
-    value: Int,
-    values: List<Int>,
-    formatter: (Int) -> String,
-    onValue: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var open by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    val formatted = formatter(value)
-    // The description replaces the card's own text for a screen reader, so it has to carry the
-    // label too: two of these cards side by side otherwise announce two bare numbers.
-    val description = androidx.compose.ui.res.stringResource(
-        R.string.picker_value_description,
-        label,
-        formatted,
-    )
-    PickerCard(label, formatted, description, onClick = { open = true }, modifier = modifier)
-    if (open) {
-        WheelPickerDialog(
-            label = label,
-            initialValue = value,
-            values = values,
-            formatter = formatter,
-            onDismiss = { open = false },
-            onConfirm = {
-                onValue(it)
-                open = false
-            },
-        )
-    }
-}
 
 @Composable
 internal fun ClockTimePickerCard(
@@ -259,45 +218,6 @@ internal fun clockText(minuteOfDay: Int): String {
  * "٠٨:00–08:37".
  */
 internal fun hourText(hour: Int): String = String.format(Locale.ROOT, "%02d:00", hour)
-
-@Composable
-internal fun WheelPickerDialog(
-    label: String,
-    initialValue: Int,
-    values: List<Int>,
-    formatter: (Int) -> String,
-    onDismiss: () -> Unit,
-    onConfirm: (Int) -> Unit,
-) {
-    val safeValues = remember(values) { values.ifEmpty { listOf(initialValue) } }
-    var value by rememberSaveable(initialValue, safeValues) {
-        mutableIntStateOf(initialValue.takeIf { it in safeValues } ?: safeValues.first())
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(androidx.compose.ui.res.stringResource(R.string.picker_change_title, label))
-        },
-        text = {
-            Wheel(
-                values = safeValues,
-                selected = value,
-                formatter = formatter,
-                onSelected = { value = it },
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(value) }) {
-                Text(androidx.compose.ui.res.stringResource(R.string.common_done))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(androidx.compose.ui.res.stringResource(R.string.common_cancel))
-            }
-        },
-    )
-}
 
 /**
  * The wheel itself, without the dialog around it. Onboarding puts it straight on the page — a

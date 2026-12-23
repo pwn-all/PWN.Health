@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -44,14 +48,11 @@ import kotlin.math.max
 /**
  * The page under the Intimate screen's top bar. [sex] decides whether the mornings are there at all
  * ([morningCheckOffered]) and which ticks are marked; [alcohol] is whether the profile is offered the
- * alcohol diary ([habitsOffered]).
- *
- * The page scrolls itself and centres its empty line in whatever height it is given, so [modifier]
- * must hand it the bounded room under the top bar — the screen body's `weight(1f)` — and never a
- * scrolling column.
+ * alcohol diary ([habitsOffered]). The charts are all of the same weeks and share the chosen one, which
+ * the title names.
  */
 @Composable
-internal fun IntimateChartsPage(modifier: Modifier, sex: String?, alcohol: Boolean) {
+internal fun IntimateChartsPage(onBack: () -> Unit, sex: String?, alcohol: Boolean) {
     val app = LocalContext.current.applicationContext
     val db = remember(app) { StepsDb.get(app) }
     val today = rememberToday()
@@ -71,27 +72,79 @@ internal fun IntimateChartsPage(modifier: Modifier, sex: String?, alcohol: Boole
         value = withContext(Dispatchers.Default) { intimateChartsData(rows, days, today, mornings, alcohol) }
     }
     val shown = data
-    when {
-        shown == null -> Box(modifier.fillMaxSize())
+    var picked by rememberSaveable { mutableIntStateOf(-1) }
+    // The newest week, until another is tapped, on whichever chart it is.
+    val weeks = shown?.weeks.orEmpty()
+    val pick = WeekPick(if (picked in weeks.indices) picked else weeks.lastIndex) { picked = it }
+    Column(Modifier.fillMaxSize()) {
+        IntimateChartsTop(shown, pick, onBack)
+        val rest = Modifier.weight(1f)
+        when {
+            shown == null -> Box(rest.fillMaxSize())
 
-        shown.empty -> ChartsEmptyNotice(modifier)
+            shown.empty -> ChartsEmptyNotice(rest)
 
-        else -> Column(
-            modifier.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Spacer(Modifier.height(8.dp))
-            shown.mornings?.let { MorningsChartCard(it, shown.weeks) }
-            shown.pairs.forEach { PairChartCard(it, shown.weeks) }
-            shown.acts?.let { ActsChartCard(it, shown.weeks, sex) }
-            Spacer(Modifier.height(12.dp))
+            else -> Column(
+                rest.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                shown.mornings?.let { MorningsChart(it, shown.weeks, pick) }
+                shown.pairs.forEach { PairChart(it, shown.weeks, pick) }
+                shown.acts?.let { ActsChartPart(it, shown.weeks, sex, pick) }
+                Spacer(Modifier.height(12.dp))
+            }
         }
     }
 }
 
+/** The acts of every week on the field, or the page's quiet drawing where there are too few to draw. */
+@Composable
+private fun IntimateChartsTop(data: IntimateChartsData?, pick: WeekPick, onBack: () -> Unit) {
+    val title = stringResource(R.string.intimate_charts_title)
+    val acts = data?.acts?.weeks
+    if (acts == null) {
+        PwnTopBar(title, onBack, scene = remember { TwoScene() }, share = CHARTS_SHARE)
+        return
+    }
+    val locale = LocalLocale.current.platformLocale
+    val dayFormat = remember(locale) { localizedDatePattern(locale, "dMMM", "d MMM") }
+    val counts = acts.map { week -> week?.let { it.partnered + it.solo } }
+    val chosen = pick.chosen
+    val names = data.weeks.map { it.start.format(dayFormat) }
+    // A week nobody wrote anything down in is not a week of none.
+    val count = counts[chosen]?.let { pluralStringResource(R.plurals.mood_entries, it, it) }
+        ?: stringResource(R.string.intimate_charts_spoken_none)
+    val reading = stringResource(R.string.work_history_week, names[chosen]) + " \u00b7 " + count
+    val scene = remember(acts, chosen) {
+        val heights = counts.map { (it ?: 0).toFloat() }
+        StackScene("acts", heights, chosen, most = max(heights.max(), ACTS_FIELD_TOP))
+    }
+    PwnTopBar(
+        title = title,
+        onBack = onBack,
+        sub = reading,
+        scene = scene,
+        over = {
+            HeroBars(
+                count = counts.size,
+                selected = chosen,
+                labels = names.indices.step(WEEK_LABELS).map { it to names[it] },
+                spoken = reading,
+                onSelected = pick.onChosen,
+            )
+        },
+    )
+}
+
+/** The acts a week's column on the field stands for at its tallest, unless a week had more. */
+private const val ACTS_FIELD_TOP = 3f
+
+/** How much of the window the drawing takes where there are no weeks to stand on it. */
+private const val CHARTS_SHARE = 0.36f
+
 /** The mornings alone: each week's share of firm or partly, against his own average. */
 @Composable
-private fun MorningsChartCard(mornings: MorningWeeks, weeks: List<ClosedRange<LocalDate>>) {
+private fun MorningsChart(mornings: MorningWeeks, weeks: List<ClosedRange<LocalDate>>, pick: WeekPick) {
     val title = stringResource(R.string.insight_morning_title)
     val resources = LocalResources.current
     val locale = LocalLocale.current.platformLocale
@@ -105,9 +158,9 @@ private fun MorningsChartCard(mornings: MorningWeeks, weeks: List<ClosedRange<Lo
             }
         }
     }
-    val line = PwnBlueInk
+    val line = MaterialTheme.colorScheme.primary
     val average = PwnMuted
-    PatternCard(
+    SheetPart(
         title,
         help = {
             PatternNote(stringResource(R.string.insight_morning_note))
@@ -120,7 +173,7 @@ private fun MorningsChartCard(mornings: MorningWeeks, weeks: List<ClosedRange<Lo
         },
     ) {
         val percent = remember(locale) { NumberFormat.getPercentInstance(locale) }
-        WeekChart(weeks, spoken, listOf(percent.format(1), percent.format(0))) { plot ->
+        WeekChart(weeks, spoken, listOf(percent.format(1), percent.format(0)), pick) { plot ->
             fun y(share: Double) = plot.rect.bottom - (share * plot.rect.height).toFloat()
             mornings.average?.let { mean -> drawCentreLine(plot.rect, y(mean), average) }
             drawWeekLine(plot, mornings.points.map { it?.let(::y) }, line, dots = true)
@@ -141,7 +194,7 @@ private fun MorningsChartCard(mornings: MorningWeeks, weeks: List<ClosedRange<Lo
  * more: the question mark says so, with the research behind the comparison.
  */
 @Composable
-private fun PairChartCard(chart: MorningPairChart, weeks: List<ClosedRange<LocalDate>>) {
+private fun PairChart(chart: MorningPairChart, weeks: List<ClosedRange<LocalDate>>, pick: WeekPick) {
     val title = stringResource(chart.exposure.titleRes())
     val barName = stringResource(chart.exposure.legendRes())
     val resources = LocalResources.current
@@ -152,7 +205,7 @@ private fun PairChartCard(chart: MorningPairChart, weeks: List<ClosedRange<Local
         }
     }
     val top = chart.bars.maxOf { it ?: 0.0 }
-    PatternCard(title, help = { PairHelp(chart.exposure) }) {
+    SheetPart(title, help = { PairHelp(chart.exposure) }) {
         WeekPairChart(
             weeks = weeks,
             spoken = spoken,
@@ -163,6 +216,7 @@ private fun PairChartCard(chart: MorningPairChart, weeks: List<ClosedRange<Local
             minSwing = MIN_SWING,
             barName = barName,
             lineName = stringResource(R.string.insight_solo_mornings),
+            pick = pick,
         )
     }
 }
@@ -199,7 +253,7 @@ private fun PairHelp(exposure: MorningExposure) {
  * that line's colour. Erection difficulty is marked only for a profile offered that tick.
  */
 @Composable
-private fun ActsChartCard(chart: ActsChart, weeks: List<ClosedRange<LocalDate>>, sex: String?) {
+private fun ActsChartPart(chart: ActsChart, weeks: List<ClosedRange<LocalDate>>, sex: String?, pick: WeekPick) {
     val title = stringResource(R.string.insight_solo_title)
     val erection = SexNote.ERECTION in sexNotesFor(sex)
     val desireName = stringResource(SexNote.LOW_DESIRE.titleRes)
@@ -213,16 +267,16 @@ private fun ActsChartCard(chart: ActsChart, weeks: List<ClosedRange<LocalDate>>,
     }
     // Partnered in the blue every data line in the app is drawn in, or in the main accent once a custom
     // palette overrides it, as a chosen control is; solo in the one orange the theme has, the warm ink
-    // the medicine screen draws a partial day in. DesignContrastTest holds both to 4.5:1 on the card in
+    // the medicine screen draws a partial day in. DesignContrastTest holds both to 4.5:1 on the page in
     // the default light and dark schemes; a custom surface colour is not checked against them.
     val partnered = PwnSelectionColor
     val solo = PwnWarn
-    val halo = PwnSurfaceElevated
+    val halo = PwnCanvas
     // The marks' key in the muted ink: on the plot a mark takes its line's colour, so the key names
     // the shape and leaves the colour to the two lines above it.
     val markKey = PwnMuted
     val top = max(chart.weeks.maxOf { week -> week?.let { max(it.partnered, it.solo) } ?: 0 }, ACTS_MIN_TOP)
-    PatternCard(
+    SheetPart(
         title,
         help = {
             PatternNote(stringResource(R.string.intimate_charts_acts_note))
@@ -236,7 +290,7 @@ private fun ActsChartCard(chart: ActsChart, weeks: List<ClosedRange<LocalDate>>,
         },
     ) {
         val counts = remember(locale) { NumberFormat.getIntegerInstance(locale) }
-        WeekChart(weeks, spoken, listOf(counts.format(top), counts.format(0))) { plot ->
+        WeekChart(weeks, spoken, listOf(counts.format(top), counts.format(0)), pick) { plot ->
             fun y(count: Int) = plot.rect.bottom - count.toFloat() / top * plot.rect.height
             // In a week of as many acts of each kind the two points would coincide and the solo line,
             // drawn last, would hide the partnered one: half a line's width apart, both colours show.
@@ -270,7 +324,7 @@ private fun MorningWeekRule() {
     )
 }
 
-/** The acts chart's three inks: each line's, and the card's that rings every mark. */
+/** The acts chart's three inks: each line's, and the page's that rings every mark. */
 private class ActsInks(val partnered: Color, val solo: Color, val halo: Color)
 
 /**
@@ -309,7 +363,7 @@ private fun DrawScope.drawTickMarks(at: Offset, colour: Color, halo: Color, desi
     }
 }
 
-/** The dot, ringed in the card's own colour so it stands clear of the line it sits on. */
+/** The dot, ringed in the page's own colour so it stands clear of the line it sits on. */
 private fun DrawScope.drawDesireDot(at: Offset, colour: Color, halo: Color) {
     drawCircle(halo, MARK_DOT.toPx() + MARK_HALO.toPx(), at)
     drawCircle(colour, MARK_DOT.toPx(), at)

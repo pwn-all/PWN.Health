@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pain_last_days">30 hari terakhir</string>
+    <string name="pain_around_title">Yang terjadi di sekitar nyeri</string>
+    <string name="symptom_chat_new">Obrolan baru</string>
+</resources>

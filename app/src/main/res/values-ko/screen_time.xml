@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">스크린 타임</string>
-    <string name="screen_time_add_body">소셜, 동영상, 메신저, 게임 사용 시간과 눈·머리 휴식</string>
     <string name="screen_time_help">오늘과 이번 주에 소셜·피드 앱, 동영상, 메신저, 게임이 화면에 떠 있던 시간을 Android 사용 기록에서 읽습니다. 눈과 머리 알림은 소셜·피드 앱만 지켜보며, 쉬지 않고 그 사이를 오가면 한 번의 사용으로 셉니다. 나머지는 기록만 합니다. 일지에는 아무것도 기록되지 않으며 아무것도 휴대전화를 떠나지 않습니다.</string>
     <string name="screen_time_channel">화면 휴식</string>
     <string name="screen_time_access_title">사용 정보 접근 권한이 필요합니다</string>

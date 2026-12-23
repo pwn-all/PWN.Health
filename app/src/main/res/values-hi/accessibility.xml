@@ -22,25 +22,14 @@
     <string name="m3_editor_attachment_remove">%1$s हटाएँ</string>
     <string name="m3_editor_attachment_read_result">%1$s से परिणाम जोड़ें</string>
     <string name="m3_editor_energy_share">आज के ऊर्जा लक्ष्य का हिस्सा</string>
-    <string name="bathroom_kind_previous">पिछला प्रकार</string>
-    <string name="bathroom_kind_next">अगला प्रकार</string>
-    <string name="smoking_bowl_smaller">छोटी चिलम</string>
-    <string name="smoking_bowl_larger">बड़ी चिलम</string>
-    <string name="smoking_less_nicotine">कम निकोटीन</string>
-    <string name="smoking_more_nicotine">ज़्यादा निकोटीन</string>
     <string name="progress_photo_delete_dated">%1$s की फ़ोटो हटाएँ</string>
     <string name="home_notice_dismiss">“%1$s” ख़ारिज करें</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">%2$d में से कार्ड %1$d</string>
-    <string name="home_chart_busiest">%1$s: सबसे व्यस्त घंटा %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">पहचाने गए पृष्ठ दिखाएँ</string>
     <string name="m3_labs_open_chart">चार्ट खोलें</string>
     <string name="m3_labs_chart_sideways">चार्ट को आड़ा घुमाएँ</string>
     <string name="m3_labs_chart_earlier">पहले के मान</string>
     <string name="m3_labs_chart_later">बाद के मान</string>
-    <string name="med_a11y_mark_dose">%1$s, %2$s दर्ज करें</string>
-    <string name="med_a11y_undo_dose">%1$s, %2$s पूर्ववत करें</string>
     <string name="med_a11y_edit_course">%1$s बदलें</string>
-    <string name="med_a11y_delete_course">%1$s हटाएँ</string>
     <string name="med_history_current">चालू</string>
     <string name="m3_pain_time_left">%1$s बाक़ी</string>
     <string name="m3_pain_remove_area">हटाएँ</string>
@@ -60,7 +49,6 @@
     <string name="m3_sync_error_generic">उपकरण से जुड़ा नहीं जा सका। दोबारा कोशिश करें।</string>
     <string name="m3_sync_no_skin_contact">स्ट्रैप बता रहा है कि त्वचा से संपर्क नहीं है। इलेक्ट्रोड गीले करें और स्ट्रैप को कसकर बाँधें।</string>
     <string name="m3_sync_reading_incomplete">उपकरण ने पूरी रीडिंग नहीं भेजी, इसलिए इसे सहेजा नहीं जा सकता।</string>
-    <string name="m3_sync_connect_named">%1$s से जुड़ें</string>
     <string name="m3_sync_firmware">फ़र्मवेयर %1$s</string>
     <string name="m3_sync_scale_clock_unset">आने के समय की तारीख़: तराज़ू की घड़ी सेट नहीं थी</string>
     <string name="m3_sync_health_running">इस फ़ोन पर Health Connect के साथ आदान-प्रदान हो रहा है…</string>

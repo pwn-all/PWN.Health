@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">Ten czat zapisuje, jak czujesz się właśnie Ty, a jego wpisy trafiają do Twojego własnego dziennika. Jeśli ktoś inny może potrzebować pilnej pomocy, zadzwoń na numer alarmowy.</string>
     <string name="symptom_chat_queued">Dziękuję. Najpierw skończmy to, a potem przejdźmy do tamtego.</string>
     <string name="symptom_chat_title">Czat</string>
-    <string name="symptom_chat_add_body">Ból, nastrój, lek albo cokolwiek, co Ci dokucza</string>
     <string name="symptom_chat_carry_on">Kontynuuj ostatnią rozmowę</string>
     <string name="symptom_chat_for_day">Wszystko, co tu zanotujesz, trafi pod datę %1$s.</string>
     <string name="symptom_chat_that_is_all">Na razie to wszystko</string>

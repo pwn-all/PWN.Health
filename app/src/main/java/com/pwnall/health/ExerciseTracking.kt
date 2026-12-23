@@ -10,17 +10,12 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -35,9 +30,8 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -446,35 +440,17 @@ internal fun rememberSetTrackers(
     return trackers
 }
 
-/** Where the phone goes for the exercise to be counted: a phone in its disc, and the place beside it. */
+/** Where the phone goes for the exercise to be counted. */
 @Composable
 internal fun PhonePlacementCard(code: String) {
     val placement = phonePlacementRes(code) ?: return
-    RoutineCard(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 14.dp).semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(PHONE_DISC).background(PwnIndigoSoft, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Smartphone, null, Modifier.size(20.dp), tint = PwnMuted)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    stringResource(R.string.track_phone_title),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PwnMuted,
-                )
-                Text(stringResource(placement), style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-    }
+    StageNote(Icons.Outlined.Smartphone, stringResource(placement), stringResource(R.string.track_phone_title))
 }
 
 /**
- * What the phone has counted of the set under way, as the template session's tiles show its figures:
- * "Tracked · 24 jumps", "Tracked · 2 floors · 96 steps". A phone with nothing to count it says so,
- * and so does a set whose count was interrupted — a different thing to be told than a missing sensor.
+ * What the phone has counted of the set under way: "Tracked · 24 jumps", "Tracked · 2 floors · 96
+ * steps". A phone with nothing to count it says so, and so does a set whose count was interrupted —
+ * a different thing to be told than a missing sensor.
  */
 @Composable
 internal fun TrackedTile(code: String, tracker: SetTracker) {
@@ -483,21 +459,17 @@ internal fun TrackedTile(code: String, tracker: SetTracker) {
         tracker.blind -> stringResource(R.string.rep_counter_missing)
         else -> trackedText(LocalResources.current, code, tracker.count, tracker.floors)
     }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Tile(Icons.Outlined.Sensors, stringResource(R.string.track_tracked), value)
-    }
+    StageNote(Icons.Outlined.Sensors, value, stringResource(R.string.track_tracked))
 }
 
 /** The energy of the time a workout of the clock has run, by [netActivityCalories] as the journal will cost it. */
 @Composable
 internal fun BurnedTile(kcal: Double) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Tile(
-            Icons.Outlined.LocalFireDepartment,
-            stringResource(R.string.track_burned),
-            "${kcal.roundToInt()} ${stringResource(R.string.unit_kcal)}",
-        )
-    }
+    StageNote(
+        Icons.Outlined.LocalFireDepartment,
+        "${kcal.roundToInt()} ${stringResource(R.string.unit_kcal)}",
+        stringResource(R.string.track_burned),
+    )
 }
 
 /**
@@ -567,7 +539,7 @@ internal fun CountQuestion(
             } else {
                 if (loaded) LoadBox(load, loadUnit) { onFigures(count, floors, it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { fixing = true }, modifier = Modifier.weight(1f)) {
+                    PwnOutlinedButton(onClick = { fixing = true }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.common_no))
                     }
                     Button(onClick = onRight, modifier = Modifier.weight(1f)) {
@@ -602,7 +574,7 @@ internal fun OtherWorkoutField(spec: ActivitySpec, onPick: ((ActivitySpec) -> Un
     var choosing by remember { mutableStateOf(false) }
     val options = otherWorkouts()
     ExposedDropdownMenuBox(expanded = choosing, onExpandedChange = { choosing = it && onPick != null }) {
-        OutlinedTextField(
+        TextField(
             value = stringResource(spec.titleRes),
             onValueChange = {},
             readOnly = true,
@@ -612,6 +584,8 @@ internal fun OtherWorkoutField(spec: ActivitySpec, onPick: ((ActivitySpec) -> Un
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = choosing) },
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, onPick != null)
                 .fillMaxWidth(),
+            shape = SheetFieldShape,
+            colors = sheetFieldColors(),
         )
         ExposedDropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
             options.forEach { option ->
@@ -651,5 +625,3 @@ private const val RECOUNT_MILLIS = 500L
 
 /** Five figures: a long walk's steps. */
 private const val MAX_COUNT_DIGITS = 5
-
-private val PHONE_DISC = 36.dp

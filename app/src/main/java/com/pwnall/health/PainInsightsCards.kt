@@ -1,13 +1,32 @@
 package com.pwnall.health
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Work
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,9 +35,9 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// The Pain screen's cards: where and how often it hurt, pain after training, the steps before a pain
+// The Pain screen's analyses: where and how often it hurt, pain after training, the steps before a pain
 // started, tense days beside head and neck pain, and work days beside pain. Every number is read off
-// [PainDiary]; the cards only put it into words.
+// [PainDiary]; the rows only put it into words.
 
 /** "Where and how often" reads the last four weeks — the window a pain report is usually read over. */
 internal const val PAIN_WHERE_DAYS = 28L
@@ -123,9 +142,10 @@ internal fun painInsights(
 }
 
 /**
- * The cards, in the order a person reads the page: what the record holds, then what it went with.
- * Each says what it has even when that is not enough to compare: a card that appeared only when
- * something turned up would make coincidence look like a finding by never showing the misses.
+ * The analyses, in the order a person reads the page: what the record holds, then what it went with. A
+ * row for each, unfolding to its figures. Each says what it has even when that is not enough to
+ * compare: a row that appeared only when something turned up would make coincidence look like a
+ * finding by never showing the misses.
  */
 @Composable
 internal fun PainInsightsCards(journal: List<JournalEntry>) {
@@ -148,31 +168,36 @@ internal fun PainInsightsCards(journal: List<JournalEntry>) {
     }
     val shown = insights ?: return
     val locale = LocalLocale.current.platformLocale
-    WhereAndHowOftenCard(shown, locale)
-    AfterTrainingCard(shown, locale, zone)
-    MovementCard(shown.movement, locale)
-    TensionCard(shown.tension)
-    shown.work?.let { WorkAndPainCard(it, longDay) }
+    WhereAndHowOften(shown, locale)
+    Column {
+        PwnSectionTitle(stringResource(R.string.pain_around_title))
+        AfterTraining(shown, locale, zone)
+        Movement(shown.movement, locale)
+        Tension(shown.tension)
+        shown.work?.let { WorkDays(it, longDay) }
+    }
 }
 
-// On every card below, the figures, the verdicts and why something cannot be said yet stay on the
-// card; how the counts were drawn, the app's own rule, the research and the line that a correlation
-// is not a cause are behind the HelpDot beside the title, as the work cards keep theirs.
+// Under every row below, the figures, the verdicts and why something cannot be said yet stay in the
+// open part of it; how the counts were drawn, the app's own rule, the research and the line that a
+// correlation is not a cause are behind the HelpDot, as the work cards keep theirs.
 
 @Composable
-private fun WhereAndHowOftenCard(insights: PainInsights, locale: Locale) {
-    PatternCard(
-        stringResource(R.string.insight_pain_where_title),
-        help = {
-            // How episodes and areas are counted, only where there are counts to read it against.
-            if (insights.enoughAnswered) PatternNote(stringResource(R.string.insight_pain_where_note))
-            PatternNote(stringResource(R.string.insight_pain_answered_rule))
-            PatternResearch(
-                stringResource(R.string.insight_pain_rating_research),
-                stringResource(R.string.insight_pain_rating_source),
-            )
-        },
-    ) {
+private fun WhereAndHowOften(insights: PainInsights, locale: Locale) {
+    val title = stringResource(R.string.insight_pain_where_title)
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { PwnSectionTitle(title) }
+            HelpDot(title) {
+                // How episodes and areas are counted, only where there are counts to read it against.
+                if (insights.enoughAnswered) PatternNote(stringResource(R.string.insight_pain_where_note))
+                PatternNote(stringResource(R.string.insight_pain_answered_rule))
+                PatternResearch(
+                    stringResource(R.string.insight_pain_rating_research),
+                    stringResource(R.string.insight_pain_rating_source),
+                )
+            }
+        }
         PatternLine(
             stringResource(R.string.insight_pain_where_answered, insights.answeredDays, PAIN_WHERE_DAYS.toInt()),
         )
@@ -181,20 +206,56 @@ private fun WhereAndHowOftenCard(insights: PainInsights, locale: Locale) {
         } else {
             if (insights.thin) PatternNote(stringResource(R.string.insight_pain_where_thin))
             if (insights.summaries.isEmpty()) PatternLine(stringResource(R.string.insight_pain_where_none))
-            insights.summaries.forEach { GroupSummaryLines(it, locale) }
+            insights.summaries.forEach { GroupSummary(it, locale) }
         }
     }
 }
 
+/**
+ * A row that unfolds in place to [content], with [sub] — what it comes to — under its [title] while it
+ * is shut, or for as long as [subStays]. Its [help] stands at the top of what is unfolded.
+ */
 @Composable
-private fun GroupSummaryLines(summary: PainGroupSummary, locale: Locale) {
+private fun PainFold(
+    title: String,
+    sub: String,
+    icon: ImageVector,
+    subStays: Boolean = true,
+    help: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column {
+        PwnRow(
+            title,
+            Modifier.opensMenu(open) { open = it },
+            sub = sub.takeIf { subStays || !open },
+            icon = icon,
+            onClick = { open = !open },
+        ) {
+            Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = PwnMuted)
+        }
+        InlineReveal(open) {
+            Row(Modifier.padding(start = FOLD_START, top = 8.dp, bottom = 12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+                help?.let { HelpDot(title, it) }
+            }
+        }
+    }
+}
+
+/** Under the row's words, past its icon. */
+private val FOLD_START = 58.dp
+
+@Composable
+private fun GroupSummary(summary: PainGroupSummary, locale: Locale) {
     val resources = LocalResources.current
-    PatternHeading(stringResource(summary.group.labelRes()))
-    PatternLine(stringResource(R.string.insight_pain_days, summary.painDays, summary.answeredDays))
     val median = summary.medianNrs
     val highest = summary.highestNrs
-    if (median != null && highest != null) {
-        PatternLine(stringResource(R.string.insight_pain_scores, oneDecimal(median, locale), highest))
+    val scores = if (median != null && highest != null) {
+        stringResource(R.string.insight_pain_scores, oneDecimal(median, locale), highest)
+    } else {
+        null
     }
     val words = PainType.entries.mapNotNull { type ->
         summary.types[type]?.let {
@@ -202,20 +263,37 @@ private fun GroupSummaryLines(summary: PainGroupSummary, locale: Locale) {
         }
     }
     val comma = stringResource(R.string.list_comma)
-    if (words.isNotEmpty()) PatternLine(stringResource(R.string.insight_pain_words, words.joinToString(comma)))
-    PatternLine(stringResource(R.string.insight_pain_episodes, summary.episodes, summary.painkillerDays))
-    if (summary.sorenessEpisodes > 0) {
-        PatternLine(
-            stringResource(R.string.insight_pain_soreness_apart, summary.sorenessEpisodes, summary.sorenessDays),
-        )
+    val days = stringResource(R.string.insight_pain_days, summary.painDays, summary.answeredDays)
+    PainFold(
+        stringResource(summary.group.labelRes()),
+        sub = listOfNotNull(days, scores).joinToString("\n"),
+        icon = PainIcon,
+    ) {
+        if (words.isNotEmpty()) PatternLine(stringResource(R.string.insight_pain_words, words.joinToString(comma)))
+        PatternLine(stringResource(R.string.insight_pain_episodes, summary.episodes, summary.painkillerDays))
+        if (summary.sorenessEpisodes > 0) {
+            PatternLine(
+                stringResource(R.string.insight_pain_soreness_apart, summary.sorenessEpisodes, summary.sorenessDays),
+            )
+        }
+        if (summary.recordedOverThreeMonths) PatternNote(stringResource(R.string.insight_pain_span))
     }
-    if (summary.recordedOverThreeMonths) PatternNote(stringResource(R.string.insight_pain_span))
 }
 
 @Composable
-private fun AfterTrainingCard(insights: PainInsights, locale: Locale, zone: ZoneId) {
-    PatternCard(
+private fun AfterTraining(insights: PainInsights, locale: Locale, zone: ZoneId) {
+    val none = insights.trained.isEmpty() && insights.afterWorkouts.isEmpty()
+    val most = insights.trained.maxByOrNull { it.startsInWindows.exposed.days }
+    val sub = when {
+        none -> stringResource(R.string.insight_pain_training_no_sessions)
+        most == null -> stringResource(R.string.insight_pain_training_recent)
+        else -> stringResource(most.muscle.labelRes()) + "\n" + trainedStarts(most)
+    }
+    PainFold(
         stringResource(R.string.insight_pain_training_title),
+        sub = sub,
+        icon = ActivityIcon,
+        subStays = false,
         help = {
             if (insights.trained.isNotEmpty()) {
                 PatternNote(stringResource(R.string.insight_pain_trained_note))
@@ -228,7 +306,7 @@ private fun AfterTrainingCard(insights: PainInsights, locale: Locale, zone: Zone
             PatternDisclaimer()
         },
     ) {
-        if (insights.trained.isEmpty() && insights.afterWorkouts.isEmpty()) {
+        if (none) {
             PatternLine(stringResource(R.string.insight_pain_training_no_sessions))
         } else {
             PatternHeading(stringResource(R.string.insight_pain_training_recent))
@@ -243,11 +321,22 @@ private fun AfterTrainingCard(insights: PainInsights, locale: Locale, zone: Zone
             PatternHeading(stringResource(R.string.insight_pain_trained_title))
             insights.trained.forEach { TrainedAreaLines(it) }
         }
-        // Static, and on this card whatever the record holds: never triggered by anything logged.
-        // Out on the card rather than behind the dot, since it asks to be seen promptly.
+    }
+    // Static, and under this row whatever the record holds: never triggered by anything logged. Out on
+    // the page rather than folded away or behind the dot, since it asks to be seen promptly.
+    Box(Modifier.padding(start = FOLD_START, top = 4.dp, bottom = 10.dp)) {
         PatternResearch(stringResource(R.string.pain_urine), stringResource(R.string.pain_urine_source))
     }
 }
+
+@Composable
+private fun trainedStarts(pattern: TrainedAreaPattern): String =
+    pattern.startsInWindows.exposed.let { stringResource(R.string.insight_pain_trained_starts, it.days, it.of) }
+
+/** The areas a row asks about, under its title. */
+@Composable
+private fun groupNames(groups: List<PainGroup>): String =
+    groups.map { stringResource(it.labelRes()) }.joinToString(stringResource(R.string.list_comma))
 
 /**
  * One pain after a workout: the areas its entry marked in the group it is listed under, the days
@@ -297,7 +386,7 @@ private fun TrainedAreaLines(pattern: TrainedAreaPattern) {
             pattern.sessions,
         ),
     )
-    PatternLine(stringResource(R.string.insight_pain_trained_starts, starts.exposed.days, starts.exposed.of))
+    PatternLine(trainedStarts(pattern))
     PatternLine(stringResource(R.string.insight_pain_trained_base, starts.other.days, starts.other.of))
     if (pattern.sorenessStarts > 0) {
         PatternLine(stringResource(R.string.insight_pain_trained_soreness, pattern.sorenessStarts))
@@ -310,9 +399,11 @@ private fun TrainedAreaLines(pattern: TrainedAreaPattern) {
 }
 
 @Composable
-private fun MovementCard(movement: List<Pair<PainGroup, MovementBeforeStarts>>, locale: Locale) {
-    PatternCard(
+private fun Movement(movement: List<Pair<PainGroup, MovementBeforeStarts>>, locale: Locale) {
+    PainFold(
         stringResource(R.string.insight_pain_movement_title),
+        sub = groupNames(movement.map { it.first }),
+        icon = WalkIcon,
         help = {
             PatternNote(stringResource(R.string.insight_pain_movement_method))
             PatternRule()
@@ -379,9 +470,11 @@ private fun ThirdLines(line: Int, bound: String, contrast: DayShareContrast, bas
 }
 
 @Composable
-private fun TensionCard(tension: List<Pair<PainGroup, TensionAndPain>>) {
-    PatternCard(
+private fun Tension(tension: List<Pair<PainGroup, TensionAndPain>>) {
+    PainFold(
         stringResource(R.string.insight_pain_tension_title),
+        sub = groupNames(tension.map { it.first }),
+        icon = Icons.Outlined.Psychology,
         help = {
             PatternNote(stringResource(R.string.insight_pain_tension_method))
             PatternRule()
@@ -422,9 +515,11 @@ private fun TensionCard(tension: List<Pair<PainGroup, TensionAndPain>>) {
 }
 
 @Composable
-private fun WorkAndPainCard(work: List<Pair<PainGroup, WorkAndPain>>, longDayMinutes: Int) {
-    PatternCard(
+private fun WorkDays(work: List<Pair<PainGroup, WorkAndPain>>, longDayMinutes: Int) {
+    PainFold(
         stringResource(R.string.insight_pain_work_title),
+        sub = groupNames(work.map { it.first }),
+        icon = Icons.Outlined.Work,
         help = {
             PatternNote(
                 stringResource(

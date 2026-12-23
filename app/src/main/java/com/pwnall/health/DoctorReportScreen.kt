@@ -5,30 +5,21 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Description
@@ -37,7 +28,6 @@ import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MedicalServices
-import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Share
@@ -65,8 +55,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -91,12 +79,6 @@ import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
-
-/** How far the drawing over the title leans. The sheet inside it already carries eight of its own. */
-private const val REPORT_ART_TILT = 14f
-
-/** How far up the drawing is carried: the back button's row and the spacing above it, to the day. */
-private val REPORT_ART_LIFT = 106.dp
 
 /** The windows the report is offered over, in months. Every doctor's own window is one of them. */
 internal val REPORT_MONTHS = listOf(3, 6, 12, 24)
@@ -160,104 +142,31 @@ internal fun DoctorReportScreen(modifier: Modifier, profile: UserProfile, onBack
     // under the error's mark until it is tapped away or the next export begins.
     var failure by remember { mutableStateOf<String?>(null) }
     Box(modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize()
-                .panelVerticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = LocalBottomBarInset.current + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ReportHero(onBack)
-            DoctorReportBody(
-                profile = profile,
-                journal = journal,
-                days = days,
-                onSaved = {
-                    failure = null
-                    status = it
-                },
-                onFailed = {
-                    status = null
-                    failure = it
-                },
-            )
-        }
+        DoctorReportBody(
+            profile = profile,
+            journal = journal,
+            days = days,
+            onBack = onBack,
+            onSaved = {
+                failure = null
+                status = it
+            },
+            onFailed = {
+                status = null
+                failure = it
+            },
+        )
         PwnActionFlash(status, Modifier.align(Alignment.Center))
         PwnFailureFlash(failure) { failure = null }
     }
 }
 
-/**
- * The page's own head: the way back, what this is, and the drawing that says so.
- *
- * Bigger and left-aligned rather than the app's centred top bar, because this page is not one of a
- * stack of settings — it is the one thing in the app made to leave the phone, and it opens with the
- * two lines that say what is about to be handed to somebody else.
- */
 @Composable
-private fun ReportHero(onBack: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Spacer(Modifier.size(4.dp))
-        Box(
-            // A round back button, at the size a finger needs: clipped before the click
-            // so the ripple is the circle rather than the square around it, and a button to a
-            // screen reader rather than an unnamed tap.
-            Modifier.size(PwnDimensions.minimumTarget)
-                .clip(CircleShape)
-                .background(PwnSurfaceElevated)
-                .clickable(role = Role.Button, onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.ArrowBack,
-                stringResource(R.string.common_back),
-                tint = PwnMuted,
-            )
-        }
-        Box(Modifier.fillMaxWidth()) {
-            Image(
-                themePainterResource(R.drawable.ic_art_report),
-                contentDescription = null,
-                // Twice the size and pushed past the page's own margin, so the drawing runs off the
-                // top corner rather than sitting inside it, and tilted the way the sheet inside it
-                // already leans.
-                //
-                // It is laid out as nothing at all — a zero-sized slot that draws unbounded — so
-                // that doubling it does not also double the empty band under the title: a 232dp
-                // image measured as 232dp of row would take the sentence under it down the page
-                // with it. The offsets are what carry it into the corner, and they are as far as
-                // it can go: the page scrolls, and a scroll clips whatever is drawn above its top.
-                modifier = Modifier.align(Alignment.TopEnd)
-                    .size(0.dp)
-                    .wrapContentSize(align = Alignment.TopEnd, unbounded = true)
-                    .offset(x = 40.dp, y = (-REPORT_ART_LIFT))
-                    .size(232.dp)
-                    .rotate(REPORT_ART_TILT),
-            )
-            Text(
-                // Broken after the first word rather than wherever the column happens to run out:
-                // the title reads "Отчет" over "для врача", and a width chosen to make that
-                // break fall there would be a width no other language's title fits in.
-                stringResource(R.string.report_menu).replaceFirst(' ', '\n'),
-                // The page's name, and so its first heading for a screen reader jumping by them.
-                Modifier.padding(end = 124.dp).semantics { heading() },
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        // The sentence runs the width of the page, under the drawing rather than beside it.
-        Text(stringResource(R.string.report_intro), color = PwnMuted)
-        // The sentence under the title gets a good deal more room than the rest of the page's
-        // rows are given; the column's own 12dp is a third of it.
-        Spacer(Modifier.size(20.dp))
-    }
-}
-
-@Composable
-private fun ColumnScope.DoctorReportBody(
+private fun DoctorReportBody(
     profile: UserProfile,
     journal: List<JournalEntry>?,
     days: List<DaySteps>?,
+    onBack: () -> Unit,
     onSaved: (String) -> Unit,
     onFailed: (String?) -> Unit,
 ) {
@@ -441,106 +350,88 @@ private fun ColumnScope.DoctorReportBody(
         }
     }
 
-    ReportSectionTitle(stringResource(R.string.report_period))
-    ReportPeriodChoice(months) {
-        months = it
-        periodChosen = true
-    }
-    ReportPeriodLine(report)
-    // The dates belong to the control above them, not to the question below; without this they sit
-    // the same distance from both and read as a caption on the wrong one.
-    Spacer(Modifier.size(6.dp))
-    ReportSectionTitle(stringResource(R.string.report_doctor_title))
-    PwnCard(Modifier.fillMaxWidth()) {
-        ProfileMenuRow(
-            art = specialty?.art,
-            icon = Icons.Outlined.PersonOutline,
-            background = PwnOrangeSoft,
-            title = specialty?.let { stringResource(it.titleRes) } ?: stringResource(R.string.report_doctor_choose),
-            subtitle = null,
-            divider = false,
-            onClick = { picking = DOCTOR_PICKER },
-        )
-    }
-    // What the choice is for sits behind the circle beside the question: printed on the row, one
-    // line of it is all that fits and the sentence would be cut off in the middle.
-    ReportSectionTitle(
-        stringResource(R.string.report_country_title),
-        help = stringResource(R.string.report_country_body),
-    )
-    PwnCard(Modifier.fillMaxWidth()) {
-        ProfileMenuRow(
-            art = null,
-            icon = Icons.Outlined.Public,
-            background = PwnPurpleSoft,
-            title = stringResource(country.displayNameRes),
-            subtitle = null,
-            divider = false,
-            onClick = { picking = COUNTRY_PICKER },
-        )
-    }
-    // On the page whoever the report is for, not only under "My own choice": otherwise every
-    // doctor would apply ticks nobody could see or change short of throwing them all away for
-    // that answer, and the one row that takes alcohol off a GP's sheet would be out of reach.
-    ReportSectionTitle(stringResource(R.string.report_contents))
-    PwnCard(Modifier.fillMaxWidth()) {
-        ProfileMenuRow(
-            art = null,
-            icon = Icons.Outlined.Checklist,
-            // The text-weight blue: the fill blue on its own pale disc is too faint for a glyph.
-            background = PwnBlueSoft,
-            title = stringResource(R.string.report_selected_count, chosen.size, offered.size),
-            subtitle = null,
-            divider = false,
-            onClick = { picking = DATA_PICKER },
-        )
-    }
-    ReportEmptyNote(report)
-    Spacer(Modifier.size(4.dp))
-    // Both export actions preview the selected sections, including any original attachments.
-    // The whole row answers the tap, as PwnSwitchRow does, at least a finger's height tall: the
-    // switch inside hands its click to the row and so enforces no target of its own.
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = PwnDimensions.minimumTarget)
-            .toggleable(
-                value = withFiles,
-                role = Role.Switch,
-                onValueChange = { withFiles = it },
-            ),
-        verticalAlignment = Alignment.CenterVertically,
+    MedFrame(
+        Modifier,
+        hero = {
+            val title = stringResource(R.string.report_menu)
+            // A line on the paper for every seventh of the sections ticked: the sheet fills as they are chosen.
+            val lines = (chosen.size * PAPER_LINES + offered.size - 1) / offered.size.coerceAtLeast(1)
+            PwnTopBar(
+                title,
+                onBack,
+                sub = "${stringResource(reportMonthsRes(months))} · " +
+                    stringResource(R.string.report_selected_count, chosen.size, offered.size),
+                scene = remember(lines) { PaperScene(lines) },
+            ) {
+                HelpDot(title) { Text(stringResource(R.string.report_intro)) }
+            }
+        },
     ) {
-        Row(
-            Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.report_with_files),
-                Modifier.weight(1f, fill = false),
-                style = MaterialTheme.typography.titleMedium,
+        MedSection(stringResource(R.string.report_period), first = true) {
+            ReportPeriodChoice(months) {
+                months = it
+                periodChosen = true
+            }
+            ReportPeriodLine(report)
+        }
+        Column {
+            PwnRow(
+                stringResource(R.string.report_doctor_title),
+                sub = specialty?.let { stringResource(it.titleRes) } ?: stringResource(R.string.report_doctor_choose),
+                icon = Icons.Outlined.MedicalServices,
+                onClick = { picking = DOCTOR_PICKER },
             )
-            HelpDot(stringResource(R.string.report_with_files)) {
-                Text(stringResource(R.string.report_archive_hint))
+            val countryTitle = stringResource(R.string.report_country_title)
+            PwnRow(
+                countryTitle,
+                sub = stringResource(country.displayNameRes),
+                icon = Icons.Outlined.Public,
+                onClick = { picking = COUNTRY_PICKER },
+            ) {
+                // What the choice is for sits behind the circle beside the question.
+                HelpDot(countryTitle) { Text(stringResource(R.string.report_country_body)) }
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
+            }
+            // On the page whoever the report is for, not only under "My own choice": otherwise every
+            // doctor would apply ticks nobody could see or change short of throwing them all away for
+            // that answer, and the one row that takes alcohol off a GP's sheet would be out of reach.
+            PwnRow(
+                stringResource(R.string.report_contents),
+                sub = stringResource(R.string.report_selected_count, chosen.size, offered.size),
+                icon = Icons.Outlined.Checklist,
+                onClick = { picking = DATA_PICKER },
+            )
+            // Both export actions preview the selected sections, including any original attachments.
+            // The whole row answers the tap; the switch inside hands its click to it.
+            val filesTitle = stringResource(R.string.report_with_files)
+            PwnRow(
+                filesTitle,
+                Modifier.toggleable(value = withFiles, role = Role.Switch, onValueChange = { withFiles = it }),
+                icon = Icons.Outlined.FolderZip,
+                rule = false,
+            ) {
+                HelpDot(filesTitle) { Text(stringResource(R.string.report_archive_hint)) }
+                PwnSwitch(checked = withFiles, onCheckedChange = null)
             }
         }
-        PwnSwitch(checked = withFiles, onCheckedChange = null)
+        ReportEmptyNote(report)
+        // With the files the two ways out wear the archive's own glyph, so what leaves with them does
+        // not look like the PDF alone.
+        PwnWideButton(
+            icon = if (withFiles) Icons.Outlined.FolderZip else Icons.Outlined.Description,
+            // The words name what leaves: the PDF alone, or the ZIP that carries it with the files.
+            label = stringResource(if (withFiles) R.string.report_save_zip else R.string.report_save),
+            enabled = ready && !exporting,
+            onClick = { picking = if (withFiles) ARCHIVE_SAVE_PREVIEW else SAVE_PREVIEW },
+        )
+        PwnWideButton(
+            icon = if (withFiles) Icons.Outlined.FolderZip else Icons.Outlined.Share,
+            label = stringResource(if (withFiles) R.string.report_share_zip else R.string.report_share_pdf),
+            enabled = ready && !exporting,
+            tonal = true,
+            onClick = { picking = if (withFiles) ARCHIVE_SHARE_PREVIEW else SHARE_PREVIEW },
+        )
     }
-    // With the files the two ways out wear the archive's own glyph, so what leaves with them does
-    // not look like the PDF alone.
-    PwnWideButton(
-        icon = if (withFiles) Icons.Outlined.FolderZip else Icons.Outlined.Description,
-        // The words name what leaves: the PDF alone, or the ZIP that carries it with the files.
-        label = stringResource(if (withFiles) R.string.report_save_zip else R.string.report_save),
-        enabled = ready && !exporting,
-        onClick = { picking = if (withFiles) ARCHIVE_SAVE_PREVIEW else SAVE_PREVIEW },
-    )
-    PwnWideButton(
-        icon = if (withFiles) Icons.Outlined.FolderZip else Icons.Outlined.Share,
-        label = stringResource(if (withFiles) R.string.report_share_zip else R.string.report_share_pdf),
-        enabled = ready && !exporting,
-        tonal = true,
-        onClick = { picking = if (withFiles) ARCHIVE_SHARE_PREVIEW else SHARE_PREVIEW },
-    )
 
     when (picking) {
         DOCTOR_PICKER -> DoctorPickerSheet(
@@ -629,6 +520,9 @@ private fun ColumnScope.DoctorReportBody(
         else -> Unit
     }
 }
+
+/** The lines a drawn sheet of paper has room for. */
+private const val PAPER_LINES = 7
 
 private const val DOCTOR_PICKER = "DOCTOR"
 private const val DATA_PICKER = "DATA"
@@ -719,18 +613,6 @@ internal fun selectAllBodyRes(offered: List<ReportPart>): Int =
     } else {
         R.string.report_select_all_body_plain
     }
-
-/**
- * A section's name on this page, said to a screen reader as a heading so the page can be walked by
- * its headings, with [help] behind a [HelpDot] beside it where the section has something to explain.
- */
-@Composable
-private fun ReportSectionTitle(title: String, help: String? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) { PwnSectionTitle(title) }
-        help?.let { HelpDot(title) { Text(it) } }
-    }
-}
 
 /**
  * How long a window the report covers: a row of four answers where they fit, the choice field where
@@ -1309,7 +1191,7 @@ private fun DoctorRow(specialty: DoctorSpecialty, parts: Set<ReportPart>, chosen
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        PwnGlyph(specialty.art, Icons.Outlined.MedicalServices, PwnOrangeSoft, null, Modifier.size(46.dp))
+        PwnGlyph(specialty.art, Icons.Outlined.MedicalServices, null, Modifier.size(46.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(specialty.titleRes), fontWeight = FontWeight.SemiBold)
             Text(
@@ -1344,7 +1226,7 @@ private fun PickerRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        PwnGlyph(art, icon, PwnBlueSoft, null, Modifier.size(46.dp))
+        PwnGlyph(art, icon, null, Modifier.size(46.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold)
             subtitle?.let {

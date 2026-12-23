@@ -6,12 +6,9 @@ import android.content.Intent
 import android.content.res.Resources
 import android.util.Log
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,23 +17,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -44,11 +39,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,17 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -98,7 +86,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 /** The pages of the templates screen, each standing in the same window in place of the last. */
-private enum class RoutinePage { LIST, VIEW, EDIT, PLAY, FREE, LOG }
+private enum class RoutinePage { LIST, VIEW, EDIT, PLAY, FREE, LOG, HISTORY }
 
 /**
  * Saved sessions: the list of them, a template's own page, and the pages that write one, play one,
@@ -201,6 +189,7 @@ fun RoutinesScreen(
             routine = open,
             rows = openRows,
             imperial = profile.imperial,
+            sex = profile.sex,
             onLog = { outcomes, endedAt ->
                 logSession(context, db, profile, outcomes, dayOf(endedAt), session = open.name, finishedAt = endedAt)
             },
@@ -237,11 +226,16 @@ fun RoutinesScreen(
             )
         }
 
+        page == RoutinePage.HISTORY -> Box(modifier.fillMaxSize()) {
+            GymHistoryPage(profile.imperial, profile.sex) { page = RoutinePage.LIST }
+        }
+
         page == RoutinePage.VIEW && open != null -> Box(modifier.fillMaxSize()) {
             RoutineViewPage(
                 routine = open,
                 rows = rowsOf(open.id),
                 imperial = profile.imperial,
+                sex = profile.sex,
                 restingKcalPerHour = profile.restingKcalPerHour(),
                 bodyKg = profile.weightKg,
                 onBack = { page = RoutinePage.LIST },
@@ -269,6 +263,7 @@ fun RoutinesScreen(
                 imperial = profile.imperial,
                 onBack = onBack,
                 onAdd = { startFlow(0L) },
+                onHistory = { page = RoutinePage.HISTORY },
                 onView = {
                     openId = it.id
                     page = RoutinePage.VIEW
@@ -370,11 +365,10 @@ internal suspend fun StepsDb.deleteRoutineWithPlans(context: Context, routine: R
 }
 
 /**
- * The workouts page: the templates, each a row of its own — its picture in a
- * square at the start, its name and few words — opening on a tap, those meant for today first and
- * ringed by spreading waves; under a rule, Freestyle, a session with no plan; the round "+" in the
- * corner that writes a new template; and in the top corner the Bluetooth sign that takes a training
- * machine's numbers, in the corner a "?" about templates would otherwise take.
+ * The workouts page: on the field the exercise today's template begins with, going through its
+ * movement; then Freestyle, a session with no plan, and the templates, those meant for today first;
+ * at the foot the button that writes a new one. In the top corner the history with its records, and
+ * the Bluetooth sign that takes a training machine's numbers.
  */
 @Composable
 private fun RoutineListPage(
@@ -384,6 +378,7 @@ private fun RoutineListPage(
     imperial: Boolean,
     onBack: () -> Unit,
     onAdd: () -> Unit,
+    onHistory: () -> Unit,
     onView: (Routine) -> Unit,
     onFreestyle: () -> Unit,
     onMachine: (MachineResult) -> Unit,
@@ -395,106 +390,144 @@ private fun RoutineListPage(
     // page, and the list is built again on the way back from it.
     val freestyleSince = remember { context.savedFreestyle().sessionStart }
     val byRoutine = remember(exercises) { exercises.groupBy { it.routineId } }
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            PwnTopBar(stringResource(R.string.home_workouts), onBack) {
-                IconButton(
-                    onClick = { machineOpen = true },
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-                ) {
-                    Icon(Icons.Outlined.Bluetooth, stringResource(R.string.machine_connect))
-                }
+    // Stable, so the rest keep the order they were written in.
+    val sorted = routines.orEmpty().sortedByDescending { it.days and today != 0 }
+    val next = sorted.firstOrNull()?.takeIf { it.days and today != 0 }
+    val first = sorted.firstNotNullOfOrNull { byRoutine[it.id]?.firstOrNull()?.activityCode }
+    // A few movements as the page comes up, then still: it is a list, and not a lesson.
+    val drawn = rememberPoses().orEmpty()
+    val pose = poseScene(first?.takeIf { it.lowercase() in drawn } ?: HERO_EXERCISE, rounds = 3)
+    // While a machine is on the line its power is what the page is about.
+    var live by remember { mutableStateOf<FitnessMachineMeasurement?>(null) }
+    val face = live?.let { machineFace(it) }
+    Column(Modifier.fillMaxSize()) {
+        PwnTopBar(
+            stringResource(R.string.home_workouts),
+            onBack,
+            sub = next?.let { stringResource(R.string.gym_today_plan, it.name) },
+            scene = face?.let { (_, _, share) -> DialScene("machine", share.coerceIn(0f, 1f)) } ?: pose,
+            share = LIST_SHARE,
+            over = face?.let { (figure, name, _) -> { HeroFigure(figure, name) } },
+        ) {
+            IconButton(onClick = onHistory) {
+                Icon(Icons.Outlined.History, stringResource(R.string.gym_history))
             }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(scroll).padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // The machine's live card stands over the list while a link is up, as it stands under the
-                // exercise in the workout form; its numbers are saved as today's workout.
-                MachineSection(open = machineOpen, onOpen = { machineOpen = it }, imperial) { result, hangUp ->
+            IconButton(onClick = { machineOpen = true }) {
+                Icon(Icons.Outlined.Bluetooth, stringResource(R.string.machine_connect))
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(scroll).padding(horizontal = GYM_SIDE),
+        ) {
+            // The machine's live card stands over the list while a link is up, as it stands under the
+            // exercise in the workout form; its numbers are saved as today's workout.
+            MachineSection(
+                open = machineOpen,
+                onOpen = { machineOpen = it },
+                imperial = imperial,
+                onResult = { result, hangUp ->
                     onMachine(result)
                     hangUp()
-                }
-                Spacer(Modifier.height(10.dp))
-                if (routines?.isEmpty() == true) {
-                    Text(stringResource(R.string.routines_empty), color = PwnMuted)
-                }
-                // Stable, so the rest keep the order they were written in. Keyed, so a row deleted
-                // above them does not hand the rows below its picture to decode again.
-                routines.orEmpty().sortedByDescending { it.days and today != 0 }.forEach { routine ->
-                    key(routine.id) {
-                        RoutineRow(
-                            routine = routine,
-                            rows = byRoutine[routine.id].orEmpty(),
-                            today = routine.days and today != 0,
-                            onView = { onView(routine) },
-                        )
-                    }
-                }
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                FreestyleRow(freestyleSince, onFreestyle)
-                // The last row scrolls clear of the round button rather than ending under it.
-                Spacer(Modifier.height(FAB_CLEARANCE))
+                },
+                onLive = { live = it },
+            )
+            FreestyleRow(freestyleSince, onFreestyle)
+            Spacer(Modifier.height(22.dp))
+            RoutineSection(
+                stringResource(R.string.routines_open),
+                trailing = routines?.size?.takeIf { it > 0 }?.toString(),
+            )
+            if (routines?.isEmpty() == true) {
+                Text(
+                    stringResource(R.string.gym_no_templates),
+                    Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PwnMuted,
+                )
             }
+            // Keyed, so a row deleted above them does not hand the rows below its picture to decode again.
+            sorted.forEach { routine ->
+                key(routine.id) {
+                    RoutineRow(
+                        routine = routine,
+                        rows = byRoutine[routine.id].orEmpty(),
+                        today = routine.days and today != 0,
+                        onView = { onView(routine) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
         }
-        FloatingActionButton(
+        PwnOutlinedButton(
             onClick = onAdd,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-            shape = CircleShape,
-        ) {
-            Icon(Icons.Outlined.Add, stringResource(R.string.routines_create))
-        }
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = GYM_SIDE, vertical = 12.dp)
+                .heightIn(min = 52.dp),
+        ) { Text(stringResource(R.string.routines_create)) }
     }
 }
 
 /**
- * One template on the list, which opens on a tap anywhere on it — the eye and the bin live on the
- * template's own page, in its menu. Its name is a heading, so
- * a screen reader moves template by template; the chevron says the row opens a page, as rows do
- * across the app. A template for [today] is ringed by waves, as the home screen's chat is.
+ * One template on the list, which opens on a tap anywhere on it. Its name is a heading, so a screen
+ * reader moves template by template. Its own photo stands before it, or its first exercise's drawing;
+ * one for [today] says so in the one warm colour.
  */
 @Composable
 private fun RoutineRow(routine: Routine, rows: List<RoutineExercise>, today: Boolean, onView: () -> Unit) {
     val context = LocalContext.current
-    val wave = if (today) rememberWave() else null
-    val ring = PwnIndigo
-    PwnCard(
-        Modifier.fillMaxWidth().then(
-            if (wave == null) Modifier else Modifier.drawBehind { waveRings(wave.floatValue, ring) },
-        ),
-        onClick = onView,
+    val locale = LocalLocale.current.platformLocale
+    val spec = rows.firstOrNull()?.let { row -> ACTIVITY_CATALOG.firstOrNull { it.code == row.activityCode } }
+    val line = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    Row(
+        Modifier.fillMaxWidth()
+            .drawBehind { drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+            .clickable(role = Role.Button, onClick = onView)
+            .heightIn(min = 72.dp)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        if (routine.photo.isEmpty() && spec != null) {
+            PoseTile(spec)
+        } else {
             RoutinePicture(routinePhotoFile(context, routine.photo), 0, ROW_PICTURE_SIZE)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    routine.name,
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                routine.name,
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(
                     routine.description.ifEmpty { routineCountText(rows) },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PwnMuted,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                    routineDaysText(routine.days, locale).takeIf { routine.days != 0 && !today },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PwnMuted,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (today) {
+            Text(
+                stringResource(R.string.home_today),
+                Modifier.background(PwnSun, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = PwnOnSun,
+            )
+        } else {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
         }
     }
 }
 
 /**
- * Freestyle under the rule: laid out as a template's row, the workout drawing in its square — and, while
- * a session begun at [since] is still open, its clock where the chevron stands, since a tap goes back to it.
+ * Freestyle, first on the page: the button that starts a session with no plan — and, while a session
+ * begun at [since] is still open, its clock where the arrow stands, since a tap goes back to it.
  */
 @Composable
 private fun FreestyleRow(since: Long, onClick: () -> Unit) {
@@ -505,76 +538,37 @@ private fun FreestyleRow(since: Long, onClick: () -> Unit) {
             delay(1_000L - (now - since).mod(1_000L))
         }
     }
-    PwnCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 72.dp)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(ROW_PICTURE_SIZE), contentAlignment = Alignment.Center) {
             Box(
-                Modifier.size(ROW_PICTURE_SIZE).clip(RoundedCornerShape(PwnCorners.large)).background(PwnPurpleSoft),
+                Modifier.size(48.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) {
-                Image(painterResource(R.drawable.ic_art_sport), null, Modifier.size(ROW_PICTURE_SIZE - 20.dp))
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    stringResource(R.string.routines_freestyle),
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    stringResource(R.string.routines_freestyle_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PwnMuted,
-                )
-            }
-            if (since >= 0) {
-                SessionClock(now - since)
-            } else {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
-            }
+            ) { Icon(Icons.Filled.PlayArrow, null, tint = MaterialTheme.colorScheme.onPrimary) }
         }
-    }
-}
-
-/**
- * The waves' time, 0 to 1 over [WAVE_MS] each time the page comes up, then still at 1 — once, not in a
- * loop, so a page left open does not keep twitching in the corner of the eye. Off with the phone's
- * animations.
- */
-@Composable
-private fun rememberWave(): MutableFloatState {
-    val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val wave = remember { mutableFloatStateOf(1f) }
-    LaunchedEffect(lifecycle) {
-        if (!context.animationsOn()) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            try {
-                animate(0f, 1f, animationSpec = tween(WAVE_MS, easing = LinearEasing)) { value, _ ->
-                    wave.floatValue = value
-                }
-            } finally {
-                wave.floatValue = 1f // a pause in the middle must not leave a ring frozen round the card
-            }
-        }
-    }
-    return wave
-}
-
-/** [WAVES] rounded rings spreading [WAVE_REACH] out from the card's edge and fading, one after another. */
-private fun DrawScope.waveRings(wave: Float, color: Color) {
-    val corner = PwnCorners.extraLarge.toPx()
-    repeat(WAVES) { i ->
-        val t = (wave - i / (WAVES + 1f)) * 2
-        if (t > 0f && t < 1f) {
-            val grow = WAVE_REACH.toPx() * t
-            drawRoundRect(
-                color.copy(alpha = (1 - t) / 2),
-                topLeft = Offset(-grow, -grow),
-                size = Size(size.width + 2 * grow, size.height + 2 * grow),
-                cornerRadius = CornerRadius(corner + grow),
-                style = Stroke(2.dp.toPx()),
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(R.string.routines_freestyle),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
             )
+            Text(
+                stringResource(R.string.routines_freestyle_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PwnMuted,
+            )
+        }
+        if (since >= 0) {
+            SessionClock(now - since)
+        } else {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
         }
     }
 }
@@ -1062,11 +1056,9 @@ internal const val ROUTINE_SHARE_DIR = "$SHARED_CACHE_DIR/routine-share"
 /** A treadmill at a pace under this is walked rather than run. */
 private const val WALK_TOP_KPH = 6.5
 
-/** The waves round today's template: as the home screen's chat has them. */
-private const val WAVE_MS = 2_000
-private const val WAVES = 3
-private val WAVE_REACH = 10.dp
+/** What the page opens on while no template begins with an exercise that is drawn. */
+private const val HERO_EXERCISE = "BENCH_PRESS"
+private const val LIST_SHARE = 0.5f
 
-/** Room under the list for the round button, so the last row can scroll out from under it. */
-private val FAB_CLEARANCE = 88.dp
-private val ROW_PICTURE_SIZE = 76.dp
+/** As wide as the drawing of a template without a photo, so the names stand in one column. */
+private val ROW_PICTURE_SIZE = 56.dp

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">الأمان</string>
+    <string name="security_body">قفل التطبيق ولقطات الشاشة والتشفير</string>
+    <string name="security_locked">يُفتح التطبيق ببصمتك أو وجهك</string>
+    <string name="security_open">يُفتح التطبيق بلا قفل</string>
+    <string name="backup_bring_back">الاستعادة من ملف</string>
+    <string name="backup_merge_body">يضيف سجلات النسخة الاحتياطية إلى الموجودة هنا</string>
+    <string name="backup_profile_body">الطول والوزن والأهداف والإعدادات، دون السجلات</string>
+    <string name="health_advice_title">نصائح</string>
+    <string name="health_page_sub">سجلاتك والنطاقات المنشورة</string>
+    <string name="onboarding_tagline">مذكّرة صحية لا تعيش إلا على هاتفك</string>
+</resources>

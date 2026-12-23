@@ -43,9 +43,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +65,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -134,7 +136,7 @@ internal class ReplyActions(
     val onSend: (SymptomStep) -> Unit,
     /** Words typed as the answer. */
     val onText: (SymptomStep, String) -> Unit,
-    /** A finger on the map, the dial or a ruler: the clock waits. */
+    /** A finger on the map, the dial or a slider: the clock waits. */
     val onHeld: (Boolean) -> Unit,
     /** A chip that opens a record; never an answer. */
     val onOpen: (ChatRecordRef) -> Unit,
@@ -510,7 +512,7 @@ internal fun SavedRecordCard(piece: BotPiece.Saved, record: CardRecord, inputs: 
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PwnGlyph(visual.art, visual.icon, PwnIndigoSoft, null, Modifier.size(36.dp))
+                PwnDisc(visual.icon)
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (there) stringResource(R.string.symptom_chat_saved, summary) else link?.title.orEmpty(),
@@ -818,7 +820,7 @@ internal const val CHAT_REPLY_LAG_MS = 90L
 private val CHAT_REPLY_RISE = 8.dp
 
 /**
- * A reply — chips, the map, a ruler — laid out in full from its first frame and only drawn in: it
+ * A reply — chips, the map, a slider — laid out in full from its first frame and only drawn in: it
  * fades in and rises [CHAT_REPLY_RISE] ([rise]; the map does not, nothing that can be painted on
  * slides) on one value, [CHAT_REPLY_LAG_MS] after the words above it, so the list knows its height at
  * once and one scroll brings it into view. At rest unless it [arrive]s: never with animations off.
@@ -1016,7 +1018,7 @@ internal class ChatReveal {
  * and never the first time: the list opened where it was placed. When the viewport changes height —
  * the keyboard, the line under the bar, the composer leaving — the end stays where the person had it
  * ([endKeptInView]), or, under the chat's own scroll, is brought into view again after it ([ChatReveal]).
- * Neither while [held]: a finger on the map, a ruler or the dial. [atEnd]: the list opened at its end,
+ * Neither while [held]: a finger on the map, a slider or the dial. [atEnd]: the list opened at its end,
  * not at a thread a row of the day list was told in.
  */
 @Composable
@@ -1080,8 +1082,8 @@ internal class ReplyInputs(
 )
 
 /**
- * The answers the live turn waits for, on the end side under it, each kind drawn by the file that
- * owns it — the core's chips and composer here, the body map and the rulers in the pain thread's
+ * The answers the live turn waits for, on the start side under it, each kind drawn by the file that
+ * owns it — the core's chips and composer here, the body map and the sliders in the pain thread's
  * file, the dial in the mood's, the medicine's own in the medicine's — with "Another topic" under any
  * the chat chose from the person's words.
  */
@@ -1140,7 +1142,6 @@ internal fun ChatReplyView(reply: ChatReply, inputs: ReplyInputs, actions: Reply
 private fun TopicsReply(reply: ChatReply.Topics, inputs: ReplyInputs, actions: ReplyActions) {
     Column(
         Modifier.fillMaxWidth().selectableGroup(),
-        horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         reply.resume?.let { key ->
@@ -1314,7 +1315,7 @@ internal fun toggledValue(held: List<String>, value: String, exclusive: Set<Stri
     else -> held.filter { it !in exclusive } + value
 }.joinToString(",")
 
-/** The suggestions of a question typed into the composer, at the end side above it: a tap answers with that one. */
+/** The suggestions of a question typed into the composer, above it: a tap answers with that one. */
 @Composable
 private fun SuggestionChips(step: SymptomStep, suggestions: List<ValueChip>, actions: ReplyActions) {
     if (suggestions.isEmpty()) return
@@ -1329,13 +1330,14 @@ private fun SuggestionChips(step: SymptomStep, suggestions: List<ValueChip>, act
     }
 }
 
-/** Chips on the end side, wrapping; [single] answers are one group to a screen reader. */
+/** Chips under the question they answer, wrapping; [single] answers are one group to a screen reader. */
 @Composable
 internal fun ReplyRow(single: Boolean, content: @Composable () -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth().then(if (single) Modifier.selectableGroup() else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // A chip's own target adds the rest of the gap, but not to one whose words take two lines.
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) { content() }
 }
 
@@ -1349,7 +1351,7 @@ private fun ChatAttachmentButton(enabled: Boolean, onAttach: () -> Unit, onLabs:
         IconButton(
             onClick = { if (onLabs == null) onAttach() else expanded = true },
             enabled = enabled,
-            colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
         ) {
             Icon(Icons.Outlined.AttachFile, stringResource(R.string.attachments_add))
         }
@@ -1413,34 +1415,37 @@ internal fun ChatComposer(
             focusManager.clearFocus()
         }
     }
-    Row(
-        Modifier.fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 8.dp + LocalBottomBarInset.current),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = typedUpTo(it, max) },
-            modifier = Modifier.weight(1f).focusRequester(field).onFocusChanged { onFocus(it.isFocused) },
-            placeholder = { Text(stringResource(ask?.hintRes ?: R.string.symptom_chat_hint)) },
-            leadingIcon = { ChatAttachmentButton(enabled, onAttach, onLabs) },
-            maxLines = 4,
-            shape = RoundedCornerShape(24.dp),
-            keyboardOptions = KeyboardOptions(
-                imeAction = ImeAction.Send,
-                keyboardType = if (ask?.keyboard == TextAskKeyboard.NUMBER) KeyboardType.Number else KeyboardType.Text,
-            ),
-            keyboardActions = KeyboardActions(onSend = { send() }),
-        )
-        IconButton(
-            onClick = { send() },
-            enabled = enabled && text.isNotBlank(),
-            colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-        ) {
-            Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.symptom_chat_send))
-        }
-    }
+    val pill = MaterialTheme.colorScheme.primaryContainer
+    TextField(
+        value = text,
+        onValueChange = { text = typedUpTo(it, max) },
+        modifier = Modifier.fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp + LocalBottomBarInset.current)
+            .focusRequester(field)
+            .onFocusChanged { onFocus(it.isFocused) },
+        placeholder = { Text(stringResource(ask?.hintRes ?: R.string.symptom_chat_hint)) },
+        leadingIcon = { ChatAttachmentButton(enabled, onAttach, onLabs) },
+        trailingIcon = {
+            IconButton(
+                onClick = { send() },
+                enabled = enabled && text.isNotBlank(),
+                colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+            ) { Icon(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.symptom_chat_send)) }
+        },
+        maxLines = 4,
+        shape = RoundedCornerShape(PwnCorners.extraLarge),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = pill,
+            unfocusedContainerColor = pill,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        keyboardOptions = KeyboardOptions(
+            imeAction = ImeAction.Send,
+            keyboardType = if (ask?.keyboard == TextAskKeyboard.NUMBER) KeyboardType.Number else KeyboardType.Text,
+        ),
+        keyboardActions = KeyboardActions(onSend = { send() }),
+    )
 }
 
 /**

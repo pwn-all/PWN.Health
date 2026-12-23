@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="labs_latest">最新：%1$s</string>
+    <string name="cycle_ahead">これからの予定</string>
+    <string name="cycle_day_caption">周期日</string>
+</resources>

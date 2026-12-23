@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">बिंदु जितना बड़ा, कदम उतने ज़्यादा</string>
+    <string name="cal_dots_filtered">बड़े बिंदु: वे दिन जिनमें “%1$s” है</string>
+    <string name="cal_one_day">एक दिन</string>
+    <string name="cal_whole_month">पूरा महीना</string>
+    <string name="cal_to_today">आज पर वापस</string>
+    <string name="cal_filter_clear">फ़िल्टर हटाएँ</string>
+    <string name="cal_steps_in_hour">%1$s, इस घंटे के कदम</string>
+    <string name="prize_day_part">कदम, लक्ष्य का %1$s</string>
+    <string name="prize_day_done">कदम, लक्ष्य पूरा</string>
+    <string name="prize_month">महीने के कदम</string>
+    <string name="prize_year">साल के कदम</string>
+    <string name="prize_average">रोज़ का औसत</string>
+    <string name="prize_goal_days">लक्ष्य वाले दिन</string>
+    <string name="prize_best_day">सबसे अच्छा दिन</string>
+    <string name="prize_best_month">सबसे अच्छा महीना</string>
+    <string name="poster_title">उपलब्धि की तस्वीर</string>
+    <string name="poster_note">तस्वीर में नाम या कोई और डेटा नहीं है, केवल वही जो दिख रहा है।</string>
+    <string name="poster_open">तस्वीर साझा करें</string>
+    <string name="poster_send">भेजें</string>
+    <string name="poster_saved">तस्वीर सहेजी गई</string>
+    <string name="level_dots">हर बिंदु साल का एक दिन है</string>
+    <string name="level_step_medals">कदमों के पदक</string>
+    <string name="level_rule_opens">रोज़ 1 XP; लगातार 7वें दिन से 2, 30वें से 3</string>
+    <string name="level_rule_steps">हर हज़ार कदम पर 1 XP</string>
+    <string name="level_rule_meals">हर प्रविष्टि पर 1 XP</string>
+    <string name="level_rule_workouts">हर दिन के 2 XP</string>
+    <string name="level_rule_visits">डॉक्टर के पास हर बार जाने पर 2 XP</string>
+    <string name="level_rule_medals">हर पदक पर 50 XP</string>
+    <string name="medal_left">बाकी कदम: %1$s</string>
+</resources>

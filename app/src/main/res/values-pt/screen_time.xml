@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">Tempo de tela</string>
-    <string name="screen_time_add_body">Tempo em redes sociais, vídeo, mensageiros e jogos, com pausas para os olhos e a mente</string>
     <string name="screen_time_help">Quanto tempo redes sociais e feeds, vídeo, mensageiros e jogos ficaram na tela hoje e nesta semana, pelo histórico de uso do Android. Os lembretes de olhos e mente acompanham só redes sociais e feeds; alternar entre eles sem pausa conta como uma única sessão. O resto é apenas contado. Nada é escrito no diário e nada sai do telefone.</string>
     <string name="screen_time_channel">Pausas de tela</string>
     <string name="screen_time_access_title">Acesso ao uso necessário</string>

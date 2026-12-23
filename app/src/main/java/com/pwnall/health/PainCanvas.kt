@@ -1,7 +1,6 @@
 package com.pwnall.health
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -17,9 +16,10 @@ import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.LayersClear
 import androidx.compose.material.icons.outlined.PanTool
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -39,32 +39,25 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
-import kotlin.math.roundToInt
 
 /** How far in a pinch may go. Five times shows a knuckle at the size a finger paints it. */
 internal const val PAIN_ZOOM_MIN = 1f
@@ -280,107 +273,33 @@ internal fun painFraming(target: Rect, fit: PlateFit, frame: Size, maxZoom: Floa
 /** How far a map framed on a part of the body zooms in at most: the part in view, with the body around it. */
 internal const val PAIN_FRAMING_ZOOM = 2.5f
 
-/** The framing asked for ([PainDrawing.focus]), applied on a surface of [size] showing [plate], then cleared. */
-private fun PainDrawing.applyFocus(plate: ImageBitmap, size: IntSize) {
+/** The framing asked for ([PainDrawing.focus]), applied on a surface of [size], then cleared. */
+private fun PainDrawing.applyFocus(size: IntSize) {
     val target = focus ?: return
     val frame = Size(size.width.toFloat(), size.height.toFloat())
-    camera = painFraming(target, figureFit(plate.width.toFloat(), plate.height.toFloat(), frame), frame)
+    camera = painFraming(target, figureFit(PLATE_ASPECT, 1f, frame), frame)
     focus = null
 }
 
 /*
- * The highlighter: a translucent amber fill inside two opaque edges, one dark and one pale.
+ * The highlighter: a translucent sun-yellow fill inside two opaque edges, one dark and one pale.
  *
- * A stroke lies over two very different grounds — the drained body (plate grey at 42% on the panel,
- * #C0C2C5 on average by day, #43484D at night) and, over an area chosen from the list, the plate in
- * full colour, a red photograph (#D86A60 on average) with shadows near black and highlights near
- * white. No single edge clears 3:1 on all of them: an edge of #7A4F00, for one, is 4.0:1 on the
- * average grey but 2.1:1 on the average red. So the edge is two colours, the way a two-colour focus
- * ring is (WCAG technique C40): #2B1C00 and #FFF8E1, 15.6:1 against each other, which leaves one of
- * the two at 3:1 or more against anything. Measured over every opaque pixel of the four plates, the
- * better of the two is never under 3.95:1 — on the grey body in either theme and on the lit plate
- * alike. The outer edge is the one that stands out against the idle body: dark by day (4.9:1 at
- * worst, 9.1:1 typically), pale at night (3.9:1 and 9.0:1).
- *
- * The fill is a highlighter's, #FFC107 by day and #FFEB3B at night at 45%: it shows the plate
- * through and is not what marks the stroke's shape — the edges are.
+ * A stroke lies over the white dots of the body and over the ground of its page between them, so no
+ * single edge clears 3:1 on both. The edge is two colours, the way a two-colour focus ring is (WCAG
+ * technique C40): #FFF8E1 outside, 4.6:1 at the least against the grounds ([PwnGround]), and #2B1C00
+ * inside it, 15.6:1 against the pale one and 16.5:1 against the dots.
  */
-@Composable
-private fun painInkFill(): Color = darkOr(Color(0xFFFFEB3B), Color(0xFFFFC107))
-
 private val PAIN_INK_DARK = Color(0xFF2B1C00)
 private val PAIN_INK_PALE = Color(0xFFFFF8E1)
 
-/** The outer edge, which meets the idle body: whichever of the two stands out on this theme's grey. */
-@Composable
-private fun painInkOuter(): Color = darkOr(PAIN_INK_PALE, PAIN_INK_DARK)
-
-/** And the inner one, which meets the outer edge and the fill. */
-@Composable
-private fun painInkInner(): Color = darkOr(PAIN_INK_DARK, PAIN_INK_PALE)
-
-/** How much of the fill the plate shows through: a highlighter's, not a marker's. */
-private const val PAIN_INK_ALPHA = 0.45f
+/** How strong the fill is over the body: a highlighter's, not a marker's. */
+private const val PAIN_INK_ALPHA = 0.7f
 
 /**
- * How strongly one entry's painting shows on the summary's body: a third of full colour for one, so
- * an area painted on three entries shows at about three quarters and one painted on five at nine
- * tenths. One entry starts where the areas lit by their days beside it start.
+ * How strongly one entry's painting is printed on the doctor's body: a third of full colour for one, so
+ * an area painted on three entries shows at about three quarters and one painted on five at nine tenths.
  */
 internal const val PAIN_MARK_ALPHA = 0.35f
-
-/**
- * One view of the body with its areas lit and its paintings shown.
- *
- * [lit] maps an area to how strongly it is shown, 1 for full colour: the workout technique, the plate
- * drawn grey and then in colour through the lit patches — the patches of [map], the map the figure is
- * drawn on, and for an area that map has carved up whole, the patches of its parts ([litOn]). [marks]
- * are paintings, one list of strokes per entry, shown as the plate in colour through the strokes
- * themselves — exactly where they were painted, never the whole of the area they fell on — each entry
- * at [PAIN_MARK_ALPHA], so a place painted on more entries shows stronger.
- */
-@Composable
-internal fun PainFigure(
-    view: PainView,
-    sex: String,
-    lit: Map<RegionSide, Float>,
-    modifier: Modifier = Modifier,
-    camera: PainCamera = PainCamera(),
-    marks: List<List<PainStroke>> = emptyList(),
-    map: PainMapVersion = PainMapVersion.CURRENT,
-) {
-    val plate = ImageBitmap.imageResource(bodyPlateRes(sex, view == PainView.FRONT))
-    val grey = remember { bodyPlateGrey() }
-    Canvas(modifier) {
-        val fit = figureFit(plate.width.toFloat(), plate.height.toFloat(), size)
-        withTransform({
-            translate(camera.pan.x, camera.pan.y)
-            scale(camera.zoom, camera.zoom, Offset.Zero)
-        }) {
-            drawPainBody(plate, grey, view, fit, lit, map)
-            drawPainMarks(plate, view, fit, marks)
-        }
-    }
-}
-
-private fun DrawScope.drawPainBody(
-    plate: ImageBitmap,
-    grey: ColorFilter,
-    view: PainView,
-    fit: PlateFit,
-    lit: Map<RegionSide, Float>,
-    map: PainMapVersion,
-) {
-    val strength = litStrengths(lit, map)
-    val patches = sidePatches(view, map).filter { it.area in strength }
-    // Full colour through one mask, the workout map's own two passes; anything fainter — the
-    // summary's days — gets a pass of its own at its own strength.
-    val (full, faint) = patches.partition { strength.getValue(it.area) >= 1f }
-    val mask = full.takeIf { it.isNotEmpty() }?.let { patchPath(it, fit) }
-    val pass: (ColorFilter?, Float) -> Unit = { filter, alpha -> drawWholePlate(plate, fit, filter, alpha) }
-    drawLitPlate(grey, mask, pass)
-    faint.forEach { patch -> clipPath(patchPath(listOf(patch), fit)) { pass(null, strength.getValue(patch.area)) } }
-}
 
 /**
  * How strongly each area of [map] is lit, from [lit]: each area lit through the areas that show it on
@@ -395,52 +314,9 @@ internal fun litStrengths(lit: Map<RegionSide, Float>, map: PainMapVersion): Map
     return strength
 }
 
-/** The plate in its frame, whole: one pass of the body. */
-private fun DrawScope.drawWholePlate(
-    plate: ImageBitmap,
-    fit: PlateFit,
-    filter: ColorFilter?,
-    alpha: Float,
-    blend: BlendMode = BlendMode.SrcOver,
-) = drawImage(
-    image = plate,
-    srcOffset = IntOffset.Zero,
-    srcSize = IntSize(plate.width, plate.height),
-    dstOffset = fit.place(Offset.Zero).round(),
-    dstSize = IntSize((fit.imageWidth * fit.scale).roundToInt(), (fit.imageHeight * fit.scale).roundToInt()),
-    alpha = alpha,
-    colorFilter = filter,
-    blendMode = blend,
-    filterQuality = FilterQuality.High,
-)
-
 /**
- * Each entry's strokes on [view] as a layer of its own over the plate: the strokes laid down opaque,
- * the plate drawn into them in colour, and the layer put down at [PAIN_MARK_ALPHA]. Within one entry
- * crossing strokes do not darken; across entries they do. The layer is the plate's own rectangle, so
- * a stroke painted on the body that runs up above the plate is cut off at the neck; one painted
- * wholly above it, on the head, is not among [marks] ([painShownStrokes]).
- */
-private fun DrawScope.drawPainMarks(plate: ImageBitmap, view: PainView, fit: PlateFit, marks: List<List<PainStroke>>) {
-    val shown = marks.map { entry -> entry.filter { it.view == view } }.filter { it.isNotEmpty() }
-    if (shown.isEmpty()) return
-    val bounds = Rect(fit.place(Offset.Zero), fit.place(Offset(1f, 1f)))
-    val layer = Paint().apply { alpha = PAIN_MARK_ALPHA }
-    val perHeight = fit.scale * fit.imageHeight
-    shown.forEach { strokes ->
-        drawContext.canvas.saveLayer(bounds, layer)
-        strokes.forEach { drawStroke(it, fit, it.radius * perHeight, Color.Black, BlendMode.SrcOver) }
-        drawWholePlate(plate, fit, null, 1f, BlendMode.SrcIn)
-        drawContext.canvas.restore()
-    }
-}
-
-private fun patchPath(patches: List<SidePatch>, fit: PlateFit): Path = Path().apply {
-    patches.forEach { addPath(polygon(it.points.map(fit::place))) }
-}
-
-/**
- * The painting surface: the figure, the strokes over it, and the four small controls in its corner.
+ * The painting surface: the figure, the strokes over it, and the four small controls in its corner. It
+ * is drawn in white for the ground of a page, which the caller puts behind it ([OnGround]).
  *
  * What the figure shows is what the person painted: the strokes, and nothing more. The areas a
  * painting marks are named in the list and the description, but never lit — a dab on the right of
@@ -480,18 +356,15 @@ internal fun PainCanvas(
     val strokeDone by rememberUpdatedState(onStroke)
     val kept by rememberUpdatedState(commitAs)
     val listLabel = stringResource(R.string.pain_add_area)
-    val plate = ImageBitmap.imageResource(bodyPlateRes(sex, drawing.view == PainView.FRONT))
+    val glow = remember(lit, map) { painGlow(emptyList(), lit.filterValues { it > 0f }.mapValues { 1 }, map) }
     val density = LocalDensity.current
     val brushRadius = with(density) { PAIN_BRUSH.toPx() } / 2f
     val step = with(density) { PAIN_STEP.toPx() }
     val edge = with(density) { PAIN_INK_EDGE.toPx() }
-    val fill = painInkFill()
-    val outer = painInkOuter()
-    val inner = painInkInner()
     var frameSize by remember { mutableStateOf(IntSize.Zero) }
     // A framing asked for once the surface already has its size: applied as soon as it is asked.
-    LaunchedEffect(drawing.focus, frameSize, plate) {
-        if (frameSize != IntSize.Zero) drawing.applyFocus(plate, frameSize)
+    LaunchedEffect(drawing.focus, frameSize) {
+        if (frameSize != IntSize.Zero) drawing.applyFocus(frameSize)
     }
     Box(modifier) {
         Box(
@@ -500,9 +373,8 @@ internal fun PainCanvas(
                 // In the layout pass, so a map that opens framed never shows the whole body first.
                 .onSizeChanged { size ->
                     frameSize = size
-                    drawing.applyFocus(plate, size)
+                    drawing.applyFocus(size)
                 }
-                .background(musclePanel())
                 .semantics {
                     contentDescription = description
                     onClick(label = listLabel) {
@@ -510,10 +382,10 @@ internal fun PainCanvas(
                         true
                     }
                 }
-                .pointerInput(plate) {
+                .pointerInput(drawing.view) {
                     awaitEachGesture {
                         val frame = Size(size.width.toFloat(), size.height.toFloat())
-                        val fit = figureFit(plate.width.toFloat(), plate.height.toFloat(), frame)
+                        val fit = figureFit(PLATE_ASPECT, 1f, frame)
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
                         drawing.touching = true
@@ -570,20 +442,13 @@ internal fun PainCanvas(
                     }
                 },
         ) {
-            PainFigure(
-                drawing.view,
-                sex,
-                lit,
-                Modifier.fillMaxSize(),
-                drawing.camera,
-                map = map,
-            )
+            PainFigure(drawing.view, sex, glow, Modifier.fillMaxSize()) { drawing.camera }
             // Its own layer, so the strokes are composed with each other before they meet the body:
             // where two cross, the highlighter does not darken.
             Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-                val fit = figureFit(plate.width.toFloat(), plate.height.toFloat(), size)
+                val fit = figureFit(PLATE_ASPECT, 1f, size)
                 val camera = drawing.camera
-                // Plate pixels a plate height spans on the screen before the camera's zoom.
+                // How many pixels a plate height spans on the screen before the camera's zoom.
                 val perHeight = fit.scale * fit.imageHeight
                 val painting = drawing.current.toList()
                 // Not the strokes an entry holds above the plate, on the head: a dab there
@@ -594,7 +459,7 @@ internal fun PainCanvas(
                         painting.takeIf { it.isNotEmpty() }
                             ?.let { PainStroke(drawing.view, brushRadius / (perHeight * camera.zoom), it) },
                     )
-                val translucent = fill.copy(alpha = PAIN_INK_ALPHA)
+                val translucent = PwnSun.copy(alpha = PAIN_INK_ALPHA)
                 withTransform({
                     translate(camera.pan.x, camera.pan.y)
                     scale(camera.zoom, camera.zoom, Offset.Zero)
@@ -603,8 +468,12 @@ internal fun PainCanvas(
                     // replacing what is under them inside the layer: the edges ring the painted
                     // shape as a whole, never a stroke inside it.
                     val ring = edge / camera.zoom
-                    shown.forEach { drawStroke(it, fit, it.radius * perHeight + 2 * ring, outer, BlendMode.SrcOver) }
-                    shown.forEach { drawStroke(it, fit, it.radius * perHeight + ring, inner, BlendMode.SrcOver) }
+                    shown.forEach {
+                        drawStroke(it, fit, it.radius * perHeight + 2 * ring, PAIN_INK_PALE, BlendMode.SrcOver)
+                    }
+                    shown.forEach {
+                        drawStroke(it, fit, it.radius * perHeight + ring, PAIN_INK_DARK, BlendMode.SrcOver)
+                    }
                     shown.forEach { drawStroke(it, fit, it.radius * perHeight, translucent, BlendMode.Src) }
                 }
             }
@@ -663,22 +532,40 @@ private fun DrawScope.drawStroke(
  */
 @Composable
 private fun PainControls(drawing: PainDrawing, onClear: () -> Unit, modifier: Modifier) {
+    // Solid, for the figure's dots run under the buttons once it is zoomed in.
+    val rest = Color.White.copy(alpha = 0.2f).compositeOver(groundColor(LocalPwnGround.current))
+    val colors = IconButtonDefaults.filledIconButtonColors(
+        containerColor = rest,
+        contentColor = Color.White,
+        disabledContainerColor = rest,
+        disabledContentColor = Color.White.copy(alpha = 0.45f),
+    )
     Column(modifier, verticalArrangement = Arrangement.spacedBy(PAIN_CONTROL_GAP)) {
-        FilledTonalIconButton(onClick = drawing::undo, enabled = drawing.canUndo) {
-            Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.pain_undo), tint = PwnMuted)
+        FilledIconButton(onClick = drawing::undo, enabled = drawing.canUndo, colors = colors) {
+            Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.pain_undo))
         }
         // Open only over what Clear takes, the strokes the figure shows: an entry's strokes above the
         // plate, or the other view's, would leave it seeming to do nothing.
-        FilledTonalIconButton(onClick = onClear, enabled = drawing.strokes.any(drawing::showing)) {
-            Icon(Icons.Outlined.LayersClear, stringResource(R.string.pain_clear), tint = PwnMuted)
+        FilledIconButton(onClick = onClear, enabled = drawing.strokes.any(drawing::showing), colors = colors) {
+            Icon(Icons.Outlined.LayersClear, stringResource(R.string.pain_clear))
         }
-        FilledTonalIconButton(
+        FilledIconButton(
             onClick = { drawing.camera = PainCamera() },
             enabled = drawing.camera.zoom > PAIN_ZOOM_MIN,
+            colors = colors,
         ) {
-            Icon(Icons.Outlined.FitScreen, stringResource(R.string.pain_reset_zoom), tint = PwnMuted)
+            Icon(Icons.Outlined.FitScreen, stringResource(R.string.pain_reset_zoom))
         }
-        FilledTonalIconToggleButton(checked = drawing.moving, onCheckedChange = { drawing.moving = it }) {
+        FilledIconToggleButton(
+            checked = drawing.moving,
+            onCheckedChange = { drawing.moving = it },
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = rest,
+                contentColor = Color.White,
+                checkedContainerColor = Color.White,
+                checkedContentColor = PwnOnSun,
+            ),
+        ) {
             Icon(Icons.Outlined.PanTool, stringResource(R.string.pain_move))
         }
     }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">Sécurité</string>
+    <string name="security_body">Verrouillage, captures d’écran, chiffrement</string>
+    <string name="security_locked">L’app s’ouvre avec votre empreinte ou votre visage</string>
+    <string name="security_open">L’app s’ouvre sans verrouillage</string>
+    <string name="backup_bring_back">Restaurer depuis un fichier</string>
+    <string name="backup_merge_body">Ajoute les données d’une sauvegarde à celles d’ici</string>
+    <string name="backup_profile_body">Taille, poids, objectifs et réglages, sans les données</string>
+    <string name="health_advice_title">Conseils</string>
+    <string name="health_page_sub">Vos données et les repères publiés</string>
+    <string name="onboarding_tagline">Un journal de santé qui ne vit que sur votre téléphone</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pain_last_days">최근 30일</string>
+    <string name="pain_around_title">통증 전후에 있었던 일</string>
+    <string name="symptom_chat_new">새 채팅</string>
+</resources>

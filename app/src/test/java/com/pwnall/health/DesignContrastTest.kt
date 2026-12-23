@@ -2,6 +2,7 @@ package com.pwnall.health
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -148,12 +149,25 @@ class DesignContrastTest {
         }
     }
 
+    /**
+     * A section lays its ground's colour over the theme: the words on the ground, the accent as a label
+     * on the sheet and its tints, what is written on the accent, and the drawn icons' second tone.
+     */
     @Test
-    fun compactCardDescriptionStaysReadableWhenSoftened() {
-        for (scheme in listOf(PwnLightColors, PwnDarkColors)) {
-            val ink = scheme.onPrimaryContainer.copy(alpha = COMPACT_SUBTITLE_ALPHA)
-                .compositeOver(scheme.primaryContainer)
-            assertContrast(ink, scheme.primaryContainer, 4.5f)
+    fun everyGroundKeepsItsWordsAndIconsReadable() {
+        for (dark in listOf(false, true)) {
+            for (ground in PwnGround.entries) {
+                val scheme = (if (dark) PwnDarkColors else PwnLightColors).on(ground, dark)
+                assertContrast(Color.White, if (dark) ground.dark else ground.color, 4.5f)
+                assertContrast(scheme.onPrimary, scheme.primary, 4.5f)
+                val tiers = listOf(scheme.background, scheme.surfaceContainerHigh, scheme.primaryContainer)
+                for (tier in tiers) {
+                    assertContrast(scheme.primary, tier, 4.5f)
+                    assertContrast(scheme.secondary, tier, 3f)
+                    assertContrast(scheme.onSurface, tier, 4.5f)
+                    assertContrast(lerp(scheme.primary, scheme.surface, ICON_SECOND_TONE), tier, 3f)
+                }
+            }
         }
     }
 

@@ -26,7 +26,6 @@
         <item quantity="many">%1$d d’exercices</item>
         <item quantity="other">%1$d exercices</item>
     </plurals>
-    <string name="routines_menu">Actions du modèle</string>
     <string name="routines_overall">Progression globale</string>
     <string name="routines_left">Restant</string>
     <string name="routines_set">Série</string>
@@ -38,8 +37,6 @@
     <string name="routines_leave_title">Quitter la séance ?</string>
     <string name="routines_leave_body">Ce que vous avez fait jusqu’ici ne sera pas enregistré. Pour le conserver, touchez « Terminer ».</string>
     <string name="routines_pick_title">Choix de l’exercice</string>
-    <string name="routines_pick_lead">Trouvez l’exercice qu’il vous faut</string>
-    <string name="routines_setup_lead">Réglage de l’exercice</string>
     <string name="routines_sets_count">Nombre de séries</string>
     <string name="routines_sets_count_lead">Choisissez combien de fois faire cet exercice</string>
     <string name="routines_not_done">Non fait</string>

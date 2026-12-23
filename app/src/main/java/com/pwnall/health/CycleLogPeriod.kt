@@ -1,44 +1,32 @@
 package com.pwnall.health
 
 import android.content.res.Resources
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import kotlinx.coroutines.NonCancellable
@@ -133,7 +121,7 @@ internal fun FirstCycleDialog(onDismiss: () -> Unit, onConfirm: (LocalDate, Loca
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.cycle_first_body))
-                OutlinedButton({ picking = true }, Modifier.fillMaxWidth()) {
+                PwnOutlinedButton({ picking = true }, Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.cycle_first_started, start.format(dayMonth)))
                 }
                 Text(
@@ -214,14 +202,22 @@ internal fun FirstCyclePage(
     val end = start.plusDays(length - 1L).takeIf { !it.isAfter(today) }
     val free = fits(start, end)
 
-    // The cycle screen paints its own violet under the status bar, so [MainActivity] hands it the
-    // bottom inset only. A page of its own on plain white has to put the top one back, or its bar
-    // sits under the clock.
+    val from = start.format(dayMonth)
+    val range = end?.let { stringResource(R.string.cycle_first_range, from, it.format(dayMonth)) }
     Column(modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(if (past) R.string.cycle_past_title else R.string.cycle_first_title), onBack)
+        PwnTopBar(
+            title = stringResource(if (past) R.string.cycle_past_title else R.string.cycle_first_title),
+            onBack = onBack,
+            sub = range ?: stringResource(R.string.cycle_first_started, from),
+            // The days being named, one dot each, on the ring of a usual cycle.
+            scene = remember(length) {
+                CycleRingScene(List(DEFAULT_CYCLE_DAYS) { if (it < length) RingDay.PERIOD else RingDay.PLAIN }, -1)
+            },
+            over = { HeroFigure(pluralStringResource(R.plurals.count_days, length, length), null) },
+        )
         Column(
             Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 20.dp),
         ) {
             // The paragraph is the first ask's: "two answers and the cycle screen starts working"
             // is not true of a screen that has been working for months.
@@ -238,87 +234,47 @@ internal fun FirstCyclePage(
             // Two questions, each named over its own control, rather than a button reading
             // "Started 3 Sep" and a ruler an inch tall: those say nothing of which question they
             // answer, and the ruler is too small to aim at.
-            Text(
-                stringResource(R.string.cycle_first_started_label),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(10.dp))
-            Box(
-                Modifier.fillMaxWidth()
-                    .background(CycleCard, RoundedCornerShape(CYCLE_CTA_RADIUS))
-                    .clickable(role = Role.Button) { picking = true }
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
+            PwnRow(
+                title = stringResource(R.string.cycle_first_started_label),
+                icon = Icons.Outlined.CalendarMonth,
+                rule = false,
+                onClick = { picking = true },
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        start.format(dayMonth),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = CycleAccent,
-                    )
-                    Icon(
-                        Icons.Outlined.CalendarMonth,
-                        contentDescription = null,
-                        tint = CycleAccent,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
+                Text(from, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             }
 
-            Spacer(Modifier.height(28.dp))
-            Text(
-                stringResource(R.string.cycle_first_length),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                pluralStringResource(R.plurals.count_days, length, length),
-                Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                color = CycleAccent,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(20.dp))
+            Text(stringResource(R.string.cycle_first_length), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(10.dp))
             RulerPicker(
                 values = PLAUSIBLE_PERIOD_DAYS.toList(),
                 value = length,
                 onValue = { length = it },
                 label = { it.toString() },
-                accent = CycleAccent,
                 height = 104.dp,
                 spacing = 16.dp,
             )
 
-            Spacer(Modifier.height(24.dp))
-            Text(
-                when {
-                    !free -> stringResource(R.string.cycle_past_taken)
-                    end == null -> stringResource(R.string.cycle_first_still_running)
-                    else -> stringResource(R.string.cycle_first_range, start.format(dayMonth), end.format(dayMonth))
-                },
-                Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (free) PwnMuted else MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-            )
+            if (!free || end == null) {
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    stringResource(if (free) R.string.cycle_first_still_running else R.string.cycle_past_taken),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (free) PwnMuted else MaterialTheme.colorScheme.error,
+                )
+            }
             Spacer(Modifier.height(20.dp))
             DataNoteLink(R.string.cycle_health_connect_note)
             Spacer(Modifier.height(16.dp))
         }
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
-            Button(
-                onClick = { onConfirm(start, end) },
-                enabled = !saving && free,
-                modifier = Modifier.fillMaxWidth().heightIn(min = CYCLE_CTA_HEIGHT),
-                shape = RoundedCornerShape(CYCLE_CTA_RADIUS),
-            ) {
-                Text(stringResource(R.string.common_save), fontWeight = FontWeight.Bold)
-            }
-        }
+        Button(
+            onClick = { onConfirm(start, end) },
+            enabled = !saving && free,
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 8.dp, bottom = 12.dp + LocalBottomBarInset.current)
+                .heightIn(min = PwnDimensions.mediumButtonHeight),
+        ) { Text(stringResource(R.string.common_save)) }
     }
 
     if (picking) {

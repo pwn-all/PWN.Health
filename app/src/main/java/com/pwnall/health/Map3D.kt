@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -70,6 +69,9 @@ internal class MapTilt {
     /** Whether the phone's compass turns the map; without one, two fingers do. */
     var compass by mutableStateOf(false)
 
+    /** Whether the person has taken the turning over: the compass leaves the map as it is turned until let go. */
+    var held by mutableStateOf(false)
+
     /**
      * Where the phone faces, in degrees clockwise from true north, once the compass has read it. The
      * arrow on the position points there; while the camera follows, the map turns to it as well.
@@ -79,11 +81,12 @@ internal class MapTilt {
     companion object {
         /** Kept across a rotation of the phone, as the camera is. */
         val Saver: Saver<MapTilt, Any> = listSaver(
-            save = { listOf<Any>(it.heading, it.pitch) },
+            save = { listOf<Any>(it.heading, it.pitch, it.held) },
             restore = { saved ->
                 MapTilt().apply {
                     heading = saved[0] as Float
                     pitch = (saved.getOrNull(1) as? Float ?: DEFAULT_PITCH).coerceIn(MIN_PITCH, MAX_PITCH)
+                    held = saved.getOrNull(2) as? Boolean ?: false
                 }
             },
         )
@@ -868,27 +871,21 @@ internal fun TiltCamera.lastInFront(
  * them; an end behind the eye is not drawn on whatever fix is nearest it in sight.
  */
 private fun DrawScope.marks(air: FloatArray, shown: BooleanArray, points: List<TrackPointEntity>, style: MapStyle) {
-    var lastStop = Offset.Infinite
     var lastSpike = Offset.Infinite
     // Off the canvas, a mark is nothing drawn.
-    val canvas = Rect(Offset.Zero, size).inflate(maxOf(STOP_RADIUS, SPIKE_RADIUS).toPx())
+    val canvas = Rect(Offset.Zero, size).inflate(MAP_END_RADIUS.toPx())
     for (index in shown.indices) {
         val at = Offset(air[index * 2], air[index * 2 + 1])
         if (!shown[index] || !canvas.contains(at)) continue
-        if (points[index].movementType == RouteMovement.STOPPED.name && apartPx(lastStop, at)) {
-            drawCircle(style.stopped, radius = STOP_RADIUS.toPx(), center = at)
-            lastStop = at
-        }
+        if (points.stopsAt(index)) drawStopMark(at, style)
         if (points[index].environmentSpike && apartPx(lastSpike, at)) {
             drawCircle(style.spike, radius = SPIKE_RADIUS.toPx(), center = at)
             lastSpike = at
         }
     }
     val last = shown.lastIndex
-    if (shown[0]) drawCircle(style.start, radius = END_RADIUS.toPx(), center = Offset(air[0], air[1]))
-    if (last > 0 && shown[last]) {
-        drawCircle(style.end, radius = END_RADIUS.toPx(), center = Offset(air[last * 2], air[last * 2 + 1]))
-    }
+    if (last > 0 && shown[last]) drawEndMark(Offset(air[last * 2], air[last * 2 + 1]), style, start = false)
+    if (shown[0]) drawEndMark(Offset(air[0], air[1]), style, start = true)
 }
 
 /** Whether two marks of a kind fall on different pixels: a stop held for a hundred fixes is one dot. */
@@ -1079,8 +1076,9 @@ private fun pointer(center: Offset, toward: Offset, disc: Float): Path {
 }
 
 /**
- * Each photograph where it was taken, on the tilted ground: a disc in [fill] ringed in [ring], its
- * number in [ink] — the flat map's mark without the wedge, which a tilted ground would bend.
+ * Each photograph where it was taken, on the tilted ground: a pale fan laid on it for the way the
+ * camera faced, then the numbered disc, as on the flat map. The fan lies level at the photograph's own
+ * height: bent over every hill it crosses, it would read as a scrap of the ground.
  */
 internal fun DrawScope.drawPhotoMarksTilted(
     marks: List<PhotoMark>,
@@ -1089,22 +1087,41 @@ internal fun DrawScope.drawPhotoMarksTilted(
     heights: TiltGround,
     fill: Color,
     ink: Color,
-    ring: Color,
     fog: Float = Float.POSITIVE_INFINITY,
 ) {
     val point = FloatArray(3)
-    marks.forEach { mark ->
+    // Past the fog the ground has faded to paper: a mark there would stand on nothing.
+    val seen = marks.filter { camera.within(it.x, it.y, fog) }
+    seen.forEach { mark ->
+        mark.bearingDeg?.let { bearing ->
+            viewFan(mark, bearing, heights.heightAt(mark.x, mark.y), camera)
+                ?.let { drawPath(it, fill, alpha = PHOTO_VIEW_ALPHA) }
+        }
+    }
+    seen.forEach { mark ->
         val label = labels.getOrNull(mark.number - 1) ?: return@forEach
-        // Past the fog the ground has faded to paper: a mark there would stand on nothing.
-        if (!camera.within(mark.x, mark.y, fog)) return@forEach
         if (!camera.project(mark.x, mark.y, heights.heightAt(mark.x, mark.y), point)) return@forEach
-        val center = Offset(point[0], point[1])
-        val radius = maxOf(PHOTO_DISC.toPx(), maxOf(label.size.width, label.size.height) / 2f + PHOTO_PADDING.toPx())
-        drawCircle(ring, radius = radius + PHOTO_RIM.toPx(), center = center)
-        drawCircle(fill, radius = radius, center = center)
-        drawText(label, ink, center - Offset(label.size.width / 2f, label.size.height / 2f))
+        drawPhotoDisc(label, Offset(point[0], point[1]), fill, ink)
     }
 }
+
+/** What [mark]'s camera looked over, toward [bearing], as a fan on the level at [heightM]; null behind the eye. */
+private fun DrawScope.viewFan(mark: PhotoMark, bearing: Float, heightM: Float, camera: TiltCamera): Path? {
+    val point = FloatArray(3)
+    if (!camera.project(mark.x, mark.y, heightM, point)) return null
+    val reach = PHOTO_VIEW_LENGTH.toPx() / camera.zoom
+    return Path().apply {
+        moveTo(point[0], point[1])
+        for (step in 0..FAN_STEPS) {
+            val turn = Math.toRadians(bearing + PHOTO_VIEW_SPREAD * (step.toDouble() / FAN_STEPS - 0.5))
+            if (!camera.project(mark.x + sin(turn) * reach, mark.y - cos(turn) * reach, heightM, point)) return null
+            lineTo(point[0], point[1])
+        }
+        close()
+    }
+}
+
+private const val FAN_STEPS = 6
 
 /**
  * The walk's height above its first fix, in metres, fix by fix: the barometer's where the phone has
@@ -1993,8 +2010,6 @@ private const val ROUTE_RISE_SHARE = 0.2
 private const val ROUTE_RISE_FULL = 2.0
 private const val ROUTE_RISE_GONE = 6.0
 private const val MIN_CLIMB_M = 10f
-private val END_RADIUS = 4.dp
-private val STOP_RADIUS = 3.dp
 private val SPIKE_RADIUS = 2.5.dp
 private const val DOT_DASH_PX = 0.01f
 
@@ -2017,9 +2032,6 @@ private const val POINTER_HALF_WIDTH = 0.95f
 /** How far along the ground, in pixels at the middle, the arrow's direction is taken over. */
 private const val BEARING_PROBE_PX = 24.0
 private const val MIN_BEARING_PX = 0.01f
-private val PHOTO_DISC = 10.dp
-private val PHOTO_PADDING = 3.dp
-private val PHOTO_RIM = 1.5.dp
 
 /** The running median and the running mean a walk's heights are smoothed with, in fixes. */
 private const val LIFT_MEDIAN = 31

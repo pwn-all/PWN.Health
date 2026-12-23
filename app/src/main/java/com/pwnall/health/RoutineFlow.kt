@@ -35,23 +35,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Park
@@ -60,19 +59,21 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +88,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -101,12 +103,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -422,6 +424,10 @@ private fun loadText(kg: Double, imperial: Boolean): String = (kg * loadUnitFact
 private fun shownLoad(resources: Resources, kg: Double, imperial: Boolean): String =
     shownFigure(loadText(kg, imperial).ifEmpty { "0" }, resources.configuration.locales[0])
 
+/** A load with its unit: "22,5 kg" in German. */
+internal fun shownWeight(resources: Resources, kg: Double, imperial: Boolean): String =
+    "${shownLoad(resources, kg, imperial)} ${resources.getString(loadUnitRes(imperial))}"
+
 /**
  * The editor's own pair, for the one other place a load is typed: the label on the box, and what
  * the figure is divided by on the way into the kilograms the row stores. Without it, a profile that
@@ -731,6 +737,7 @@ internal fun RoutineFlow(
         ExercisePage(
             modifier = modifier,
             imperial = profile.imperial,
+            sex = profile.sex,
             initial = current,
             onBack = { exerciseStep = NO_PAGE },
         ) { exercise ->
@@ -780,25 +787,35 @@ internal fun RoutineFlow(
         }
     }
 
+    var technique by rememberSaveable { mutableStateOf("") }
+    ACTIVITY_CATALOG.firstOrNull { it.code == technique }?.let { shown ->
+        TechniquePage(shown, profile.sex, onBack = { technique = "" }, modifier = modifier)
+        return
+    }
+
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // The body fills with what the template works as its exercises are added.
+    val worked = remember(blocks) { routineMuscles(routineRows(blocks), Muscle.entries.size).toSet() }
+    val body = muscleScene(worked, profile.sex)
     Column(modifier.fillMaxSize()) {
-        // A template somebody sent is imported from the first page's corner: it fills the pages,
-        // which are then walked and saved as a template typed in by hand is. Only for a new one —
-        // a file over a template being changed would be a different template under its name.
-        val importAction: (@Composable () -> Unit)? = if (editing == null && step == RoutineStep.ABOUT) {
-            {
-                IconButton(
-                    onClick = { importer.launch(ROUTINE_FILE_TYPES) },
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-                ) {
-                    Icon(Icons.Outlined.FileOpen, stringResource(R.string.routines_import))
-                }
-            }
-        } else {
-            null
-        }
-        LabStepBar(step.ordinal, RoutineStep.entries.size, ::leaveStep, importAction)
-        // Each page slides in from the side it is ahead of, and back out to it: the bar above says
+        PwnHero(
+            title = stringResource(
+                when (step) {
+                    RoutineStep.ABOUT -> R.string.routines_about_title
+                    RoutineStep.FLOW -> R.string.routines_flow_title
+                    RoutineStep.DONE -> R.string.routines_saved_title
+                },
+            ),
+            onBack = ::leaveStep,
+            sub = if (step == RoutineStep.DONE) {
+                routineName(name)
+            } else {
+                stringResource(R.string.lab_add_step, step.ordinal + 1, RoutineStep.entries.size)
+            },
+            scene = if (step == RoutineStep.DONE) remember { StarScene("template") } else body,
+            share = FLOW_SHARE,
+        )
+        // Each page slides in from the side it is ahead of, and back out to it: the title above says
         // which page this is, the slide says which way the flow went.
         AnimatedContent(
             targetState = step,
@@ -821,7 +838,6 @@ internal fun RoutineFlow(
                         .padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Spacer(Modifier.height(4.dp))
                     when (shown) {
                         RoutineStep.ABOUT -> AboutPage(
                             unreadable = unreadable,
@@ -844,17 +860,18 @@ internal fun RoutineFlow(
                             scope = scope,
                             days = days,
                             onDays = { days = it },
-                            onContinue = { step = RoutineStep.FLOW },
+                            // A template somebody sent fills the pages, which are then walked and saved as one
+                            // typed in by hand is. Only for a new one: a file over a template being changed
+                            // would be a different template under its name.
+                            onImport = { importer.launch(ROUTINE_FILE_TYPES) }.takeIf { editing == null },
                         )
 
                         RoutineStep.FLOW -> {
-                            LabStepTitle(
-                                stringResource(R.string.routines_flow_title),
-                                stringResource(R.string.routines_flow_lead),
-                            )
+                            if (blocks.isEmpty()) {
+                                Text(stringResource(R.string.routines_flow_lead), color = PwnMuted)
+                            }
                             blocks.forEachIndexed { index, block ->
-                                RoutineBlockCard(
-                                    number = index,
+                                FlowStep(
                                     block = block,
                                     imperial = profile.imperial,
                                     onEdit = { at ->
@@ -867,6 +884,7 @@ internal fun RoutineFlow(
                                         exerciseAt = -1
                                     },
                                     onRemoveStep = { blocks = blocks.filterIndexed { i, _ -> i != index } },
+                                    onTechnique = { technique = it.code },
                                 )
                                 if (index < blocks.lastIndex) {
                                     RestSlot(block.restSeconds, onAdd = { restAfter = index }) { seconds ->
@@ -882,37 +900,59 @@ internal fun RoutineFlow(
                             photo = photo,
                             rows = routineRows(blocks),
                             onOpen = { onOpen(savedId) },
-                            onAnother = onAnother,
                         )
                     }
                     Spacer(Modifier.height(12.dp))
                 }
-                // The exercises scroll; adding one, adding a superset and Save stay at the foot.
-                if (shown == RoutineStep.FLOW) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        // Level: a label that wraps makes both buttons taller, not one.
-                        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            val half = Modifier.weight(1f).fillMaxHeight().heightIn(min = PwnDimensions.minimumTarget)
-                            PwnOutlinedButton(
-                                onClick = {
-                                    exerciseStep = NEW_STEP
-                                    exerciseAt = -1
-                                },
-                                modifier = half,
-                            ) { Text(stringResource(R.string.routines_add_exercise), textAlign = TextAlign.Center) }
-                            PwnOutlinedButton(
-                                onClick = { blocks = blocks + RoutineBlock(emptyList(), superset = true) },
-                                modifier = half,
-                            ) { Text(stringResource(R.string.routines_add_superset), textAlign = TextAlign.Center) }
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = GYM_SIDE, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val wide = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight)
+                    when (shown) {
+                        RoutineStep.ABOUT -> Button(
+                            onClick = { step = RoutineStep.FLOW },
+                            enabled = routineName(name).isNotEmpty(),
+                            modifier = wide,
+                        ) { Text(stringResource(R.string.common_continue)) }
+
+                        // The exercises scroll; adding one, adding a superset and Save stay at the foot.
+                        RoutineStep.FLOW -> {
+                            // Level: a label that wraps makes both buttons taller, not one.
+                            Row(
+                                Modifier.height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                val half = Modifier.weight(1f)
+                                    .fillMaxHeight()
+                                    .heightIn(min = PwnDimensions.minimumTarget)
+                                PwnOutlinedButton(
+                                    onClick = {
+                                        exerciseStep = NEW_STEP
+                                        exerciseAt = -1
+                                    },
+                                    modifier = half,
+                                ) { Text(stringResource(R.string.routines_add_exercise), textAlign = TextAlign.Center) }
+                                PwnOutlinedButton(
+                                    onClick = { blocks = blocks + RoutineBlock(emptyList(), superset = true) },
+                                    modifier = half,
+                                ) { Text(stringResource(R.string.routines_add_superset), textAlign = TextAlign.Center) }
+                            }
+                            Button(
+                                onClick = ::save,
+                                enabled = blocks.any { it.exercises.isNotEmpty() } && !saving,
+                                modifier = wide,
+                            ) { Text(stringResource(R.string.common_save)) }
                         }
-                        Button(
-                            onClick = ::save,
-                            enabled = blocks.any { it.exercises.isNotEmpty() } && !saving,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                        ) { Text(stringResource(R.string.common_save)) }
+
+                        RoutineStep.DONE -> {
+                            PwnOutlinedButton(onClick = onAnother, modifier = wide) {
+                                Text(stringResource(R.string.routines_add_another))
+                            }
+                            Button(onClick = { onOpen(savedId) }, modifier = wide) {
+                                Text(stringResource(R.string.routines_open_template))
+                            }
+                        }
                     }
                 }
             }
@@ -929,9 +969,9 @@ internal fun RoutineFlow(
 
 /**
  * The first page: the name with the picture's square beside it, the few words under them, the days
- * of the week as circles, and Continue — and, [unreadable], the line saying the file just chosen
- * held no template, or, [cutFrom] being how many exercises it listed, the line saying that only the
- * first of them were taken.
+ * of the week as circles, and a file somebody sent to fill them from — and, [unreadable], the line
+ * saying the file just chosen held no template, or, [cutFrom] being how many exercises it listed, the
+ * line saying that only the first of them were taken.
  */
 @Composable
 private fun AboutPage(
@@ -948,9 +988,8 @@ private fun AboutPage(
     scope: CoroutineScope,
     days: Int,
     onDays: (Int) -> Unit,
-    onContinue: () -> Unit,
+    onImport: (() -> Unit)?,
 ) {
-    LabStepTitle(stringResource(R.string.routines_about_title), null)
     if (unreadable) {
         Text(stringResource(R.string.routines_import_error), color = MaterialTheme.colorScheme.error)
     }
@@ -960,10 +999,8 @@ private fun AboutPage(
             color = MaterialTheme.colorScheme.error,
         )
     }
-    // Bottom-aligned: the outlined field keeps room above its border for the floating label, and it
-    // is the border box, not the label, the square stands level with.
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TextField(
             value = name,
             onValueChange = onName,
             label = { Text(stringResource(R.string.routines_name)) },
@@ -972,31 +1009,30 @@ private fun AboutPage(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = ImeAction.Next,
             ),
+            shape = MaterialTheme.shapes.large,
+            colors = sheetFieldColors(),
             modifier = Modifier.weight(1f),
         )
         RoutinePhotoButton(shown, shots, scope, onPicked, onRemove)
     }
-    OutlinedTextField(
+    TextField(
         value = description,
         onValueChange = onDescription,
         label = { Text(stringResource(R.string.routines_description)) },
         minLines = 2,
         maxLines = 4,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        shape = MaterialTheme.shapes.large,
+        colors = sheetFieldColors(),
         modifier = Modifier.fillMaxWidth(),
     )
-    Text(
-        stringResource(R.string.routines_days_title),
-        Modifier.padding(top = 4.dp),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-    )
-    DayCircles(days, onDays)
-    Button(
-        onClick = onContinue,
-        enabled = routineName(name).isNotEmpty(),
-        modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-    ) { Text(stringResource(R.string.common_continue)) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RoutineSection(stringResource(R.string.routines_days_title))
+        DayCircles(days, onDays)
+    }
+    onImport?.let {
+        PwnRow(stringResource(R.string.routines_import), icon = Icons.Outlined.FileOpen, rule = false, onClick = it)
+    }
 }
 
 /**
@@ -1162,94 +1198,62 @@ internal fun RoutinePicture(
 }
 
 /**
- * One step of a template, numbered: an exercise on its own, or a superset with its exercises under
- * it. On the flow page each exercise opens on a tap and has its bin, and a superset takes more
- * exercises and has a bin of its own; on the template's own page the same card only shows.
+ * One step of a template: an exercise on its own, or a superset with its exercises under it. Each
+ * exercise opens on a tap and has its bin, its picture shows how it is done, and a superset takes more
+ * exercises and has a bin of its own.
  */
 @Composable
-internal fun RoutineBlockCard(
-    number: Int,
+private fun FlowStep(
     block: RoutineBlock,
     imperial: Boolean,
-    onEdit: ((Int) -> Unit)? = null,
-    onRemove: ((Int) -> Unit)? = null,
-    onAddInto: (() -> Unit)? = null,
-    onRemoveStep: (() -> Unit)? = null,
+    onEdit: (Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    onAddInto: () -> Unit,
+    onRemoveStep: () -> Unit,
+    onTechnique: (ActivitySpec) -> Unit,
 ) {
     val resources = LocalResources.current
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (block.superset) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SetBadge(number)
-                    Spacer(Modifier.width(10.dp))
-                    val title = stringResource(R.string.workout_superset)
-                    HelpTitle(title, Modifier.weight(1f), MaterialTheme.typography.titleSmall) {
-                        Text(stringResource(R.string.workout_superset_explain))
-                    }
-                    onRemoveStep?.let {
-                        IconButton(onClick = it) {
-                            Image(
-                                themePainterResource(R.drawable.ic_art_delete),
-                                stringResource(R.string.med_contents_remove, title),
-                                Modifier.size(24.dp),
-                            )
-                        }
-                    }
+    Column {
+        if (block.superset) {
+            val title = stringResource(R.string.workout_superset)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HelpTitle(title, Modifier.weight(1f), MaterialTheme.typography.titleSmall) {
+                    Text(stringResource(R.string.workout_superset_explain))
+                }
+                IconButton(onClick = onRemoveStep) {
+                    Icon(
+                        Icons.Outlined.DeleteOutline,
+                        stringResource(R.string.med_contents_remove, title),
+                        tint = PwnMuted,
+                    )
                 }
             }
-            block.exercises.forEachIndexed { at, exercise ->
-                val name = routineExerciseName(resources, exercise)
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(PwnCorners.medium))
-                        .then(
-                            onEdit?.let {
-                                Modifier.clickable(
-                                    onClickLabel = stringResource(R.string.common_edit),
-                                    role = Role.Button,
-                                ) { it(at) }
-                            } ?: Modifier,
-                        )
-                        .heightIn(min = PwnDimensions.minimumTarget),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (!block.superset) {
-                        SetBadge(number)
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    ACTIVITY_CATALOG.firstOrNull { it.code == exercise.activityCode }?.let { spec ->
-                        Image(themePainterResource(spec.art()), null, Modifier.size(34.dp))
-                    }
-                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            routineExerciseSummary(resources, exercise, imperial),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PwnMuted,
-                        )
-                    }
-                    // It names the exercise it drops: one bin per row, each read out as "Delete",
-                    // would leave a screen reader's list of actions with no way to tell them apart.
-                    onRemove?.let {
-                        IconButton(onClick = { it(at) }) {
-                            Image(
-                                themePainterResource(R.drawable.ic_art_delete),
-                                stringResource(R.string.med_contents_remove, name),
-                                Modifier.size(24.dp),
-                            )
-                        }
-                    }
+        }
+        block.exercises.forEachIndexed { at, exercise ->
+            val name = routineExerciseName(resources, exercise)
+            ExerciseRow(
+                ACTIVITY_CATALOG.firstOrNull { it.code == exercise.activityCode },
+                name,
+                routineExerciseSummary(resources, exercise, imperial),
+                onTechnique = onTechnique,
+                onClick = { onEdit(at) },
+            ) {
+                // It names the exercise it drops: one bin per row, each read out as "Delete",
+                // would leave a screen reader's list of actions with no way to tell them apart.
+                IconButton(onClick = { onRemove(at) }) {
+                    Icon(
+                        Icons.Outlined.DeleteOutline,
+                        stringResource(R.string.med_contents_remove, name),
+                        tint = PwnMuted,
+                    )
                 }
             }
-            if (block.superset) {
-                onAddInto?.let {
-                    TextButton(onClick = it) {
-                        Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.routines_add_exercise))
-                    }
-                }
+        }
+        if (block.superset) {
+            TextButton(onClick = onAddInto) {
+                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.routines_add_exercise))
             }
         }
     }
@@ -1273,10 +1277,7 @@ private fun RestSlot(seconds: Int, onAdd: () -> Unit, onChange: (Int) -> Unit) {
     }
 }
 
-/**
- * The last page: the template is saved, and the two things worth doing next — opening it, or
- * writing the next one. The rosette and the salute the lab results end on.
- */
+/** The last page: the template that is saved, which a tap opens as the button at the foot does. */
 @Composable
 private fun RoutineDonePage(
     name: String,
@@ -1284,43 +1285,13 @@ private fun RoutineDonePage(
     photo: String,
     rows: List<RoutineExercise>,
     onOpen: () -> Unit,
-    onAnother: () -> Unit,
 ) {
-    val context = LocalContext.current
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        DoneHeading(R.string.routines_saved_title)
-        PwnCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        name.trim(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        description.trim().ifEmpty { routineCountText(rows) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PwnMuted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                RoutinePicture(routinePhotoFile(context, photo), 0, DONE_PICTURE_SIZE)
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = onOpen,
-            modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-        ) { Text(stringResource(R.string.routines_open_template)) }
-        Spacer(Modifier.height(10.dp))
-        PwnOutlinedButton(
-            onClick = onAnother,
-            modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-        ) { Text(stringResource(R.string.routines_add_another)) }
+    PwnRow(
+        name.trim(),
+        sub = description.trim().ifEmpty { routineCountText(rows) },
+        onClick = onOpen,
+    ) {
+        RoutinePicture(routinePhotoFile(LocalContext.current, photo), 0, DONE_PICTURE_SIZE)
     }
 }
 
@@ -1347,6 +1318,7 @@ private enum class ExerciseStep { PICK, COUNT, SETS }
 private fun ExercisePage(
     modifier: Modifier,
     imperial: Boolean,
+    sex: String,
     initial: RoutineExercise?,
     onBack: () -> Unit,
     onSave: (RoutineExercise) -> Unit,
@@ -1438,8 +1410,34 @@ private fun ExercisePage(
         )
     }
 
+    val place = stringResource(R.string.lab_add_step, step.ordinal + 1, ExerciseStep.entries.size)
+    if (step == ExerciseStep.PICK) {
+        // A tap on a row is the choice: the next page follows at once.
+        ExercisePickPage(picked, sex, place, goBack, modifier) {
+            pick(it)
+            step = ExerciseStep.COUNT
+        }
+        return
+    }
+    var technique by rememberSaveable { mutableStateOf(false) }
+    if (technique) {
+        TechniquePage(spec, sex, onBack = { technique = false }, modifier = modifier)
+        return
+    }
+    val movement = poseScene(spec.code, on = step == ExerciseStep.COUNT, rounds = 3)
     Column(modifier.fillMaxSize()) {
-        ExerciseStepBar(step.ordinal, ExerciseStep.entries.size, goBack)
+        PwnHero(
+            title = stringResource(spec.titleRes),
+            onBack = goBack,
+            sub = place,
+            scene = movement,
+            share = if (step == ExerciseStep.COUNT) COUNT_SHARE else SETS_SHARE,
+            over = if (movement == null) ({ ExerciseArt(spec) }) else null,
+        ) {
+            IconButton(onClick = { technique = true }) {
+                Icon(Icons.Outlined.Visibility, stringResource(R.string.workout_how_to))
+            }
+        }
         AnimatedContent(
             targetState = step,
             modifier = Modifier.weight(1f),
@@ -1462,21 +1460,11 @@ private fun ExercisePage(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     when (shown) {
-                        // A tap on a card is the choice: the next page follows at once.
-                        ExerciseStep.PICK -> ExercisePickPage(picked) {
-                            pick(it)
-                            step = ExerciseStep.COUNT
-                        }
+                        ExerciseStep.PICK -> Unit
 
                         ExerciseStep.COUNT -> {
-                            val other = spec.code in OTHER_WORKOUT_CODES
-                            LabStepTitle(
-                                stringResource(if (other) R.string.routines_other_workouts else spec.titleRes),
-                                stringResource(R.string.routines_setup_lead),
-                            )
-                            if (other) OtherWorkoutField(spec) { pick(it) }
-                            ExerciseHero(spec)
-                            SetCountCard(plan.size) { count ->
+                            if (spec.code in OTHER_WORKOUT_CODES) OtherWorkoutField(spec) { pick(it) }
+                            SetCount(plan.size) { count ->
                                 // A set added takes the last one's figures, the usual next set, to be changed.
                                 plan =
                                     plan.take(count) + List((count - plan.size).coerceAtLeast(0)) { plan.last().copy() }
@@ -1484,7 +1472,7 @@ private fun ExercisePage(
                         }
 
                         ExerciseStep.SETS -> {
-                            LabStepTitle(stringResource(spec.titleRes), stringResource(R.string.editor_sets))
+                            RoutineSection(stringResource(R.string.editor_sets), trailing = plan.size.toString())
                             plan.forEachIndexed { at, set ->
                                 SetCard(
                                     at = at,
@@ -1502,62 +1490,26 @@ private fun ExercisePage(
                     }
                     Spacer(Modifier.height(4.dp))
                 }
-                if (shown !=
-                    ExerciseStep.PICK
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                        when (shown) {
-                            ExerciseStep.PICK -> Unit
-
-                            ExerciseStep.COUNT -> PwnWideButton(
-                                icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                label = stringResource(R.string.common_continue),
-                                onClick = { step = ExerciseStep.SETS },
-                            )
-
-                            // Every set needs its reps or its time; a weight may be left out, as for the bar alone.
-                            ExerciseStep.SETS -> PwnWideButton(
-                                icon = Icons.Outlined.Check,
-                                label = stringResource(R.string.common_save),
-                                enabled = plan.all {
-                                    if (counted) {
-                                        it.reps.intNumber() in 1..MAX_COUNT
-                                    } else {
-                                        it.actualSeconds >
-                                            0
-                                    }
-                                },
-                                onClick = ::save,
-                            )
-                        }
+                Column(Modifier.fillMaxWidth().padding(horizontal = GYM_SIDE, vertical = 12.dp)) {
+                    if (shown == ExerciseStep.COUNT) {
+                        PwnWideButton(
+                            icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            label = stringResource(R.string.common_continue),
+                            onClick = { step = ExerciseStep.SETS },
+                        )
+                    } else {
+                        // Every set needs its reps or its time; a weight may be left out, as for the bar alone.
+                        PwnWideButton(
+                            icon = Icons.Outlined.Check,
+                            label = stringResource(R.string.common_save),
+                            enabled = plan.all {
+                                if (counted) it.reps.intNumber() in 1..MAX_COUNT else it.actualSeconds > 0
+                            },
+                            onClick = ::save,
+                        )
                     }
                 }
             }
-        }
-    }
-}
-
-/** The page's top: the round way back on one side, and which of the [count] pages this is on the other. */
-@Composable
-private fun ExerciseStepBar(step: Int, count: Int, onBack: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = PwnDimensions.topBarHeight).padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RoutineHeroButton(
-            Icons.AutoMirrored.Outlined.ArrowBack,
-            stringResource(R.string.common_back),
-            onPicture = false,
-            onClick = onBack,
-        )
-        Spacer(Modifier.weight(1f))
-        Surface(shape = CircleShape, color = PwnIndigoSoft) {
-            Text(
-                stringResource(R.string.lab_add_step, step + 1, count),
-                Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
         }
     }
 }
@@ -1572,213 +1524,237 @@ private fun ExerciseStepBar(step: Int, count: Int, onBack: () -> Unit) {
 internal fun String.searchFolded(locale: Locale): String = trim().lowercase(locale)
 
 /**
- * The first page: the catalogue as cards with their drawings, narrowed by what is typed above it; a tap
- * on a card picks it. [titled] puts the page's title over the search, for a page with no title of its own.
+ * The catalogue as a list, narrowed by what is typed over it and by a muscle group, which is what the
+ * body on the field is lit by. A tap on a row takes the exercise; a tap on its picture shows how it is
+ * done over the whole window, with the same choice at the foot.
  *
- * The workouts only the clock can measure are one card, "Other workouts", which picks the one chosen
- * before or the first of them, for the next page's list to change; typed for, each is found by its own
+ * The workouts only the clock can measure are one row, "Other workouts", which picks the one chosen
+ * before or the first of them, for the next page's list to change; looked for, each is found by its own
  * name. With [onOutdoors], a walk, a run or a hike unfolds into indoors — picked, its steps counted —
  * and outdoors, which goes to the walk page and its route instead.
  */
 @Composable
+@Suppress("LongParameterList")
 internal fun ExercisePickPage(
     selected: ActivitySpec?,
-    titled: Boolean = true,
+    sex: String,
+    sub: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
     onOutdoors: (() -> Unit)? = null,
     onPick: (ActivitySpec) -> Unit,
 ) {
     val resources = LocalResources.current
+    val scroll = rememberScrollState()
     var query by rememberSaveable { mutableStateOf("") }
+    var group by rememberSaveable { mutableStateOf<Muscle?>(null) }
+    var technique by rememberSaveable { mutableStateOf("") }
+    ACTIVITY_CATALOG.firstOrNull { it.code == technique }?.let { shown ->
+        TechniquePage(shown, sex, onBack = { technique = "" }, modifier = modifier) {
+            Button(
+                onClick = { onPick(shown) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
+            ) { Text(stringResource(R.string.gym_choose), style = MaterialTheme.typography.titleMedium) }
+        }
+        return
+    }
     // The names are resources, so the search has to read them here rather than filter on `code`.
     val locale = resources.configuration.locales[0]
     val named = remember(resources) {
         ACTIVITY_CATALOG.associateWith { resources.getString(it.titleRes).searchFolded(locale) }
     }
     val typed = query.searchFolded(locale)
-    if (titled) LabStepTitle(stringResource(R.string.routines_pick_title), stringResource(R.string.routines_pick_lead))
-    OutlinedTextField(
+    val lit = remember(group, selected) { group?.let(::setOf) ?: selected?.muscles.orEmpty() }
+    Column(modifier.fillMaxSize()) {
+        PwnHero(
+            title = stringResource(R.string.routines_pick_title),
+            onBack = onBack,
+            sub = sub,
+            scene = muscleScene(lit, sex),
+            share = PICK_SHARE,
+        )
+        Column(Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(scroll).padding(horizontal = GYM_SIDE)) {
+            PickSearch(query, group, onQuery = { query = it }) { group = it }
+            val shown = PICKABLE_ACTIVITIES.filter {
+                (typed.isEmpty() || named[it]?.contains(typed) == true) && (group == null || group in it.muscles)
+            }
+            if (shown.isEmpty()) {
+                Text(
+                    stringResource(R.string.routines_pick_empty),
+                    Modifier.padding(vertical = 16.dp),
+                    color = PwnMuted,
+                )
+            }
+            val grouped = typed.isEmpty() && group == null
+            // The group's row stands where the first of them stands in the catalogue, among the cardio.
+            val groupAt = ACTIVITY_CATALOG.first { it.code in OTHER_WORKOUT_CODES }.code
+            shown.forEach { spec ->
+                when {
+                    grouped && spec.code in OTHER_WORKOUT_CODES -> if (spec.code == groupAt) {
+                        val chosen = selected?.takeIf { it.code in OTHER_WORKOUT_CODES }
+                        val others = otherWorkouts()
+                        PickRow(
+                            spec = chosen ?: others.first(),
+                            title = stringResource(R.string.routines_other_workouts),
+                            line = stringResource(R.string.routines_other_workouts_body),
+                            selected = chosen != null,
+                        ) { onPick(chosen ?: others.first()) }
+                    }
+
+                    onOutdoors != null && spec.code in ON_FOOT_CODES -> OnFootRow(
+                        spec,
+                        onIndoors = { onPick(spec) },
+                        onOutdoors,
+                    ) { technique = spec.code }
+
+                    else -> PickRow(
+                        spec = spec,
+                        title = stringResource(spec.titleRes),
+                        line = spec.musclesLine(),
+                        selected = spec.code == selected?.code,
+                        onTechnique = { technique = spec.code },
+                    ) { onPick(spec) }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** The search with the filter of muscle groups in it, and the [group] chosen under it, which a tap takes off. */
+@Composable
+private fun PickSearch(query: String, group: Muscle?, onQuery: (String) -> Unit, onGroup: (Muscle?) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    TextField(
         value = query,
-        onValueChange = { query = it },
+        onValueChange = onQuery,
         modifier = Modifier.fillMaxWidth(),
         placeholder = { Text(stringResource(R.string.editor_search_activity)) },
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
         trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { query = "" }) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.food_recent_clear))
+            Row {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQuery("") }) {
+                        Icon(Icons.Outlined.Close, stringResource(R.string.food_recent_clear))
+                    }
+                }
+                Box {
+                    IconButton(onClick = { menu = true }, Modifier.opensMenu(menu) { menu = it }) {
+                        Icon(
+                            Icons.Outlined.Tune,
+                            stringResource(R.string.gym_muscle_filter),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        Muscle.entries.forEach { muscle ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(muscle.labelRes())) },
+                                modifier = Modifier.semantics { selected = muscle == group },
+                                onClick = {
+                                    menu = false
+                                    onGroup(muscle)
+                                },
+                                trailingIcon = if (muscle == group) {
+                                    { Icon(Icons.Outlined.Check, null) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
                 }
             }
         },
         singleLine = true,
         shape = CircleShape,
+        colors = sheetFieldColors(),
     )
-    val shown = PICKABLE_ACTIVITIES.filter { typed.isEmpty() || named[it]?.contains(typed) == true }
-    if (shown.isEmpty()) Text(stringResource(R.string.routines_pick_empty), color = PwnMuted)
-    val others = otherWorkouts()
-    val grouped = typed.isEmpty()
-    // The group's card stands where the first of them stands in the catalogue, among the cardio.
-    val groupAt = ACTIVITY_CATALOG.first { it.code in OTHER_WORKOUT_CODES }.code
-    shown.forEach { spec ->
-        when {
-            grouped && spec.code in OTHER_WORKOUT_CODES -> if (spec.code == groupAt) {
-                OtherWorkoutsCard(others, selected) { onPick(it) }
-            }
-
-            onOutdoors != null && spec.code in ON_FOOT_CODES -> OnFootCard(spec, onIndoors = {
-                onPick(spec)
-            }, onOutdoors)
-
-            else -> ExercisePickCard(spec, spec.code == selected?.code) { onPick(spec) }
-        }
+    group?.let {
+        val name = stringResource(it.labelRes())
+        val off = stringResource(R.string.gym_filter_off, name)
+        PwnFilterChip(
+            selected = true,
+            onClick = { onGroup(null) },
+            label = name,
+            modifier = Modifier.padding(top = 4.dp).semantics { contentDescription = off },
+            trailingIcon = Icons.Outlined.Close,
+        )
     }
 }
 
-/**
- * The workouts of the clock as one card: interval training's drawing, the group's name and a few of its own;
- * a tap picks the one [selected] already is, or else the first by name.
- */
+/** A row of the catalogue: the drawing, the name, what it works, and a yellow tick once chosen. */
 @Composable
-private fun OtherWorkoutsCard(others: List<ActivitySpec>, selected: ActivitySpec?, onPick: (ActivitySpec) -> Unit) {
-    val chosen = selected?.takeIf { it.code in OTHER_WORKOUT_CODES }
-    PickCard(
-        art = OTHER_WORKOUTS_ART,
-        title = stringResource(R.string.routines_other_workouts),
-        line = stringResource(R.string.routines_other_workouts_body),
-        selected = chosen != null,
-    ) { onPick(chosen ?: others.first()) }
+private fun PickRow(
+    spec: ActivitySpec,
+    title: String,
+    line: String,
+    selected: Boolean,
+    onTechnique: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) = ExerciseRow(
+    spec,
+    title,
+    line,
+    Modifier.semantics { this.selected = selected },
+    onTechnique = onTechnique?.let { { _ -> it() } },
+    onClick = onClick,
+) {
+    if (selected) ChosenTick()
+}
+
+@Composable
+internal fun ChosenTick() {
+    Box(Modifier.size(28.dp).background(PwnSun, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = PwnOnSun)
+    }
 }
 
 /** A walk, a run or a hike, unfolding on a tap into where it is done: indoors, or outdoors on the walk page. */
 @Composable
-private fun OnFootCard(spec: ActivitySpec, onIndoors: () -> Unit, onOutdoors: () -> Unit) {
+private fun OnFootRow(spec: ActivitySpec, onIndoors: () -> Unit, onOutdoors: () -> Unit, onTechnique: () -> Unit) {
     var open by rememberSaveable(spec.code) { mutableStateOf(false) }
-    Column {
-        ExercisePickCard(spec, open, unfolds = true) { open = !open }
-        InlineReveal(open) {
-            Column(Modifier.padding(start = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LabChoiceRow(
-                    Icons.Outlined.Home,
-                    stringResource(R.string.routines_indoors),
-                    stringResource(R.string.routines_indoors_body),
-                    onIndoors,
-                )
-                LabChoiceRow(
-                    Icons.Outlined.Park,
-                    stringResource(R.string.routines_outdoors),
-                    stringResource(R.string.routines_outdoors_body),
-                    onOutdoors,
-                )
-            }
-        }
-    }
-}
-
-/** A card of the catalogue: the drawing in its tile, the name, what it works, and the accent edge once chosen. */
-@Composable
-private fun ExercisePickCard(spec: ActivitySpec, selected: Boolean, unfolds: Boolean = false, onClick: () -> Unit) {
-    // joinToString takes a plain function, which cannot call stringResource; map is inline.
-    val worked = Muscle.entries.filter { it in spec.muscles }.map { stringResource(it.labelRes()) }
-    PickCard(spec.art(), stringResource(spec.titleRes), worked.joinToString(" · "), selected, unfolds, onClick)
-}
-
-/**
- * The card itself: [art] in its tile, [title] over [line], and the accent edge once [selected]. A card
- * that [unfolds] into choices of its own is told to a screen reader as a fold, open while [selected],
- * rather than as one of the cards' radio buttons: it chooses nothing yet.
- */
-@Composable
-private fun PickCard(
-    art: Int,
-    title: String,
-    line: String,
-    selected: Boolean,
-    unfolds: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(PwnCorners.large)
-    val state = disclosureState(selected)
-    Surface(
-        Modifier.fillMaxWidth()
-            .clip(shape)
-            .then(
-                if (unfolds) {
-                    Modifier.clickable(role = Role.Button, onClick = onClick)
-                        .disclosureSemantics(selected, state) { onClick() }
-                } else {
-                    Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-                },
-            ),
-        shape = shape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            if (selected) 2.dp else 1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
+    val state = disclosureState(open)
+    ExerciseRow(
+        spec,
+        stringResource(spec.titleRes),
+        spec.musclesLine(),
+        Modifier.disclosureSemantics(open, state) { open = it },
+        onTechnique = { onTechnique() },
+        onClick = { open = !open },
     ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(
-                    PICK_ART_WIDTH,
-                    PICK_ART_HEIGHT,
-                ).clip(RoundedCornerShape(12.dp)).background(PwnIndigoSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    themePainterResource(art),
-                    null,
-                    Modifier.size(PICK_ART_HEIGHT - 8.dp),
-                    colorFilter = washTint(),
-                )
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(line, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-            }
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = PwnMuted)
-        }
+        Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = PwnMuted)
     }
-}
-
-/** The exercise's drawing across the page, on the wash its page and its session show it on. */
-@Composable
-private fun ExerciseHero(spec: ActivitySpec) {
-    Box(
-        Modifier.fillMaxWidth().height(
-            EXERCISE_HERO_HEIGHT,
-        ).clip(RoundedCornerShape(PwnCorners.large)).background(PwnIndigoSoft),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            themePainterResource(spec.heroArt()),
-            null,
-            Modifier.fillMaxHeight().padding(12.dp),
-            colorFilter = washTint(),
-        )
+    InlineReveal(open) {
+        Column(Modifier.padding(start = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LabChoiceRow(
+                Icons.Outlined.Home,
+                stringResource(R.string.routines_indoors),
+                stringResource(R.string.routines_indoors_body),
+                onIndoors,
+            )
+            LabChoiceRow(
+                Icons.Outlined.Park,
+                stringResource(R.string.routines_outdoors),
+                stringResource(R.string.routines_outdoors_body),
+                onOutdoors,
+            )
+        }
     }
 }
 
 /** "Number of sets": a minus, the count in large type and a plus, from one to [max]. */
 @Composable
-internal fun SetCountCard(count: Int, max: Int = MAX_PLAN_SETS, onCount: (Int) -> Unit) {
-    RoutineCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                PwnIconBubble(Icons.Outlined.Layers, PwnMuted, PwnIndigoSoft, null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.routines_sets_count),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        stringResource(R.string.routines_sets_count_lead),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PwnMuted,
-                    )
-                }
-            }
-            CountStepper(count, 1..max, onCount)
-        }
+internal fun SetCount(count: Int, max: Int = MAX_PLAN_SETS, onCount: (Int) -> Unit) {
+    Column {
+        RoutineSection(stringResource(R.string.routines_sets_count))
+        Text(
+            stringResource(R.string.routines_sets_count_lead),
+            style = MaterialTheme.typography.bodyMedium,
+            color = PwnMuted,
+        )
+        Spacer(Modifier.height(16.dp))
+        CountStepper(count, 1..max, onCount)
     }
 }
 
@@ -1812,7 +1788,7 @@ internal fun CountStepper(count: Int, range: IntRange, onCount: (Int) -> Unit) {
 /**
  * One set on the last page: its number, a stopwatch that opens the wheels
  * for a timed set, and ⋯ to take it out; then its reps and weight, or its time in large type; then,
- * for every set but the last, the rest after it on a green strip that opens the same wheels.
+ * for every set but the last, the rest after it on a strip that opens the same wheels.
  */
 @Composable
 private fun SetCard(
@@ -1830,8 +1806,8 @@ private fun SetCard(
     var resting by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val name = stringResource(R.string.routines_set_number, at + 1)
-    RoutineCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SetBadge(at)
                 Spacer(Modifier.width(10.dp))
@@ -1906,27 +1882,31 @@ private fun SetCard(
                             resting = true
                         },
                     shape = RoundedCornerShape(12.dp),
-                    color = PwnGreenSoft,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Row(
                         Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.LocalCafe, null, Modifier.size(18.dp), tint = PwnGreen)
+                        Icon(Icons.Outlined.LocalCafe, null, Modifier.size(18.dp), tint = PwnMuted)
                         Spacer(Modifier.width(8.dp))
-                        // As a session's rest strip sets it ([RestStrip]): by its colour and a space, not a colon.
+                        // Set apart by a space and not a colon: French puts a space before one.
                         Text(
                             stringResource(R.string.workout_rest),
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PwnGreen,
+                            color = PwnMuted,
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(durationText(resources, set.restSeconds), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            durationText(resources, set.restSeconds),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
         }
+        if (!last) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
     if (timing) {
         DurationPickerDialog(set.actualSeconds, { timing = false }) {
@@ -2031,11 +2011,14 @@ private const val DAY_LABEL_MAX = 4
 private const val SLIDE_PART = 4
 
 /** The exercise page's picture sizes and its count buttons. */
-private val PICK_ART_WIDTH = 96.dp
-private val PICK_ART_HEIGHT = 72.dp
-private val EXERCISE_HERO_HEIGHT = 200.dp
 private val COUNT_BUTTON_SIZE = 64.dp
 
 /** The outlined field's own height, so the square stands level with the box it sits beside. */
 private val PHOTO_FIELD_SIZE = 56.dp
 private val DONE_PICTURE_SIZE = 64.dp
+
+/** How much of the window the drawing takes on each of the flow's pages. */
+private const val FLOW_SHARE = 0.36f
+private const val PICK_SHARE = 0.3f
+private const val COUNT_SHARE = 0.45f
+private const val SETS_SHARE = 0.3f

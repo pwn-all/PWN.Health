@@ -96,17 +96,13 @@
     <string name="quick_log_added">Eklendi</string>
     <string name="quick_log_not_saved">Kaydedilmedi</string>
     <string name="quick_log_added_named">%1$s · eklendi</string>
-    <string name="add_section_food">Yemek ve alışkanlıklar</string>
     <string name="add_section_activity">Aktivite</string>
-    <string name="add_section_health">Sağlık</string>
     <string name="add_meal">Öğün</string>
     <string name="add_meal_body">Kahvaltı, öğle, akşam ya da ara öğün</string>
     <string name="add_workout">Antrenman</string>
     <string name="add_workout_body">Kuvvet, kardiyo ya da başka bir aktivite</string>
     <string name="add_walk_route">Yürüyüş / Rota</string>
     <string name="add_walk_route_body">Bir yürüyüş rotası kaydedin</string>
-    <string name="add_bathroom_body">Dışkılama ve tuvalete gidişler, her biri tek dokunuş</string>
-    <string name="add_intimate_body">Eylemler, notlar ve nelerle birlikte gittikleri</string>
     <string name="add_local_body">Bu cihazda kaydedilir. Uygulamanın kendisinin internet erişimi yoktur; kayıtlar telefondan yalnızca onları dışa aktardığınızda ya da paylaştığınızda, günlük kopyaları eşitlenen bir klasörde tuttuğunuzda, yeni bir telefona geçtiğinizde veya başka uygulamaların Health Connect üzerinden okumasına izin verdiğinizde çıkar.</string>
     <string name="editor_note">Not</string>
     <string name="editor_food_name">Besin ya da öğün</string>
@@ -194,7 +190,6 @@
     <string name="food_add_another">Başka ekle</string>
     <string name="food_add">Yiyecek ekle</string>
     <string name="food_catalog_title">Besin kataloğu</string>
-    <string name="food_catalog_search">Besin ya da yemek ara</string>
     <string name="food_catalog_empty">Eşleşme yok. Besini yine de elle girebilirsiniz.</string>
     <string name="food_enter_manually">Elle gir</string>
     <string name="food_catalog_suggestions">Çevrimdışı katalogdan eşleşmeler</string>
@@ -247,7 +242,6 @@
     <string name="editor_sets">Set</string>
     <string name="editor_reps">Tekrar</string>
     <string name="editor_reps_support">set başına</string>
-    <string name="editor_count_support">adet</string>
     <string name="editor_working_weight">Çalışma ağırlığı</string>
     <string name="editor_save_changes">Değişiklikleri kaydet</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × saatlik dinlenme enerjisi (kilo, boy, yaş) × süre. Setler ve ekipman ağırlığı saklanır ama bir MET ölçümünün yerini tutmaz.</string>
@@ -255,9 +249,7 @@
     <string name="add_measurement">Veri kaydet</string>
     <string name="add_measurement_body">Kilo, boy, nabız, çevre ölçüleri veya uyku</string>
     <string name="measurement_history">Geçmiş</string>
-    <string name="measurement_history_all">Tümünü gör</string>
     <string name="measurement_history_empty">Henüz kayıt yok.</string>
-    <string name="measurement_tip">İpucu</string>
     <string name="measurement_tip_weight">Kendinizi hep günün aynı saatinde tartın; terazi haftaya göre değil, saate göre daha çok oynar.</string>
     <string name="measurement_tip_height">Boy yirmi yaşından sonra neredeyse hiç değişmez. Bir kez kaydedin, bir ölçüm uyuşmazsa düzeltin.</string>
     <string name="measurement_tip_heart_rate">İstirahat nabzı oturarak ya da hareketsiz uzanarak, kahveden önce ve birkaç dakika sakin kaldıktan sonra ölçülür.</string>
@@ -276,7 +268,6 @@
     <string name="sleep_dial_end_later">Uyanışı geciktir</string>
     <string name="sleep_dial_end_earlier">Uyanışı erkene al</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">Uyku saati</string>
     <string name="sleep_duration_label">Uyku süresi</string>
     <string name="sleep_duration_mismatch">Aşağıdaki saat %1$s dk gösteriyor. Kaydetmek için bu süreyi buraya yazın ya da ikisi eşleşene kadar bir ibreyi oynatın.</string>
     <string name="measurement_source_value">Kaynak: %1$s</string>
@@ -291,8 +282,6 @@
     <string name="measurement_source_ring">Akıllı yüzük</string>
     <string name="measurement_source_bluetooth">Bluetooth cihazı</string>
     <string name="measurement_device_sync">Bir cihazdan al</string>
-    <string name="measurement_device_sync_body">Bluetooth tartılar kiloyu ve vücut kompozisyonunu doğrudan günlüğe gönderir.</string>
-    <string name="measurement_device_sync_heart_rate">Göğüs bantları ve nabız oksimetreleri nabzı, oksimetreler ayrıca SpO₂ değerini gönderir.</string>
     <string name="measurement_source_watch">Saat</string>
     <string name="measurement_source_machine">Kondisyon aleti</string>
     <string name="measurement_source_phone_estimate">Telefon hareketsizliğinden kestirim</string>
@@ -365,7 +354,6 @@
     <string name="muscle_glutes">Kalça</string>
     <string name="muscle_legs">Bacak</string>
     <string name="editor_pick_activity">Bir aktivite seçin</string>
-    <string name="muscle_map_note">Kas grupları gösterilir, tekil kaslar değil.</string>
     <string name="muscle_map_front">Vücudun önü</string>
     <string name="muscle_map_back">Vücudun arkası</string>
     <string name="activity_yoga">Yoga</string>
@@ -391,7 +379,6 @@
     <string name="profile_title">Profil</string>
     <string name="profile_summary_menu">Kişisel özet</string>
     <string name="profile_summary_menu_body">BKİ, kilo ve günlük enerji</string>
-    <string name="profile_data_menu_body">Verilerinizi dışa ve içe aktarın</string>
     <string name="report_menu">Doktor için rapor</string>
     <string name="report_menu_body">Üç, altı ya da on iki aylık eğilimler, PDF olarak</string>
     <string name="report_intro">Dönemi, doktoru ve raporun taşımasını istediğiniz verileri seçin.</string>
@@ -822,7 +809,6 @@
     <string name="profile_days">Gün</string>
     <string name="profile_with_steps">adım kaydı olan</string>
     <string name="profile_energy_guide">Enerji rehberi</string>
-    <string name="profile_energy_value">%1$.0f kcal / gün</string>
     <string name="profile_energy_note">Dinlenme enerjisi (Mifflin–St Jeor; 18 yaş altında Schofield) × 1,2, oturarak geçen bir gün için; amaca göre kaydırılır, adımlar ve antrenmanlar gerçekleştikçe üstüne eklenir. Bu bir kestirimdir.</string>
     <string name="profile_settings">Ayarlar</string>
     <string name="profile_step_goal">Adım hedefi</string>
@@ -1116,19 +1102,12 @@
     <string name="breathing_hold_hint">Nefesinizi tutun</string>
     <string name="breathing_exhale_hint">Ağzınızdan nefes verin</string>
     <string name="breathing_pause_hint">Bekleyin</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">Bir mola verin ve sakinliğinizi geri kazanın</string>
-    <string name="breathing_subtitle">Derin nefes almak stresi düşürmeye, odaklanmayı ve iyilik hâlini artırmaya yardımcı olur</string>
-    <string name="breathing_tab_practice">Nefes</string>
     <string name="breathing_tab_stats">İstatistik</string>
     <string name="breathing_pause">Bekle</string>
     <string name="breathing_duration">Süre</string>
-    <string name="breathing_duration_value">%1$d dk</string>
     <string name="breathing_tempo">Nefes temposu</string>
-    <string name="breathing_tempo_value">%1$d sn</string>
-    <string name="breathing_tempo_pattern">al — bekle — ver — bekle</string>
     <string name="breathing_sound">Sesli uyarılar</string>
-    <string name="breathing_info">Nefes egzersizi</string>
     <string name="breathing_info_body">Seçtiğiniz sayıda nefes alın, bunun yarısı kadar tutun, bir buçuk katı kadar sürede verin, bir kez daha tutun. Nabzı ve dikkati yatıştıran kısım, uzun nefes verişidir.</string>
     <string name="breathing_suggestion">Son kayıtlar düşük seyrediyor. Yavaş bir nefes turu şu anda iyi gelebilir.</string>
     <string name="breathing_suggestion_tense">Son günler gergin geçti. Yavaş bir nefes turu şu anda iyi gelebilir.</string>
@@ -1146,9 +1125,7 @@
     <string name="breathing_minutes">Dakika</string>
     <string name="breathing_never">Henüz çalışma yok</string>
     <string name="add_mood">Ruh hâli</string>
-    <string name="add_mood_body">Şu anda kendinizi nasıl hissettiğiniz</string>
     <string name="add_breathing">Nefes</string>
-    <string name="add_breathing_body">Yavaş, yönlendirmeli bir tur</string>
     <string name="add_labs">Tahliller</string>
     <string name="add_labs_body">Laboratuvarın sonuç kâğıdından geçirilen kan ya da idrar değerleri</string>
 
@@ -1191,7 +1168,6 @@
     <string name="labs_panel_filled">dolu: %1$d</string>
     <string name="labs_age_note_title">Aralıklar yaşa ve cinsiyete göre değişir</string>
     <string name="labs_age_note_body">Tahlil günündeki yaş, sonuç kâğıdındaki tarihten hesaplanır</string>
-    <string name="labs_norm">Aralık: %1$s</string>
     <string name="labs_diet_title">%2$s öncesindeki %1$s içinde yedikleriniz</string>
     <string name="labs_diet_logged">Bu dönemde yemek kaydettiğiniz %1$s üzerinden.</string>
     <string name="labs_diet_thin">Bu kan alımından önceki %2$s içinde %1$s yemek kaydettiniz. Bu, o dönemde ne yediğinizi anlatmaya yetmez.</string>
@@ -1210,7 +1186,6 @@
     <string name="labs_norm_up_to">%1$s değerine kadar</string>
     <string name="labs_norm_from">%1$s değerinden itibaren</string>
     <string name="labs_age">Yaş: %1$s</string>
-    <string name="labs_current_age">Yaşınız</string>
     <string name="labs_norm_status">Aralık durumu</string>
     <plurals name="labs_years">
         <item quantity="one">%1$d yaş</item>
@@ -1357,8 +1332,6 @@
     <string name="stool_loose_detail">sulu, ani sıkışma</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">İdrar yapma</string>
-    <string name="urination_detail">bir kez</string>
-    <string name="bathroom_pick">Hangisiydi?</string>
     <string name="bathroom_notes_title">Nasıl hissettirdi</string>
     <string name="bathroom_note_burning">Yanma</string>
     <string name="bathroom_note_tingling">Karıncalanma</string>
@@ -1501,12 +1474,9 @@
     <string name="editor_saturated_fat">Doymuş yağ</string>
 
     <string name="achievement_year_value">bu yıl %1$s</string>
-    <string name="achievement_progress_value">%%%1$d</string>
-    <string name="achievement_year_section">Bu yıl</string>
     <string name="achievement_earned_value">Ulaşıldı: %1$s</string>
     <string name="achievement_locked">Henüz ulaşılmadı</string>
     <string name="achievement_share">Paylaş</string>
-    <string name="achievement_share_title">Adım madalyası</string>
 
     <string name="permission_intro_title">PWN.Health birkaç izne ihtiyaç duyuyor</string>
     <string name="permission_intro_body">Adım sayar için fiziksel aktivite, rota kaydı için konum ve sürekli sayaç için bildirim. Her şey bu cihazda kalır.</string>
@@ -1672,7 +1642,6 @@
       bu uygulamanın çıktığı her dilde tek bir dilbilgisel biçimi vardır.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">Ölç düğmesine basın, uzanın ve telefonu ekranı yukarı bakacak biçimde göğsünüzde kalbinizin üzerine koyun — ya da üzerine uzanın; o da işe yarar, yalnızca daha uzun sürer. 3–2–1 biplerinden sonra daha uzun bir bip dinlemeyi başlatır, yaklaşık %1$d saniye; iki bip bittiğini gösterir. Normal nefes alın — yalnızca kımıldamayın.</string>
-    <string name="pulse_measure_ready">Hazır olduğunuzda başlayın</string>
     <string name="pulse_measure_place">Telefonu göğsünüze koyun</string>
     <string name="pulse_measure_hold">Dinleniyor — hareketsiz uzanın</string>
     <string name="pulse_measure_done">Ölçüldü. Gerekirse değeri kaydırıcıyla düzeltin.</string>
@@ -1734,9 +1703,6 @@
     <string name="cycle_mucus_egg_white">Yumurta akı</string>
     <string name="cycle_sex_protected">Korunmalı</string>
     <string name="cycle_sex_unprotected">Korunmasız</string>
-    <string name="cycle_window_week">h</string>
-    <string name="cycle_window_month">ay</string>
-    <string name="cycle_window_quarter">3a</string>
     <string name="cycle_section_pain">Regl ağrısı</string>
     <string name="cycle_section_desire">Cinsel istek</string>
     <string name="cycle_pain_none">Ağrı yok</string>
@@ -2076,7 +2042,6 @@
         <item quantity="one">%1$d ölçüm</item>
         <item quantity="other">%1$d ölçüm</item>
     </plurals>
-    <string name="routines_empty">Henüz şablon yok. Oluşturmak için + simgesine dokunun.</string>
     <string name="routines_name">Şablon adı</string>
     <string name="routines_create">Şablon oluştur</string>
     <string name="routines_add_exercise">Egzersiz ekle</string>
@@ -2117,7 +2082,6 @@
     <string name="home_notices_empty">Şu anda bildirilecek bir şey yok.</string>
     <string name="home_dose_missed">%1$s henüz işaretlenmedi</string>
     <string name="home_dose_missed_at">Zamanı: %1$s. İşaretlemek için dokunun.</string>
-    <string name="med_subtitle">İlaç saatleri, doktor randevuları ve zamanı gelen kontroller.</string>
     <string name="med_disclaimer">Uygulama yalnızca sizin girdiğiniz planı tutar: ilaç yazmaz, dozu denetlemez ve reçeteyi yazan kişinin yerini almaz.</string>
     <string name="med_today_title">Bugün</string>
     <string name="med_today_all_done">Hepsi işaretlendi</string>
@@ -2128,7 +2092,6 @@
     <string name="med_dose_at">Saat %1$s</string>
     <string name="med_dose_on_waking">Uyanınca</string>
     <string name="med_dose_taken_at">%1$s’te işaretlendi</string>
-    <string name="med_dose_take">İşaretle</string>
     <string name="med_dose_undo">Geri al</string>
     <string name="med_dose_late">Saati geçti</string>
     <string name="med_entry_value">İlaç alındı</string>
@@ -2154,13 +2117,11 @@
     <string name="med_schedule_clock">Saate göre</string>
     <string name="med_schedule_wake">Uyanınca</string>
     <string name="med_schedule_wake_hint">Saat, o gecenin uyku kaydından alınır. Kayıt yokken hatırlatma %1$s saatinde gelir; telefon hareketsizliğinden kestirim yalnızca uygulamayı açtığınızda hesaplanır.</string>
-    <string name="med_times">Saatler</string>
     <string name="med_add_time">Saat ekle</string>
     <string name="med_times_empty">Henüz saat seçilmedi.</string>
     <string name="med_course_until">%1$s tarihine kadar</string>
     <string name="med_end_open">Bitiş tarihi yok</string>
     <string name="med_end_clear">Bitiş tarihini kaldır</string>
-    <string name="med_step_medicine">İlaç</string>
     <string name="med_step_dates">Kür tarihleri</string>
     <string name="med_history">Biten kürler</string>
     <string name="med_history_empty">Biten kürler burada görünür.</string>
@@ -2190,7 +2151,6 @@
     <string name="visit_past">Tarih geçmişte. Kaydederseniz olmuş bir ziyareti kaydetmiş olursunuz.</string>
     <string name="visit_reminder_title">Doktor randevusu</string>
     <string name="visit_reminder_body">%1$s, saat %2$s.</string>
-    <string name="visit_details">Randevu bilgileri</string>
     <string name="visit_when">Tarih ve saat</string>
     <string name="visit_note">Not</string>
     <string name="visit_not_set">Belirtilmedi</string>
@@ -2240,9 +2200,6 @@
         <item quantity="one">%1$d gün önce</item>
         <item quantity="other">%1$d gün önce</item>
     </plurals>
-    <string name="med_chart_full">Tamamı</string>
-    <string name="med_chart_partial">Kısmen</string>
-    <string name="med_chart_none">Hiç</string>
     <string name="med_course_edit_title">Kürü düzenle</string>
     <string name="med_course_blood_tests_body">Bu kürün etiketinin karşısında okunduğu belirteçler için kayıtlı sonuçlar, kürün tarihlerinin yanında. Kür hakkında bir yargı değildir.</string>
     <string name="med_start_label">Başlangıç</string>
@@ -2421,7 +2378,6 @@
     <string name="vitals_source_waist">DSÖ 2008: risk erkeklerde 94 cm, kadınlarda 80 cm üzerinde artar; 102 ve 88 cm üzerinde belirgin biçimde artar. Rakamlar Avrupalı yetişkinlerden elde edildi.</string>
     <string name="direct_bluetooth_hrv">Değişkenlik (RMSSD)</string>
     <string name="history_title">Tıbbi geçmiş</string>
-    <string name="history_card_body">Tanılar, ameliyatlar, aşılar — hekimin herhangi bir şey yazmadan önce sorduğu şeyler.</string>
     <string name="history_open">Aç</string>
     <string name="history_none">Yazılmadı</string>
     <string name="history_caveat">Burada size söylenen şey, yazdığınız haliyle durur. Uygulama hiçbir şeyi denetlemez, derecelendirmez ve kendi kodlarını eklemez.</string>
@@ -2477,10 +2433,6 @@
     <string name="report_symptom_consent_note">Bunları cinsel ilişkiyi kaydederken işaretliyorsunuz; dolayısıyla rapordaki bir belirti ilişkinin olduğunu söyler. Fazlasını söylemez.</string>
     <string name="report_symptom_consent_agree">Belirtileri ekle</string>
     <string name="report_caveat_sexual_symptoms">Hastanın beyanı. Bu bölümde sayı, tarih ve korunmaya dair hiçbir şey yoktur. Uygulama tek başına yapılan kayıt ile ilişki için aynı sözcükleri tutar ve burada ikisini ayırmaz.</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="one">on dörtten %1$d</item>
-        <item quantity="other">on dörtten %1$d</item>
-    </plurals>
     <string name="nutrient_vitamin_a">A vitamini</string>
     <string name="nutrient_vitamin_c">C vitamini</string>
     <string name="nutrient_vitamin_d">D vitamini</string>
@@ -2549,7 +2501,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">Henüz gösterilecek bir şey yok. Bir gün, en az iki öğünü besin kataloğundan seçildiğinde sayılır; bir takviye, kürü bir dozun neler içerdiğini belirttiğinde ve dozları işaretlendiğinde sayılır.</string>
     <string name="work_title">İş</string>
-    <string name="work_add_body">Sayacı başlatıp durdurun ya da bir oturumu sonradan ekleyin</string>
     <string name="work_start">Başlat</string>
     <string name="work_pause">Duraklat</string>
     <string name="work_resume">Sürdür</string>
@@ -2563,7 +2514,6 @@
     <string name="work_widget_since">başlangıç %1$s · %2$s</string>
     <string name="work_hours_short">%1$d sa %2$02d</string>
     <string name="work_today">Bugün %1$s</string>
-    <string name="work_week">Bu hafta %1$s</string>
     <plurals name="work_pauses">
         <item quantity="one">%1$d mola</item>
         <item quantity="other">%1$d mola</item>
@@ -2582,7 +2532,6 @@
     <string name="work_capped_card">Sayaç, %2$s günü %1$d saat dolunca kendiliğinden durdu.</string>
     <string name="work_set_end">Gerçek bitişi gir</string>
     <string name="work_history_title">İş geçmişi</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">%1$s haftası</string>
     <plurals name="work_history_window">
         <item quantity="one">Son %1$d hafta gösteriliyor</item>
@@ -2614,7 +2563,6 @@
     <string name="work_settings_note">Haftalarınızı okumak için kullanılır: hangi günlerin genelde boş olduğu ve uzun bir günün nereden başladığı. Bunlar uygulamanın kendi başlangıç noktalarıdır, bir sağlık sınırı değil.</string>
     <string name="widget_work_description">İş sayacını ana ekrandan başlatın, duraklatın ve durdurun</string>
     <string name="pain_title">Ağrı</string>
-    <string name="pain_add_body">Ağrıyan yeri vücut üzerinde boyayın</string>
     <string name="pain_door_body">Son 30 günde nerenin ağrıdığı ve ne sıklıkla</string>
     <string name="pain_log">Ağrı kaydet</string>
     <string name="pain_none_today">Bugün ağrı yok</string>

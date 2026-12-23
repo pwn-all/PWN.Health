@@ -221,7 +221,7 @@ class CycleActionTest {
         assertTrue("the end after the start, and only behind it", filing.indexOf("if (started) end?.let") > start)
         val call = "db.logRememberedPeriod(resources, start, end)"
         val screen = File("src/main/java/com/pwnall/health/CycleScreen.kt").readText()
-        assertTrue("the page", call in screen.substringAfter("FirstCyclePage(").substringBefore("CycleTopBar("))
+        assertTrue("the page", call in screen.substringAfter("FirstCyclePage(").substringBefore("CycleBar("))
         val home = File("src/main/java/com/pwnall/health/HomeScreen.kt").readText()
         val dialog = home.substringAfter("FirstCycleDialog(").substringBefore("ClosePeriodDialog(")
         assertTrue("and the dialog", call in dialog)

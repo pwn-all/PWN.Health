@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="other">次/天</item>
+    </plurals>
+    <string name="visit_search">医生、地点或备注</string>
+    <string name="visit_filter">筛选</string>
+    <string name="visit_none_found">没有匹配的就诊记录。</string>
+</resources>

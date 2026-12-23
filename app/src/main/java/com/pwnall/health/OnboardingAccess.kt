@@ -12,17 +12,17 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,16 +33,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.launch
 
 /** Runtime grants and special-access settings are separate Android flows, refreshed on every return. */
 @Composable
@@ -91,11 +91,23 @@ internal fun OnboardingAccessScreen(onNext: () -> Unit) {
             openSettings(access.settingsAction())
         }
     }
+    val offered = remember { offeredAccess() }
     OnboardingPage(
         stringResource(R.string.import_access_title),
+        // A dot for each of the rows below, large and yellow once it is allowed.
+        scene = remember(allowed) {
+            CellsScene(
+                "access",
+                columns = offered.size,
+                offered.map { if (allowed[it] == true) DotCell(0.8f, 1f, DotTone.SUN) else DotCell(0.35f, 0.6f) },
+                CellMargins(largest = 56f),
+                strength = 0.8f,
+            )
+        },
+        share = 0.3f,
         lead = stringResource(accessLeadRes(healthConnect)),
         action = {
-            OnboardingAction(stringResource(R.string.common_next), Icons.AutoMirrored.Outlined.ArrowForward, onNext)
+            FootButton(stringResource(R.string.common_next), onClick = onNext)
         },
     ) {
         // Next on this page is what opens Health Connect's request, so what the exchange is stands
@@ -113,39 +125,29 @@ internal fun OnboardingAccessScreen(onNext: () -> Unit) {
                 color = PwnMuted,
             )
         }
-        OnboardingAccess.entries.filter { it != OnboardingAccess.FULL_SCREEN || Build.VERSION.SDK_INT >= 34 }
-            .forEach { access ->
-                val granted = allowed[access] == true
-                PwnCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                    // Disabled once allowed rather than a button that swallows the tap: the row's
-                    // own "Allowed" line already says why there is nothing left to press.
-                    Row(
-                        Modifier.fillMaxWidth().clickable(enabled = !granted, role = Role.Button) {
-                            request(access)
-                        }.padding(PwnDimensions.cardPadding),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Image(themePainterResource(access.art), null, Modifier.size(34.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(stringResource(access.title), fontWeight = FontWeight.SemiBold)
-                            Text(
-                                stringResource(access.body),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PwnMuted,
-                            )
-                            Text(
-                                stringResource(
-                                    if (granted) R.string.onboarding_allowed else R.string.permission_intro_allow,
-                                ),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = PwnBlueInk,
-                            )
-                        }
-                        if (granted) Icon(Icons.Outlined.CheckCircle, null, tint = PwnIndigo)
+        offered.forEach { access ->
+            val granted = allowed[access] == true
+            // Not pressed once allowed, rather than a row that swallows the tap: its tick already says why
+            // there is nothing left to press.
+            PwnRow(
+                stringResource(access.title),
+                sub = stringResource(access.body),
+                icon = access.icon,
+                onClick = { request(access) }.takeIf { !granted },
+                // A row still to be allowed ends in the arrow every row that opens something has.
+                trailing = if (granted) {
+                    {
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            stringResource(R.string.onboarding_allowed),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
                     }
-                }
-            }
+                } else {
+                    null
+                },
+            )
+        }
         // Appears after a settings screen failed to open, with focus still on the row that was
         // tapped, so it is announced rather than left to be found.
         if (unavailable) {
@@ -199,36 +201,49 @@ internal fun ActivityResultLauncher<Intent>.openSettingsScreen(action: String, p
         runCatching { launch(data?.let { Intent(action, it.toUri()) } ?: Intent(action)) }.isSuccess
     }
 
-private enum class OnboardingAccess(val title: Int, val body: Int, val art: Int, vararg val permissions: String) {
+/** What this Android has to offer: the full-screen alarm has a permission of its own from 14 on. */
+private fun offeredAccess(): List<OnboardingAccess> =
+    OnboardingAccess.entries.filter { it != OnboardingAccess.FULL_SCREEN || Build.VERSION.SDK_INT >= 34 }
+
+private enum class OnboardingAccess(
+    val title: Int,
+    val body: Int,
+    val icon: ImageVector,
+    vararg val permissions: String,
+) {
     MOTION(
         R.string.onboarding_motion_title,
         R.string.onboarding_motion_body,
-        R.drawable.ic_art_sensors,
+        Icons.AutoMirrored.Outlined.DirectionsWalk,
         Manifest.permission.ACTIVITY_RECOGNITION,
     ),
     NOTIFICATIONS(
         R.string.onboarding_notifications_title,
         R.string.onboarding_notifications_body,
-        R.drawable.ic_art_reminders,
+        Icons.Outlined.NotificationsNone,
         Manifest.permission.POST_NOTIFICATIONS,
     ),
     BLUETOOTH(
         R.string.direct_bluetooth_allow,
         R.string.onboarding_bluetooth_body,
-        R.drawable.ic_art_sensors,
+        Icons.Outlined.Bluetooth,
         Manifest.permission.BLUETOOTH_SCAN,
         Manifest.permission.BLUETOOTH_CONNECT,
     ),
     LOCATION(
         R.string.track_title,
         R.string.track_permission_needed,
-        R.drawable.ic_art_place,
+        Icons.Outlined.Place,
         Manifest.permission.ACCESS_FINE_LOCATION,
         Manifest.permission.ACCESS_COARSE_LOCATION,
     ),
-    EXACT_ALARMS(R.string.med_alarm_exact_access, R.string.med_alarm_settings_body, R.drawable.ic_art_schedule),
-    FULL_SCREEN(R.string.med_alarm_full_screen_access, R.string.med_alarm_settings_body, R.drawable.ic_art_reminders),
-    USAGE(R.string.profile_open_usage_access, R.string.profile_auto_sleep_body, R.drawable.ic_art_sleep),
+    EXACT_ALARMS(R.string.med_alarm_exact_access, R.string.med_alarm_settings_body, Icons.Outlined.Alarm),
+    FULL_SCREEN(
+        R.string.med_alarm_full_screen_access,
+        R.string.med_alarm_settings_body,
+        Icons.Outlined.ScreenLockPortrait,
+    ),
+    USAGE(R.string.profile_open_usage_access, R.string.profile_auto_sleep_body, Icons.Outlined.Bedtime),
     ;
 
     fun allowed(context: Context): Boolean = when (this) {

@@ -37,7 +37,6 @@ import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,7 +66,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -97,10 +95,10 @@ import java.time.format.DateTimeFormatter
  * A man is also asked about his mornings here, and only here: the check-in sits behind the same age
  * gate as the acts, and nothing about it reaches the home screen, a widget or a notification.
  *
- * The page is two sections, the morning and the acts, each a card under its own heading. The acts'
- * history and the charts of what the record went with are pages of their own, opened from the
- * acts' heading and the top bar; each takes this page's place in the same window, under a top bar
- * whose arrow brings the page back, as the Work page's history does.
+ * The page is two parts, the morning and the acts, under a drawing that says nothing to anybody near.
+ * The acts' history and the charts of what the record went with are pages of their own, opened from the
+ * top bar; each takes this page's place in the same window, under a top bar whose arrow brings the page
+ * back, as the Work page's history does.
  */
 @Composable
 fun IntimateScreen(modifier: Modifier, onBack: () -> Unit, day: String? = null) {
@@ -162,15 +160,13 @@ fun IntimateScreen(modifier: Modifier, onBack: () -> Unit, day: String? = null) 
         }
 
         IntimatePage.CHARTS -> Column(modifier.fillMaxSize()) {
-            PwnTopBar(stringResource(R.string.intimate_charts_title), back)
-            profile?.let {
-                IntimateChartsPage(Modifier.weight(1f), it.sex, alcohol = habitsOffered(it.birthDate, today))
-            }
+            profile?.let { IntimateChartsPage(back, it.sex, alcohol = habitsOffered(it.birthDate, today)) }
+                ?: PwnTopBar(stringResource(R.string.intimate_charts_title), back)
         }
     }
 }
 
-/** The page itself: the top bar with the charts, the morning for a man, and the acts for everyone. */
+/** The page itself: the top bar with the charts and the history, the morning for a man, the acts for everyone. */
 @Composable
 private fun IntimateMainPage(
     modifier: Modifier,
@@ -185,11 +181,14 @@ private fun IntimateMainPage(
     // The acts capture no day here: their write reads the date when it is filed, which is what a
     // screen left open across midnight needs. The morning check-in keeps its own.
     val quickLog = rememberQuickLog()
-    val chartsLabel = stringResource(R.string.intimate_charts_title)
+    val scene = remember { TwoScene() }
     Column(modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(R.string.sexual_title), onBack) {
-            IconButton(onClick = onCharts, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(Icons.AutoMirrored.Outlined.ShowChart, chartsLabel)
+        PwnTopBar(stringResource(R.string.sexual_title), onBack, scene = scene, share = INTIMATE_SHARE) {
+            IconButton(onClick = onCharts) {
+                Icon(Icons.AutoMirrored.Outlined.ShowChart, stringResource(R.string.intimate_charts_title))
+            }
+            IconButton(onClick = onHistory) {
+                Icon(Icons.Outlined.History, stringResource(R.string.intimate_history_title))
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -197,7 +196,6 @@ private fun IntimateMainPage(
                 Modifier.fillMaxSize().panelVerticalScroll(scroll).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Spacer(Modifier.height(8.dp))
                 OtherDayNote(day)
                 // First, above the acts: it is the one question here asked every day, and it is
                 // answered on waking, when the acts below have nothing to say. Air under it, more
@@ -210,7 +208,7 @@ private fun IntimateMainPage(
                 // No age check here, and no sentence explaining one. Below [SEX_LOG_MIN_AGE]
                 // this screen has no door on the add sheet and no route into it: naming the age it
                 // opens at is how an age screen teaches a child what to type next time.
-                ActsSection(db, quickLog, sex, day, onHistory)
+                ActsSection(db, quickLog, sex, day)
 
                 DataNoteLink(R.string.sexual_note)
                 Spacer(Modifier.height(12.dp))
@@ -224,8 +222,7 @@ private fun IntimateMainPage(
  * The acts: three tiles, and once one is tapped, "Anything to add?" with the ticks. The act is filed
  * [AUTO_TAKE_MS] after the last touch — the tap or a tick — with whatever is ticked then, or at once
  * when the page is left before that ([AutoTakeClock]); the marked tile tapped again takes it back,
- * and another tile switches to that act. The history of every act sits behind the icon in the
- * section's corner.
+ * and another tile switches to that act.
  */
 @Composable
 private fun ActsSection(
@@ -233,7 +230,6 @@ private fun ActsSection(
     quickLog: QuickLogState,
     sex: String?,
     chosenDay: String?,
-    onHistory: () -> Unit,
 ) {
     val resources = LocalResources.current
     // The act may be taken as the page leaves, after this section's own scope is gone.
@@ -246,7 +242,6 @@ private fun ActsSection(
     // screen — holds the clock for as long as it is away.
     var changedAt by rememberSaveable { mutableLongStateOf(0L) }
     val confirmations = IntimateAct.entries.associateWith { quickLogAdded(stringResource(it.titleRes)) }
-    val historyLabel = stringResource(R.string.intimate_history_title)
     // "Anything to add?" opens under the tiles, past the bottom of a phone's screen, and three seconds
     // are not long enough to find it there: the page brings it up the moment a tile is tapped.
     val addition = remember { BringIntoViewRequester() }
@@ -258,83 +253,76 @@ private fun ActsSection(
         }
     }
 
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeading(stringResource(R.string.intimate_acts_title)) {
-                IconButton(onClick = onHistory, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                    Icon(Icons.Outlined.History, historyLabel)
-                }
+    SheetPart(stringResource(R.string.intimate_acts_title)) {
+        // Three squares rather than three rows: what is being chosen between is the kind of
+        // act, and a shield beside a pair of hearts says which is which before the label does.
+        PwnTileGrid(IntimateAct.entries.size) { index ->
+            val act = IntimateAct.entries[index]
+            PwnTile(
+                art = act.art,
+                title = stringResource(act.titleRes),
+                detail = stringResource(
+                    if (act.reachesHealthConnect) R.string.sexual_synced else R.string.sexual_local_only,
+                ),
+                // One cooldown per tile: filing a protected act leaves the two beside it open.
+                enabled = !quickLog.locked(act.key),
+                selected = pending == act,
+            ) {
+                val next = pendingActAfterTap(pending, act)
+                if (next == null) notes = emptySet()
+                pending = next
+                revision++
+                changedAt = System.currentTimeMillis()
             }
-            // Three squares rather than three rows: what is being chosen between is the kind of
-            // act, and a shield beside a pair of hearts says which is which before the label does.
-            PwnTileGrid(IntimateAct.entries.size) { index ->
-                val act = IntimateAct.entries[index]
-                PwnTile(
-                    art = act.art,
-                    title = stringResource(act.titleRes),
-                    detail = stringResource(
-                        if (act.reachesHealthConnect) R.string.sexual_synced else R.string.sexual_local_only,
-                    ),
-                    // One cooldown per tile: filing a protected act leaves the two beside it open.
-                    enabled = !quickLog.locked(act.key),
-                    selected = pending == act,
-                ) {
-                    val next = pendingActAfterTap(pending, act)
-                    if (next == null) notes = emptySet()
-                    pending = next
+        }
+        AutoTakeClock(
+            armed = pending?.let { !quickLog.locked(it.key) } == true,
+            restart = revision,
+            takeOnLeave = true,
+            onTaken = {
+                val act = pending ?: return@AutoTakeClock
+                val ticked = SexNote.entries.filter { it in notes }
+                val at = changedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
+                pending = null
+                notes = emptySet()
+                quickLog.log(scope, act.key, confirmations.getValue(act)) {
+                    // The day is the last change's, not the composition's: a screen left open
+                    // across midnight would file this entry under yesterday.
+                    val moment = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+                    val day = chosenDay.toLocalDateOrNull() ?: moment.toLocalDate()
+                    // Through the guarded write, not the bare one: the tile's own lock is
+                    // `remember`, so a rotation inside the three seconds hands it back and a
+                    // second row would be a second act in every count the body advice draws
+                    // its bands from.
+                    val entry = actEntry(resources, act, day, ticked)
+                        // An earlier day's keeps its midday stamp, which is printed as no time at all.
+                        .let { if (day == moment.toLocalDate()) it.copy(occurredAt = at) else it }
+                    val filed = db.logIntimacy(entry, act.log, LocalDate.now())
+                    // The ticks come back on a swallowed act, so it can be filed again with them.
+                    if (!filed) notes = notes + ticked
+                    filed
+                }
+            },
+        )
+        pending?.let {
+            Text(stringResource(R.string.intimate_anything_to_add), style = MaterialTheme.typography.titleSmall)
+            // Folded away behind the one line that says what is ticked: on most acts nothing
+            // is, and six open rows are six rows of nothing.
+            val offered = sexNotesFor(sex)
+            PwnTickField(
+                label = stringResource(R.string.sexual_notes_title),
+                options = offered.map { note -> stringResource(note.titleRes) },
+                selected = offered.indices.filter { i -> offered[i] in notes }.toSet(),
+                onToggle = { index ->
+                    val note = offered[index]
+                    notes = if (note in notes) notes - note else notes + note
                     revision++
                     changedAt = System.currentTimeMillis()
-                }
-            }
-            AutoTakeClock(
-                armed = pending?.let { !quickLog.locked(it.key) } == true,
-                restart = revision,
-                takeOnLeave = true,
-                onTaken = {
-                    val act = pending ?: return@AutoTakeClock
-                    val ticked = SexNote.entries.filter { it in notes }
-                    val at = changedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
-                    pending = null
-                    notes = emptySet()
-                    quickLog.log(scope, act.key, confirmations.getValue(act)) {
-                        // The day is the last change's, not the composition's: a screen left open
-                        // across midnight would file this entry under yesterday.
-                        val moment = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
-                        val day = chosenDay.toLocalDateOrNull() ?: moment.toLocalDate()
-                        // Through the guarded write, not the bare one: the tile's own lock is
-                        // `remember`, so a rotation inside the three seconds hands it back and a
-                        // second row would be a second act in every count the body advice draws
-                        // its bands from.
-                        val entry = actEntry(resources, act, day, ticked)
-                            // An earlier day's keeps its midday stamp, which is printed as no time at all.
-                            .let { if (day == moment.toLocalDate()) it.copy(occurredAt = at) else it }
-                        val filed = db.logIntimacy(entry, act.log, LocalDate.now())
-                        // The ticks come back on a swallowed act, so it can be filed again with them.
-                        if (!filed) notes = notes + ticked
-                        filed
-                    }
                 },
+                // The field rather than the question: brought up to the screen's bottom edge, the
+                // field has its question over it in view too.
+                modifier = Modifier.bringIntoViewRequester(addition),
             )
-            pending?.let {
-                Text(stringResource(R.string.intimate_anything_to_add), style = MaterialTheme.typography.titleSmall)
-                // Folded away behind the one line that says what is ticked: on most acts nothing
-                // is, and six open rows are six rows of nothing.
-                val offered = sexNotesFor(sex)
-                PwnTickField(
-                    label = stringResource(R.string.sexual_notes_title),
-                    options = offered.map { note -> stringResource(note.titleRes) },
-                    selected = offered.indices.filter { i -> offered[i] in notes }.toSet(),
-                    onToggle = { index ->
-                        val note = offered[index]
-                        notes = if (note in notes) notes - note else notes + note
-                        revision++
-                        changedAt = System.currentTimeMillis()
-                    },
-                    // The field rather than the question: brought up to the screen's bottom edge, the
-                    // field has its question over it in view too.
-                    modifier = Modifier.bringIntoViewRequester(addition),
-                )
-            }
         }
     }
 }
@@ -345,20 +333,6 @@ private fun ActsSection(
  */
 internal fun pendingActAfterTap(pending: IntimateAct?, tapped: IntimateAct): IntimateAct? =
     tapped.takeUnless { it == pending }
-
-/** A section's heading inside its card, read as a heading, with its one action in the right corner. */
-@Composable
-private fun SectionHeading(title: String, content: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title,
-            Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        content()
-    }
-}
 
 /**
  * The morning check-in: the question for today — or for a past morning picked on the strip beneath
@@ -374,7 +348,7 @@ private fun MorningCheckIn(db: StepsDb, quickLog: QuickLogState, chosenDay: Stri
     val context = LocalContext.current
     val resources = LocalResources.current
     val locale = LocalLocale.current.platformLocale
-    // A morning may be taken as the page leaves, after this card's own scope is gone.
+    // A morning may be taken as the page leaves, after this part's own scope is gone.
     val scope = rememberAutoTakeScope()
     val today = rememberToday()
     val zone = ZoneId.systemDefault()
@@ -405,58 +379,54 @@ private fun MorningCheckIn(db: StepsDb, quickLog: QuickLogState, chosenDay: Stri
     val saved = stringResource(R.string.sexual_morning_saved)
     val dayFormat = remember(locale) { localizedDatePattern(locale, "EEEMMMd", "EEE d MMM") }
 
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val question = stringResource(R.string.sexual_morning_question)
-            SectionHeading(
-                if (day == today) stringResource(R.string.sexual_morning_this_morning) else day.format(dayFormat),
-            ) {
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        SheetHeading(
+            if (day == today) stringResource(R.string.sexual_morning_this_morning) else day.format(dayFormat),
+            help = {
                 // What the research can and cannot say about one morning, and where the answer is
                 // kept: read once, behind the question it is about, rather than on every visit.
-                HelpDot(question) {
-                    Text(stringResource(R.string.sexual_morning_background))
-                    Text(
-                        stringResource(R.string.sexual_morning_background_source),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PwnMuted,
-                    )
-                    Text(stringResource(R.string.sexual_morning_local))
-                }
-            }
-            // Keyed on the day, so what was being set for one morning never carries over to another.
-            key(day) {
-                MorningQuestion(
-                    day = day,
-                    today = today,
-                    stored = checks[day.toString()],
-                    // Not the sleep estimate's own night: its end is the phone's reading, which
-                    // the phone waking above has already judged — a screen nobody touched, or the
-                    // unlock that opened the app, is no record of a night either.
-                    known = MorningKnown(
-                        recordedWakeAt(
-                            recent.filter {
-                                it.measurementSource != PHONE_ESTIMATE
-                            },
-                            day,
-                        ),
-                        phone,
+                Text(stringResource(R.string.sexual_morning_background))
+                Text(
+                    stringResource(R.string.sexual_morning_background_source),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PwnMuted,
+                )
+                Text(stringResource(R.string.sexual_morning_local))
+            },
+        )
+        // Keyed on the day, so what was being set for one morning never carries over to another.
+        key(day) {
+            MorningQuestion(
+                day = day,
+                today = today,
+                stored = checks[day.toString()],
+                // Not the sleep estimate's own night: its end is the phone's reading, which
+                // the phone waking above has already judged — a screen nobody touched, or the
+                // unlock that opened the app, is no record of a night either.
+                known = MorningKnown(
+                    recordedWakeAt(
+                        recent.filter {
+                            it.measurementSource != PHONE_ESTIMATE
+                        },
+                        day,
                     ),
-                    usualMinute = usualWakeMinute(checks.values, zone),
-                    locked = quickLog.locked(MORNING_LOG_KEY),
-                ) { check ->
-                    // One key for all four answers: a morning has one answer, and a second filing
-                    // inside the window would only be the first one bouncing.
-                    quickLog.log(scope, MORNING_LOG_KEY, saved) {
-                        db.logMorningCheck(morningCheckEntry(resources, day, check))
-                        // Back to the page's own day once another morning is answered — unless one more
-                        // has been picked since, which is what took this one off the screen.
-                        if (picked == day.toString()) picked = chosenDay
-                    }
+                    phone,
+                ),
+                usualMinute = usualWakeMinute(checks.values, zone),
+                locked = quickLog.locked(MORNING_LOG_KEY),
+            ) { check ->
+                // One key for all four answers: a morning has one answer, and a second filing
+                // inside the window would only be the first one bouncing.
+                quickLog.log(scope, MORNING_LOG_KEY, saved) {
+                    db.logMorningCheck(morningCheckEntry(resources, day, check))
+                    // Back to the page's own day once another morning is answered — unless one more
+                    // has been picked since, which is what took this one off the screen.
+                    if (picked == day.toString()) picked = chosenDay
                 }
             }
-            HorizontalDivider(color = PwnBorder)
-            MorningStrip(from, today, checks, selected = day) { picked = it.takeIf { d -> d != today }?.toString() }
         }
+        HorizontalDivider(color = PwnBorder)
+        MorningStrip(from, today, checks, selected = day) { picked = it.takeIf { d -> d != today }?.toString() }
     }
 }
 
@@ -510,7 +480,7 @@ private fun ColumnScope.MorningQuestion(
                 stringResource(stored.answer.titleRes).lowercase(locale),
                 wakeClock(stored.wokeAt, stored.clock(zone)),
             ),
-            container = MaterialTheme.colorScheme.surface,
+            container = PwnIndigoSoft,
         ) {
             changing = true
             pending = stored.answer
@@ -591,7 +561,7 @@ private fun ColumnScope.MorningQuestion(
 }
 
 /**
- * The four answers in one row, each its glyph over its name. Four abreast leave a phone's card about
+ * The four answers in one row, each its glyph over its name. Four abreast leave a phone about
  * sixty dp a tile, so the names share one size, set so the longest single word fits a tile's width —
  * a name wraps between its words, as "Didn’t notice" does. The size gives way by one step of the
  * theme's type scale at most ([fittedLabelStyle]), so a larger text setting is never undone; where
@@ -647,7 +617,7 @@ private fun MorningAnswerTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         ) {
-            Icon(icon, null, Modifier.size(24.dp), tint = if (selected) scheme.primary else PwnBlueInk)
+            Icon(icon, null, Modifier.size(24.dp), tint = scheme.primary)
             Text(
                 label,
                 style = style,
@@ -719,7 +689,7 @@ private fun MorningStrip(
         style = MaterialTheme.typography.titleSmall,
     )
     // Each morning is a target of its own, and seven of them at the full minimum width do not fit a
-    // phone's card. Where squeezing would take them under it, the fortnight scrolls sideways
+    // phone. Where squeezing would take them under it, the fortnight scrolls sideways
     // instead — both weeks together, so a day stays above the same weekday — and opens on today at
     // the end. A window wide enough keeps an even split.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -773,7 +743,7 @@ private fun MorningDay(
     Column(
         modifier
             .clip(shape)
-            .then(if (chosen) Modifier.border(1.5.dp, PwnBlueInk, shape) else Modifier)
+            .then(if (chosen) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
             .selectable(selected = chosen, role = Role.Button, onClick = onPick)
             .semantics { contentDescription = description }
             .padding(vertical = 6.dp),
@@ -791,7 +761,9 @@ private fun MorningDay(
                 fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
             )
             Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                check?.let { Icon(it.answer.icon, null, Modifier.size(18.dp), tint = PwnBlueInk) }
+                check?.let {
+                    Icon(it.answer.icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }
@@ -833,6 +805,9 @@ private val ANSWER_GAP = 6.dp
 
 /** Inside one of the four, on either side of its name. */
 private val ANSWER_TILE_PADDING = 4.dp
+
+/** How much of the window the drawing takes. */
+private const val INTIMATE_SHARE = 0.38f
 
 /** The air between the morning and the acts, over the page's own spacing. */
 private val SECTION_AIR = 10.dp

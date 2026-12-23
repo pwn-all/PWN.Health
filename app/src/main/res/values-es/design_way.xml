@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">Sobrevolar</string>
+    <string name="track_map_flat">Ver desde arriba</string>
+    <string name="track_map_tilted">Ver en perspectiva</string>
+    <string name="track_map_north">Girar el mapa al norte</string>
+    <string name="track_map_turn">Girar el mapa con el teléfono</string>
+    <string name="walk_open_route">Abrir la ruta</string>
+    <string name="walk_from_start">a %1$s del inicio, %2$s</string>
+    <string name="walk_month_distance">%1$s este mes</string>
+    <string name="walk_figure_time">tiempo</string>
+    <string name="walk_figure_distance">distancia</string>
+    <string name="walk_figure_speed">velocidad</string>
+    <string name="walk_figure_energy">quemado</string>
+    <plurals name="device_nearby">
+        <item quantity="one">Cerca: %1$d dispositivo</item>
+        <item quantity="many">Cerca: %1$d de dispositivos</item>
+        <item quantity="other">Cerca: %1$d dispositivos</item>
+    </plurals>
+    <string name="device_looking">Buscando dispositivos…</string>
+    <string name="device_search_hint">Nombre o tipo de dispositivo</string>
+    <string name="device_filter">Filtrar por tipo</string>
+    <string name="device_filter_clear">Quitar filtro: %1$s</string>
+    <string name="device_group_scale">Básculas</string>
+    <string name="device_group_vital">Presión, pulso, glucosa</string>
+    <string name="device_group_sport">Deporte</string>
+    <string name="device_group_wearable">Anillos y relojes</string>
+    <string name="device_state_connecting">Conectando…</string>
+    <string name="device_state_waiting">Esperando datos…</string>
+    <string name="device_state_received">Datos recibidos</string>
+    <string name="device_state_failed">Sin conexión</string>
+    <string name="device_state_connected">Conectado</string>
+    <string name="device_state_nearby">Cerca</string>
+    <string name="device_sends">Qué envía</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

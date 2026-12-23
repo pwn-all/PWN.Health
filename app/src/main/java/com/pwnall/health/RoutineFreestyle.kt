@@ -2,20 +2,11 @@ package com.pwnall.health
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,20 +15,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.LocalCafe
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,21 +45,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -353,9 +335,9 @@ internal fun freestyleOutcomes(sets: List<FreeSet>): List<RoutineOutcome> {
  * ([FreestyleState]) until Finish, so back — on purpose or not — leaves it running, and Freestyle opens
  * on it again.
  *
- * The exercise's page has its drawing across the top — held for two seconds it turns into the muscles
- * it works, and a tap turns it back — its name, a clock, how it is done behind a fold, and every set of
- * the session with the rests between them. Start, then "Set 2" and so on, runs the clock up rather than
+ * The exercise's page has its movement on the field, which gives way to the clock and the sets' rings once
+ * a set runs, how it is done and the muscles it works behind an icon, and every set of the session with the
+ * rests between them. Start, then "Set 2" and so on, runs the clock up rather than
  * down, since nothing was planned to run out; Stop ends the set, and a set of reps then asks how many
  * were done and with what weight. The rest runs from there until the next set, or until it has run
  * as long as a rest counts ([MAX_COUNTED_REST_SECONDS]). "+" picks the next exercise, and Finish writes
@@ -490,18 +472,20 @@ internal fun FreestyleSession(
     }
 
     if (logged >= 0) {
-        SessionDone(modifier, logged, finished, imperial, onClose, recordsBefore)
+        SessionDone(modifier, logged, finished, imperial, sex, onClose, recordsBefore)
         return
     }
     if (picking || spec == null) {
-        FreePickPage(
-            modifier = modifier,
-            current = spec,
+        ExercisePickPage(
+            selected = spec,
+            sex = sex,
+            sub = stringResource(R.string.routines_freestyle),
             onBack = { if (state.started) picking = false else onClose() },
+            modifier = modifier,
             onOutdoors = onWalk,
         ) {
-            chosen = it
-            update(state.choosing(it))
+            chosen = it.code
+            update(state.choosing(it.code))
             picking = false
         }
         return
@@ -513,115 +497,77 @@ internal fun FreestyleSession(
         chosen = other.code
         update(state.choosing(other.code))
     }.takeIf { state.idle && !ending }
-    Column(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Box(Modifier.fillMaxSize().panelVerticalScroll(rememberScrollState())) {
-                FreeHero(spec, sex)
-                FreeSheet(
-                    stringResource(R.string.routines_freestyle),
-                    spec,
-                    onOther = switchOther,
-                ) {
-                    when {
-                        state.entering < 0 -> Unit
+    var technique by rememberSaveable { mutableStateOf(false) }
+    if (technique) {
+        // Only the page gives way: the clock and the count above go on under it.
+        TechniquePage(spec, sex, onBack = { technique = false }, modifier = modifier)
+        return
+    }
+    val running = state.setStart >= 0
+    val asked = state.entering >= 0
+    val resting = state.idle && state.setEnd >= 0
+    val ran = if (running) secondsBetween(state.setStart, now) else state.entering.coerceAtLeast(0)
+    // Stops where the rest stops counting: what the clock shows is what is written.
+    val rest = if (resting) restBetween(state.setEnd, now) else 0
+    val movement = poseScene(spec.code, on = !running && !asked && !resting, rounds = POSE_ROUNDS)
+    val drawn = !running && !asked && !resting
+    val live = if (running) {
+        tracker?.takeIf { !it.blind && !it.interrupted }
+            ?.let { trackedText(LocalResources.current, spec.code, it.count, it.floors) }
+    } else {
+        null
+    }
+    GymStage(
+        title = stringResource(spec.titleRes),
+        onBack = {
+            when {
+                // Not while the session is being written, as the system's back is not: the
+                // page stays for the summary the write ends on.
+                ending -> Unit
 
-                        // A phone that could not count the set asks for its reps as any other is asked.
-                        tracker != null && !tracker.blind -> CountQuestion(
-                            spec = spec,
-                            seconds = state.entering,
-                            count = state.entryReps,
-                            floors = state.entryFloors,
-                            load = state.entryLoad,
-                            loadUnit = stringResource(loadUnitRes(imperial)),
-                            onFigures = { count, floors, load ->
-                                update(state.copy(entryReps = count, entryFloors = floors, entryLoad = load))
-                            },
-                            onRight = { if (state.entryReps.intNumber() in entryRange) update(state.entered(factor)) },
-                        )
+                state.started -> onClose()
 
-                        else -> RepsCard(setLabel, state.entering, spec, imperial, state.entryReps, state.entryLoad) {
-                                reps,
-                                load,
-                            ->
-                            update(state.copy(entryReps = reps, entryLoad = load))
-                        }
-                    }
-                    // Start hit by mistake, or a set given up: neither is a set of one rep.
-                    if (state.entering >= 0) {
-                        TextButton(onClick = { update(state.dropped()) }, enabled = !ending) {
-                            Text(stringResource(R.string.common_cancel))
-                        }
-                    }
-                    when {
-                        state.setStart >= 0 -> {
-                            val ran = secondsBetween(state.setStart, now)
-                            ClockCircle(ran, { ran % 60 / 60f }, setLabel)
-                        }
-
-                        state.setEnd >= 0 -> {
-                            // Stops where the rest stops counting: what the clock shows is what is written.
-                            val rest = restBetween(state.setEnd, now)
-                            ClockCircle(rest, { rest % 60 / 60f }, stringResource(R.string.workout_rest))
-                        }
-
-                        else -> ClockCircle(0, { 0f }, setLabel)
-                    }
-                    if (state.setStart >= 0) tracker?.let { TrackedTile(spec.code, it) }
-                    if (spec.code in OTHER_WORKOUT_CODES) {
-                        val seconds = state.sets.filter { it.code == spec.code }.sumOf { it.seconds } +
-                            if (state.setStart >= 0) secondsBetween(state.setStart, now) else 0
-                        BurnedTile(netActivityCalories(spec.met, restingKcalPerHour, seconds / 60.0))
-                    }
-                    if (tracker != null) PhonePlacementCard(spec.code)
-                    spec.howTo()?.let { HowToFold(it) }
-                    if (state.sets.isNotEmpty()) SessionSetsCard(state.sets, imperial)
+                else -> picking = true
+            }
+        },
+        modifier = modifier,
+        sub = listOfNotNull(
+            stringResource(R.string.routines_freestyle),
+            if (state.started) secondsBetween(state.sessionStart, now).elapsedClockText() else null,
+        ).joinToString(" · "),
+        scene = if (drawn) {
+            movement
+        } else {
+            // Nothing is planned to fill: a ring goes round once a minute, the set's or the rest's.
+            setRings(
+                sets = FREE_RINGS,
+                done = state.doneOfCode % FREE_RINGS,
+                part = if (resting) 0f else (ran % 60 + 1) / 60f,
+                rest = if (resting) (rest % 60 + 1) / 60f else 0f,
+            )
+        },
+        falls = running && !ending,
+        peek = listOfNotNull(setLabel, live).joinToString(" · "),
+        over = {
+            val caption = if (resting) stringResource(R.string.workout_rest) else setLabel
+            when {
+                !drawn -> StageFigure((if (resting) rest else ran).elapsedClockText(), caption, spoken = caption)
+                movement == null -> ExerciseArt(spec)
+            }
+        },
+        actions = {
+            // Not over a question: the answer to it is on the page the drawing would cover.
+            if (!asked) {
+                IconButton(onClick = { technique = true }) {
+                    Icon(Icons.Outlined.Visibility, stringResource(R.string.workout_how_to))
                 }
             }
-            // Fixed over the drawing, as the template session's are: the way back on one side, the
-            // session's clock on the other.
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoutineHeroButton(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    stringResource(R.string.common_back),
-                    onPicture = true,
-                    onClick = {
-                        when {
-                            // Not while the session is being written, as the system's back is not: the
-                            // page stays for the summary the write ends on.
-                            ending -> Unit
-
-                            state.started -> onClose()
-
-                            else -> picking = true
-                        }
-                    },
-                )
-                Spacer(Modifier.weight(1f))
-                SessionClock(if (state.started) now - state.sessionStart else 0L)
-            }
-        }
-        val shape = RoundedCornerShape(PwnCorners.large)
-        val tonal = routineTonalColors()
-        val padding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val tall = Modifier.heightIn(min = PwnDimensions.mediumButtonHeight).fillMaxHeight()
-            FilledTonalButton(
-                onClick = { picking = true },
-                enabled = state.idle && !ending,
-                modifier = tall.width(PwnDimensions.mediumButtonHeight),
-                shape = shape,
-                colors = tonal,
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                Icon(Icons.Filled.Add, stringResource(R.string.routines_add_exercise))
-            }
+        },
+        foot = {
             // The next set by its number once this exercise has one done: "Set 2", not Start again.
             val (icon, label) = when {
-                state.entering >= 0 -> Icons.Filled.Check to stringResource(R.string.common_done)
-                state.setStart >= 0 -> Icons.Filled.Stop to stringResource(R.string.workout_stop)
+                asked -> Icons.Filled.Check to stringResource(R.string.common_done)
+                running -> Icons.Filled.Stop to stringResource(R.string.workout_stop)
                 state.doneOfCode > 0 -> Icons.Filled.PlayArrow to setLabel
                 else -> Icons.Filled.PlayArrow to stringResource(R.string.common_start)
             }
@@ -645,25 +591,66 @@ internal fun FreestyleSession(
                     )
                 },
                 enabled = !ending && (state.entering < 0 || state.entryReps.intNumber() in entryRange),
-                modifier = tall.weight(PRIMARY_WEIGHT),
-                shape = shape,
-                contentPadding = padding,
+                modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
             ) {
                 Icon(icon, null, Modifier.size(PwnDimensions.mediumButtonIcon))
                 Spacer(Modifier.width(8.dp))
-                ControlLabel(label)
+                Text(label, style = MaterialTheme.typography.titleMedium)
             }
-            FilledTonalButton(
-                onClick = ::end,
-                enabled = state.started && state.idle && !ending,
-                modifier = tall.weight(1f),
-                shape = shape,
-                colors = tonal,
-                contentPadding = padding,
-            ) {
-                StackedLabel(Icons.Filled.Flag, stringResource(R.string.routines_finish))
+            Row(Modifier.fillMaxWidth()) {
+                StageControl(
+                    Icons.Outlined.Add,
+                    stringResource(R.string.routines_add_exercise),
+                    enabled = state.idle && !ending,
+                ) { picking = true }
+                StageControl(
+                    Icons.Outlined.Flag,
+                    stringResource(R.string.routines_finish),
+                    enabled = state.started && state.idle && !ending,
+                    onClick = ::end,
+                )
+            }
+        },
+    ) {
+        when {
+            !asked -> Unit
+
+            // A phone that could not count the set asks for its reps as any other is asked.
+            tracker != null && !tracker.blind -> CountQuestion(
+                spec = spec,
+                seconds = state.entering,
+                count = state.entryReps,
+                floors = state.entryFloors,
+                load = state.entryLoad,
+                loadUnit = stringResource(loadUnitRes(imperial)),
+                onFigures = { count, floors, load ->
+                    update(state.copy(entryReps = count, entryFloors = floors, entryLoad = load))
+                },
+                onRight = { if (state.entryReps.intNumber() in entryRange) update(state.entered(factor)) },
+            )
+
+            else -> RepsCard(setLabel, state.entering, spec, imperial, state.entryReps, state.entryLoad) { reps, load ->
+                update(state.copy(entryReps = reps, entryLoad = load))
             }
         }
+        // Start hit by mistake, or a set given up: neither is a set of one rep.
+        if (asked) {
+            TextButton(
+                onClick = { update(state.dropped()) },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                enabled = !ending,
+            ) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        }
+        if (spec.code in OTHER_WORKOUT_CODES) OtherWorkoutField(spec, switchOther)
+        if (running) tracker?.let { TrackedTile(spec.code, it) }
+        if (spec.code in OTHER_WORKOUT_CODES) {
+            val seconds = state.sets.filter { it.code == spec.code }.sumOf { it.seconds } + if (running) ran else 0
+            BurnedTile(netActivityCalories(spec.met, restingKcalPerHour, seconds / 60.0))
+        }
+        if (tracker != null) PhonePlacementCard(spec.code)
+        if (state.sets.isNotEmpty()) SessionSets(state.sets, imperial)
     }
 }
 
@@ -742,12 +729,18 @@ internal fun FreestyleLog(
     }
 
     if (logged >= 0) {
-        SessionDone(modifier, logged, finished, imperial, onClose, recordsBefore)
+        SessionDone(modifier, logged, finished, imperial, sex, onClose, recordsBefore)
         return
     }
     if (picking || spec == null) {
-        FreePickPage(modifier, spec, onBack = { if (spec != null) picking = false else onClose() }) {
-            code = it
+        ExercisePickPage(
+            selected = spec,
+            sex = sex,
+            sub = stringResource(R.string.routines_start),
+            onBack = { if (spec != null) picking = false else onClose() },
+            modifier = modifier,
+        ) {
+            code = it.code
             picking = false
         }
         return
@@ -758,78 +751,69 @@ internal fun FreestyleLog(
     } else {
         day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(LocalLocale.current.platformLocale))
     }
+    val scroll = rememberScrollState()
+    var technique by rememberSaveable { mutableStateOf(false) }
+    if (technique) {
+        TechniquePage(spec, sex, onBack = { technique = false }, modifier = modifier)
+        return
+    }
+    val movement = poseScene(spec.code, rounds = POSE_ROUNDS)
     Column(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Box(Modifier.fillMaxSize().panelVerticalScroll(rememberScrollState())) {
-                FreeHero(spec, sex)
-                FreeSheet(label, spec, onOther = { code = it.code }) {
-                    RoutineCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(
-                                stringResource(R.string.editor_time),
-                                Modifier.semantics { heading() },
-                                style = RoutineHeadingStyle,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            ClockFields(seconds, editable = true) { seconds = it }
-                        }
-                    }
-                    if (counted) {
-                        SetCountCard(count, max = MAX_FORM_SETS) { count = it }
-                        RoutineCard(Modifier.fillMaxWidth()) {
-                            Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
-                                SetFigures(
-                                    PlannedSet(reps = reps, load = load),
-                                    spec,
-                                    loadUnitRes(imperial),
-                                    locked = false,
-                                    compact = true,
-                                ) {
-                                    reps = it.reps
-                                    load = it.load
-                                }
-                            }
-                        }
-                    }
-                    NoteField(note, { note = it })
+        PwnHero(
+            title = stringResource(R.string.routines_start),
+            onBack = onClose,
+            sub = label,
+            scene = movement,
+            share = LOG_SHARE,
+            over = if (movement == null) ({ ExerciseArt(spec) }) else null,
+        )
+        Column(
+            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(scroll).padding(horizontal = GYM_SIDE),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            ExerciseRow(
+                spec,
+                stringResource(spec.titleRes),
+                spec.musclesLine(),
+                onTechnique = { technique = true },
+            ) {
+                IconButton(onClick = { picking = true }, enabled = !ending) {
+                    Icon(Icons.Outlined.SwapHoriz, stringResource(R.string.routines_pick_title), tint = PwnMuted)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(8.dp)) {
-                RoutineHeroButton(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    stringResource(R.string.common_back),
-                    onPicture = true,
-                    onClick = onClose,
-                )
+            if (spec.code in OTHER_WORKOUT_CODES) OtherWorkoutField(spec) { code = it.code }
+            Column {
+                RoutineSection(stringResource(R.string.editor_time))
+                ClockFields(seconds, editable = true) { seconds = it }
             }
+            if (counted) {
+                SetCount(count, max = MAX_FORM_SETS) { count = it }
+                Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                    SetFigures(
+                        PlannedSet(reps = reps, load = load),
+                        spec,
+                        loadUnitRes(imperial),
+                        locked = false,
+                        compact = true,
+                    ) {
+                        reps = it.reps
+                        load = it.load
+                    }
+                }
+            }
+            NoteField(note, { note = it })
+            Spacer(Modifier.height(4.dp))
         }
-        val shape = RoundedCornerShape(PwnCorners.large)
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Button(
+            onClick = ::log,
+            enabled = ready && !ending,
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = GYM_SIDE, vertical = 12.dp)
+                .heightIn(min = PwnDimensions.mediumButtonHeight),
         ) {
-            val tall = Modifier.heightIn(min = PwnDimensions.mediumButtonHeight).fillMaxHeight()
-            FilledTonalButton(
-                onClick = { picking = true },
-                enabled = !ending,
-                modifier = tall.width(PwnDimensions.mediumButtonHeight),
-                shape = shape,
-                colors = routineTonalColors(),
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                Icon(Icons.Outlined.SwapHoriz, stringResource(R.string.routines_pick_title))
-            }
-            Button(
-                onClick = ::log,
-                enabled = ready && !ending,
-                modifier = tall.weight(1f),
-                shape = shape,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-            ) {
-                Icon(Icons.Filled.Check, null, Modifier.size(PwnDimensions.mediumButtonIcon))
-                Spacer(Modifier.width(8.dp))
-                ControlLabel(stringResource(R.string.routines_start))
-            }
+            Icon(Icons.Filled.Check, null, Modifier.size(PwnDimensions.mediumButtonIcon))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.routines_start), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -851,140 +835,6 @@ internal fun loggedSets(code: String, seconds: Int, count: Int, reps: Int, kg: D
             kg,
             if (seconds > 0 || at == count - 1) 0 else DEFAULT_REST_SECONDS,
         )
-    }
-}
-
-/**
- * The sheet over the drawing: [label] small above the exercise's name, then the page's cards. One of
- * the other workouts is named by their group, with the list of them under it to change it by —
- * [onOther] null keeps it as it is, during a set.
- */
-@Composable
-private fun FreeSheet(
-    label: String,
-    spec: ActivitySpec,
-    onOther: ((ActivitySpec) -> Unit)?,
-    content: @Composable () -> Unit,
-) {
-    val other = spec.code in OTHER_WORKOUT_CODES
-    Column(
-        Modifier.padding(top = HERO_HEIGHT - SHEET_OVERLAP)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = SHEET_CORNER, topEnd = SHEET_CORNER))
-            .background(MaterialTheme.colorScheme.background)
-            .padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-            Text(
-                stringResource(if (other) R.string.routines_other_workouts else spec.titleRes),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        if (other) OtherWorkoutField(spec, onOther)
-        content()
-    }
-}
-
-/** The catalogue's cards under the round way back and the page's name on the same line; a tap chooses. */
-@Composable
-private fun FreePickPage(
-    modifier: Modifier,
-    current: ActivitySpec?,
-    onBack: () -> Unit,
-    onOutdoors: (() -> Unit)? = null,
-    onChoose: (String) -> Unit,
-) {
-    Column(modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(
-                min = PwnDimensions.topBarHeight,
-            ).padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoutineHeroButton(
-                Icons.AutoMirrored.Outlined.ArrowBack,
-                stringResource(R.string.common_back),
-                onPicture = false,
-                onClick = onBack,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.routines_pick_title),
-                Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Spacer(Modifier.height(2.dp))
-            ExercisePickPage(current, titled = false, onOutdoors = onOutdoors) { onChoose(it.code) }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-/**
- * The exercise's drawing across the top. Held for [MUSCLE_HOLD_MILLIS] it becomes the plate of the
- * muscles the exercise works, with a tick of the phone, and a tap puts the drawing back; a screen
- * reader's long-press action turns it either way, named for the way it turns it.
- */
-@Composable
-private fun FreeHero(spec: ActivitySpec, sex: String) {
-    var muscles by rememberSaveable(spec.code) { mutableStateOf(false) }
-    val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    val label = stringResource(if (muscles) R.string.routines_show_drawing else R.string.routines_show_muscles)
-    Box(
-        Modifier.fillMaxWidth()
-            .height(HERO_HEIGHT)
-            .background(PwnIndigoSoft)
-            .pointerInput(spec.code) {
-                detectTapGestures(
-                    onPress = {
-                        var held = false
-                        val hold = scope.launch {
-                            delay(MUSCLE_HOLD_MILLIS)
-                            held = true
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            muscles = true
-                        }
-                        val released = tryAwaitRelease()
-                        hold.cancel()
-                        if (released && !held) muscles = false
-                    },
-                )
-            }
-            .semantics {
-                if (spec.muscles.isNotEmpty()) {
-                    onLongClick(label) {
-                        muscles = !muscles
-                        true
-                    }
-                }
-            }
-            .padding(top = SHEET_OVERLAP),
-        contentAlignment = Alignment.Center,
-    ) {
-        Crossfade(muscles && spec.muscles.isNotEmpty(), label = "muscles") { showing ->
-            if (showing) {
-                // Clear of the sheet's edge as well as of the buttons: the plate's feet are part of it.
-                MuscleBodies(
-                    spec.muscles,
-                    sex,
-                    HERO_HEIGHT - SHEET_OVERLAP * 3,
-                    Modifier.padding(start = 40.dp, end = 40.dp, bottom = SHEET_OVERLAP),
-                )
-            } else {
-                Image(themePainterResource(spec.heroArt()), null, Modifier.size(HERO_ART), colorFilter = washTint())
-            }
-        }
     }
 }
 
@@ -1033,110 +883,37 @@ private fun RepsCard(
     }
 }
 
-/** "How to?" folded under its heading until it is opened: the drawn steps, on demand. */
-@Composable
-private fun HowToFold(panel: Int) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (open) 180f else 0f, PwnMotion.effects(), label = "fold")
-    val state = disclosureState(open)
-    RoutineCard(Modifier.fillMaxWidth()) {
-        Column {
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable(role = Role.Button) { open = !open }
-                    .disclosureSemantics(open, state) { open = it }
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.workout_how_to),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = RoutineHeadingStyle,
-                    fontWeight = FontWeight.Bold,
-                )
-                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.rotate(turn), tint = PwnMuted)
-            }
-            InlineReveal(open) {
-                Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), Alignment.Center) {
-                    RoutineHowToPanel(panel, Modifier.heightIn(max = HOW_TO_MAX_HEIGHT))
-                }
-            }
-        }
-    }
-}
-
 /**
- * Every set of the session in the order it was done — "Plank — Set 2", its figures beside it — with the
- * rest taken after it on a green strip, as a template's sets show theirs. The rest under way is the
- * circle's, until the next set begins.
+ * Every set of the session in the order it was done — "Plank, Set 2", its figures beside it — with the
+ * time it took and the rest taken after it under its name. The rest under way is the ring's, until the
+ * next set begins.
  */
 @Composable
-private fun SessionSetsCard(sets: List<FreeSet>, imperial: Boolean) {
+private fun SessionSets(sets: List<FreeSet>, imperial: Boolean) {
     val resources = LocalResources.current
-    RoutineCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.editor_sets),
-                Modifier.semantics { heading() },
-                style = RoutineHeadingStyle,
-                fontWeight = FontWeight.Bold,
-            )
-            sets.forEachIndexed { at, set ->
-                val name =
-                    ACTIVITY_CATALOG.firstOrNull { it.code == set.code }?.let { stringResource(it.titleRes) }
-                        ?: set.code
-                val number = sets.take(at + 1).count { it.code == set.code }
-                val figures = routineSetText(
-                    resources,
-                    RoutineSet(set.reps, set.loadKg, set.seconds, floors = set.floors),
-                    imperial,
-                    set.code,
+    Column {
+        RoutineSection(stringResource(R.string.editor_sets), trailing = sets.size.toString())
+        sets.forEachIndexed { at, set ->
+            val name =
+                ACTIVITY_CATALOG.firstOrNull { it.code == set.code }?.let { stringResource(it.titleRes) } ?: set.code
+            val number = sets.take(at + 1).count { it.code == set.code }
+            val figures = RoutineSet(set.reps, set.loadKg, set.seconds, floors = set.floors)
+            PwnRow(
+                "$name — ${stringResource(R.string.routines_set_number, number)}",
+                Modifier.semantics(mergeDescendants = true) {},
+                sub = listOfNotNull(
+                    durationText(resources, set.seconds).takeIf { set.reps > 0 || set.floors > 0 },
+                    set.rest.takeIf { it > 0 }
+                        ?.let { "${stringResource(R.string.workout_rest)} ${durationText(resources, it)}" },
+                ).joinToString(" · "),
+            ) {
+                Text(
+                    routineSetText(resources, figures, imperial, set.code),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "$name — ${stringResource(R.string.routines_set_number, number)}",
-                        Modifier.weight(1f).padding(end = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        if (set.reps > 0 || set.floors > 0) {
-                            "$figures · ${durationText(resources, set.seconds)}"
-                        } else {
-                            figures
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                if (set.rest > 0) RestStrip(set.rest)
             }
         }
-    }
-}
-
-/** A rest between two sets, on the green strip a template's set cards carry theirs on. */
-@Composable
-internal fun RestStrip(seconds: Int) {
-    Row(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(PwnGreenSoft)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.LocalCafe, null, Modifier.size(18.dp), tint = PwnGreen)
-        Spacer(Modifier.width(8.dp))
-        // Set apart by its colour and a space, not a colon: French puts a space before one, and a
-        // colon glued on here would be the same in every language.
-        Text(
-            stringResource(R.string.workout_rest),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = PwnGreen,
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(durationText(LocalResources.current, seconds), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -1147,9 +924,6 @@ private const val FREESTYLE_KEY = "session"
 /** How long a page rebuilt during the write waits for the kept session to go, and how often it looks. */
 private const val WRITE_WAIT_MILLIS = 5_000L
 private const val WRITE_LOOK_MILLIS = 100L
-
-/** How long the drawing is held before it turns into the muscles. */
-private const val MUSCLE_HOLD_MILLIS = 2_000L
 
 /** The most reps and kilograms one set takes, as a template's set does. */
 private const val MAX_FREE_REPS = 9_999
@@ -1168,14 +942,9 @@ private const val MAX_FREE_COUNT = 99_999
  */
 internal const val MAX_COUNTED_REST_SECONDS = 15 * 60
 
-/** Start/Stop's share of the foot against Finish's one; "+" is square. */
-private const val PRIMARY_WEIGHT = 1.7f
+/** How many of an exercise's sets the rings show at a time: nothing says how many there will be. */
+private const val FREE_RINGS = 4
 
-/** The template session's own proportions, so the two pages look one. */
-private val HERO_HEIGHT = 260.dp
-private val SHEET_OVERLAP = 28.dp
-private val SHEET_CORNER = PwnCorners.largeIncreased
-private val HERO_ART = 200.dp
-
-/** Tallest the unfolded drawing of how it is done stands. */
-private val HOW_TO_MAX_HEIGHT = 200.dp
+/** How many times a page opened on an exercise goes through its movement before the drawing rests. */
+private const val POSE_ROUNDS = 3
+private const val LOG_SHARE = 0.36f

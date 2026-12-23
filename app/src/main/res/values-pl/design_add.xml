@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">Zapisz jednym dotknięciem</string>
+    <string name="measurement_month">Ostatnie 30 dni</string>
+    <string name="pulse_measure_again">Zmierz ponownie</string>
+    <string name="pulse_how_lie">Połóż się na plecach</string>
+    <string name="pulse_how_lie_body">Najpierw poleż spokojnie minutę</string>
+    <string name="pulse_how_phone">Telefon na klatkę piersiową</string>
+    <string name="pulse_how_phone_body">Ekranem do góry, nad sercem</string>
+    <string name="pulse_how_sounds">Słuchaj sygnałów</string>
+    <string name="pulse_how_sounds_body">Trzy krótkie sygnały i jeden długi: start. Dwa z rzędu: gotowe.</string>
+    <string name="food_find">Szukaj</string>
+    <string name="drink_own_amount">Inna ilość</string>
+</resources>

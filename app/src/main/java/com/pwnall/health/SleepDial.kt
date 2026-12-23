@@ -300,7 +300,7 @@ private const val MINUTES_PER_DAY = 1_440
  * One accessibility step of a handle. It wraps rather than stopping, because a clock face has no
  * ends: winding a bedtime back past midnight is an ordinary night, not the edge of a scale.
  */
-private fun nudgeHandle(minute: Int, direction: Int, onMinute: (Int) -> Unit): Boolean {
+internal fun nudgeHandle(minute: Int, direction: Int, onMinute: (Int) -> Unit): Boolean {
     val step = direction * DIAL_STEP_MINUTES
     onMinute((minute + step + MINUTES_PER_DAY) % MINUTES_PER_DAY)
     return true
@@ -333,7 +333,7 @@ private fun BoxScope.DialHandle(icon: ImageVector, minute: Int, radius: Dp) {
 }
 
 /** Which handle a touch near the ring means: the closer clock wins, elsewhere means neither. */
-private fun grabbedHandle(
+internal fun grabbedHandle(
     pos: Offset,
     size: IntSize,
     ringPx: Float,
@@ -348,12 +348,12 @@ private fun grabbedHandle(
     return circularGap(touched, startMinute) <= circularGap(touched, endMinute)
 }
 
-private fun circularGap(a: Int, b: Int): Int {
+internal fun circularGap(a: Int, b: Int): Int {
     val d = (a - b + MINUTES_PER_DAY) % MINUTES_PER_DAY
     return min(d, MINUTES_PER_DAY - d)
 }
 
-private fun minuteOfAngle(dx: Float, dy: Float): Int {
+internal fun minuteOfAngle(dx: Float, dy: Float): Int {
     val deg = Math.toDegrees(atan2(dy, dx).toDouble())
     val fromTop = ((deg + 90.0) % 360.0 + 360.0) % 360.0
     val minute = (fromTop / 360.0 * MINUTES_PER_DAY / SNAP_MINUTES).roundToInt() * SNAP_MINUTES

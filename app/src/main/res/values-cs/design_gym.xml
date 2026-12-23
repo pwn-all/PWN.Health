@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Lehněte si na záda, kolena pokrčená, chodidla na zemi. Ruce u hlavy, lokty do stran.</item>
+        <item>S výdechem stočte ramena k pánvi. Bedra zůstávají na zemi.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Boky na opěrce, chodidla pod válcem. Předkloňte se s rovnými zády.</item>
+        <item>Zvedněte trup do jedné linie s nohama, dál už ne.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Vzepřete se na natažených pažích, ramena dole, nohy volně visí.</item>
+        <item>S výdechem zvedněte natažené nohy do vodorovna. Spouštějte pomalu, bez houpání.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Předkloňte se s rovnými zády, kolena mírně pokrčená. Činka visí na natažených pažích.</item>
+        <item>Přitáhněte činku k pasu, lokty dozadu podél těla. Spusťte ji s kontrolou.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Kolena pokrčená, váha na špičkách. Driblujte u boku, pohled vpřed.</item>
+        <item>Vykročte do strany a převeďte míč před sebou, kryjte ho tělem.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Chodidla na zemi, lopatky u sebe. Spusťte osu na střed hrudníku.</item>
+        <item>S výdechem propněte paže nad hrudníkem. Pánev a lopatky zůstávají na lavici.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>Stůjte rovně, lokty u těla, činky u stehen.</item>
+        <item>Zvedněte činky k ramenům bez pohybu loktů. Spouštějte pomalu.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Lopatky nad zemí. Přitáhněte loket k protějšímu kolenu, druhá noha natažená.</item>
+        <item>Plynule vyměňte nohy a otočte trup. Bedra zůstávají na zemi.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>Stůjte rovně, chodidla na šířku ramen.</item>
+        <item>Dřepněte si a položte dlaně na zem před sebe.</item>
+        <item>Skočte nohama dozadu, tělo tvoří jednu linii.</item>
+        <item>Vraťte nohy k rukám a vyskočte s pažemi nad hlavou.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Postavte se mezi kladky, krok vpřed. Lokty mírně pokrčené, hrudník otevřený.</item>
+        <item>Spojte madla obloukem, úhel v loktech se nemění. Vracejte se pomalu.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Špičky na hraně podložky. Spusťte paty.</item>
+        <item>Zvedněte se co nejvýš, vteřinu vydržte a plynule klesněte.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Záda u opěrky, madla u hrudníku, lokty kousek pod rameny.</item>
+        <item>S výdechem tlačte vpřed, až jsou paže skoro natažené. Lopatky zůstávají na opěrce.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>Osa nad středem chodidla. Pánev dozadu, záda a paže rovné.</item>
+        <item>Odtlačte zem a veďte osu podél nohou, dokud nestojíte rovně.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Vzepřete se na natažených pažích, ramena dole, trup mírně vpřed.</item>
+        <item>Pokrčte lokty zhruba do pravého úhlu a vytlačte se zpět.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Sedněte si hluboko, záda opřená, válce na vnější straně kolen.</item>
+        <item>Plynule roztlačte válce, vydržte a vraťte se bez nárazu.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Sedněte si hluboko, nohy od sebe, válce na vnitřní straně kolen.</item>
+        <item>S výdechem sevřete kolena a pomalu povolte.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Lopatky na lavici, osa na bocích, chodidla pod koleny.</item>
+        <item>Tlačte patami, až jsou trup a stehna v jedné linii. Bradu k hrudníku.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Lokty u těla, švihadlo za vámi se dotýká země.</item>
+        <item>Točte zápěstím a skákejte nízko, na špičkách. Dopadejte měkce.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>Stůjte rovně, nohy u sebe, paže podél těla.</item>
+        <item>Skočte do stoje širšího než ramena, paže stranou vzhůru. Skokem zpět.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Uchopte tyč šířeji než ramena, stehna pod válcem, paže natažené vzhůru.</item>
+        <item>Přitáhněte tyč k horní části hrudníku, lokty dolů. Nehoupejte trupem.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Uchopte úzké madlo, dlaně proti sobě, paže natažené vzhůru.</item>
+        <item>Veďte lokty dolů podél těla, madlo k hrudníku. Povolujte pomalu.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>Stůjte rovně, lokty mírně pokrčené, činky u stehen.</item>
+        <item>Zvedněte paže do stran, ne výš než ramena. Spouštějte plynule.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Lehněte si na břicho, válec těsně nad patami, boky přitisknuté.</item>
+        <item>Přitáhněte válec k hýždím, aniž zvednete boky. Spouštějte pomalu.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Sedněte si hluboko, válec na holeních těsně nad chodidly.</item>
+        <item>Propněte nohy, vteřinu vydržte a spusťte bez trhnutí.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Chodidla na šířku ramen. Spusťte plošinu, kolena k hrudníku, pánev na sedadle.</item>
+        <item>Tlačte celým chodidlem. Nahoře nechte kolena mírně pokrčená.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Udělejte dlouhý krok. Trup rovně, pohled vpřed, váha mezi nohama.</item>
+        <item>Klesněte, až se zadní koleno skoro dotkne země. Vstaňte přes přední patu.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Osa ve výši klíčních kostí, lokty pod ní, břicho a hýždě zpevněné.</item>
+        <item>Veďte osu blízko obličeje a propněte paže nad hlavou. Neprohýbejte se.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Záda opřená, paže rozpažené, lokty ve výši ramen.</item>
+        <item>Spojte madla, vteřinu vydržte a plynule se vraťte.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Předloktí na zemi, lokty pod rameny, nohy u sebe.</item>
+        <item>Držte rovnou linii od hlavy k patám. Dýchejte pravidelně.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Viste na natažených pažích, úchop o něco širší než ramena.</item>
+        <item>Táhněte lokty dolů, až je brada nad hrazdou. Spouštějte se s kontrolou.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Dlaně pod rameny, tělo v jedné linii od hlavy k patám.</item>
+        <item>Pokrčte lokty, až se hrudník skoro dotkne země. S výdechem zpět nahoru.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Sedněte si čelem k opěrce, madla před sebou ve výši ramen.</item>
+        <item>Veďte paže do stran a dozadu, lopatky k sobě. Nezvedejte ramena.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Kolena pokrčená, paže natažené, trup mírně vpřed.</item>
+        <item>Nejdřív nohy, pak trup, nakonec ruce k břichu. Zpět v opačném pořadí.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Chodidla na opěrkách, kolena mírně pokrčená, záda rovná. Natáhněte se vpřed.</item>
+        <item>Přitáhněte madlo k břichu, lokty dozadu. Trup zůstává na místě.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Záda u opěrky, madla u ramen, lokty pod nimi.</item>
+        <item>S výdechem propněte paže. Spouštějte madla do výše uší.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Osa na horní části zad, chodidla na šířku ramen, špičky mírně ven.</item>
+        <item>Posuňte pánev dozadu a klesněte, kolena jdou za špičkami. Vstaňte přes celé chodidlo.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Došlápněte na patu, pohled vpřed, ramena uvolněná.</item>
+        <item>Přejděte na celé chodidlo; zadní noha opouští schod.</item>
+        <item>Váha na jedné noze, druhá prochází kolem. Trup rovně.</item>
+        <item>Odrazte se špičkou zadní nohy, paže jdou proti nohám.</item>
+        <item>Druhá noha došlápne na patu. Dýchejte pravidelně.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Jedna paže natažená vpřed, druhá jde nad vodou. Nádech do strany.</item>
+        <item>Ruka vstupuje do vody před ramenem, druhá zabírá pod tělem. Nohy kopou od kyčlí.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Ruce na hraně lavice za zády, paže natažené, boky blízko lavice.</item>
+        <item>Pokrčte lokty dozadu zhruba do pravého úhlu a vytlačte se nahoru.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Seďte rovně, činka za hlavou, lokty míří vzhůru.</item>
+        <item>Zvedněte činku nad hlavu, lokty nejdou od sebe.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>Stůjte u kladky, lokty u těla, madlo u hrudníku.</item>
+        <item>Úplně propněte paže, hýbou se jen předloktí. Vracejte se pomalu.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Pes hlavou dolů: tlačte pánev vzhůru a dozadu, paže a záda v jedné linii, paty k zemi.</item>
+        <item>Kobra: položte pánev na zem a otevřete hrudník. Ramena dolů, pohled vpřed.</item>
+    </string-array>
+    <string name="gym_history">Historie a rekordy</string>
+    <string name="gym_history_sub">12 týdnů, sloupec je týden</string>
+    <string name="gym_history_empty">Za posledních 12 týdnů žádný trénink. První dokončený se objeví tady.</string>
+    <string name="gym_week_empty">V tomto týdnu žádný trénink.</string>
+    <string name="gym_week_from">Týden od %1$s</string>
+    <string name="gym_records">Osobní rekordy</string>
+    <string name="gym_today_plan">Dnešní plán: %1$s</string>
+    <string name="gym_no_templates">Zatím žádné šablony. Sestavte si cviky, série a pauzy jednou a spouštějte je jedním klepnutím.</string>
+    <string name="gym_choose">Vybrat tento cvik</string>
+    <string name="gym_muscle_filter">Filtrovat podle svalů</string>
+    <string name="gym_filter_off">Zrušit filtr: %1$s</string>
+    <string name="gym_details">Podrobnosti cviku</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d série</item>
+        <item quantity="few">%1$d série</item>
+        <item quantity="many">%1$d série</item>
+        <item quantity="other">%1$d sérií</item>
+    </plurals>
+</resources>

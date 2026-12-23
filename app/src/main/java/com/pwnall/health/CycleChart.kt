@@ -7,11 +7,7 @@ import java.time.temporal.ChronoUnit
  * The stretch of time the chart is drawn over. A one-day "D" window is not among them: a single day
  * has no shape, and everything a day has to say is already the headline above the plot.
  */
-enum class CycleWindow(val titleRes: Int) {
-    WEEK(R.string.cycle_window_week),
-    MONTH(R.string.cycle_window_month),
-    QUARTER(R.string.cycle_window_quarter),
-}
+enum class CycleWindow { WEEK, MONTH, QUARTER }
 
 /**
  * The last day each window reaches.

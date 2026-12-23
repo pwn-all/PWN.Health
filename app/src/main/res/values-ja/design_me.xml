@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">セキュリティ</string>
+    <string name="security_body">アプリのロック、スクリーンショット、暗号化</string>
+    <string name="security_locked">指紋または顔でアプリが開きます</string>
+    <string name="security_open">アプリはロックなしで開きます</string>
+    <string name="backup_bring_back">ファイルから復元</string>
+    <string name="backup_merge_body">バックアップの記録をここの記録に加えます</string>
+    <string name="backup_profile_body">身長、体重、目標、設定のみ。記録は含みません</string>
+    <string name="health_advice_title">アドバイス</string>
+    <string name="health_page_sub">あなたの記録と公表された基準</string>
+    <string name="onboarding_tagline">あなたのスマートフォンの中だけにある健康日記</string>
+</resources>

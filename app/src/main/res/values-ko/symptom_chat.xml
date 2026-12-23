@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">이 채팅은 본인의 상태를 기록하며, 기록은 본인의 일지에 들어갑니다. 다른 사람에게 긴급한 도움이 필요할 수 있다면 응급 서비스에 전화하세요.</string>
     <string name="symptom_chat_queued">감사합니다. 지금 이야기를 먼저 마치고 그다음에 그 이야기를 하겠습니다.</string>
     <string name="symptom_chat_title">채팅</string>
-    <string name="symptom_chat_add_body">통증, 기분, 약, 그 밖에 신경 쓰이는 무엇이든</string>
     <string name="symptom_chat_carry_on">지난 대화 이어 가기</string>
     <string name="symptom_chat_for_day">여기서 기록하는 모든 내용은 %1$s 날짜로 저장됩니다.</string>
     <string name="symptom_chat_that_is_all">지금은 여기까지요</string>

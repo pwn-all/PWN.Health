@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">上空から見る</string>
+    <string name="track_map_flat">真上から見る</string>
+    <string name="track_map_tilted">斜めから見る</string>
+    <string name="track_map_north">地図を北向きにする</string>
+    <string name="track_map_turn">地図をスマホの向きに合わせる</string>
+    <string name="walk_open_route">ルートを開く</string>
+    <string name="walk_from_start">スタートから%1$s、%2$s</string>
+    <string name="walk_month_distance">今月は%1$s</string>
+    <string name="walk_figure_time">時間</string>
+    <string name="walk_figure_distance">距離</string>
+    <string name="walk_figure_speed">速度</string>
+    <string name="walk_figure_energy">消費</string>
+    <plurals name="device_nearby">
+        <item quantity="other">近くに%1$d台</item>
+    </plurals>
+    <string name="device_looking">機器を探しています…</string>
+    <string name="device_search_hint">機器の名前または種類</string>
+    <string name="device_filter">種類で絞り込む</string>
+    <string name="device_filter_clear">絞り込みを解除：%1$s</string>
+    <string name="device_group_scale">体重計</string>
+    <string name="device_group_vital">血圧・脈拍・血糖</string>
+    <string name="device_group_sport">スポーツ</string>
+    <string name="device_group_wearable">リングと時計</string>
+    <string name="device_state_connecting">接続中…</string>
+    <string name="device_state_waiting">データ待ち…</string>
+    <string name="device_state_received">データを受信しました</string>
+    <string name="device_state_failed">接続できません</string>
+    <string name="device_state_connected">接続済み</string>
+    <string name="device_state_nearby">近くにあります</string>
+    <string name="device_sends">送られてくるデータ</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

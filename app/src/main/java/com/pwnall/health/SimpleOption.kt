@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -200,25 +199,19 @@ internal fun SimpleEntryFields(
     selected: String,
     onSelected: (String) -> Unit,
 ) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                stringResource(R.string.simple_entry_choice_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                options.forEach { option ->
-                    PwnFilterChip(
-                        selected = option.value == selected,
-                        onClick = { onSelected(option.value) },
-                        label = option.label,
-                        modifier = option.spoken?.let { Modifier.semantics { contentDescription = it } } ?: Modifier,
-                    )
-                }
+    MedSection(stringResource(R.string.simple_entry_choice_title)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { option ->
+                PwnFilterChip(
+                    selected = option.value == selected,
+                    onClick = { onSelected(option.value) },
+                    label = option.label,
+                    modifier = option.spoken?.let { Modifier.semantics { contentDescription = it } } ?: Modifier,
+                )
             }
-            options.firstOrNull { it.value == selected }?.detail?.let {
-                Text(it, color = PwnMuted, style = MaterialTheme.typography.bodySmall)
-            }
+        }
+        options.firstOrNull { it.value == selected }?.detail?.let {
+            Text(it, color = PwnMuted, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -234,15 +227,12 @@ internal fun SimpleEntryFields(
 @Composable
 internal fun ReadOnlyEntryCard(entry: JournalEntry?, imperial: Boolean) {
     entry ?: return
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(entry.shownTitle(LocalResources.current), style = MaterialTheme.typography.titleMedium)
-            entry.shortDetails(imperial).takeIf { it.isNotBlank() }?.let { Text(it, color = PwnMuted) }
-            Text(
-                stringResource(R.string.simple_entry_fixed_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-            )
-        }
+    Column(Modifier.fillMaxWidth()) {
+        PwnRow(entry.shownTitle(LocalResources.current), sub = entry.shortDetails(imperial), rule = false)
+        Text(
+            stringResource(R.string.simple_entry_fixed_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = PwnMuted,
+        )
     }
 }

@@ -11,15 +11,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,7 +24,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -46,15 +40,21 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -68,7 +68,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
@@ -83,9 +82,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -96,6 +95,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
@@ -103,7 +103,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -530,7 +529,12 @@ private fun StepsApp(route: String?, onRouteHandled: () -> Unit) {
     val profile = baseProfile?.inEffect(measuredWeightKg, measuredHeightCm, body.nourishesTwoOn(today))
 
     when {
-        !profileLoaded -> Surface(Modifier.fillMaxSize()) {
+        // On the ground the first page comes up on, so that the start is one colour and not a flash of the sheet.
+        !profileLoaded -> Surface(
+            Modifier.fillMaxSize(),
+            color = groundColor(PwnGround.BLUE),
+            contentColor = Color.White,
+        ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.loading))
             }
@@ -569,11 +573,13 @@ private fun StepsApp(route: String?, onRouteHandled: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MainNavigation(
+internal fun MainNavigation(
     profile: UserProfile,
     baseProfile: UserProfile,
     route: String?,
     onRouteHandled: () -> Unit,
+    start: AppScreen = AppScreen.HOME,
+    startKind: String = "",
 ) {
     // A trail, not a single screen: back walks it, so leaving the editor returns to the calendar
     // that opened it rather than dumping everyone on the home screen.
@@ -582,13 +588,13 @@ private fun MainNavigation(
             save = { stack -> stack.map(AppScreen::name) },
             restore = { names -> restoredTrail(names).toMutableStateList() },
         ),
-    ) { mutableStateListOf(AppScreen.HOME) }
+    ) { listOf(AppScreen.HOME, start).distinct().toMutableStateList() }
     var editingEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var addDay by rememberSaveable { mutableStateOf<String?>(null) }
     var widgetDrink by rememberSaveable { mutableStateOf<String?>(null) }
     // The calendar's day for that dialog, set by the tap that opens it: a widget's is always today's.
     var drinkDay by rememberSaveable { mutableStateOf<String?>(null) }
-    var addKind by rememberSaveable { mutableStateOf("") }
+    var addKind by rememberSaveable { mutableStateOf(startKind) }
     var addForms by rememberSaveable { mutableIntStateOf(0) }
     // The add forms under this one: a chat of an earlier day's "+" opens a form of its own over the first.
     val outerAdds = rememberSaveable(saver = OUTER_ADDS_SAVER) { mutableStateListOf<AddForm>() }
@@ -609,7 +615,6 @@ private fun MainNavigation(
     // editor: closing the record's editor goes back to that chat, not to the list under it.
     var returnToEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var journalReturnEntry by rememberSaveable { mutableStateOf<Long?>(null) }
-    var journalReturnShot by remember { mutableStateOf<ImageBitmap?>(null) }
     // Where in the trail the page stands that the chat in the editor opened: back off it is back to that chat.
     var journalReturnAt by rememberSaveable { mutableIntStateOf(0) }
     // Which of the home cards [AppScreen.METRIC] is showing. Held by name for the reason the trail
@@ -618,6 +623,8 @@ private fun MainNavigation(
     // Which route [AppScreen.WALK] is showing, by its id: the page reads the walk itself, so a name
     // or a photograph changed while it is open is the one shown.
     var openWalkId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // What [AppScreen.DEVICES] was opened to connect, by the name of its [DeviceGroup]; null for every kind.
+    var devicesAsked by rememberSaveable { mutableStateOf<String?>(null) }
     // Whether the add tab is standing on a workout that leaving would throw away, as its form last
     // said — see [workoutInputAtStake] — or a template's session is running. A session is written down
     // by its Save or its end and by nothing sooner.
@@ -631,57 +638,31 @@ private fun MainNavigation(
     // halfway down. A screen that is not composed keeps nothing of its own, so without a holder
     // every departure is a demolition and every return lands on a front page.
     val holder = rememberSaveableStateHolder()
-    // The app as it stood under each panel of the trail, photographed as the panel opened: [shots]
-    // at an index is what the screen at that index of [history] was opened over, and the editor's
-    // own is apart because it is drawn over whatever screen is standing. See [BackdropCamera].
-    val camera = rememberBackdropCamera()
-    val shots = remember { mutableStateMapOf<Int, ImageBitmap>() }
-    var editorShot by remember { mutableStateOf<ImageBitmap?>(null) }
-    // The picture the chat's own editor stood over while a record it opened stands in its place: what the
-    // chat's panel is drawn over again once that record is closed.
-    var returnShot by remember { mutableStateOf<ImageBitmap?>(null) }
-    var arrivingBack by remember { mutableStateOf(false) }
     // Up for exactly one composition: the one that lands back on a page — see [LocalArrivingBack].
+    var arrivingBack by remember { mutableStateOf(false) }
     LaunchedEffect(arrivingBack) { arrivingBack = false }
-    // The picture of the page being returned to, laid over it until it stands where it was left.
-    // The page comes back from its saved state with its rows still loading, and for the frame or
-    // two before they arrive it is a shorter page drawn at the wrong place — see [ReturnScroll].
-    // The panel fell away over this same picture, so what is seen is the page where it was left,
-    // then the same page live. Never saved: a page restored after a rotation has no panel to have
-    // fallen off it.
-    var veil by remember { mutableStateOf<ImageBitmap?>(null) }
-    val returnHold = remember { ReturnHold() }
-    LaunchedEffect(veil) {
-        if (veil == null) return@LaunchedEffect
-        returnHold.awaitSettled()
-        veil = null
-    }
 
     fun open(next: AppScreen) {
         // The trail as it is now, not [screen] as this composition read it: two calls before the next
         // frame would otherwise stack the same page twice.
         if (next == history.last()) return
-        // Only for a page that will stand over the picture: taking one reads the whole window back.
-        camera.shoot(wanted = next !in OPAQUE_TABS && next !in STANDING_PAGES) { shot ->
-            arrivingBack = false
-            veil = null
-            history.add(next)
-            if (shot != null) shots[history.lastIndex] = shot else shots.remove(history.lastIndex)
-        }
+        arrivingBack = false
+        history.add(next)
     }
 
     fun edit(entryId: Long) {
-        camera.shoot { shot ->
-            arrivingBack = false
-            veil = null
-            editorShot = shot
-            editingEntryId = entryId
-        }
+        editingEntryId = entryId
     }
 
     fun openWalk(trackId: Long) {
         openWalkId = trackId
         open(AppScreen.WALK)
+    }
+
+    /** The Bluetooth devices, narrowed to the [group] the page it is asked from connects; null for all of them. */
+    fun openDevices(group: DeviceGroup?) {
+        devicesAsked = group?.name
+        open(AppScreen.DEVICES)
     }
 
     // Leaving the add flow by any road — back, Save, another tab — resets what a widget, the chat or
@@ -703,7 +684,6 @@ private fun MainNavigation(
     fun openRoot(next: AppScreen) {
         journalReturnEntry?.let { holder.removeState(editorKey(it)) }
         journalReturnEntry = null
-        journalReturnShot = null
         // Under a page opened off it as well: the trail goes whole, and a day chosen on it with it.
         val standing = next == AppScreen.ADD && history.lastOrNull() == AppScreen.ADD && outerAdds.isEmpty()
         if (AppScreen.ADD in history && !standing) {
@@ -712,23 +692,14 @@ private fun MainNavigation(
             if (outerAdds.isNotEmpty()) addForms++
             forgetAddForm()
         }
-        // Home is what a new trail falls back to, so a picture of it is only true when it is home
-        // that is standing now; from anywhere else the page under the new root goes unphotographed.
-        val fromHome = history.size == 1 && editingEntryId == null && next !in OPAQUE_TABS
-        camera.shoot(wanted = fromHome) { shot ->
-            arrivingBack = false
-            veil = null
-            // A tab is a new trail, and the screens stacked on the old one are not coming back: what
-            // they remembered goes with them, which is what keeps the holder's map the size of a
-            // trail rather than of a whole session. The two roots — home, and the tab being opened —
-            // keep theirs, so a tab returned to is still the tab that was left.
-            history.drop(1).forEach { if (it != next) holder.removeState(it.name) }
-            history.clear()
-            shots.clear()
-            history.add(AppScreen.HOME)
-            if (next != AppScreen.HOME) history.add(next)
-            if (shot != null) shots[history.lastIndex] = shot
-        }
+        // A tab is a new trail, and the screens stacked on the old one are not coming back: what
+        // they remembered goes with them, which is what keeps the holder's map the size of a
+        // trail rather than of a whole session. The two roots — home, and the tab being opened —
+        // keep theirs, so a tab returned to is still the tab that was left.
+        history.drop(1).forEach { if (it != next) holder.removeState(it.name) }
+        history.clear()
+        history.add(AppScreen.HOME)
+        if (next != AppScreen.HOME) history.add(next)
     }
 
     // A widget's form is today's: one left half filled for a day of the calendar, or by the chat, is not it, and
@@ -753,62 +724,40 @@ private fun MainNavigation(
         }
         if (history.lastOrNull() == AppScreen.LABS_ADD) chatLabDocument = null
         // The screen walked away from is gone for good, and what it remembered goes with it.
-        //
-        // The veil only after a panel: its fall uncovered this same picture, so the picture staying
-        // up is the page standing still. A tab leaving for a tab — Save or back on the add tab — is
-        // the cross-fade instead, and a picture over it would be one frame of the page as it was
-        // before the save, laid over the very fade that shows it as it is now.
         if (history.size > 1) {
             arrivingBack = true
-            val shot = shots.remove(history.lastIndex)
-            val leaving = history.removeAt(history.lastIndex)
-            veil = shot.takeIf { leaving !in PRIMARY_TABS && leaving !in STANDING_PAGES }
+            history.removeAt(history.lastIndex)
             holder.removeState(slot)
         }
         if (returningJournal) {
             editingEntryId = journalReturnEntry
-            editorShot = journalReturnShot
             journalReturnEntry = null
-            journalReturnShot = null
         }
     }
 
     /**
      * Shutting the editor, rather than merely covering it: its slot is emptied on the way out.
-     * [fell] when its panel has just fallen away over [editorShot], which then stays up as the veil;
-     * a save shuts the panel in place, with no fall, over a page the save has just changed.
      * [leaving] when the app is going somewhere else altogether — a widget's route — and no editor
      * is to be left standing over the page it opens.
      */
-    fun closeEditor(fell: Boolean = false, leaving: Boolean = false) {
+    fun closeEditor(leaving: Boolean = false) {
         // A record a chat opened over its own editor: back or save returns to that chat, whose
         // state the holder kept under its row.
         val back = editorAfterClose(editingEntryId, returnToEntryId, leaving)
         if (back != null) {
             holder.removeState(editorKey(editingEntryId))
             returnToEntryId = null
-            // Back to the chat as it stood, as any panel's fall lands on the page under it: the chat's
-            // panel was standing in the picture the record's fall uncovers, so it does not rise again,
-            // and it is drawn over what it stood over before the record opened.
             arrivingBack = true
-            veil = if (fell) editorShot else null
-            editorShot = returnShot
-            returnShot = null
             editingEntryId = back
             return
         }
         // The chat under a record is not come back to on the way out, so what its editor remembered
-        // goes with the record's own, and so does the picture it stood over.
+        // goes with the record's own.
         returnToEntryId?.let { holder.removeState(editorKey(it)) }
         returnToEntryId = null
-        returnShot = null
-        if (editingEntryId != null) {
-            arrivingBack = true
-            if (fell) veil = editorShot
-        }
+        if (editingEntryId != null) arrivingBack = true
         holder.removeState(editorKey(editingEntryId))
         editingEntryId = null
-        editorShot = null
     }
 
     // What this profile's age leaves in the app. Read once here because the answer removes whole
@@ -825,7 +774,6 @@ private fun MainNavigation(
     fun openOverEditor(next: AppScreen) {
         if (editingEntryId != null && next != history.last()) {
             journalReturnEntry = editingEntryId
-            journalReturnShot = editorShot
             journalReturnAt = history.size
             editingEntryId = null
         }
@@ -1000,9 +948,11 @@ private fun MainNavigation(
     // The route is kept, so the dialog opens the moment the lock is passed.
     if (AppLock.unlocked.value) {
         widgetDrink?.let { kind ->
-            WidgetDrinkDialog(profile, kind, initialJournal = drinkJournal, day = drinkDay) {
-                widgetDrink = null
-                drinkJournal = null
+            PwnSection(if (kind == WidgetRoute.WATER) PwnGround.AZURE else PwnGround.COFFEE) {
+                WidgetDrinkDialog(profile, kind, initialJournal = drinkJournal, day = drinkDay) {
+                    widgetDrink = null
+                    drinkJournal = null
+                }
             }
         }
         // The same question back asks on the workout's own form, for the roads that form cannot see.
@@ -1037,8 +987,7 @@ private fun MainNavigation(
 
     BackHandler(enabled = editingEntryId != null || history.size > 1) {
         if (editingEntryId != null) {
-            // Only reached once the editor's panel has fallen: its own handler takes the back first.
-            closeEditor(fell = true)
+            closeEditor()
         } else {
             back()
         }
@@ -1063,68 +1012,38 @@ private fun MainNavigation(
     // across the foot of every screen — a hard edge that would cut whatever was scrolling past it
     // in half. The bar is drawn over the page instead, and what has to clear it clears it by padding
     // itself with [LocalBottomBarInset]. `insets` is the system bars alone.
-    Scaffold { insets ->
-        // Everything opened from inside the app is held over the screen it was opened from rather
-        // than swapped in for it: a panel that rises, leaves a strip of what it covers showing, and
-        // is let go of by the downward pull the report's own pickers already answer to. The five
-        // tabs are the exception — they are places the app stands, not things held open over it.
-        // Workouts are the exception the other way: the place a session is chosen and run from, a
-        // page of its own that no pull of the thumb lets go of.
-        val sheeted = !(primary || screen in STANDING_PAGES) || editingEntryId != null
-        // Nor is the track page, which is a map from edge to edge: no panel and no inset — it runs
-        // under the status and navigation bars and keeps its own controls clear of them. The walk
-        // page opened from it is a panel again, over a picture of the map.
+    Scaffold(containerColor = Color.Transparent) { insets ->
+        // The track page is a map from edge to edge, with no sheet and no inset: it runs under the
+        // status and navigation bars and keeps its own controls clear of them.
         val edgeToEdge = screen == AppScreen.TRACK && editingEntryId == null
-        // What leaving the standing page lands on, as it looked when this page was opened over it:
-        // the backdrop of the panel the page is held in, and of the meal flow's last step, which
-        // leaves the add tab altogether. A picture rather than the page itself — see
-        // [BackdropCamera] for why a screen at this level cannot be kept composed behind a panel.
-        // None where there is no picture to show: a trail restored after the process died, or a
-        // widget that opened a panel while some other page was standing.
-        val behind = if (editingEntryId != null) editorShot else shots[history.lastIndex]
-        // Reserve the measured bar height for every screen, including nested editors and
-        // summaries. Their final actions remain inside the usable viewport at any font scale. When
-        // a page is held open as a panel it is the panel that wears this, and the top inset goes
-        // with it: the strip of screen above the panel is the one thing left showing of the page
-        // underneath, and a page inside the panel has no status bar of its own to clear.
-        val hostModifier = if (sheeted) {
-            Modifier.padding(bottom = insets.calculateBottomPadding())
-        } else {
-            Modifier.padding(insets)
-        }
         val layoutDirection = LocalLayoutDirection.current
-        // The sides go to the panel itself rather than to the host. In landscape the navigation
-        // buttons and a camera cutout stand on a side edge, and a panel's back arrow and trailing
-        // controls must clear them; padded here instead, the blurred page and the scrim behind the
-        // panel would be pushed in too, and the page behind would be inset a second time.
-        val panelSides = PaddingValues(
+        // The top inset is not here: the ground and its dots run under the status bar, and the
+        // page's title keeps itself clear of it — see [LocalPageTop].
+        val hostModifier = Modifier.padding(
             start = insets.calculateStartPadding(layoutDirection),
             end = insets.calculateEndPadding(layoutDirection),
+            bottom = insets.calculateBottomPadding(),
         )
         // No sideways swipe goes back or walks the tabs: one would close the mood dial's page under the
         // finger dragging it. Back is the arrow and the system's own back.
-        Box(Modifier.fillMaxSize().filmedBy(camera)) {
+        PwnStage {
             CompositionLocalProvider(
                 // What a page has to keep clear at its foot. The system navigation inset is not in
                 // it: Scaffold's own `insets` already carries that, and the bar wears it too.
                 //
                 // Not gated on a panel being open, though the bar goes away when one is: it is the
-                // panel that zeroes this for its own content, so the page drawn BEHIND the panel
-                // keeps the measurement it was laid out with and comes back where it was left.
+                // panel that zeroes this for its own content.
                 LocalBottomBarInset provides
                     if (primary && editingEntryId == null) barReserve else 0.dp,
                 LocalPanels provides panels,
-                LocalBackdropCamera provides camera,
-                LocalReturnPhoto provides behind,
+                LocalPageTop provides insets.calculateTopPadding(),
                 LocalArrivingBack provides arrivingBack,
-                LocalReturnHold provides returnHold,
                 // Not from a saved entry being corrected: that editor is drawn over whatever screen
                 // is standing, so the table would open underneath it.
                 LocalOpenVitamins provides if (editingEntryId == null) ({ open(AppScreen.VITAMINS) }) else null,
             ) {
-                // Which page the app is standing on, as a lambda rather than a block: the panel branch
-                // and the tabs' branch below both draw it. Only the two reads that say WHERE the app is
-                // become parameters; every write still goes to the real state.
+                // Which page the app is standing on. Only the two reads that say WHERE the app is become
+                // parameters; every write still goes to the real state.
                 val pageFor: @Composable (AppScreen, Long?, Modifier) -> Unit = { shown, editor, modifier ->
                     when {
                         editor != null -> EntryEditorScreen(
@@ -1142,7 +1061,6 @@ private fun MainNavigation(
                             onOpenRecord = { ref ->
                                 ref.id?.takeIf { ref.kind != LINK_COURSE }?.let { id ->
                                     returnToEntryId = editor
-                                    returnShot = editorShot
                                     edit(id)
                                 }
                             },
@@ -1195,14 +1113,10 @@ private fun MainNavigation(
                                     it != today.toString()
                                 }?.let { { open(AppScreen.SYMPTOM_ADD) } },
                                 onIntimate = if (intimate) ({ open(AppScreen.INTIMATE) }) else null,
+                                onCycle = if (profile.sex == "FEMALE") ({ open(AppScreen.CYCLE) }) else null,
                                 onRoutines = {
                                     routineJournal = null
                                     open(AppScreen.ROUTINES)
-                                },
-                                onDrink = {
-                                    drinkJournal = null
-                                    drinkDay = addDay
-                                    widgetDrink = it
                                 },
                                 onWorkoutAtStake = { workoutAtStake = it },
                             )
@@ -1221,20 +1135,18 @@ private fun MainNavigation(
                             openCourseAt = openCourseAt,
                             onCourseOpened = { openCourseAt = null },
                             onReport = { open(AppScreen.REPORT) },
+                            onLabs = { open(AppScreen.LABS) },
+                            onPain = { open(AppScreen.PAIN) },
                         )
 
                         shown == AppScreen.DEVICES -> DevicesScreen(
                             modifier = modifier,
                             profile = profile,
                             onBack = goBack,
+                            asked = DeviceGroup.entries.firstOrNull { it.name == devicesAsked },
                         )
 
-                        shown == AppScreen.IMPORT -> DevicesScreen(
-                            modifier = modifier,
-                            profile = profile,
-                            onBack = goBack,
-                            imports = true,
-                        )
+                        shown == AppScreen.IMPORT -> ImportScreen(modifier, profile, onBack = goBack)
 
                         shown == AppScreen.CALENDAR -> CalendarScreen(
                             modifier = modifier,
@@ -1259,9 +1171,10 @@ private fun MainNavigation(
                             baseProfile = baseProfile,
                             onLabs = { open(AppScreen.LABS) },
                             onPain = { open(AppScreen.PAIN) },
-                            onDevices = { open(AppScreen.DEVICES) },
+                            onDevices = { openDevices(null) },
                             onImport = { open(AppScreen.IMPORT) },
                             onSensors = { open(AppScreen.SENSORS) },
+                            onLevels = { open(AppScreen.LEVELS) },
                         )
 
                         shown == AppScreen.METRIC -> MetricDetailScreen(
@@ -1379,9 +1292,6 @@ private fun MainNavigation(
                             day = addDay.takeIf { AppScreen.ADD in history },
                         )
 
-                        // The cycle screen is the app's one coloured page. Inside a panel there is
-                        // no status bar for its violet to run under, so it begins at the panel's own
-                        // rounded edge like every other page.
                         shown == AppScreen.CYCLE -> CycleScreen(modifier, onBack = goBack)
 
                         shown == AppScreen.ROUTINES -> RoutinesScreen(
@@ -1452,58 +1362,43 @@ private fun MainNavigation(
                         )
                     }
                 }
-                if (edgeToEdge) {
-                    holder.SaveableStateProvider(stateKey) { pageFor(screen, null, Modifier) }
-                } else if (sheeted) {
+                // Every page is a sheet over the one field: the dots, the ground's colour and the sheet
+                // go from page to page, so nothing else has to be animated between two of them.
+                key(stateKey) {
                     holder.SaveableStateProvider(stateKey) {
-                        PwnPageHost(
-                            sheet = true,
-                            onClose = goBack,
-                            modifier = hostModifier,
-                            topInset = insets.calculateTopPadding(),
-                            sides = panelSides,
-                            backdrop = behind?.let { shot -> { BackdropPhoto(shot) } },
-                        ) { modifier ->
-                            pageFor(screen, editingEntryId, modifier)
-                        }
-                    }
-                } else {
-                    // Only a tab replacing a tab is animated here: a panel brings its own rise and
-                    // fall, and the branch above is left the moment one opens, so the page it covers
-                    // is gone in the same frame. Each tab keeps its own slot of
-                    // saved state, keyed by the tab being drawn rather than by the one standing, so
-                    // the page fading out and the page fading in never share one. The one fading out keeps
-                    // the slot it stood in: an add form over another is off the count before it is out of sight.
-                    TabTransition(screen) { tab ->
-                        val stood = remember { arrayOf(tab.name) }
-                        if (tab == screen) stood[0] = slotOf(tab)
-                        holder.SaveableStateProvider(stood[0]) {
-                            PwnPageHost(sheet = false, onClose = goBack, modifier = hostModifier) { modifier ->
-                                pageFor(tab, null, modifier)
+                        PwnSection(if (editingEntryId != null) PwnGround.BLUE else groundOf(screen, openMetric)) {
+                            if (edgeToEdge) {
+                                pageFor(screen, null, Modifier)
+                            } else {
+                                PwnPageHost(sheet = false, onClose = goBack, modifier = hostModifier) { modifier ->
+                                    pageFor(screen, editingEntryId, modifier)
+                                }
                             }
                         }
                     }
                 }
-                // Under the bar, which is in the picture too and comes back a frame after the page.
-                veil?.let { ReturnVeil(it) }
             }
+            // In the colour of the ground above it, which the home page changes with its figure.
+            val ground = LocalDotStage.current?.hero?.ground ?: groundOf(screen, openMetric)
             if (barUp) {
-                PwnBottomBar(
-                    current = screen,
-                    onSensors = if (debuggable) ({ open(AppScreen.SENSORS) }) else null,
-                    // The bar stands right under a running session's own buttons, and a new trail takes
-                    // everything the add tab held with it: a tab away from a workout is asked about
-                    // first, as back off it is.
-                    onNavigate = { next ->
-                        if (leavesWorkout(screen, workoutAtStake, next)) {
-                            leaving = { openRoot(next) }
-                        } else {
-                            openRoot(next)
-                        }
-                    },
-                    onReserve = { barReserve = it },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
+                PwnSection(ground) {
+                    PwnBottomBar(
+                        current = screen,
+                        onSensors = if (debuggable) ({ open(AppScreen.SENSORS) }) else null,
+                        // The bar stands right under a running session's own buttons, and a new trail takes
+                        // everything the add tab held with it: a tab away from a workout is asked about
+                        // first, as back off it is.
+                        onNavigate = { next ->
+                            if (leavesWorkout(screen, workoutAtStake, next)) {
+                                leaving = { openRoot(next) }
+                            } else {
+                                openRoot(next)
+                            }
+                        },
+                        onReserve = { barReserve = it },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
             }
         }
     }
@@ -1621,49 +1516,40 @@ internal fun sweepStaleShares(cacheDir: File, now: Long) {
     }
 }
 
-/**
- * The tabs nothing is ever pulled off to show the page underneath, so no picture is kept of what
- * they were opened over. Add is not one of them: the meal flow's last step falls away onto it.
- */
-private val OPAQUE_TABS = setOf(AppScreen.HOME, AppScreen.MEDICINE, AppScreen.CALENDAR, AppScreen.PROFILE)
-
-/** Pages off the bar that stand as a tab does, rather than being held open over another as panels. */
-private val STANDING_PAGES = setOf(AppScreen.ROUTINES)
-
 /** The five places the app stands, drawn as pages rather than held open over another as panels. */
 private val PRIMARY_TABS =
     setOf(AppScreen.HOME, AppScreen.MEDICINE, AppScreen.ADD, AppScreen.CALENDAR, AppScreen.PROFILE)
 
-/** The five stops in the order the bar draws them, which is the order a tab change travels in. */
-private val BAR_ORDER =
-    listOf(AppScreen.HOME, AppScreen.MEDICINE, AppScreen.ADD, AppScreen.CALENDAR, AppScreen.PROFILE)
+/** The ground each part of the app stands on: a page opened off a tab says with it where it belongs. */
+private fun groundOf(screen: AppScreen, metric: String): PwnGround = when (screen) {
+    AppScreen.HOME, AppScreen.MEDICINE, AppScreen.CALENDAR, AppScreen.PROFILE, AppScreen.ADD, AppScreen.LEVELS ->
+        PwnGround.BLUE
 
-/** A tab arriving from the side starts out the page's width divided by this, a tenth, away. */
-private const val TAB_SLIDE_SHARE = 10
+    AppScreen.METRIC -> HomeMetric.entries.firstOrNull { it.name == metric }.ground()
 
-/**
- * One tab handing over to the next: the old page fades out as the new one fades in, the way
- * Material moves between top-level places, and the new one drifts a short way in from the side of
- * the bar it was reached towards — so the move itself says which way along the bar the app went. It
- * plays once per change and settles; nothing about it repeats.
- *
- * Both pages are composed for as long as the hand-over lasts, which is why the fades run on the
- * quick effects spring and the drift is only a tenth of the width.
- */
-@Composable
-private fun TabTransition(tab: AppScreen, content: @Composable (AppScreen) -> Unit) {
-    val mirrored = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-    AnimatedContent(
-        targetState = tab,
-        transitionSpec = {
-            // A page off the bar is a step forward from the tab it was opened from, and back from it a step back.
-            val step = BAR_ORDER.indexOf(targetState).let { if (it < 0) BAR_ORDER.size else it }
-                .compareTo(BAR_ORDER.indexOf(initialState).let { if (it < 0) BAR_ORDER.size else it }) * mirrored
-            (fadeIn(PwnMotion.effects()) + slideInHorizontally(PwnMotion.spatial()) { it * step / TAB_SLIDE_SHARE })
-                .togetherWith(fadeOut(PwnMotion.effects()))
-        },
-        label = "tab",
-    ) { shown -> content(shown) }
+    AppScreen.DEVICES, AppScreen.IMPORT, AppScreen.REPORT -> PwnGround.AZURE
+
+    AppScreen.ROUTINES -> PwnGround.CORAL
+
+    AppScreen.LABS, AppScreen.LABS_ADD -> PwnGround.BLOOD
+
+    AppScreen.PAIN, AppScreen.PAIN_ADD, AppScreen.CYCLE -> PwnGround.ROSE
+
+    AppScreen.SYMPTOM_ADD, AppScreen.SCREEN_TIME -> PwnGround.VIOLET
+
+    AppScreen.ALCOHOL, AppScreen.INTIMATE -> PwnGround.PLUM
+
+    AppScreen.SMOKING, AppScreen.BATHROOM, AppScreen.TRACK, AppScreen.WALK, AppScreen.SENSORS -> PwnGround.SLATE
+
+    AppScreen.VITAMINS -> PwnGround.FOREST
+
+    AppScreen.WORK, AppScreen.BREATHING, AppScreen.MOOD -> PwnGround.INDIGO
+}
+
+internal fun HomeMetric?.ground(): PwnGround = when (this) {
+    HomeMetric.FOOD -> PwnGround.TEAL
+    HomeMetric.BURN -> PwnGround.CORAL
+    HomeMetric.STEPS, null -> PwnGround.BLUE
 }
 
 /**
@@ -1700,10 +1586,9 @@ private fun PwnBottomBar(
     onReserve: (Dp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The Material 3 navigation bar, tall variant, carried on a floating pill rather than a band
-    // ruled across the foot of the window: surfaceContainer at elevation level 2, no outline, five
-    // destinations each with an icon over a labelMedium label. The page runs on underneath the pill
-    // and out either side; what must not end up beneath it keeps [onReserve]'s height clear.
+    // A floating pill rather than a band ruled across the foot of the window: four destinations,
+    // each an icon over its label, and the add disc between them. The page runs on underneath the
+    // pill and out either side; what must not end up beneath it keeps [onReserve]'s height clear.
     val shape = RoundedCornerShape(BAR_CORNER)
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
@@ -1715,18 +1600,16 @@ private fun PwnBottomBar(
     var labelsFit by remember(density.fontScale, window.width, locales) {
         mutableStateOf(true)
     }
-    val stop: @Composable RowScope.(String, Int, AppScreen, Dp, Boolean, (() -> Unit)?) -> Unit =
-        { label, art, destination, glyph, accented, longPress ->
+    val stop: @Composable RowScope.(String, ImageVector, AppScreen, (() -> Unit)?) -> Unit =
+        { label, icon, destination, longPress ->
             Destination(
                 label = label,
-                art = art,
+                icon = icon,
                 destination = destination,
                 current = current,
                 onNavigate = onNavigate,
                 labelsFit = labelsFit,
                 onLabelCut = { labelsFit = false },
-                glyph = glyph,
-                accented = accented,
                 onLongPress = longPress,
             )
         }
@@ -1756,35 +1639,39 @@ private fun PwnBottomBar(
         ) {
             // The live sensor view's way in is a long press on the home stop, handed in only by
             // a debuggable build.
-            stop(stringResource(R.string.nav_home), R.drawable.ic_art_home, AppScreen.HOME, BAR_GLYPH, false, onSensors)
-            stop(
-                stringResource(R.string.nav_medicine),
-                R.drawable.ic_art_doctor,
-                AppScreen.MEDICINE,
-                BAR_GLYPH,
-                false,
-                null,
-            )
-            // The one that writes something down rather than one more place to look at: the same
-            // stop as the others, its disc a little larger and always in the accent, the way a
-            // primary action is drawn filled. Being on it is still said by the indicator and label.
-            stop(stringResource(R.string.nav_add), R.drawable.ic_art_plus, AppScreen.ADD, ADD_GLYPH, true, null)
-            stop(
-                stringResource(R.string.nav_calendar),
-                R.drawable.ic_art_calendar,
-                AppScreen.CALENDAR,
-                BAR_GLYPH,
-                false,
-                null,
-            )
-            stop(
-                stringResource(R.string.nav_profile),
-                R.drawable.ic_art_profile,
-                AppScreen.PROFILE,
-                BAR_GLYPH,
-                false,
-                null,
-            )
+            stop(stringResource(R.string.nav_home), Icons.Outlined.Home, AppScreen.HOME, onSensors)
+            stop(stringResource(R.string.nav_medicine), Icons.Outlined.Medication, AppScreen.MEDICINE, null)
+            // The one that writes something down rather than one more place to look at, the way a
+            // primary action is drawn filled.
+            AddStop(stringResource(R.string.nav_add), current == AppScreen.ADD) { onNavigate(AppScreen.ADD) }
+            stop(stringResource(R.string.nav_calendar), Icons.Outlined.CalendarMonth, AppScreen.CALENDAR, null)
+            stop(stringResource(R.string.nav_profile), Icons.Outlined.PersonOutline, AppScreen.PROFILE, null)
+        }
+    }
+}
+
+/** The add stop: a filled disc whose corners tighten under the finger. */
+@Composable
+private fun RowScope.AddStop(label: String, selected: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(ADD_DISC)
+                .clip(rememberPressedShape(interaction, ADD_DISC / 2, PwnCorners.largeIncreased))
+                .background(MaterialTheme.colorScheme.primary)
+                .clickable(interaction, ripple(), onClick = onClick)
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    role = Role.Tab
+                    this.selected = selected
+                    onClick {
+                        onClick()
+                        true
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.Add, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }
@@ -1798,8 +1685,8 @@ private val BAR_MAX_WIDTH = 560.dp
 /** The air under the pill and over it, which is what makes it stand on the page rather than end it. */
 private val BAR_FLOAT = 8.dp
 
-/** Material 3's tall navigation bar: indicator, gap and label with 12dp above and 16dp below. */
-private val BAR_HEIGHT = 80.dp
+/** Tall enough for an icon, its label and a thumb. */
+private val BAR_HEIGHT = 76.dp
 
 /** Half that, so the pill's ends are round rather than merely soft. */
 private val BAR_CORNER = BAR_HEIGHT / 2
@@ -1821,48 +1708,32 @@ internal val BAR_SHADOW = Shadow(radius = 6.dp, color = Color(0x3321304D), offse
  */
 private val BAR_RESERVE = BAR_HEIGHT + BAR_FLOAT * 2
 
-/** Material's active indicator: a full-radius pill behind the icon. */
-private val INDICATOR_WIDTH = 56.dp
-private val INDICATOR_HEIGHT = 32.dp
+/** The add stop's disc. */
+private val ADD_DISC = 56.dp
 
-/**
- * How big a stop's drawing is. The duotone set inks about three quarters of its square, so 28dp
- * lands roughly the 21dp of ink a 24dp Material icon carries.
- */
-private val BAR_GLYPH = 28.dp
-
-/** The add stop's disc fills the indicator's height. */
-private val ADD_GLYPH = 32.dp
+/** How much larger the chosen stop's icon stands. */
+private const val CHOSEN_SCALE = 1.12f
 
 /** How much wider than the others the chosen stop grows once only its label is shown. */
 private const val SELECTED_ONLY_WEIGHT = 2f
 
 /**
- * One destination: icon over label, with Material's active indicator behind the icon.
- *
- * Which stop you are on is said three ways, because the indicator alone — secondaryContainer on
- * surfaceContainer — is a tonal step, not a 3:1 edge: the pill, the drawing turning from the
- * neutral onSurfaceVariant set to the accent set, and the label turning primary and bold. Every
- * drawing clears 3:1 against what it sits on in either state (DesignContrastTest). The whole
- * column is the target; the pressed, focused and hovered state layers are drawn on the indicator,
- * where Material puts them. The indicator widens out of its centre on the spatial spring.
+ * One destination: icon over label. Which stop you are on is said by both turning to the accent,
+ * the icon standing a little larger and the label going bold. The whole column is the target.
  *
  * When [labelsFit] is false only the chosen stop shows its label, and that stop widens to hold it.
- * [accented] keeps the drawing in the accent set whether or not the stop is chosen.
  * [onLongPress] is how a developer build reaches a screen a shipping one has no room to offer.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RowScope.Destination(
     label: String,
-    art: Int,
+    icon: ImageVector,
     destination: AppScreen,
     current: AppScreen,
     onNavigate: (AppScreen) -> Unit,
     labelsFit: Boolean,
     onLabelCut: () -> Unit,
-    glyph: Dp,
-    accented: Boolean,
     onLongPress: (() -> Unit)?,
 ) {
     val selected = current == destination
@@ -1873,38 +1744,36 @@ private fun RowScope.Destination(
     )
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val reveal by animateFloatAsState(if (selected) 1f else 0f, PwnMotion.spatial(), label = "indicator")
-    val icons = if (selected || accented) LocalAccentIconColors.current else LocalThemeIconColors.current
+    val grown by animateFloatAsState(if (selected) CHOSEN_SCALE else 1f, PwnMotion.fastSpatial(), label = "stop icon")
     Column(
         Modifier.weight(widened).fillMaxHeight()
             .combinedClickable(
                 interactionSource = interaction,
-                indication = null,
+                // Round without a clip, whose corners would take the ends off a long label.
+                indication = ripple(bounded = false, radius = ADD_DISC / 2),
                 onLongClick = onLongPress,
                 onClick = { onNavigate(destination) },
             )
-            // Even with the label on screen, the drawing, the pill and the text are one stop: a
+            // Even with the label on screen, the drawing and the text are one stop: a
             // screen reader hears its name, that it is a tab, and whether it is the chosen one.
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Tab
                 this.selected = selected
             }
-            .padding(top = 12.dp, bottom = 16.dp),
+            .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        Box(Modifier.size(INDICATOR_WIDTH, INDICATOR_HEIGHT), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.matchParentSize()
-                    .graphicsLayer { scaleX = reveal }
-                    .background(scheme.secondaryContainer, CircleShape),
-            )
-            Box(Modifier.matchParentSize().clip(CircleShape).indication(interaction, ripple()))
-            CompositionLocalProvider(LocalThemeIconColors provides icons) {
-                Image(themePainterResource(art), contentDescription = null, modifier = Modifier.size(glyph))
-            }
-        }
+        Icon(
+            icon,
+            null,
+            Modifier.size(26.dp).graphicsLayer {
+                scaleX = grown
+                scaleY = grown
+            },
+            tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
+        )
         if (labelsFit || selected) {
             Text(
                 label,
@@ -1934,19 +1803,20 @@ internal fun Message(text: String) {
 
 /** What [MainActivity] shows in place of the app while the record will not open, and the way to ask again. */
 @Composable
-private fun RecordUnopened(onRetry: () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+internal fun RecordUnopened(onRetry: () -> Unit) {
+    PwnWindow(PwnGround.SLATE) {
+        Column(Modifier.fillMaxSize()) {
+            PwnHero(stringResource(R.string.app_name), scene = LockScene(open = false), share = 0.62f)
             Text(
                 stringResource(R.string.db_open_failed),
+                Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .panelVerticalScroll(rememberScrollState())
+                    .padding(horizontal = 28.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
-            Button(onRetry) { Text(stringResource(R.string.sync_health_retry)) }
+            FootButton(stringResource(R.string.sync_health_retry), onClick = onRetry)
         }
     }
 }

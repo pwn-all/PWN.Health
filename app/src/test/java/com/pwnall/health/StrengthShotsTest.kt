@@ -130,8 +130,15 @@ class StrengthShotsTest {
         compose.setContent {
             Themed(dark = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    SessionDone(Modifier, logged = 2, exercises = exercises, imperial = false, onClose = {
-                    }, before = before)
+                    SessionDone(
+                        Modifier,
+                        logged = 2,
+                        exercises = exercises,
+                        imperial = false,
+                        sex = "FEMALE",
+                        onClose = {},
+                        before = before,
+                    )
                 }
             }
         }

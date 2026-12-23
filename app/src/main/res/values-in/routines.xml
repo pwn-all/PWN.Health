@@ -24,7 +24,6 @@
     <plurals name="routines_exercises">
         <item quantity="other">%1$d latihan</item>
     </plurals>
-    <string name="routines_menu">Tindakan templat</string>
     <string name="routines_overall">Kemajuan keseluruhan</string>
     <string name="routines_left">Sisa</string>
     <string name="routines_set">Set</string>
@@ -36,8 +35,6 @@
     <string name="routines_leave_title">Tinggalkan latihan?</string>
     <string name="routines_leave_body">Yang sudah Anda lakukan sejauh ini tidak akan disimpan. Untuk menyimpannya, ketuk “Selesai”.</string>
     <string name="routines_pick_title">Pilih latihan</string>
-    <string name="routines_pick_lead">Cari latihan yang Anda butuhkan</string>
-    <string name="routines_setup_lead">Pengaturan latihan</string>
     <string name="routines_sets_count">Jumlah set</string>
     <string name="routines_sets_count_lead">Pilih berapa kali latihan ini dilakukan</string>
     <string name="routines_not_done">Tidak dilakukan</string>

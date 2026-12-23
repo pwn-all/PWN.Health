@@ -132,7 +132,10 @@ class WorkoutLeaveGuardTest {
         assertFalse(savedWorkoutCorrected(draftChanged = false, formSets = row, rowSets = secondHalf))
 
         val editor = File("src/main/java/com/pwnall/health/EntryEditorScreen.kt").readText()
-        assertTrue("BackHandler(enabled = correctionAtStake && !showActivitySummary)" in editor)
+        // The summary that stands over the form is left first, and the form asks before it is.
+        val steps = editor.substringAfter("val stepBack").substringBefore("else -> null")
+        assertTrue("correctionAtStake -> ({ confirmCorrectionLeave = true })" in steps)
+        assertTrue(steps.indexOf("showActivitySummary ->") < steps.indexOf("correctionAtStake ->"))
     }
 
     /**

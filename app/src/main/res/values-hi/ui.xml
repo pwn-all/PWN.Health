@@ -93,17 +93,13 @@
     <string name="editor_edit_title">रिकॉर्ड संपादित करें</string>
     <string name="add_sheet_title">जोड़ें</string>
     <string name="add_sheet_subtitle">चुनिए कि आप क्या जोड़ना चाहते हैं</string>
-    <string name="add_section_food">खाना और आदतें</string>
     <string name="add_section_activity">गतिविधि</string>
-    <string name="add_section_health">स्वास्थ्य</string>
     <string name="add_meal">भोजन</string>
     <string name="add_meal_body">नाश्ता, दोपहर का खाना, रात का खाना या कुछ हल्का</string>
     <string name="add_workout">कसरत</string>
     <string name="add_workout_body">शक्ति, कार्डियो या कोई और गतिविधि</string>
     <string name="add_walk_route">सैर / रूट</string>
     <string name="add_walk_route_body">पैदल रूट रिकॉर्ड करें</string>
-    <string name="add_bathroom_body">मल त्याग और मूत्र त्याग, हर एक पर एक टैप</string>
-    <string name="add_intimate_body">हर बार, निशान, और वे किससे जुड़ी हैं</string>
     <string name="quick_log_added">जुड़ गया</string>
     <string name="quick_log_not_saved">सहेजा नहीं गया</string>
     <string name="quick_log_added_named">%1$s · जुड़ गया</string>
@@ -194,7 +190,6 @@
     <string name="food_add_another">एक और जोड़ें</string>
     <string name="food_add">भोजन जोड़ें</string>
     <string name="food_catalog_title">खाने का कैटलॉग</string>
-    <string name="food_catalog_search">खाना या व्यंजन खोजें</string>
     <string name="food_catalog_empty">कुछ मेल नहीं खाया। आप खाना हाथ से भी दर्ज कर सकते हैं।</string>
     <string name="food_enter_manually">खुद दर्ज करें</string>
     <string name="food_catalog_suggestions">ऑफ़लाइन कैटलॉग से मिलते-जुलते</string>
@@ -247,7 +242,6 @@
     <string name="editor_sets">सेट</string>
     <string name="editor_reps">दोहराव</string>
     <string name="editor_reps_support">प्रति सेट</string>
-    <string name="editor_count_support">संख्या</string>
     <string name="editor_working_weight">काम का वज़न</string>
     <string name="editor_save_changes">बदलाव सहेजें</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × प्रति घंटा विश्राम की ऊर्जा (वज़न, कद, उम्र) × अवधि। सेट और उपकरण का वज़न सहेजा तो जाता है, पर वह MET माप की जगह नहीं लेता।</string>
@@ -255,9 +249,7 @@
     <string name="add_measurement">डेटा दर्ज करें</string>
     <string name="add_measurement_body">वज़न, कद, दिल की धड़कन, नाप या नींद</string>
     <string name="measurement_history">इतिहास</string>
-    <string name="measurement_history_all">सभी देखें</string>
     <string name="measurement_history_empty">अभी कुछ दर्ज नहीं है।</string>
-    <string name="measurement_tip">सुझाव</string>
     <string name="measurement_tip_weight">हर बार दिन के एक ही समय पर वज़न लें; तराज़ू हफ़्ते से ज़्यादा घंटे के साथ बदलता है।</string>
     <string name="measurement_tip_height">बीस साल के बाद ऊँचाई शायद ही बदलती है। इसे एक बार दर्ज करें और कोई माप अलग निकले तो सुधार लें।</string>
     <string name="measurement_tip_heart_rate">विश्राम की नाड़ी बैठकर या लेटकर, कॉफ़ी से पहले और कुछ शांत मिनटों के बाद नापी जाती है।</string>
@@ -276,7 +268,6 @@
     <string name="sleep_dial_end_later">बाद में जागे</string>
     <string name="sleep_dial_end_earlier">पहले जागे</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">सोने का समय</string>
     <string name="sleep_duration_label">नींद की अवधि</string>
     <string name="sleep_duration_mismatch">नीचे की घड़ी %1$s मिनट दिखा रही है। सहेजने के लिए यही अवधि यहाँ लिखें या सुई खिसकाएँ, ताकि दोनों मेल खाएँ।</string>
     <string name="measurement_source_value">स्रोत: %1$s</string>
@@ -291,8 +282,6 @@
     <string name="measurement_source_ring">स्मार्ट रिंग</string>
     <string name="measurement_source_bluetooth">ब्लूटूथ डिवाइस</string>
     <string name="measurement_device_sync">डिवाइस से लें</string>
-    <string name="measurement_device_sync_body">ब्लूटूथ तराज़ू वज़न और बॉडी कंपोज़िशन सीधे डायरी में भेजते हैं।</string>
-    <string name="measurement_device_sync_heart_rate">चेस्ट स्ट्रैप और पल्स ऑक्सीमीटर हृदय गति भेजते हैं, और ऑक्सीमीटर उसके साथ SpO₂ भी।</string>
     <string name="measurement_source_watch">घड़ी</string>
     <string name="measurement_source_machine">फ़िटनेस मशीन</string>
     <string name="measurement_source_phone_estimate">फ़ोन की निष्क्रियता से अनुमान</string>
@@ -365,7 +354,6 @@
     <string name="muscle_glutes">नितंब</string>
     <string name="muscle_legs">टाँगें</string>
     <string name="editor_pick_activity">गतिविधि चुनें</string>
-    <string name="muscle_map_note">मांसपेशी समूह, अलग-अलग मांसपेशियाँ नहीं।</string>
     <string name="muscle_map_front">शरीर का अगला भाग</string>
     <string name="muscle_map_back">शरीर का पिछला भाग</string>
     <string name="activity_yoga">योग</string>
@@ -391,7 +379,6 @@
     <string name="profile_title">प्रोफ़ाइल</string>
     <string name="profile_summary_menu">व्यक्तिगत सारांश</string>
     <string name="profile_summary_menu_body">बीएमआई, वज़न और दैनिक ऊर्जा</string>
-    <string name="profile_data_menu_body">अपना डेटा निर्यात और आयात करें</string>
     <string name="report_menu">डॉक्टर के लिए रिपोर्ट</string>
     <string name="report_menu_body">तीन, छह या बारह महीनों के रुझान, PDF के रूप में</string>
     <string name="report_intro">अवधि, डॉक्टर और वह डेटा चुनें जो रिपोर्ट में जाए।</string>
@@ -822,7 +809,6 @@
     <string name="profile_days">दिन</string>
     <string name="profile_with_steps">कदमों वाले</string>
     <string name="profile_energy_guide">ऊर्जा का मार्गदर्शन</string>
-    <string name="profile_energy_value">%1$.0f किलो कैलोरी / दिन</string>
     <string name="profile_energy_note">विश्राम की ऊर्जा (Mifflin–St Jeor; 18 से कम उम्र में Schofield) × 1.2, एक बैठे-बैठे बीते दिन के लिए, फिर आपके लक्ष्य के अनुसार खिसकाई हुई; क़दम और वर्कआउट जैसे-जैसे होते हैं, ऊपर से जुड़ते जाते हैं। यह एक अनुमान है।</string>
     <string name="profile_settings">सेटिंग</string>
     <string name="profile_step_goal">कदमों का लक्ष्य</string>
@@ -1116,19 +1102,12 @@
     <string name="breathing_hold_hint">साँस रोकें</string>
     <string name="breathing_exhale_hint">मुँह से साँस छोड़ें</string>
     <string name="breathing_pause_hint">ठहरें</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">एक ठहराव लीजिए और शांति लौटाइए</string>
-    <string name="breathing_subtitle">गहरी साँस तनाव घटाने और ध्यान व कुशल-क्षेम सुधारने में मदद करती है</string>
-    <string name="breathing_tab_practice">श्वास</string>
     <string name="breathing_tab_stats">आँकड़े</string>
     <string name="breathing_pause">ठहरें</string>
     <string name="breathing_duration">अवधि</string>
-    <string name="breathing_duration_value">%1$d मिनट</string>
     <string name="breathing_tempo">साँस की गति</string>
-    <string name="breathing_tempo_value">%1$d सेकंड</string>
-    <string name="breathing_tempo_pattern">साँस लें — ठहरें — छोड़ें — ठहरें</string>
     <string name="breathing_sound">ध्वनि संकेत</string>
-    <string name="breathing_info">श्वास व्यायाम</string>
     <string name="breathing_info_body">चुनी हुई गिनती पर साँस लें, उसका आधा समय रोकें, डेढ़ गुना समय लेकर छोड़ें, फिर एक बार और रोकें। लंबी साँस छोड़ना ही वह हिस्सा है जो नाड़ी और ध्यान को शांत करता है।</string>
     <string name="breathing_suggestion">हाल की प्रविष्टियाँ नीची रही हैं। अभी एक धीमा श्वास दौर मदद कर सकता है।</string>
     <string name="breathing_suggestion_tense">पिछले कुछ दिन तनाव भरे रहे हैं। अभी एक धीमा श्वास दौर मदद कर सकता है।</string>
@@ -1146,9 +1125,7 @@
     <string name="breathing_minutes">मिनट</string>
     <string name="breathing_never">अभी कोई अभ्यास नहीं</string>
     <string name="add_mood">मनोदशा</string>
-    <string name="add_mood_body">अभी आप कैसा महसूस कर रहे हैं</string>
     <string name="add_breathing">श्वास</string>
-    <string name="add_breathing_body">एक धीमा निर्देशित दौर</string>
     <string name="add_labs">लैब जाँच</string>
     <string name="add_labs_body">रक्त या मूत्र, लैब की रिपोर्ट से उतारकर</string>
 
@@ -1191,7 +1168,6 @@
     <string name="labs_panel_filled">भरे गए: %1$d</string>
     <string name="labs_age_note_title">दायरे उम्र और लिंग के अनुसार बदलते हैं</string>
     <string name="labs_age_note_body">जाँच के दिन की उम्र रिपोर्ट पर लिखी तारीख़ से निकाली जाती है</string>
-    <string name="labs_norm">दायरा: %1$s</string>
     <string name="labs_diet_title">%2$s से पहले के %1$s में आपका खाना</string>
     <string name="labs_diet_logged">उस अवधि के उन %1$s से जिनमें खाना दर्ज है।</string>
     <string name="labs_diet_thin">इस नमूने से पहले के %2$s में से %1$s में आपने खाना दर्ज किया। उस समय आप क्या खा रहे थे, यह बताने के लिए यह काफ़ी नहीं है।</string>
@@ -1210,7 +1186,6 @@
     <string name="labs_norm_up_to">%1$s तक</string>
     <string name="labs_norm_from">%1$s से</string>
     <string name="labs_age">उम्र: %1$s</string>
-    <string name="labs_current_age">आपकी उम्र</string>
     <string name="labs_norm_status">दायरे की स्थिति</string>
     <plurals name="labs_years">
         <item quantity="one">%1$d वर्ष</item>
@@ -1356,8 +1331,6 @@
     <string name="stool_loose_detail">पानी जैसा, तुरंत जाना पड़ा</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">मूत्र त्याग</string>
-    <string name="urination_detail">एक बार</string>
-    <string name="bathroom_pick">कौन-सा था?</string>
     <string name="bathroom_notes_title">कैसा लगा</string>
     <string name="bathroom_note_burning">जलन</string>
     <string name="bathroom_note_tingling">झुनझुनी</string>
@@ -1500,12 +1473,9 @@
     <string name="editor_saturated_fat">संतृप्त वसा</string>
 
     <string name="achievement_year_value">इस साल %1$s</string>
-    <string name="achievement_progress_value">%1$d%%</string>
-    <string name="achievement_year_section">इस साल</string>
     <string name="achievement_earned_value">%1$s तक पहुँचे</string>
     <string name="achievement_locked">अभी हासिल नहीं</string>
     <string name="achievement_share">साझा करें</string>
-    <string name="achievement_share_title">कदमों का पदक</string>
 
     <string name="permission_intro_title">PWN.Health को कुछ अनुमतियाँ चाहिए</string>
     <string name="permission_intro_body">कदम गिनने के लिए शारीरिक गतिविधि, रूट रिकॉर्ड करने के लिए स्थान, और चलते हुए काउंटर के लिए सूचनाएँ। सब कुछ इसी डिवाइस पर रहता है।</string>
@@ -1671,7 +1641,6 @@
       sentence has exactly one grammatical form in every locale this app ships.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">“नापें” दबाइए, लेट जाइए और फ़ोन को स्क्रीन ऊपर करके छाती पर हृदय के ऊपर रखिए — या उस पर लेट जाइए, वह भी चलता है पर समय ज़्यादा लेता है। 3–2–1 की बीप के बाद एक लंबी बीप सुनना शुरू करती है, लगभग %1$d सेकंड; दो बीप का मतलब है हो गया। साँस सामान्य रूप से लीजिए — बस हिलिए मत।</string>
-    <string name="pulse_measure_ready">जब आप तैयार हों</string>
     <string name="pulse_measure_place">फ़ोन को छाती पर रखिए</string>
     <string name="pulse_measure_hold">सुना जा रहा है — स्थिर लेटे रहिए</string>
     <string name="pulse_measure_done">नाप लिया गया। ज़रूरत हो तो स्लाइडर से मान ठीक कर लीजिए।</string>
@@ -1733,9 +1702,6 @@
     <string name="cycle_mucus_egg_white">अंडे की सफ़ेदी जैसा</string>
     <string name="cycle_sex_protected">सुरक्षा के साथ</string>
     <string name="cycle_sex_unprotected">सुरक्षा के बिना</string>
-    <string name="cycle_window_week">ह</string>
-    <string name="cycle_window_month">म</string>
-    <string name="cycle_window_quarter">3म</string>
     <string name="cycle_section_pain">मासिक धर्म का दर्द</string>
     <string name="cycle_section_desire">कामेच्छा</string>
     <string name="cycle_pain_none">दर्द नहीं</string>
@@ -2075,7 +2041,6 @@
         <item quantity="one">%1$d पाठ</item>
         <item quantity="other">%1$d पाठ</item>
     </plurals>
-    <string name="routines_empty">अभी कोई टेम्पलेट नहीं। बनाने के लिए + दबाएँ।</string>
     <string name="routines_name">टेम्पलेट का नाम</string>
     <string name="routines_create">टेम्पलेट बनाएँ</string>
     <string name="routines_add_exercise">व्यायाम जोड़ें</string>
@@ -2116,7 +2081,6 @@
     <string name="home_notices_empty">अभी बताने को कुछ नहीं है।</string>
     <string name="home_dose_missed">%1$s अभी दर्ज नहीं है</string>
     <string name="home_dose_missed_at">समय: %1$s। दर्ज करने के लिए टैप करें।</string>
-    <string name="med_subtitle">दवा का समय, डॉक्टर की अपॉइंटमेंट और जिन जाँचों का समय आ गया है।</string>
     <string name="med_disclaimer">ऐप सिर्फ़ वही योजना रखता है जो आप लिखते हैं: यह दवा नहीं लिखता, खुराक नहीं जाँचता और नुस्खा लिखने वाले की जगह नहीं लेता।</string>
     <string name="med_today_title">आज</string>
     <string name="med_today_all_done">सब दर्ज</string>
@@ -2127,7 +2091,6 @@
     <string name="med_dose_at">%1$s पर</string>
     <string name="med_dose_on_waking">जागने पर</string>
     <string name="med_dose_taken_at">%1$s पर दर्ज</string>
-    <string name="med_dose_take">दर्ज करें</string>
     <string name="med_dose_undo">पूर्ववत</string>
     <string name="med_dose_late">समय बीत गया</string>
     <string name="med_entry_value">दवा ली गई</string>
@@ -2153,13 +2116,11 @@
     <string name="med_schedule_clock">घड़ी के हिसाब से</string>
     <string name="med_schedule_wake">जागने पर</string>
     <string name="med_schedule_wake_hint">समय रात की नींद के रिकॉर्ड से लिया जाता है। जब तक रिकॉर्ड नहीं है, याद %1$s पर दिलाई जाती है; फ़ोन की निष्क्रियता से अनुमान तभी लगाया जाता है जब आप ऐप खोलते हैं।</string>
-    <string name="med_times">समय</string>
     <string name="med_add_time">समय जोड़ें</string>
     <string name="med_times_empty">अभी कोई समय नहीं चुना।</string>
     <string name="med_course_until">%1$s तक</string>
     <string name="med_end_open">अंतिम तारीख़ नहीं</string>
     <string name="med_end_clear">अंतिम तारीख़ हटाएँ</string>
-    <string name="med_step_medicine">दवा</string>
     <string name="med_step_dates">कोर्स की तारीख़ें</string>
     <string name="med_history">पूरे हुए कोर्स</string>
     <string name="med_history_empty">पूरे हुए कोर्स यहाँ दिखेंगे।</string>
@@ -2189,7 +2150,6 @@
     <string name="visit_past">तारीख़ बीत चुकी है। सहेजने पर पहले हो चुकी विज़िट दर्ज होगी।</string>
     <string name="visit_reminder_title">डॉक्टर की अपॉइंटमेंट</string>
     <string name="visit_reminder_body">%1$s, %2$s।</string>
-    <string name="visit_details">अपॉइंटमेंट की जानकारी</string>
     <string name="visit_when">तारीख़ और समय</string>
     <string name="visit_note">टिप्पणी</string>
     <string name="visit_not_set">नहीं भरा गया</string>
@@ -2239,9 +2199,6 @@
         <item quantity="one">%1$d दिन पहले</item>
         <item quantity="other">%1$d दिन पहले</item>
     </plurals>
-    <string name="med_chart_full">पूरा</string>
-    <string name="med_chart_partial">आंशिक</string>
-    <string name="med_chart_none">कुछ नहीं</string>
     <string name="med_course_edit_title">कोर्स बदलें</string>
     <string name="med_course_blood_tests_body">रिकॉर्ड में मौजूद उन मार्करों के परिणाम जिनके सामने इस कोर्स का लेबल पढ़ा जाता है, इसकी तारीख़ों के बगल में रखे गए। यह कोर्स पर कोई फ़ैसला नहीं है।</string>
     <string name="med_start_label">कोर्स की शुरुआत</string>
@@ -2420,7 +2377,6 @@
     <string name="vitals_source_waist">डब्ल्यूएचओ 2008: पुरुषों में 94 सेमी और महिलाओं में 80 सेमी से जोखिम बढ़ता है, तथा 102 और 88 सेमी से ऊपर काफ़ी बढ़ जाता है। ये आँकड़े यूरोपीय वयस्कों के हैं।</string>
     <string name="direct_bluetooth_hrv">परिवर्तनशीलता (RMSSD)</string>
     <string name="history_title">रोग का इतिहास</string>
-    <string name="history_card_body">निदान, ऑपरेशन, टीके — डॉक्टर कुछ भी लिखने से पहले यही पूछते हैं।</string>
     <string name="history_open">खोलें</string>
     <string name="history_none">कुछ लिखा नहीं गया</string>
     <string name="history_caveat">यहाँ वही रहता है जो आपसे कहा गया, आपके ही शब्दों में। ऐप न कुछ जाँचता है, न आँकता है और न अपने कोड जोड़ता है।</string>
@@ -2476,10 +2432,6 @@
     <string name="report_symptom_consent_note">आप इन्हें संभोग दर्ज करते समय चुनते हैं, इसलिए रिपोर्ट में लक्षण यह बताता है कि संभोग हुआ। इससे ज़्यादा कुछ नहीं।</string>
     <string name="report_symptom_consent_agree">लक्षण शामिल करें</string>
     <string name="report_caveat_sexual_symptoms">मरीज़ ने बताया। इस हिस्से में न संख्या है, न तारीख़ें, न सुरक्षा की कोई बात। ऐप अकेले की गई प्रविष्टि और संभोग — दोनों के लिए एक ही शब्द रखता है और यहाँ उनमें फ़र्क़ नहीं करता।</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="one">चौदह में से %1$d</item>
-        <item quantity="other">चौदह में से %1$d</item>
-    </plurals>
     <string name="nutrient_vitamin_a">विटामिन A</string>
     <string name="nutrient_vitamin_c">विटामिन C</string>
     <string name="nutrient_vitamin_d">विटामिन D</string>
@@ -2548,7 +2500,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">अभी दिखाने को कुछ नहीं। कोई दिन तभी गिना जाता है जब उसके दो या अधिक भोजन खाने के कैटलॉग से चुने गए हों; कोई सप्लीमेंट तभी गिना जाता है जब उसके कोर्स में लिखा हो कि एक खुराक में क्या है और उसकी खुराकें दर्ज हों।</string>
     <string name="work_title">काम</string>
-    <string name="work_add_body">टाइमर शुरू और समाप्त करें, या बाद में सत्र जोड़ें</string>
     <string name="work_start">शुरू करें</string>
     <string name="work_pause">रोकें</string>
     <string name="work_resume">फिर शुरू करें</string>
@@ -2562,7 +2513,6 @@
     <string name="work_widget_since">%1$s से · %2$s</string>
     <string name="work_hours_short">%1$d घं %2$02d</string>
     <string name="work_today">आज %1$s</string>
-    <string name="work_week">इस सप्ताह %1$s</string>
     <plurals name="work_pauses">
         <item quantity="one">%1$d विराम</item>
         <item quantity="other">%1$d विराम</item>
@@ -2581,7 +2531,6 @@
     <string name="work_capped_card">टाइमर %2$s को %1$d घंटे पर अपने आप रुक गया।</string>
     <string name="work_set_end">असली समाप्ति का समय डालें</string>
     <string name="work_history_title">काम का इतिहास</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">%1$s से सप्ताह</string>
     <plurals name="work_history_window">
         <item quantity="one">पिछला %1$d सप्ताह दिखाया गया</item>
@@ -2613,7 +2562,6 @@
     <string name="work_settings_note">इनसे आपके हफ़्ते पढ़े जाते हैं: कौन-से दिन आम तौर पर ख़ाली रहते हैं, और लंबा दिन कहाँ से शुरू होता है। ये ऐप के अपने तय किए शुरुआती मान हैं, स्वास्थ्य की कोई सीमा नहीं।</string>
     <string name="widget_work_description">होम स्क्रीन से काम का टाइमर शुरू करें, रोकें और समाप्त करें</string>
     <string name="pain_title">दर्द</string>
-    <string name="pain_add_body">कहाँ दर्द है, शरीर पर रंग भरकर</string>
     <string name="pain_door_body">पिछले 30 दिनों में कहाँ और कितनी बार दर्द हुआ</string>
     <string name="pain_log">दर्द दर्ज करें</string>
     <string name="pain_none_today">आज कोई दर्द नहीं</string>

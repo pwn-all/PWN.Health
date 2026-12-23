@@ -1,6 +1,6 @@
 # Daily nutrition feedback
 
-The home notice carousel and the food detail screen show feedback for the current local date.
+The home page and the food detail screen show feedback for the current local date.
 The ENERGY topic switch hides this feedback together with weekly energy advice.
 Nutrition feedback stays inside the app and is not sent as a lock-screen notification.
 

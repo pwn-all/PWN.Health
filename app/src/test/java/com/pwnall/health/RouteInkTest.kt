@@ -83,9 +83,9 @@ class RouteInkTest {
         assertEquals(4f, ink.widths[100], 0.25f)
         val fading = ink.widths.count { it > 3f && it < 5f }
         assertTrue("$fading fixes of fade", fading in 30..120)
-        // The blue grows all the way, so the colour too moves only one way.
-        val blue = ink.colors.map { it and 0xFF }
-        assertEquals(blue.sorted(), blue)
+        // The green falls all the way, so the colour too moves only one way.
+        val green = ink.colors.map { it shr 8 and 0xFF }
+        assertEquals(green.sortedDescending(), green)
     }
 
     @Test

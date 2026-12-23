@@ -48,7 +48,7 @@ the row names them, and the section that explains it.
 | Walk page — a random name from the start of each recording, photographs taken during it (kept with position, compass bearing, tilt and roll) marked on its map, smooth elevation / speed charts, share as GPX, GeoJSON or CSV; the photographs travel in backups and device transfer | **Shipped** | `WalkScreen.kt`, `WalkPhotos.kt`, `WalkChart.kt`, `Walks.kt`, `RouteFormat.kt`, `TrackScreen.kt`, `Backup.kt` | — |
 | Reminders (goal reached, long inactivity, evening log) | **Shipped** | `Reminders.kt` | — |
 | Medicine tab — courses with clock or on-waking doses, food-relative reminders, two-week adherence chart, appointments, age/sex routine check-ups | **Shipped**; JVM tests in `MedicineTest`, `MedicineAlarmsTest`, `MedicineSchedulesEdgeCases*Test`, `MedicinePhotoTest` | `Medicine.kt`, `MedicineScreen.kt` | — |
-| Workout templates + 56-exercise catalogue (54 offered in the pickers) with worked-muscle diagram and wordless how-to panels | **Shipped** | `RoutinesScreen.kt`, `MuscleMap.kt` | — |
+| Workout templates + 56-exercise catalogue (54 offered in the pickers) with the worked muscles lit on the field and each exercise shown step by step | **Shipped** | `RoutinesScreen.kt`, `ExerciseTechnique.kt`, `MuscleScene.kt` | — |
 | Live set-by-set session: plan, run, rest, summary | **Shipped** | `WorkoutSession.kt` | — |
 | Supersets — a paired exercise run with no rest between the halves, saved as two linked rows | **Shipped**; JVM tests in `SupersetPlanTest` | `WorkoutSession.kt`, `EntryEditorScreen.kt` | — |
 | RIR / RPE per set, asked on the rest card, taught in place | **Shipped** | `WorkoutSession.kt` | — |
@@ -172,7 +172,8 @@ app/src/main/java/com/pwnall/health/
   TrackScreen.kt       route recording and the map under it                      (§17)
   OnboardingScreen.kt  first-run profile and permission flow                     (§21)
   WheelPicker.kt       snapping vertical wheel used by onboarding and settings
-  HomeScreen.kt        the greeting, the pager of the day's cards, the notices   (§16)
+  HomeScreen.kt        the day on the field of dots, what is asked, quick rows   (§16)
+  DotField.kt          the field of dots every page draws on                     (§16.3)
   EntryEditorScreen.kt food macros and MET-based activity records
   CalendarScreen.kt    monthly history and charts
   MedicineScreen.kt    doses due today, adherence chart, appointments and check-ups
@@ -882,21 +883,23 @@ Implementation notes:
 
 ### 16. Dashboard design
 
-`HomeScreen.kt`, `HomeCards.kt`, `HomeHeader.kt`.
+`HomeScreen.kt`, `HomeHeader.kt`, `HomeField.kt`, `HomeCards.kt`.
 
-The screen is a greeting, a pager of cards and very little else:
+The top of the page is the day itself, drawn on the field of dots (§16.3); the sheet under it holds
+what can be done now:
 
-- **The greeting** (`HomeGreeting`) — the hour's words, with the annual level and a bell on the
-  right. While a permission is missing, a card under it asks for it.
-- **The day's cards** (`HomeMetricCarousel`) — steps, food and energy burned, one to a page, each
-  with a bar for every hour of the day, standing in the middle of what the greeting leaves above
-  the bar. A tap opens the metric's own page.
-- **Notices** — advice, a missed dose, a cycle question — wait in a shade behind the bell rather
-  than on the page, and a floating button opens the chat.
+- **The day's hills** (`DayHills`) — one hill for every hour of the day, by the figure chosen: steps,
+  food or energy burned. Meals, doses and the hour it is stand on them as pins. A finger along the
+  hills reads any hour (`DayFigure`).
+- **The choice of the figure** (`PwnLens`) — the three figures side by side at the sheet's top. The
+  row under the water opens the chosen figure's own page (`MetricDetailScreen`).
+- **One thing asked** (`HomeAsk`) — a missed dose with a button that marks it, a cycle question, an
+  advice, one at a time; the rest wait in a shade behind the bell. While a permission is missing, a
+  card asks for it instead.
 
 Quick add is a home-screen widget, `QuickAddWidget` in `Widgets.kt`, not a row on this screen.
 
-The steps card draws the day's hours from `hourly_steps` (day, hour, steps), which `writeSteps`
+The steps are drawn by hour from `hourly_steps` (day, hour, steps), which `writeSteps`
 fills in the same transaction that credits the day total, and `Backup.kt` carries out and back.
 Only the phone's own counter feeds it — Health Connect and BLE peers report daily figures — so the
 day total can legitimately exceed the sum of its hours. The total stays the figure of record, and the chart says
@@ -956,6 +959,28 @@ markers belongs to the screen that entered it. The same card catches any kind a 
 introduces that this build has never heard of. It also takes caffeine, which is two choices at once
 (`simpleOptions` says why), and a measurement the form cannot hold, such as a blood pressure, which
 a Save there would replace with the profile's weight (`measurementFormShows`).
+
+### 16.3 The field of dots
+
+`DotField.kt`, `DotStage.kt`, `DotInk.kt`, `DotFigures.kt`, `DotPictures.kt`, `PwnHero.kt`, `PwnKit.kt`.
+
+Every page has the same build: a coloured ground with one drawing on it, and a sheet over the ground
+with the page's rows and controls. The drawing is always the page's own figure — hours as hills, a
+capsule filled by the share of today's doses, the ring of a cycle's days — never an ornament.
+
+- **One field for the whole app.** 5 760 dots stand behind every page (`DotStage`). A page names a
+  scene (`DotScene`); opening it moves the dots from the places of one drawing to the places of the
+  next. No dot is ever added, so the cost of a page does not depend on what it draws.
+- **A still page draws nothing.** Frames are asked for only while the dots travel, a finger moves
+  over them, or a scene is alive for a reason: a breath, a search, a recording. With the system's
+  animations switched off the dots stand in their new places at once.
+- **Words never lie on the dots.** A scene leaves a quiet zone where a figure stands (`HeroFigure`),
+  the title has the ground to itself, and in a window too short for a drawing, or with a keyboard
+  open, the page keeps its title alone (`PwnHero`).
+- **The ground's colour names the section** (`PwnGround`, `PwnSection`): it lays its accent and tints
+  over the theme, in both schemes. A main accent chosen in the theme settings replaces all of them,
+  darkened until white words are readable on it. `DesignContrastTest` holds every ground to WCAG.
+- **Yellow (`PwnSun`) is what is now or chosen** and nothing else.
 
 ### 17. Track recording, and the offline map it draws on
 

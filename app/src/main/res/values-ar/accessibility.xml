@@ -26,25 +26,14 @@
     <string name="m3_editor_attachment_remove">إزالة %1$s</string>
     <string name="m3_editor_attachment_read_result">إضافة نتيجة من %1$s</string>
     <string name="m3_editor_energy_share">النسبة من هدف الطاقة لهذا اليوم</string>
-    <string name="bathroom_kind_previous">النوع السابق</string>
-    <string name="bathroom_kind_next">النوع التالي</string>
-    <string name="smoking_bowl_smaller">رأس أصغر</string>
-    <string name="smoking_bowl_larger">رأس أكبر</string>
-    <string name="smoking_less_nicotine">نيكوتين أقل</string>
-    <string name="smoking_more_nicotine">نيكوتين أكثر</string>
     <string name="progress_photo_delete_dated">حذف صورة بتاريخ %1$s</string>
     <string name="home_notice_dismiss">تجاهل «%1$s»</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">البطاقة %1$d من %2$d</string>
-    <string name="home_chart_busiest">%1$s: أنشط ساعة %2$s، %3$s</string>
     <string name="m3_labs_import_reopen">عرض الصفحات المقروءة</string>
     <string name="m3_labs_open_chart">فتح الرسم البياني</string>
     <string name="m3_labs_chart_sideways">تدوير الرسم البياني أفقيًا</string>
     <string name="m3_labs_chart_earlier">قراءات أقدم</string>
     <string name="m3_labs_chart_later">قراءات أحدث</string>
-    <string name="med_a11y_mark_dose">تعليم %1$s، %2$s</string>
-    <string name="med_a11y_undo_dose">التراجع عن %1$s، %2$s</string>
     <string name="med_a11y_edit_course">تعديل %1$s</string>
-    <string name="med_a11y_delete_course">حذف %1$s</string>
     <string name="med_history_current">الحالي</string>
     <string name="m3_pain_time_left">بقي %1$s</string>
     <string name="m3_pain_remove_area">إزالة</string>
@@ -64,7 +53,6 @@
     <string name="m3_sync_error_generic">تعذّر الاتصال بالجهاز. حاول مرة أخرى.</string>
     <string name="m3_sync_no_skin_contact">يشير الحزام إلى عدم ملامسة الجلد. رطّب الأقطاب الكهربائية وأحكم ربطه.</string>
     <string name="m3_sync_reading_incomplete">لم يرسل الجهاز قراءة كاملة، لذا لا يمكن حفظها.</string>
-    <string name="m3_sync_connect_named">اتصل بـ %1$s</string>
     <string name="m3_sync_firmware">البرنامج الثابت %1$s</string>
     <string name="m3_sync_scale_clock_unset">بتاريخ الاستلام: لم تُضبط ساعة الميزان</string>
     <string name="m3_sync_health_running">جارٍ التبادل مع Health Connect على هذا الهاتف…</string>

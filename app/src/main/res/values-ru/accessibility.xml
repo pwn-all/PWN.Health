@@ -24,25 +24,14 @@
     <string name="m3_editor_attachment_remove">Убрать %1$s</string>
     <string name="m3_editor_attachment_read_result">Добавить результат из файла %1$s</string>
     <string name="m3_editor_energy_share">Доля сегодняшней цели по энергии</string>
-    <string name="bathroom_kind_previous">Предыдущий тип</string>
-    <string name="bathroom_kind_next">Следующий тип</string>
-    <string name="smoking_bowl_smaller">Чаша поменьше</string>
-    <string name="smoking_bowl_larger">Чаша побольше</string>
-    <string name="smoking_less_nicotine">Меньше никотина</string>
-    <string name="smoking_more_nicotine">Больше никотина</string>
     <string name="progress_photo_delete_dated">Удалить фото от %1$s</string>
     <string name="home_notice_dismiss">Скрыть «%1$s»</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">Карточка %1$d из %2$d</string>
-    <string name="home_chart_busiest">%1$s: пиковый час %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">Показать распознанные страницы</string>
     <string name="m3_labs_open_chart">Открыть график</string>
     <string name="m3_labs_chart_sideways">Повернуть график горизонтально</string>
     <string name="m3_labs_chart_earlier">Более ранние результаты</string>
     <string name="m3_labs_chart_later">Более поздние результаты</string>
-    <string name="med_a11y_mark_dose">Отметить %1$s, %2$s</string>
-    <string name="med_a11y_undo_dose">Снять отметку: %1$s, %2$s</string>
     <string name="med_a11y_edit_course">Изменить %1$s</string>
-    <string name="med_a11y_delete_course">Удалить %1$s</string>
     <string name="med_history_current">Актуально</string>
     <string name="m3_pain_time_left">Осталось %1$s</string>
     <string name="m3_pain_remove_area">Убрать</string>
@@ -62,7 +51,6 @@
     <string name="m3_sync_error_generic">Не удалось подключиться к устройству. Попробуйте ещё раз.</string>
     <string name="m3_sync_no_skin_contact">Нагрудный ремень не чувствует контакта с кожей. Смочите электроды и плотно застегните ремень.</string>
     <string name="m3_sync_reading_incomplete">Устройство передало неполное измерение, поэтому его нельзя сохранить.</string>
-    <string name="m3_sync_connect_named">Подключить %1$s</string>
     <string name="m3_sync_firmware">Прошивка %1$s</string>
     <string name="m3_sync_scale_clock_unset">Дата по времени получения: часы весов не были выставлены</string>
     <string name="m3_sync_health_running">Обмен данными с Health Connect на этом телефоне…</string>

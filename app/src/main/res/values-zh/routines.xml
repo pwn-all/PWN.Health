@@ -24,7 +24,6 @@
     <plurals name="routines_exercises">
         <item quantity="other">%1$d 个动作</item>
     </plurals>
-    <string name="routines_menu">模板操作</string>
     <string name="routines_overall">总进度</string>
     <string name="routines_left">剩余</string>
     <string name="routines_set">组</string>
@@ -36,8 +35,6 @@
     <string name="routines_leave_title">离开这次训练？</string>
     <string name="routines_leave_body">到目前为止完成的内容不会保存。要保留它，请点按“结束”。</string>
     <string name="routines_pick_title">选择练习</string>
-    <string name="routines_pick_lead">查找所需的练习</string>
-    <string name="routines_setup_lead">练习设置</string>
     <string name="routines_sets_count">组数</string>
     <string name="routines_sets_count_lead">选择这个练习要做几组</string>
     <string name="routines_not_done">未完成</string>

@@ -7,7 +7,6 @@ import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,11 +30,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,8 +58,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
@@ -69,7 +69,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -290,11 +289,9 @@ internal fun SymptomChatScreen(
 ) {
     // Wherever the chat stands, its panel closes only by the back arrow or the system back, never a pull,
     // and the window fits the keyboard rather than pan the page up under it.
-    HoldPanelOpen()
     KeyboardResizesChat()
     val app = LocalContext.current.applicationContext
     // Opened once, the home circle's dot and rings are done.
-    LaunchedEffect(Unit) { app.getSharedPreferences("home", Context.MODE_PRIVATE).edit { putBoolean(CHAT_SEEN, true) } }
     val db = remember(app) { StepsDb.get(app) }
     val today = rememberToday()
     val zone = rememberZone()
@@ -305,7 +302,7 @@ internal fun SymptomChatScreen(
     val first = opened
     if (first == null) {
         Column(modifier.fillMaxSize()) {
-            PwnTopBar(stringResource(R.string.symptom_chat_title), onBack)
+            VoiceBar(stringResource(R.string.symptom_chat_title), onBack)
         }
         return
     }
@@ -440,6 +437,11 @@ private fun ChatPages(
                             onResume = { other ->
                                 forgetChat()
                                 liveKey = other
+                                generation++
+                            },
+                            onNew = {
+                                forgetChat()
+                                liveKey = null
                                 generation++
                             },
                         ),
@@ -585,23 +587,6 @@ internal fun keyboardAfterChat(before: Int): Int {
 }
 
 /**
- * Holds the picture a return from a panel shows over this page until the page is [ready] — so the
- * person sees the chat as they left it, then the same chat live, never an empty list in between.
- */
-@Composable
-private fun HoldReturnUntil(ready: Boolean) {
-    val hold = LocalReturnHold.current ?: return
-    DisposableEffect(hold, ready) {
-        if (ready) {
-            onDispose { }
-        } else {
-            hold.take()
-            onDispose { hold.release() }
-        }
-    }
-}
-
-/**
  * When each live chat's page was last left while the app went on — a record opened over it, its own
  * history — for the page that comes back to it ([sittingOnReturn]). Process-wide, as [ChatLocks] is: that
  * page is a new composition with the old one's saved state, which the host keeps while a record stands
@@ -628,6 +613,8 @@ private class LivePages(
     /** What a write that failed says, on the card that stays; null once a later one is kept, which takes it down. */
     val onFailure: (String?) -> Unit,
     val onResume: (String) -> Unit,
+    /** Another chat in this one's place, which stays in the history as it stands. */
+    val onNew: () -> Unit,
 )
 
 /**
@@ -650,9 +637,10 @@ private fun SymptomLiveChat(
         value = true to opened?.let { db.dao().chat(it) }
     }
     val (ready, row) = loaded
-    HoldReturnUntil(ready)
     if (!ready) {
-        Column(Modifier.fillMaxSize()) { PwnTopBar(stringResource(R.string.symptom_chat_title), pages.onBack) }
+        Column(Modifier.fillMaxSize()) {
+            VoiceBar(stringResource(R.string.symptom_chat_title), pages.onBack)
+        }
         return
     }
     SymptomConversation(db, profile, row, ChatOpening(day, focusAt), pages, hosts)
@@ -836,7 +824,6 @@ private fun SymptomConversation(
         journal = journalTypesOffered(profile, today),
     )
     val ready = env != null && snapshotTaken
-    HoldReturnUntil(ready)
     val told = remember(log) { log.told() }
     // The live turn as it was put up — the log it answers and whether it arrived new — and how much of
     // the chat the bot has answered on screen; a rotation, a return or a reopening shows the rest at rest.
@@ -1481,7 +1468,7 @@ private fun SymptomConversation(
     val ended = told.end != null
 
     // Typing: the composer has the focus and the keyboard is up. The whole reply area — chips, the
-    // map, a ruler — leaves the screen and a screen reader's tree until the keyboard goes down, when
+    // map, a slider — leaves the screen and a screen reader's tree until the keyboard goes down, when
     // the focus is given up and it comes back as it was; a clock armed under it waits meanwhile.
     var composerFocused by remember { mutableStateOf(false) }
     val imeUp = WindowInsets.isImeVisible
@@ -1532,6 +1519,11 @@ private fun SymptomConversation(
                 awayAt = System.currentTimeMillis()
                 pages.onHistory()
             },
+            onNew = pages.onNew,
+            speaks = live.dots,
+            stored = stored,
+            // The body map and the keyboard need the room more than the line does.
+            line = mapFor == null && !imeUp,
             onDelete = if (stored) {
                 {
                     busy++
@@ -1549,8 +1541,6 @@ private fun SymptomConversation(
                 null
             },
             busy = busy > 0,
-            // In a model's words while one reads in full in the app's language, or read in this chat so.
-            about = chatAboutRes(model.readsInFull(locale) || readExamined),
         )
         // That a model reads the messages, under the bar, for as long as one does.
         ChatModelLine(model.on)
@@ -1563,7 +1553,13 @@ private fun SymptomConversation(
             BoxWithConstraints(Modifier.weight(1f)) {
                 // The map's height comes from the tallest the list has been at this width: the keyboard,
                 // which shrinks the list, never shrinks the map under a finger.
-                val tallest = remember(maxWidth) { mutableStateOf(maxHeight) }
+                // The room the sheet still has to rise by is the list's as well: scrolled up over the voice
+                // line, the list would otherwise grow and the map with it.
+                val sheet = LocalHeroPage.current?.hero
+                val rise = with(LocalDensity.current) {
+                    remember(maxWidth) { sheet?.run { range - gone } ?: 0f }.toDp()
+                }
+                val tallest = remember(maxWidth) { mutableStateOf(maxHeight + rise) }
                 LaunchedEffect(maxHeight) { if (maxHeight > tallest.value) tallest.value = maxHeight }
                 val mapHeight = chatMapHeight(tallest.value, maxWidth)
                 if (!ready) return@BoxWithConstraints
@@ -1586,7 +1582,7 @@ private fun SymptomConversation(
                     ),
                     animated = animated,
                     atEnd = opensAt == items.size,
-                    // Never while a finger is on the map, a ruler or the dial: the list would move under it.
+                    // Never while a finger is on the map, a slider or the dial: the list would move under it.
                     held = { held || map.drawing.touching },
                     ownAct = { revealOwed.also { revealOwed = false } },
                     // A newly attached file opens its form below the replies; bring that into view too.
@@ -1602,6 +1598,8 @@ private fun SymptomConversation(
                     listState = listState,
                     modifier = Modifier.fillMaxSize(),
                     stamp = chatStamp(startedAt.takeIf { stored }, chatDay, zone, locale),
+                    // In a model's words while one reads in full in the app's language, or read in this chat so.
+                    about = chatAboutRes(model.readsInFull(locale) || readExamined),
                 ) {
                     itemsIndexed(items, key = { index, _ -> index }) { index, item ->
                         val row = Modifier.animateItem(
@@ -1714,7 +1712,7 @@ private fun SymptomConversation(
                     ),
                 restart = waiting to touches,
                 onTaken = { waiting?.let { take(it) } },
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = 20.dp),
                 held = held || typingMessage,
                 takeOnLeave = true,
             )
@@ -1979,8 +1977,6 @@ private fun SymptomPastChat(
                 null
             },
             busy = busy,
-            // As the chat read: in a model's words where a model read something of it.
-            about = chatAboutRes(past?.log?.readExamined() == true),
         )
         if (past == null) {
             if (read) {
@@ -2026,6 +2022,8 @@ private fun SymptomPastChat(
             listState = rememberLazyListState(initialFirstVisibleItemIndex = focus),
             modifier = Modifier.weight(1f),
             stamp = chatStamp(past.startedAt, past.day, zone, locale),
+            // As the chat read: in a model's words where a model read something of it.
+            about = chatAboutRes(past.log.readExamined()),
         ) {
             itemsIndexed(items) { _, item -> ChatItemView(item, inputs, onEdit = null) }
             if (past.log.note.isNotBlank()) {
@@ -2140,9 +2138,36 @@ private fun safetyPinned(log: ChatLog): Boolean = log.threads.any { thread ->
         SymptomStep.CRISIS_NOW in chat.askedSteps() || medicineCrisisAsked(report)
 }
 
+/** How much of the window the voice line takes over a chat. */
+private const val CHAT_SHARE = 0.28f
+
+/** The line over a chat: at rest, and while the bot is writing. */
+private val CHAT_VOICE_AT_REST = VoiceScene(speaks = false)
+private val CHAT_VOICE = VoiceScene(speaks = true)
+
+/** The title of a chat's pages over the voice [line], which a window too short for it leaves out. */
+@Composable
+internal fun VoiceBar(
+    title: String,
+    onBack: () -> Unit,
+    speaks: Boolean = false,
+    line: Boolean = true,
+    content: (@Composable () -> Unit)? = null,
+) {
+    val shown = line && heroFits()
+    PwnTopBar(
+        title,
+        onBack,
+        scene = (if (speaks) CHAT_VOICE else CHAT_VOICE_AT_REST).takeIf { shown },
+        share = if (shown) CHAT_SHARE else 0f,
+        content = content,
+    )
+}
+
 /**
- * The bar: back, the history behind the clock, what the chat is behind the "?" — [about], in a model's
- * words where one reads ([chatAboutRes]) — and delete once it is kept.
+ * The bar: back, the history behind the clock, a new chat behind the plus — in a chat being had, once
+ * there is one to leave ([stored]) — and delete once it is kept. The [line] under it moves only while
+ * the bot is writing ([speaks]).
  */
 @Composable
 private fun ChatTopBar(
@@ -2150,28 +2175,21 @@ private fun ChatTopBar(
     onHistory: () -> Unit,
     onDelete: (() -> Unit)?,
     busy: Boolean,
-    @StringRes about: Int,
+    onNew: (() -> Unit)? = null,
+    stored: Boolean = false,
+    speaks: Boolean = false,
+    line: Boolean = true,
 ) {
-    val title = stringResource(R.string.symptom_chat_title)
-    PwnTopBar(title, onBack) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onHistory, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(Icons.Outlined.History, stringResource(R.string.symptom_chat_history))
+    VoiceBar(stringResource(R.string.symptom_chat_title), onBack, speaks, line) {
+        IconButton(onClick = onHistory) { Icon(Icons.Outlined.History, stringResource(R.string.symptom_chat_history)) }
+        onNew?.let { begin ->
+            IconButton(onClick = begin, enabled = stored && !busy) {
+                Icon(Icons.Outlined.Add, stringResource(R.string.symptom_chat_new))
             }
-            HelpDot(title) {
-                Text(stringResource(about))
-                Text(stringResource(R.string.symptom_local_only))
-            }
-            onDelete?.let { delete ->
-                IconButton(onClick = delete, enabled = !busy) {
-                    // A drawing ignores the colour the button dims its content to when it is off, so it
-                    // fades itself by Material's disabled opacity, as the pain page's does.
-                    Image(
-                        themePainterResource(R.drawable.ic_art_delete),
-                        stringResource(R.string.common_delete),
-                        Modifier.size(26.dp).alpha(if (busy) DISABLED_ALPHA else 1f),
-                    )
-                }
+        }
+        onDelete?.let { delete ->
+            IconButton(onClick = delete, enabled = !busy) {
+                Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.common_delete))
             }
         }
     }
@@ -2186,7 +2204,7 @@ private fun ChatTopBar(
 private fun PinnedSafetyLine() {
     Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -2205,34 +2223,46 @@ private fun PinnedSafetyLine() {
     }
 }
 
-/** Material's opacity for a control that is off. */
-private const val DISABLED_ALPHA = 0.38f
-
 /** The space between two rows of a chat's list, and between the parts of the live row. */
 private val LIST_GAP = 14.dp
 
-/** The scrolling chat, under a stamp of its day and time. No IME inset: the window resizes for the keyboard. */
+/**
+ * The scrolling chat, under a stamp of its day and time with what the chat is behind the "?" beside it —
+ * [about], in a model's words where one reads ([chatAboutRes]). No IME inset: the window resizes for the
+ * keyboard.
+ */
 @Composable
 private fun ChatList(
     listState: LazyListState,
     modifier: Modifier,
     stamp: String,
+    @StringRes about: Int,
     content: LazyListScope.() -> Unit,
 ) {
     LazyColumn(
         modifier.fillMaxWidth(),
         state = listState,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(LIST_GAP),
     ) {
         item(key = "stamp") {
-            Text(
-                stamp,
+            Row(
                 Modifier.fillMaxWidth(),
-                color = PwnMuted,
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-            )
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stamp,
+                    Modifier.weight(1f, fill = false),
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+                HelpDot(stringResource(R.string.symptom_chat_title)) {
+                    Text(stringResource(about))
+                    Text(stringResource(R.string.symptom_local_only))
+                }
+            }
         }
         content()
     }

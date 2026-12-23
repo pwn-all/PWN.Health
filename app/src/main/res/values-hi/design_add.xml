@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">एक टैप में दर्ज करें</string>
+    <string name="measurement_month">पिछले 30 दिन</string>
+    <string name="pulse_measure_again">फिर से मापें</string>
+    <string name="pulse_how_lie">पीठ के बल लेट जाएँ</string>
+    <string name="pulse_how_lie_body">पहले एक मिनट शांति से लेटे रहें</string>
+    <string name="pulse_how_phone">फ़ोन छाती पर रखें</string>
+    <string name="pulse_how_phone_body">स्क्रीन ऊपर, दिल के ऊपर</string>
+    <string name="pulse_how_sounds">आवाज़ें सुनें</string>
+    <string name="pulse_how_sounds_body">तीन छोटी बीप और एक लंबी: माप शुरू। लगातार दो: माप पूरा।</string>
+    <string name="food_find">खोजें</string>
+    <string name="drink_own_amount">अन्य मात्रा</string>
+</resources>

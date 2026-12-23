@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">Ringan</string>
+    <string name="breathing_pace_calm">Tenang</string>
+    <string name="breathing_pace_slow">Lambat</string>
+    <string name="breathing_pace_deep">Dalam</string>
+    <string name="breathing_pace_very_deep">Sangat dalam</string>
+    <string name="breathing_sound_body">Atau getaran saat ponsel dalam mode senyap</string>
+    <string name="work_this_week">minggu ini</string>
+    <string name="work_last_week">minggu lalu</string>
+</resources>

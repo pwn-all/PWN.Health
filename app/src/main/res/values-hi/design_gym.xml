@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>पीठ के बल लेटें, घुटने मुड़े, पैर ज़मीन पर। हाथ सिर के पास, कोहनियाँ बाहर।</item>
+        <item>साँस छोड़ते हुए कंधों को कूल्हों की ओर मोड़ें। कमर ज़मीन पर रहे।</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>कूल्हे गद्दी पर, पैर रोलर के नीचे। सीधी पीठ के साथ नीचे झुकें।</item>
+        <item>धड़ को पैरों की सीध तक उठाएँ, उससे आगे नहीं।</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>सीधी बाँहों पर शरीर टिकाएँ, कंधे नीचे, पैर लटके हुए।</item>
+        <item>साँस छोड़ते हुए सीधे पैर क्षैतिज तक उठाएँ। बिना झूले धीरे नीचे लाएँ।</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>सीधी पीठ के साथ आगे झुकें, घुटने हल्के मुड़े। बार सीधी बाँहों से लटके।</item>
+        <item>बार को कमर तक खींचें, कोहनियाँ शरीर के साथ पीछे। नियंत्रण से नीचे लाएँ।</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>घुटने मुड़े, वज़न पंजों पर। गेंद बगल में टिप्पा दें, नज़र सामने।</item>
+        <item>बगल में कदम लें और गेंद को शरीर से बचाते हुए सामने से हाथ बदलें।</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>पैर ज़मीन पर, कंधे की हड्डियाँ पास। बार को छाती के बीच तक लाएँ।</item>
+        <item>साँस छोड़ते हुए छाती के ऊपर बाँहें सीधी करें। कूल्हे और कंधे बेंच पर रहें।</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>सीधे खड़े हों, कोहनियाँ शरीर के पास, डंबल जाँघों के पास।</item>
+        <item>कोहनियाँ हिलाए बिना डंबल कंधों तक उठाएँ। धीरे नीचे लाएँ।</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>कंधे की हड्डियाँ ज़मीन से ऊपर। एक कोहनी को सामने वाले घुटने तक लाएँ, दूसरा पैर सीधा।</item>
+        <item>आराम से पैर बदलें और धड़ घुमाएँ। कमर ज़मीन पर रहे।</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>सीधे खड़े हों, पैर कंधों जितने चौड़े।</item>
+        <item>नीचे बैठें और हथेलियाँ सामने ज़मीन पर रखें।</item>
+        <item>पैरों को पीछे उछालें, शरीर एक सीध में।</item>
+        <item>पैर हाथों तक वापस लाएँ और बाँहें ऊपर करके उछलें।</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>पुलियों के बीच खड़े हों, एक कदम आगे। कोहनियाँ हल्की मुड़ी, छाती खुली।</item>
+        <item>कोहनियों का कोण बदले बिना हैंडल को गोलाई में मिलाएँ। धीरे लौटें।</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>पंजे प्लेटफ़ॉर्म के किनारे पर। एड़ियाँ नीचे लाएँ।</item>
+        <item>जितना हो सके ऊपर उठें, एक सेकंड रुकें और आराम से नीचे आएँ।</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>पीठ गद्दी से सटी, हैंडल छाती के पास, कोहनियाँ कंधों से थोड़ी नीचे।</item>
+        <item>साँस छोड़ते हुए आगे धकेलें जब तक बाँहें लगभग सीधी न हों। कंधे गद्दी से सटे रहें।</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>बार पैर के बीच के ऊपर। कूल्हे पीछे, पीठ और बाँहें सीधी।</item>
+        <item>ज़मीन को धकेलें और बार को पैरों के साथ ऊपर लाते हुए सीधे खड़े हों।</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>सीधी बाँहों पर शरीर टिकाएँ, कंधे नीचे, धड़ थोड़ा आगे।</item>
+        <item>कोहनियाँ लगभग समकोण तक मोड़ें और वापस ऊपर धकेलें।</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>सीट पर पीछे तक बैठें, पीठ सटी, रोलर घुटनों के बाहर।</item>
+        <item>रोलर को आराम से बाहर धकेलें, रुकें और बिना झटके लौटें।</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>सीट पर पीछे तक बैठें, पैर खुले, रोलर घुटनों के अंदर।</item>
+        <item>साँस छोड़ते हुए घुटने मिलाएँ और धीरे छोड़ें।</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>कंधे की हड्डियाँ बेंच पर, बार कूल्हों पर, पैर घुटनों के नीचे।</item>
+        <item>एड़ियों से धकेलें जब तक धड़ और जाँघें एक सीध में न हों। ठोड़ी छाती की ओर।</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>कोहनियाँ शरीर के पास, रस्सी पीछे ज़मीन को छूती हुई।</item>
+        <item>कलाइयों से घुमाएँ और पंजों पर नीची छलाँग लें। नरमी से उतरें।</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>सीधे खड़े हों, पैर साथ, बाँहें बगल में।</item>
+        <item>उछलकर पैर कंधों से चौड़े करें, बाँहें बगल से ऊपर। उछलकर लौटें।</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>बार को कंधों से चौड़ा पकड़ें, जाँघें रोलर के नीचे, बाँहें ऊपर तनी।</item>
+        <item>बार को छाती के ऊपरी हिस्से तक खींचें, कोहनियाँ नीचे। शरीर न झुलाएँ।</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>सँकरा हैंडल पकड़ें, हथेलियाँ आमने-सामने, बाँहें ऊपर तनी।</item>
+        <item>कोहनियाँ शरीर के साथ नीचे लाएँ, हैंडल छाती तक। धीरे छोड़ें।</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>सीधे खड़े हों, कोहनियाँ हल्की मुड़ी, डंबल जाँघों के पास।</item>
+        <item>बाँहें बगल में उठाएँ, कंधों से ऊपर नहीं। आराम से नीचे लाएँ।</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>पेट के बल लेटें, रोलर एड़ियों के ठीक ऊपर, कूल्हे सटे हुए।</item>
+        <item>कूल्हे उठाए बिना रोलर को नितंबों तक खींचें। धीरे नीचे लाएँ।</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>सीट पर पीछे तक बैठें, रोलर पिंडली पर पैरों के ठीक ऊपर।</item>
+        <item>पैर सीधे करें, एक सेकंड रुकें और बिना झटके नीचे लाएँ।</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>पैर कंधों जितने चौड़े। प्लेटफ़ॉर्म नीचे लाएँ, घुटने छाती की ओर, कूल्हे सीट पर।</item>
+        <item>पूरे पैर से धकेलें। ऊपर घुटने हल्के मुड़े रखें।</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>लंबा कदम लें। धड़ सीधा, नज़र सामने, वज़न दोनों पैरों के बीच।</item>
+        <item>नीचे जाएँ जब तक पिछला घुटना ज़मीन को लगभग न छुए। अगली एड़ी से उठें।</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>बार हँसली की ऊँचाई पर, कोहनियाँ उसके नीचे, पेट और नितंब कसे।</item>
+        <item>बार को चेहरे के पास से ले जाएँ और सिर के ऊपर बाँहें सीधी करें। कमर न मोड़ें।</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>पीठ सटी, बाँहें खुली, कोहनियाँ कंधों की ऊँचाई पर।</item>
+        <item>हैंडल मिलाएँ, एक सेकंड रुकें और आराम से लौटें।</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>कोहनी से कलाई तक ज़मीन पर, कोहनियाँ कंधों के नीचे, पैर साथ।</item>
+        <item>सिर से एड़ी तक एक सीधी रेखा रखें। समान साँस लें।</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>सीधी बाँहों से लटकें, पकड़ कंधों से थोड़ी चौड़ी।</item>
+        <item>कोहनियाँ नीचे खींचें जब तक ठोड़ी बार के ऊपर न आए। नियंत्रण से नीचे आएँ।</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>हथेलियाँ कंधों के नीचे, शरीर सिर से एड़ी तक एक सीध में।</item>
+        <item>कोहनियाँ मोड़ें जब तक छाती ज़मीन को लगभग न छुए। साँस छोड़ते हुए ऊपर धकेलें।</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>गद्दी की ओर मुँह करके बैठें, हैंडल सामने कंधों की ऊँचाई पर।</item>
+        <item>बाँहें बगल और पीछे खोलें, कंधे की हड्डियाँ पास लाएँ। कंधे न उचकाएँ।</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>घुटने मुड़े, बाँहें तनी, धड़ थोड़ा आगे।</item>
+        <item>पहले पैर, फिर धड़, अंत में हाथ पेट तक। उल्टे क्रम में लौटें।</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>पैर टेक पर, घुटने हल्के मुड़े, पीठ सीधी। आगे तक पहुँचें।</item>
+        <item>हैंडल पेट तक खींचें, कोहनियाँ पीछे। धड़ अपनी जगह रहे।</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>पीठ गद्दी से सटी, हैंडल कंधों के पास, कोहनियाँ उनके नीचे।</item>
+        <item>साँस छोड़ते हुए बाँहें सीधी करें। हैंडल कानों की ऊँचाई तक नीचे लाएँ।</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>बार ऊपरी पीठ पर, पैर कंधों जितने चौड़े, पंजे थोड़े बाहर।</item>
+        <item>कूल्हे पीछे करके नीचे जाएँ, घुटने पंजों की दिशा में। पूरे पैर से उठें।</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>एड़ी रखें, नज़र सामने, कंधे ढीले।</item>
+        <item>पूरे पैर पर वज़न लाएँ; पिछला पैर सीढ़ी छोड़ता है।</item>
+        <item>वज़न एक पैर पर, दूसरा पास से गुज़रे। धड़ सीधा।</item>
+        <item>पिछले पंजे से धकेलें, बाँहें पैरों से उलटी चलें।</item>
+        <item>दूसरा पैर एड़ी पर आए। समान साँस लें।</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>एक बाँह आगे तनी, दूसरी पानी के ऊपर से जाए। बगल में साँस लें।</item>
+        <item>हाथ कंधे के आगे पानी में जाए, दूसरा शरीर के नीचे खींचे। पैर कूल्हे से चलाएँ।</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>हाथ पीछे बेंच के किनारे पर, बाँहें सीधी, कूल्हे बेंच के पास।</item>
+        <item>कोहनियाँ पीछे लगभग समकोण तक मोड़ें और ऊपर धकेलें।</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>सीधे बैठें, डंबल सिर के पीछे, कोहनियाँ ऊपर की ओर।</item>
+        <item>कोहनियाँ फैलाए बिना डंबल सिर के ऊपर उठाएँ।</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>पुली के सामने खड़े हों, कोहनियाँ शरीर के पास, हैंडल छाती पर।</item>
+        <item>बाँहें पूरी सीधी करें, सिर्फ़ कोहनी से नीचे का हिस्सा चले। धीरे लौटें।</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>अधोमुख श्वान: कूल्हे ऊपर और पीछे धकेलें, बाँहें और पीठ एक सीध में, एड़ियाँ ज़मीन की ओर।</item>
+        <item>भुजंगासन: कूल्हे ज़मीन पर लाएँ और छाती खोलें। कंधे नीचे, नज़र सामने।</item>
+    </string-array>
+    <string name="gym_history">इतिहास और रिकॉर्ड</string>
+    <string name="gym_history_sub">12 हफ़्ते, हर पट्टी एक हफ़्ता</string>
+    <string name="gym_history_empty">पिछले 12 हफ़्तों में कोई वर्कआउट नहीं। पहला पूरा किया वर्कआउट यहाँ दिखेगा।</string>
+    <string name="gym_week_empty">इस हफ़्ते कोई वर्कआउट नहीं।</string>
+    <string name="gym_week_from">%1$s से हफ़्ता</string>
+    <string name="gym_records">निजी रिकॉर्ड</string>
+    <string name="gym_today_plan">आज की योजना: %1$s</string>
+    <string name="gym_no_templates">अभी कोई टेम्पलेट नहीं। अपने व्यायाम, सेट और आराम एक बार जोड़ें और एक टैप से शुरू करें।</string>
+    <string name="gym_choose">यह व्यायाम चुनें</string>
+    <string name="gym_muscle_filter">मांसपेशी समूह से छाँटें</string>
+    <string name="gym_filter_off">फ़िल्टर हटाएँ: %1$s</string>
+    <string name="gym_details">व्यायाम का विवरण</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d सेट</item>
+        <item quantity="other">%1$d सेट</item>
+    </plurals>
+</resources>

@@ -93,8 +93,6 @@
     <string name="editor_edit_title">Изменить запись</string>
     <string name="add_sheet_title">Добавить</string>
     <string name="add_sheet_subtitle">Выберите, что хотите добавить</string>
-    <string name="add_bathroom_body">Стул и походы, по одному тапу</string>
-    <string name="add_intimate_body">Акты, примечания и то, с чем они связаны</string>
     <string name="bathroom_title">Туалет</string>
     <string name="bathroom_subtitle">Один тап — один поход. То, как работает кишечник, — половина того, по чему судят о питании, и обе половины не угадываются.</string>
     <string name="bathroom_disclaimer">Ничего отсюда не уходит с устройства: в Health Connect нет типа записи для того, что считают в туалете.</string>
@@ -102,9 +100,7 @@
     <string name="quick_log_added">Добавлено</string>
     <string name="quick_log_not_saved">Не сохранено</string>
     <string name="quick_log_added_named">%1$s · добавлено</string>
-    <string name="add_section_food">Еда и привычки</string>
     <string name="add_section_activity">Активность</string>
-    <string name="add_section_health">Здоровье</string>
     <string name="add_meal">Приём пищи</string>
     <string name="add_meal_body">Завтрак, обед, ужин или перекус</string>
     <string name="add_workout">Тренировка</string>
@@ -198,7 +194,6 @@
     <string name="food_add_another">Добавить ещё</string>
     <string name="food_add">Добавить еду</string>
     <string name="food_catalog_title">Каталог продуктов</string>
-    <string name="food_catalog_search">Найти продукт или блюдо</string>
     <string name="food_catalog_empty">Ничего не найдено. Продукт всё равно можно ввести вручную.</string>
     <string name="food_enter_manually">Ввести вручную</string>
     <string name="food_catalog_suggestions">Совпадения во встроенном каталоге</string>
@@ -251,7 +246,6 @@
     <string name="editor_sets">Подходы</string>
     <string name="editor_reps">Повторы</string>
     <string name="editor_reps_support">в подходе</string>
-    <string name="editor_count_support">шт.</string>
     <string name="editor_working_weight">Рабочий вес</string>
     <string name="editor_save_changes">Сохранить изменения</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × энергия покоя в час (вес, рост, возраст) × время. Подходы и вес снаряда сохраняются, но не заменяют измерение MET.</string>
@@ -259,9 +253,7 @@
     <string name="add_measurement">Запись данных</string>
     <string name="add_measurement_body">Вес, рост, сердцебиение, обхваты или сон</string>
     <string name="measurement_history">История</string>
-    <string name="measurement_history_all">См. все</string>
     <string name="measurement_history_empty">Пока ничего не записано.</string>
-    <string name="measurement_tip">Совет</string>
     <string name="measurement_tip_weight">Взвешивайтесь в одно и то же время суток: за день весы меняются сильнее, чем за неделю.</string>
     <string name="measurement_tip_height">После двадцати рост почти не меняется. Запишите его один раз и поправьте, если измерение разойдётся.</string>
     <string name="measurement_tip_heart_rate">Пульс покоя меряют сидя или лёжа, до кофе и через несколько спокойных минут.</string>
@@ -280,7 +272,6 @@
     <string name="sleep_dial_end_later">Проснулся позже</string>
     <string name="sleep_dial_end_earlier">Проснулся раньше</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">Время сна</string>
     <string name="sleep_duration_label">Длительность сна</string>
     <string name="sleep_duration_mismatch">Циферблат ниже показывает %1$s мин. Чтобы сохранить, впишите сюда эту длительность или сдвиньте стрелку, чтобы они совпали.</string>
     <string name="measurement_source_value">Источник: %1$s</string>
@@ -295,8 +286,6 @@
     <string name="measurement_source_ring">Умное кольцо</string>
     <string name="measurement_source_bluetooth">Bluetooth-устройство</string>
     <string name="measurement_device_sync">Взять с устройства</string>
-    <string name="measurement_device_sync_body">Bluetooth-весы передают вес и состав тела прямо в дневник.</string>
-    <string name="measurement_device_sync_heart_rate">Нагрудные датчики и пульсоксиметры передают пульс, а оксиметры — ещё и сатурацию.</string>
     <string name="measurement_source_watch">Часы</string>
     <string name="measurement_source_machine">Тренажёр</string>
     <string name="measurement_source_phone_estimate">Оценка по неактивности телефона</string>
@@ -369,7 +358,6 @@
     <string name="muscle_glutes">Ягодицы</string>
     <string name="muscle_legs">Ноги</string>
     <string name="editor_pick_activity">Выберите активность</string>
-    <string name="muscle_map_note">Группы мышц, а не отдельные пучки.</string>
     <string name="muscle_map_front">Тело спереди</string>
     <string name="muscle_map_back">Тело сзади</string>
     <string name="activity_yoga">Йога</string>
@@ -395,7 +383,6 @@
     <string name="profile_title">Профиль</string>
     <string name="profile_summary_menu">Личная сводка</string>
     <string name="profile_summary_menu_body">BMI, вес и расход энергии</string>
-    <string name="profile_data_menu_body">Экспорт и импорт ваших данных</string>
     <string name="report_menu">Отчёт для врача</string>
     <string name="report_menu_body">Динамика за три, шесть или двенадцать месяцев одним PDF-файлом</string>
     <string name="report_intro">Выберите период, врача и данные, которые войдут в отчёт.</string>
@@ -859,7 +846,6 @@
     <string name="profile_days">Дней</string>
     <string name="profile_with_steps">со шагами</string>
     <string name="profile_energy_guide">Ориентир энергии</string>
-    <string name="profile_energy_value">%1$.0f ккал / сутки</string>
     <string name="profile_energy_note">Энергия покоя (Mifflin–St Jeor; до 18 лет — Schofield) × 1,2 за сидячий день, со сдвигом по выбранной цели; шаги и тренировки добавляются сверху по мере того, как происходят. Это справочная оценка.</string>
     <string name="profile_settings">Настройки</string>
     <string name="profile_step_goal">Цель шагов</string>
@@ -1171,19 +1157,12 @@
     <string name="breathing_hold_hint">Задержите дыхание</string>
     <string name="breathing_exhale_hint">Выдохните через рот</string>
     <string name="breathing_pause_hint">Сделайте паузу</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">Сделайте паузу и восстановите спокойствие</string>
-    <string name="breathing_subtitle">Глубокое дыхание помогает снизить стресс, улучшить концентрацию и самочувствие</string>
-    <string name="breathing_tab_practice">Дыхание</string>
     <string name="breathing_tab_stats">Статистика</string>
     <string name="breathing_pause">Пауза</string>
     <string name="breathing_duration">Длительность</string>
-    <string name="breathing_duration_value">%1$d мин</string>
     <string name="breathing_tempo">Темп дыхания</string>
-    <string name="breathing_tempo_value">%1$d сек</string>
-    <string name="breathing_tempo_pattern">вдох — пауза — выдох — пауза</string>
     <string name="breathing_sound">Звуковые подсказки</string>
-    <string name="breathing_info">Дыхательное упражнение</string>
     <string name="breathing_info_body">Вдох на выбранный счёт, пауза вдвое короче, выдох в полтора раза длиннее и снова пауза. Именно длинный выдох успокаивает пульс и внимание.</string>
     <string name="breathing_suggestion">Последние записи низкие. Медленное дыхание может помочь прямо сейчас.</string>
     <string name="breathing_suggestion_tense">Последние дни были напряжёнными. Медленное дыхание может помочь прямо сейчас.</string>
@@ -1201,9 +1180,7 @@
     <string name="breathing_minutes">Минут</string>
     <string name="breathing_never">Практик пока не было</string>
     <string name="add_mood">Настроение</string>
-    <string name="add_mood_body">Как вы себя чувствуете сейчас</string>
     <string name="add_breathing">Дыхание</string>
-    <string name="add_breathing_body">Медленный круг с подсказками</string>
     <string name="add_labs">Анализы</string>
     <string name="add_labs_body">Кровь или моча, перенесённые из бланка лаборатории</string>
 
@@ -1246,7 +1223,6 @@
     <string name="labs_panel_filled">заполнено: %1$d</string>
     <string name="labs_age_note_title">Нормы зависят от возраста и пола</string>
     <string name="labs_age_note_body">Возраст на день анализа считается по дате на бланке</string>
-    <string name="labs_norm">Норма: %1$s</string>
     <string name="labs_diet_title">Ваша еда за %1$s до %2$s</string>
     <string name="labs_diet_logged">Посчитано за %1$s этого отрезка с записями еды.</string>
     <string name="labs_diet_thin">За %2$s перед этим анализом вы записали еду за %1$s. Этого мало, чтобы описать, что вы тогда ели.</string>
@@ -1265,7 +1241,6 @@
     <string name="labs_norm_up_to">до %1$s</string>
     <string name="labs_norm_from">от %1$s</string>
     <string name="labs_age">Возраст: %1$s</string>
-    <string name="labs_current_age">Ваш возраст</string>
     <string name="labs_norm_status">Статус норм</string>
     <plurals name="labs_years">
         <item quantity="one">%1$d г.</item>
@@ -1404,8 +1379,6 @@
     <string name="stool_loose_detail">жидкий, срочно</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">Мочеиспускание</string>
-    <string name="urination_detail">один раз</string>
-    <string name="bathroom_pick">Какой именно?</string>
     <string name="bathroom_notes_title">Как ощущалось</string>
     <string name="bathroom_note_burning">Жжение</string>
     <string name="bathroom_note_tingling">Покалывание</string>
@@ -1561,12 +1534,9 @@
     <string name="editor_saturated_fat">Насыщенные жиры</string>
 
     <string name="achievement_year_value">%1$s за этот год</string>
-    <string name="achievement_progress_value">%1$d%%</string>
-    <string name="achievement_year_section">За этот год</string>
     <string name="achievement_earned_value">Достигнуто %1$s</string>
     <string name="achievement_locked">Пока не достигнуто</string>
     <string name="achievement_share">Поделиться</string>
-    <string name="achievement_share_title">Медаль за шаги</string>
 
     <string name="permission_intro_title">PWN.Health нужны несколько разрешений</string>
     <string name="permission_intro_body">Физическая активность — для счётчика шагов, геолокация — для записи маршрутов, уведомления — для постоянного счётчика. Всё остаётся на этом устройстве.</string>
@@ -1728,7 +1698,6 @@
     <string name="pulse_measure_title">Измерить телефоном</string>
     <string name="pulse_measure_disclaimer">Оценка по датчику движения телефона, а не пульсоксиметр и не медицинский монитор. Считайте её приблизительной, важное проверяйте настоящим прибором, а о показателе, который вас беспокоит, спросите врача.</string>
     <string name="pulse_measure_how">Нажмите «Измерить», лягте и положите телефон экраном вверх на грудь напротив сердца — или лягте на него, так тоже работает, но дольше. После сигналов 3–2–1 один длинный сигнал начнёт измерение, около %1$d секунд; два сигнала — готово. Дышите как обычно, только не двигайтесь.</string>
-    <string name="pulse_measure_ready">Можно начинать</string>
     <string name="pulse_measure_place">Положите телефон на грудь</string>
     <string name="pulse_measure_hold">Слушаю — лежите неподвижно</string>
     <string name="pulse_measure_done">Измерено. При необходимости поправьте значение ползунком.</string>
@@ -1790,9 +1759,6 @@
     <string name="cycle_mucus_egg_white">Яичный белок</string>
     <string name="cycle_sex_protected">С защитой</string>
     <string name="cycle_sex_unprotected">Без защиты</string>
-    <string name="cycle_window_week">нед</string>
-    <string name="cycle_window_month">мес</string>
-    <string name="cycle_window_quarter">3м</string>
     <string name="cycle_section_pain">Боль при месячных</string>
     <string name="cycle_section_desire">Влечение</string>
     <string name="cycle_pain_none">Нет боли</string>
@@ -2158,7 +2124,6 @@
         <item quantity="many">%1$d измерений</item>
         <item quantity="other">%1$d измерения</item>
     </plurals>
-    <string name="routines_empty">Шаблонов пока нет. Нажмите +, чтобы создать первый.</string>
     <string name="routines_name">Название шаблона</string>
     <string name="routines_create">Создать шаблон</string>
     <string name="routines_add_exercise">Добавить упражнение</string>
@@ -2207,7 +2172,6 @@
     <string name="home_notices_empty">Сейчас рассказать нечего.</string>
     <string name="home_dose_missed">%1$s: приём ещё не отмечен</string>
     <string name="home_dose_missed_at">Время: %1$s. Нажмите, чтобы отметить.</string>
-    <string name="med_subtitle">Приём лекарств, записи к врачу и осмотры, которым пришёл срок.</string>
     <string name="med_disclaimer">Приложение держит только то расписание, которое вы ввели: оно не назначает лечение, не проверяет дозу и не заменяет того, кто выписал рецепт.</string>
     <string name="med_today_title">Сегодня</string>
     <string name="med_today_all_done">Всё отмечено</string>
@@ -2220,7 +2184,6 @@
     <string name="med_dose_at">В %1$s</string>
     <string name="med_dose_on_waking">После пробуждения</string>
     <string name="med_dose_taken_at">Отмечено в %1$s</string>
-    <string name="med_dose_take">Отметить</string>
     <string name="med_dose_undo">Отменить</string>
     <string name="med_dose_late">Время прошло</string>
     <string name="med_entry_value">Приём лекарства</string>
@@ -2246,13 +2209,11 @@
     <string name="med_schedule_clock">По часам</string>
     <string name="med_schedule_wake">После пробуждения</string>
     <string name="med_schedule_wake_hint">Время берётся из записи о ночном сне. Пока её нет, напоминание приходит в %1$s; оценка по неактивности телефона считается только при открытии приложения.</string>
-    <string name="med_times">Время</string>
     <string name="med_add_time">Добавить время</string>
     <string name="med_times_empty">Время пока не выбрано.</string>
     <string name="med_course_until">до %1$s</string>
     <string name="med_end_open">Без даты окончания</string>
     <string name="med_end_clear">Убрать дату окончания</string>
-    <string name="med_step_medicine">Лекарство</string>
     <string name="med_step_dates">Сроки курса</string>
     <string name="med_history">Завершённые курсы</string>
     <string name="med_history_empty">Здесь появятся завершённые курсы.</string>
@@ -2284,7 +2245,6 @@
     <string name="visit_past">Дата в прошлом. Сохранив, вы запишете уже состоявшийся визит.</string>
     <string name="visit_reminder_title">Запись к врачу</string>
     <string name="visit_reminder_body">%1$s в %2$s.</string>
-    <string name="visit_details">Информация о приёме</string>
     <string name="visit_when">Дата и время</string>
     <string name="visit_note">Заметка</string>
     <string name="visit_not_set">Не указано</string>
@@ -2344,9 +2304,6 @@
         <item quantity="many">%1$d дней назад</item>
         <item quantity="other">%1$d дня назад</item>
     </plurals>
-    <string name="med_chart_full">Полностью</string>
-    <string name="med_chart_partial">Частично</string>
-    <string name="med_chart_none">Ничего</string>
     <string name="med_course_edit_title">Редактировать курс</string>
     <string name="med_course_blood_tests_body">Сохранённые результаты по показателям, с которыми сопоставляется этикетка этого курса, — рядом с его датами. Это не оценка курса.</string>
     <string name="med_start_label">Начало курса</string>
@@ -2529,7 +2486,6 @@
     <string name="vitals_source_waist">ВОЗ, 2008: риск повышен от 94 см у мужчин и 80 см у женщин, значительно повышен — больше 102 и 88 см. Цифры получены у взрослых европейцев.</string>
     <string name="direct_bluetooth_hrv">Вариабельность (RMSSD)</string>
     <string name="history_title">История болезни</string>
-    <string name="history_card_body">Диагнозы, операции, прививки — то, о чём врач спрашивает до любого назначения.</string>
     <string name="history_open">Открыть</string>
     <string name="history_none">Записей нет</string>
     <string name="history_caveat">Здесь то, что вам сказали, в ваших же словах. Приложение ничего не проверяет, не оценивает и не добавляет своих кодов.</string>
@@ -2587,12 +2543,6 @@
     <string name="report_symptom_consent_note">Вы отмечаете их, записывая половой акт, поэтому симптом в отчёте говорит, что акт был. Больше он не говорит ничего.</string>
     <string name="report_symptom_consent_agree">Включить симптомы</string>
     <string name="report_caveat_sexual_symptoms">Со слов пациента. Раздел не содержит ни количества, ни дат, ни сведений о защите. Приложение записывает одни и те же слова и для одиночной записи, и для полового акта, и здесь их не различает.</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="one">%1$d из четырнадцати</item>
-        <item quantity="few">%1$d из четырнадцати</item>
-        <item quantity="many">%1$d из четырнадцати</item>
-        <item quantity="other">%1$d из четырнадцати</item>
-    </plurals>
     <string name="nutrient_vitamin_a">Витамин A</string>
     <string name="nutrient_vitamin_c">Витамин C</string>
     <string name="nutrient_vitamin_d">Витамин D</string>
@@ -2667,7 +2617,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">Пока нечего показать. День засчитывается, когда хотя бы два приёма пищи в нём выбраны из каталога продуктов; добавка — когда в её курсе указано, что содержит одна доза, и приёмы отмечены.</string>
     <string name="work_title">Работа</string>
-    <string name="work_add_body">Запустите таймер или добавьте сессию задним числом</string>
     <string name="work_start">Начать</string>
     <string name="work_pause">Пауза</string>
     <string name="work_resume">Продолжить</string>
@@ -2681,7 +2630,6 @@
     <string name="work_widget_since">с %1$s · %2$s</string>
     <string name="work_hours_short">%1$d ч %2$02d</string>
     <string name="work_today">Сегодня %1$s</string>
-    <string name="work_week">На этой неделе %1$s</string>
     <plurals name="work_pauses">
         <item quantity="one">%1$d пауза</item>
         <item quantity="few">%1$d паузы</item>
@@ -2702,7 +2650,6 @@
     <string name="work_capped_card">Таймер сам остановился через %1$d ч — %2$s.</string>
     <string name="work_set_end">Указать время окончания</string>
     <string name="work_history_title">История работы</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">Неделя с %1$s</string>
     <plurals name="work_history_window">
         <item quantity="one">Показана последняя %1$d неделя</item>
@@ -2736,7 +2683,6 @@
     <string name="work_settings_note">По ним читаются ваши недели: какие дни обычно свободны и с какого часа день считается длинным. Это собственные ориентиры приложения, а не медицинская норма.</string>
     <string name="widget_work_description">Запуск, пауза и остановка таймера работы с главного экрана</string>
     <string name="pain_title">Боль</string>
-    <string name="pain_add_body">Закрасьте на фигуре, где болит</string>
     <string name="pain_door_body">Где болело и как часто — за последние 30 дней</string>
     <string name="pain_log">Записать боль</string>
     <string name="pain_none_today">Сегодня без боли</string>

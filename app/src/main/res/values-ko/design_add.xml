@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">한 번 탭하여 기록</string>
+    <string name="measurement_month">최근 30일</string>
+    <string name="pulse_measure_again">다시 측정</string>
+    <string name="pulse_how_lie">등을 대고 눕기</string>
+    <string name="pulse_how_lie_body">먼저 1분 정도 편안히 쉬세요</string>
+    <string name="pulse_how_phone">휴대전화를 가슴 위에</string>
+    <string name="pulse_how_phone_body">화면이 위로, 심장 위에</string>
+    <string name="pulse_how_sounds">소리 듣기</string>
+    <string name="pulse_how_sounds_body">짧은 소리 세 번과 긴 소리 한 번이면 시작, 연속 두 번이면 끝입니다.</string>
+    <string name="food_find">찾기</string>
+    <string name="drink_own_amount">다른 양</string>
+</resources>

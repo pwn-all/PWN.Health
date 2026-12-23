@@ -13,10 +13,7 @@ import android.os.CancellationSignal
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -28,7 +25,6 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -45,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -54,8 +49,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -499,48 +492,26 @@ private fun FacilityList(
     onPick: (String) -> Unit,
     announce: Boolean,
 ) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).selectableGroup()) {
-            Text(
-                title,
-                if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
-                style = MaterialTheme.typography.labelLarge,
-                color = PwnMuted,
-            )
-            hits.forEachIndexed { index, hit ->
-                if (index > 0) HorizontalDivider(color = PwnBorder)
-                val place = hit.facility.placeText
-                Row(
-                    Modifier.fillMaxWidth()
-                        .selectable(selected = place == typed, role = Role.RadioButton) { onPick(place) }
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    PwnGlyph(R.drawable.ic_art_place, Icons.Outlined.Place, PwnIndigoSoft, null, Modifier.size(40.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        // Three lines, not one: a Ukrainian register name carries the legal
-                        // entity after the department, and two clinics of one hospital differ
-                        // only past the first line.
-                        Text(
-                            hit.facility.name,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            hit.facility.where,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PwnMuted,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    hit.metres?.let {
-                        Text(distanceText(it, imperial), style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-                    }
-                    if (place == typed) SelectedTick()
+    Column(Modifier.padding(top = 12.dp).selectableGroup()) {
+        Text(
+            title,
+            if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+            style = MaterialTheme.typography.labelLarge,
+            color = PwnMuted,
+        )
+        hits.forEachIndexed { index, hit ->
+            val place = hit.facility.placeText
+            PwnRow(
+                hit.facility.name,
+                Modifier.selectable(selected = place == typed, role = Role.RadioButton) { onPick(place) },
+                sub = hit.facility.where,
+                icon = Icons.Outlined.Place,
+                rule = index != hits.lastIndex,
+            ) {
+                hit.metres?.let {
+                    Text(distanceText(it, imperial), style = MaterialTheme.typography.bodySmall, color = PwnMuted)
                 }
+                if (place == typed) SelectedTick()
             }
         }
     }

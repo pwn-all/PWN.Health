@@ -25,7 +25,6 @@
         <item quantity="one">%1$d व्यायाम</item>
         <item quantity="other">%1$d व्यायाम</item>
     </plurals>
-    <string name="routines_menu">टेम्पलेट के विकल्प</string>
     <string name="routines_overall">कुल प्रगति</string>
     <string name="routines_left">बाकी</string>
     <string name="routines_set">सेट</string>
@@ -37,8 +36,6 @@
     <string name="routines_leave_title">कसरत छोड़ें?</string>
     <string name="routines_leave_body">अब तक जो किया है, वह सहेजा नहीं जाएगा। उसे रखने के लिए “समाप्त करें” दबाएँ।</string>
     <string name="routines_pick_title">व्यायाम चुनें</string>
-    <string name="routines_pick_lead">अपना व्यायाम खोजें</string>
-    <string name="routines_setup_lead">व्यायाम की सेटिंग</string>
     <string name="routines_sets_count">सेटों की संख्या</string>
     <string name="routines_sets_count_lead">चुनें कि यह व्यायाम कितनी बार करना है</string>
     <string name="routines_not_done">नहीं किया गया</string>

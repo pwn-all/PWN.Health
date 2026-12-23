@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">경로 위로 날기</string>
+    <string name="track_map_flat">위에서 보기</string>
+    <string name="track_map_tilted">비스듬히 보기</string>
+    <string name="track_map_north">지도를 북쪽으로 돌리기</string>
+    <string name="track_map_turn">휴대폰 방향에 따라 지도 돌리기</string>
+    <string name="walk_open_route">경로 열기</string>
+    <string name="walk_from_start">출발점에서 %1$s, %2$s</string>
+    <string name="walk_month_distance">이번 달 %1$s</string>
+    <string name="walk_figure_time">시간</string>
+    <string name="walk_figure_distance">거리</string>
+    <string name="walk_figure_speed">속도</string>
+    <string name="walk_figure_energy">소모</string>
+    <plurals name="device_nearby">
+        <item quantity="other">주변 기기 %1$d개</item>
+    </plurals>
+    <string name="device_looking">기기를 찾는 중…</string>
+    <string name="device_search_hint">기기 이름 또는 종류</string>
+    <string name="device_filter">종류로 거르기</string>
+    <string name="device_filter_clear">필터 해제: %1$s</string>
+    <string name="device_group_scale">체중계</string>
+    <string name="device_group_vital">혈압, 맥박, 혈당</string>
+    <string name="device_group_sport">운동</string>
+    <string name="device_group_wearable">반지와 시계</string>
+    <string name="device_state_connecting">연결 중…</string>
+    <string name="device_state_waiting">데이터를 기다리는 중…</string>
+    <string name="device_state_received">데이터를 받았습니다</string>
+    <string name="device_state_failed">연결 안 됨</string>
+    <string name="device_state_connected">연결됨</string>
+    <string name="device_state_nearby">주변에 있음</string>
+    <string name="device_sends">보내 주는 값</string>
+    <string name="device_title">블루투스</string>
+</resources>

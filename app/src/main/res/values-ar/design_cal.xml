@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">كلما كبرت النقطة زادت الخطوات</string>
+    <string name="cal_dots_filtered">النقاط الكبيرة: أيام فيها «%1$s»</string>
+    <string name="cal_one_day">يوم واحد</string>
+    <string name="cal_whole_month">الشهر كله</string>
+    <string name="cal_to_today">العودة إلى اليوم</string>
+    <string name="cal_filter_clear">إزالة عامل التصفية</string>
+    <string name="cal_steps_in_hour">%1$s، خطوات في الساعة</string>
+    <string name="prize_day_part">خطوة، %1$s من الهدف</string>
+    <string name="prize_day_done">خطوة، تحقق الهدف</string>
+    <string name="prize_month">خطوة في الشهر</string>
+    <string name="prize_year">خطوة في السنة</string>
+    <string name="prize_average">المتوسط في اليوم</string>
+    <string name="prize_goal_days">أيام تحقق فيها الهدف</string>
+    <string name="prize_best_day">أفضل يوم</string>
+    <string name="prize_best_month">أفضل شهر</string>
+    <string name="poster_title">صورة الإنجاز</string>
+    <string name="poster_note">لا تحتوي الصورة على اسم أو بيانات أخرى، بل على ما تراه فقط.</string>
+    <string name="poster_open">مشاركة صورة</string>
+    <string name="poster_send">إرسال</string>
+    <string name="poster_saved">تم حفظ الصورة</string>
+    <string name="level_dots">كل نقطة يوم من السنة</string>
+    <string name="level_step_medals">ميداليات الخطوات</string>
+    <string name="level_rule_opens">نقطة XP واحدة يوميًا؛ 2 من اليوم السابع على التوالي، و3 من الثلاثين</string>
+    <string name="level_rule_steps">نقطة XP واحدة لكل ألف خطوة</string>
+    <string name="level_rule_meals">نقطة XP واحدة لكل تسجيل</string>
+    <string name="level_rule_workouts">نقطتا XP لليوم</string>
+    <string name="level_rule_visits">نقطتا XP لكل زيارة للطبيب</string>
+    <string name="level_rule_medals">50 نقطة XP لكل ميدالية</string>
+    <string name="medal_left">الخطوات المتبقية: %1$s</string>
+</resources>

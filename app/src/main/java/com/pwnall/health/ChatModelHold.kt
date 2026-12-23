@@ -178,7 +178,7 @@ internal fun ChatModelLine(on: Boolean) {
     InlineReveal(on) {
         val status = stringResource(R.string.symptom_chat_model_status)
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

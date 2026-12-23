@@ -23,25 +23,14 @@
     <string name="m3_editor_attachment_remove">Remove %1$s</string>
     <string name="m3_editor_attachment_read_result">Add a result from %1$s</string>
     <string name="m3_editor_energy_share">Share of today’s energy target</string>
-    <string name="bathroom_kind_previous">Previous type</string>
-    <string name="bathroom_kind_next">Next type</string>
-    <string name="smoking_bowl_smaller">Smaller bowl</string>
-    <string name="smoking_bowl_larger">Larger bowl</string>
-    <string name="smoking_less_nicotine">Less nicotine</string>
-    <string name="smoking_more_nicotine">More nicotine</string>
     <string name="progress_photo_delete_dated">Delete photo from %1$s</string>
     <string name="home_notice_dismiss">Dismiss “%1$s”</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">Card %1$d of %2$d</string>
-    <string name="home_chart_busiest">%1$s: busiest hour %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">Show recognised pages</string>
     <string name="m3_labs_open_chart">Open the chart</string>
     <string name="m3_labs_chart_sideways">Turn the chart sideways</string>
     <string name="m3_labs_chart_earlier">Earlier readings</string>
     <string name="m3_labs_chart_later">Later readings</string>
-    <string name="med_a11y_mark_dose">Mark %1$s, %2$s</string>
-    <string name="med_a11y_undo_dose">Undo %1$s, %2$s</string>
     <string name="med_a11y_edit_course">Edit %1$s</string>
-    <string name="med_a11y_delete_course">Delete %1$s</string>
     <string name="med_history_current">Current</string>
     <string name="m3_pain_time_left">%1$s left</string>
     <string name="m3_pain_remove_area">Remove</string>
@@ -61,7 +50,6 @@
     <string name="m3_sync_error_generic">Could not connect to the device. Try again.</string>
     <string name="m3_sync_no_skin_contact">The strap reports no skin contact. Moisten the electrodes and fasten it snugly.</string>
     <string name="m3_sync_reading_incomplete">The device did not send a complete reading, so it cannot be saved.</string>
-    <string name="m3_sync_connect_named">Connect %1$s</string>
     <string name="m3_sync_firmware">Firmware %1$s</string>
     <string name="m3_sync_scale_clock_unset">Dated on arrival: the scale’s clock was not set</string>
     <string name="m3_sync_health_running">Exchanging with Health Connect on this phone…</string>

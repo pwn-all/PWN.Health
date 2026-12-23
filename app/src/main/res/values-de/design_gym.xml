@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Auf den Rücken legen, Knie gebeugt, Füße am Boden. Hände am Kopf, Ellbogen nach außen.</item>
+        <item>Beim Ausatmen die Schultern zur Hüfte einrollen. Der untere Rücken bleibt am Boden.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Hüfte auf dem Polster, Füße unter der Rolle. Mit geradem Rücken nach unten beugen.</item>
+        <item>Den Oberkörper heben, bis er eine Linie mit den Beinen bildet, nicht weiter.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Mit gestreckten Armen abstützen, Schultern tief, Beine hängen frei.</item>
+        <item>Beim Ausatmen die gestreckten Beine bis zur Waagerechten heben. Langsam und ohne Schwung senken.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Mit geradem Rücken vorbeugen, Knie leicht gebeugt. Die Stange hängt an gestreckten Armen.</item>
+        <item>Die Stange zur Taille ziehen, Ellbogen am Körper nach hinten. Kontrolliert senken.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Knie gebeugt, Gewicht auf den Fußballen. Seitlich dribbeln, Blick nach vorn.</item>
+        <item>Zur Seite ausbrechen und den Ball vor dem Körper wechseln, dabei abschirmen.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Füße am Boden, Schulterblätter zusammen. Die Stange zur Brustmitte senken.</item>
+        <item>Beim Ausatmen die Arme über der Brust strecken. Hüfte und Schulterblätter bleiben auf der Bank.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>Aufrecht stehen, Ellbogen am Körper, Hanteln an den Oberschenkeln.</item>
+        <item>Die Hanteln zu den Schultern heben, ohne die Ellbogen zu bewegen. Langsam senken.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Schulterblätter vom Boden. Einen Ellbogen zum anderen Knie führen, das andere Bein gestreckt.</item>
+        <item>Die Beine fließend wechseln und den Oberkörper drehen. Der untere Rücken bleibt am Boden.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>Aufrecht stehen, Füße schulterbreit.</item>
+        <item>In die Hocke gehen und die Hände vor sich auf den Boden setzen.</item>
+        <item>Mit den Füßen nach hinten springen, der Körper bildet eine Linie.</item>
+        <item>Die Füße zu den Händen holen und hochspringen, Arme über den Kopf.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Zwischen die Kabelzüge stellen, ein Schritt nach vorn. Ellbogen leicht gebeugt, Brust offen.</item>
+        <item>Die Griffe im Bogen zusammenführen, der Winkel im Ellbogen bleibt. Langsam zurück.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Fußballen auf der Kante der Plattform. Die Fersen senken.</item>
+        <item>So hoch wie möglich steigen, eine Sekunde halten und ruhig senken.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Rücken am Polster, Griffe vor der Brust, Ellbogen knapp unter Schulterhöhe.</item>
+        <item>Beim Ausatmen nach vorn drücken, bis die Arme fast gestreckt sind. Die Schulterblätter bleiben am Polster.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>Die Stange über der Fußmitte. Hüfte nach hinten, Rücken und Arme gerade.</item>
+        <item>Den Boden wegdrücken und die Stange an den Beinen entlang führen, bis man aufrecht steht.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Mit gestreckten Armen abstützen, Schultern tief, leicht nach vorn geneigt.</item>
+        <item>Die Ellbogen etwa bis zum rechten Winkel beugen und wieder hochdrücken.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Tief in den Sitz setzen, Rücken am Polster, die Rollen außen an den Knien.</item>
+        <item>Die Rollen ruhig auseinanderdrücken, halten und ohne Anschlagen zurück.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Tief in den Sitz setzen, Beine geöffnet, die Rollen innen an den Knien.</item>
+        <item>Beim Ausatmen die Knie schließen und langsam nachlassen.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Schulterblätter auf der Bank, die Stange auf der Hüfte, Füße unter den Knien.</item>
+        <item>Über die Fersen drücken, bis Rumpf und Oberschenkel eine Linie bilden. Kinn zur Brust.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Ellbogen am Körper, das Seil liegt hinter den Füßen am Boden.</item>
+        <item>Aus den Handgelenken drehen und flach auf den Fußballen springen. Weich landen.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>Aufrecht stehen, Füße zusammen, Arme an den Seiten.</item>
+        <item>In den Grätschstand springen, Arme seitlich nach oben. Zurückspringen.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Die Stange weiter als schulterbreit greifen, Oberschenkel unter der Rolle, Arme nach oben gestreckt.</item>
+        <item>Die Stange zur oberen Brust ziehen, Ellbogen nach unten. Nicht mit dem Körper schwingen.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Den engen Griff fassen, Handflächen zueinander, Arme nach oben gestreckt.</item>
+        <item>Die Ellbogen am Körper nach unten führen, den Griff zur Brust. Langsam nachlassen.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>Aufrecht stehen, Ellbogen leicht gebeugt, Hanteln an den Oberschenkeln.</item>
+        <item>Die Arme seitlich heben, höchstens bis Schulterhöhe. Ruhig senken.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Auf den Bauch legen, die Rolle knapp über den Fersen, Hüfte am Polster.</item>
+        <item>Die Rolle zum Gesäß ziehen, ohne die Hüfte zu heben. Langsam senken.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Tief in den Sitz setzen, die Rolle am Schienbein knapp über den Füßen.</item>
+        <item>Die Beine strecken, eine Sekunde halten und ohne Ruck senken.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Füße schulterbreit. Die Plattform senken, Knie zur Brust, Hüfte bleibt im Sitz.</item>
+        <item>Mit dem ganzen Fuß drücken. Oben bleiben die Knie leicht gebeugt.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Einen großen Schritt machen. Oberkörper aufrecht, Blick nach vorn, Gewicht zwischen den Beinen.</item>
+        <item>Senken, bis das hintere Knie fast den Boden berührt. Über die vordere Ferse aufstehen.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Die Stange auf Höhe der Schlüsselbeine, Ellbogen darunter, Bauch und Gesäß angespannt.</item>
+        <item>Die Stange nah am Gesicht führen und die Arme über dem Kopf strecken. Kein Hohlkreuz.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Rücken am Polster, Arme geöffnet, Ellbogen auf Schulterhöhe.</item>
+        <item>Die Griffe zusammenführen, eine Sekunde halten und ruhig zurück.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Unterarme am Boden, Ellbogen unter den Schultern, Füße zusammen.</item>
+        <item>Eine gerade Linie vom Kopf bis zu den Fersen halten. Gleichmäßig atmen.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>An gestreckten Armen hängen, Griff etwas weiter als schulterbreit.</item>
+        <item>Die Ellbogen nach unten ziehen, bis das Kinn über der Stange ist. Kontrolliert ablassen.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Hände unter den Schultern, der Körper bildet vom Kopf bis zu den Fersen eine Linie.</item>
+        <item>Die Ellbogen beugen, bis die Brust fast den Boden berührt. Beim Ausatmen hochdrücken.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Mit dem Gesicht zum Polster sitzen, Griffe vor sich auf Schulterhöhe.</item>
+        <item>Die Arme nach außen und hinten führen, Schulterblätter zusammen. Schultern nicht hochziehen.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Knie gebeugt, Arme gestreckt, Oberkörper leicht nach vorn.</item>
+        <item>Erst die Beine, dann der Oberkörper, zuletzt die Hände zum Bauch. Zurück in umgekehrter Reihenfolge.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Füße auf den Stützen, Knie leicht gebeugt, Rücken gerade. Nach vorn greifen.</item>
+        <item>Den Griff zum Bauch ziehen, Ellbogen nach hinten. Der Oberkörper bleibt ruhig.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Rücken am Polster, Griffe an den Schultern, Ellbogen darunter.</item>
+        <item>Beim Ausatmen die Arme strecken. Die Griffe bis auf Ohrhöhe senken.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Die Stange auf dem oberen Rücken, Füße schulterbreit, Zehen leicht nach außen.</item>
+        <item>Die Hüfte nach hinten schieben und absenken, die Knie folgen den Zehen. Über den ganzen Fuß aufstehen.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Auf die Ferse auftreten, Blick nach vorn, Schultern locker.</item>
+        <item>Über den ganzen Fuß abrollen, der hintere Fuß löst sich von der Stufe.</item>
+        <item>Das Gewicht auf einem Bein, das andere zieht vorbei. Oberkörper aufrecht.</item>
+        <item>Mit den hinteren Zehen abdrücken, die Arme schwingen gegengleich.</item>
+        <item>Der andere Fuß setzt mit der Ferse auf. Gleichmäßig atmen.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Ein Arm nach vorn gestreckt, der andere schwingt über das Wasser. Zur Seite einatmen.</item>
+        <item>Die Hand taucht vor der Schulter ein, die andere zieht unter dem Körper. Beinschlag aus der Hüfte.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Hände hinter dem Rücken auf der Bankkante, Arme gestreckt, Hüfte nah an der Bank.</item>
+        <item>Die Ellbogen nach hinten etwa bis zum rechten Winkel beugen und hochdrücken.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Aufrecht sitzen, die Hantel hinter dem Kopf, Ellbogen zeigen nach oben.</item>
+        <item>Die Hantel über den Kopf heben, die Ellbogen bleiben eng.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>Am Kabelzug stehen, Ellbogen am Körper, der Griff auf Brusthöhe.</item>
+        <item>Die Arme ganz strecken, nur die Unterarme bewegen sich. Langsam zurück.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Herabschauender Hund: Hüfte nach oben und hinten schieben, Arme und Rücken in einer Linie, Fersen zum Boden.</item>
+        <item>Kobra: Hüfte zum Boden senken und die Brust öffnen. Schultern tief, Blick nach vorn.</item>
+    </string-array>
+    <string name="gym_history">Verlauf und Rekorde</string>
+    <string name="gym_history_sub">12 Wochen, ein Balken je Woche</string>
+    <string name="gym_history_empty">Keine Trainings in den letzten 12 Wochen. Das erste, das Sie beenden, erscheint hier.</string>
+    <string name="gym_week_empty">In dieser Woche kein Training.</string>
+    <string name="gym_week_from">Woche ab %1$s</string>
+    <string name="gym_records">Persönliche Rekorde</string>
+    <string name="gym_today_plan">Heute geplant: %1$s</string>
+    <string name="gym_no_templates">Noch keine Vorlagen. Stellen Sie Übungen, Sätze und Pausen einmal zusammen und starten Sie sie mit einem Tippen.</string>
+    <string name="gym_choose">Diese Übung wählen</string>
+    <string name="gym_muscle_filter">Nach Muskelgruppe filtern</string>
+    <string name="gym_filter_off">Filter entfernen: %1$s</string>
+    <string name="gym_details">Details zur Übung</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d Satz</item>
+        <item quantity="other">%1$d Sätze</item>
+    </plurals>
+</resources>

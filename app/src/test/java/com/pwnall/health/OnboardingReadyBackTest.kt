@@ -16,10 +16,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * The finish once Start is pressed. The way out plays for under two seconds and then saves, and the
- * system's Back is not taken during it, as the finish's own back arrow is gone by then: going a page
- * back in the questionnaire while the finish, still leaving, saves regardless would end onboarding
- * over the page Back had opened.
+ * The finish once Start is pressed. The answers are being saved, and the system's Back is not taken
+ * during it, as the finish's own back arrow is gone by then: going a page back in the questionnaire
+ * while the save goes on regardless would end onboarding over the page Back had opened.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h913dp-xxhdpi", application = android.app.Application::class)

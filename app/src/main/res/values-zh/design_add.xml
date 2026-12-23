@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">一键记录</string>
+    <string name="measurement_month">最近 30 天</string>
+    <string name="pulse_measure_again">重新测量</string>
+    <string name="pulse_how_lie">平躺</string>
+    <string name="pulse_how_lie_body">先安静休息一分钟</string>
+    <string name="pulse_how_phone">手机放在胸口</string>
+    <string name="pulse_how_phone_body">屏幕朝上，正对心脏</string>
+    <string name="pulse_how_sounds">听提示音</string>
+    <string name="pulse_how_sounds_body">三短一长表示开始，连续两声表示完成。</string>
+    <string name="food_find">查找</string>
+    <string name="drink_own_amount">其他量</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="zero">مرة يوميًا</item>
+        <item quantity="one">مرة يوميًا</item>
+        <item quantity="two">مرتان يوميًا</item>
+        <item quantity="few">مرات يوميًا</item>
+        <item quantity="many">مرة يوميًا</item>
+        <item quantity="other">مرة يوميًا</item>
+    </plurals>
+    <string name="visit_search">الطبيب أو المكان أو الملاحظة</string>
+    <string name="visit_filter">تصفية</string>
+    <string name="visit_none_found">لا توجد زيارات مطابقة.</string>
+</resources>

@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,15 +14,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,21 +32,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.format.TextStyle
+import kotlin.math.min
 
 /**
  * Time in the feed apps — TikTok, Instagram, YouTube, Reddit and their kind — read from Android's own
@@ -92,45 +95,54 @@ fun ScreenTimeScreen(modifier: Modifier, onBack: () -> Unit, onBreathing: () -> 
         if (turnedOn && !granted) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    val read = days.orEmpty().takeIf { access }.orEmpty()
     Column(modifier.fillMaxSize()) {
         val title = stringResource(R.string.screen_time_title)
-        PwnTopBar(title, onBack) { HelpDot(title) { Text(stringResource(R.string.screen_time_help)) } }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(
-                Modifier.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Spacer(Modifier.height(8.dp))
-                if (!access) {
-                    AccessCard { usageAccess.openUsageAccess(context) }
-                } else {
-                    days?.let { read ->
-                        read.lastOrNull()?.let { TodayCard(it, settings) }
-                        if (read.size > 1) WeekCard(read)
-                        // Only the kinds the week has any time in: a card of zeroes for games
-                        // nobody plays is a page longer and says nothing.
-                        COUNTED_KINDS.forEach { kind ->
-                            if (read.any { it.msOf(kind) > 0 }) TrackedCard(read, kind)
-                        }
-                    }
-                }
-                RemindersCard(
-                    settings,
-                    enabled = access,
-                    allowNotices = notificationSettings.takeUnless { canPost },
-                    onChange = ::change,
-                )
-                TipsCard(onBreathing)
-                Spacer(Modifier.height(24.dp))
+        PwnTopBar(
+            title = title,
+            onBack = onBack,
+            sub = read.lastOrNull()?.let {
+                stringResource(AppKind.FEED.titleRes) + " \u00b7 " + minutesText(it.totalMs)
+            },
+            scene = remember { EyeScene() },
+            share = EYE_SHARE,
+        ) { HelpDot(title) { Text(stringResource(R.string.screen_time_help)) } }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (!access) AccessPart { usageAccess.openUsageAccess(context) }
+            read.lastOrNull()?.let { TodayPart(it, settings) }
+            // Android's log has nothing yet, as on the first day: said, rather than a page with no figures.
+            if (access && days?.isEmpty() == true) {
+                Text(stringResource(R.string.screen_time_none_today), color = PwnMuted)
             }
+            if (read.size > 1) WeekPart(read, settings)
+            // Only the kinds the week has any time in: a part of zeroes for games
+            // nobody plays is a page longer and says nothing.
+            COUNTED_KINDS.forEach { kind ->
+                if (read.any { it.msOf(kind) > 0 }) TrackedPart(read, kind)
+            }
+            Reminders(
+                settings,
+                enabled = access,
+                allowNotices = notificationSettings.takeUnless { canPost },
+                onChange = ::change,
+            )
+            Tips()
+            Spacer(Modifier.height(8.dp))
         }
+        PageFoot { PwnWideButton(Icons.Outlined.Air, stringResource(R.string.screen_time_breathing), onBreathing) }
     }
 }
 
-/** The kinds counted and shown without a reminder, in the order their cards come. */
+/** How much of the window the eye takes. */
+private const val EYE_SHARE = 0.4f
+
+/** The kinds counted and shown without a reminder, in the order their parts come. */
 private val COUNTED_KINDS = listOf(AppKind.VIDEO, AppKind.MESSENGER, AppKind.GAME)
 
-/** An app is listed on a card from this much time in it: the rows are for where the time went. */
+/** An app is listed from this much time in it: the rows are for where the time went. */
 private const val SHOWN_FROM_MS = 60_000L
 
 private val AppKind.titleRes: Int
@@ -150,51 +162,45 @@ private val AppKind.color: Color
         AppKind.GAME -> PwnPurple
     }
 
-/** [ms] as the page says every figure: "1 h 5 min", in whole minutes. */
+/** [ms] as the page says every figure: "47 min" or "1 h 5 min", in whole minutes. */
 @Composable
-private fun minutesText(ms: Long): String = workDurationText(LocalResources.current, minutesOf(ms))
+private fun minutesText(ms: Long): String = durationLabel(LocalResources.current, minutesOf(ms))
 
-/** A card's heading, announced as one by a screen reader. */
+/** What the page needs from Android before it can count anything, and the way there. */
 @Composable
-private fun CardTitle(text: String) {
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-}
-
-@Composable
-private fun AccessCard(onOpen: () -> Unit) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.screen_time_access_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.screen_time_access_body), color = PwnMuted)
-            Button(onClick = onOpen) { Text(stringResource(R.string.screen_time_access_button)) }
+private fun AccessPart(onOpen: () -> Unit) {
+    SheetPart(stringResource(R.string.screen_time_access_title)) {
+        Text(stringResource(R.string.screen_time_access_body), color = PwnMuted)
+        FilledTonalButton(onClick = onOpen, modifier = Modifier.heightIn(min = PwnDimensions.minimumTarget)) {
+            Text(stringResource(R.string.screen_time_access_button))
         }
     }
 }
 
 @Composable
-private fun TodayCard(today: FeedDay, settings: ScreenTimeSettings) {
+private fun TodayPart(today: FeedDay, settings: ScreenTimeSettings) {
     val limitMs = settings.brainMinutes * 60_000L
     val overDay = today.totalMs >= limitMs
     val overSitting = today.longestSessionMs >= settings.eyesMinutes * 60_000L
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CardTitle(stringResource(AppKind.FEED.titleRes))
-            Text(
-                minutesText(today.totalMs),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (overDay) PwnWarn else MaterialTheme.colorScheme.onSurface,
-            )
-            if (overDay) OverLine(settings.brainMinutes)
-            UsedApps(today, AppKind.FEED) { ms -> ms.toFloat() / limitMs }
-            Text(
-                stringResource(R.string.screen_time_longest, minutesText(today.longestSessionMs)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (overSitting) PwnWarn else PwnMuted,
-            )
-            if (overSitting) OverLine(settings.eyesMinutes)
-        }
+    SheetPart(
+        stringResource(AppKind.FEED.titleRes),
+        trailing = { Total(today.totalMs, if (overDay) PwnWarn else MaterialTheme.colorScheme.onSurface) },
+    ) {
+        if (overDay) OverLine(settings.brainMinutes)
+        UsedApps(today, AppKind.FEED) { ms -> ms.toFloat() / limitMs }
+        PwnRow(
+            title = stringResource(R.string.screen_time_longest, minutesText(today.longestSessionMs)),
+            sub = if (overSitting) overText(settings.eyesMinutes) else null,
+            icon = Icons.Outlined.Timer,
+            rule = false,
+        )
     }
+}
+
+/** The day's time in a kind of apps, at the end of its heading. */
+@Composable
+private fun Total(ms: Long, color: Color = MaterialTheme.colorScheme.onSurface) {
+    Text(minutesText(ms), style = MaterialTheme.typography.titleLarge, color = color)
 }
 
 /**
@@ -203,37 +209,51 @@ private fun TodayCard(today: FeedDay, settings: ScreenTimeSettings) {
  */
 @Composable
 private fun OverLine(minutes: Int) {
-    Text(
-        stringResource(R.string.screen_time_over, durationLabel(LocalResources.current, minutes)),
-        style = MaterialTheme.typography.bodyMedium,
-        color = PwnWarn,
-    )
+    Text(overText(minutes), style = MaterialTheme.typography.bodyMedium, color = PwnWarn)
 }
 
 @Composable
-private fun WeekCard(days: List<FeedDay>) {
-    val most = days.maxOf(FeedDay::totalMs).coerceAtLeast(1L)
-    val average = days.dailyMean(FeedDay::totalMs)
+private fun overText(minutes: Int): String =
+    stringResource(R.string.screen_time_over, durationLabel(LocalResources.current, minutes))
+
+/** The feeds' days, one of them named over the bars with its time: today until another is tapped. */
+@Composable
+private fun WeekPart(days: List<FeedDay>, settings: ScreenTimeSettings) {
     val locale = LocalLocale.current.platformLocale
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CardTitle(sinceText(days) ?: stringResource(R.string.screen_time_week))
-            days.forEach { day ->
-                AppRow(
-                    day.day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
-                    minutesText(day.totalMs),
-                    day.totalMs.toFloat() / most,
-                    PwnBlue,
-                )
-            }
-            if (days.size > 1) {
-                Text(
-                    stringResource(R.string.screen_time_week_average, minutesText(average)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PwnMuted,
-                )
+    var picked by rememberSaveable(days.size) { mutableIntStateOf(days.lastIndex) }
+    val chosen = days[picked]
+    val dayFormat = remember(locale) { localizedDatePattern(locale, "EEEEdMMMM", "EEEE, d MMMM") }
+    val spoken = days.map { it.day.dayOfWeek.getDisplayName(TextStyle.FULL, locale) + " " + minutesText(it.totalMs) }
+    SheetPart(
+        sinceText(days) ?: stringResource(R.string.screen_time_week),
+        trailing = { Total(chosen.totalMs) },
+    ) {
+        Text(chosen.day.format(dayFormat).replaceFirstChar { it.titlecase(locale) }, color = PwnMuted)
+        DayBars(
+            values = days.map { it.totalMs / 60_000.0 },
+            picked = picked,
+            onPick = { picked = it },
+            spoken = spoken.joinToString(stringResource(R.string.list_comma)),
+            goal = settings.brainMinutes.toDouble(),
+        ) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(DAY_GAP)) {
+                days.forEachIndexed { index, day ->
+                    Text(
+                        day.day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
+                        Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (index == picked) FontWeight.Bold else FontWeight.Normal,
+                    )
+                }
             }
         }
+        Text(
+            stringResource(R.string.screen_time_week_average, minutesText(days.dailyMean(FeedDay::totalMs))),
+            style = MaterialTheme.typography.bodyMedium,
+            color = PwnMuted,
+        )
     }
 }
 
@@ -251,42 +271,27 @@ private fun sinceText(days: List<FeedDay>): String? {
  * week. No reminder reads it, so the bars are against the busiest app rather than a limit.
  */
 @Composable
-private fun TrackedCard(days: List<FeedDay>, kind: AppKind) {
+private fun TrackedPart(days: List<FeedDay>, kind: AppKind) {
     val today = days.last()
     val most = today.byApp.filterKeys { it.kind == kind }.values.fold(1L, ::maxOf)
     val week = days.sumOf { it.msOf(kind) }
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CardTitle(stringResource(kind.titleRes))
-            Text(
-                minutesText(today.msOf(kind)),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            UsedApps(today, kind) { ms -> ms.toFloat() / most }
+    SheetPart(stringResource(kind.titleRes), trailing = { Total(today.msOf(kind)) }) {
+        UsedApps(today, kind) { ms -> ms.toFloat() / most }
+        val said = buildList {
             if (today.longestOf(kind) > 0) {
-                Text(
-                    stringResource(R.string.screen_time_category_longest, minutesText(today.longestOf(kind))),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PwnMuted,
-                )
+                add(stringResource(R.string.screen_time_category_longest, minutesText(today.longestOf(kind))))
             }
             if (days.size > 1) {
                 val mean = minutesText(days.dailyMean { it.msOf(kind) })
-                Text(
+                add(
                     sinceText(days)
                         ?.let { stringResource(R.string.screen_time_category_since, it, minutesText(week), mean) }
                         ?: stringResource(R.string.screen_time_category_week, minutesText(week), mean),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PwnMuted,
                 )
             }
-            Text(
-                stringResource(R.string.screen_time_tracked_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-            )
+            add(stringResource(R.string.screen_time_tracked_note))
         }
+        said.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = PwnMuted) }
     }
 }
 
@@ -301,7 +306,7 @@ private fun UsedApps(today: FeedDay, kind: AppKind, share: (Long) -> Float) {
         .filter { (app, ms) -> app.kind == kind && ms >= SHOWN_FROM_MS }
         .toList()
         .sortedByDescending { it.second }
-    // Two apps of half a minute each are a minute on the card and no row: not listed, but opened.
+    // Two apps of half a minute each are a minute in the total and no row: not listed, but opened.
     if (today.msOf(kind) == 0L) {
         Text(
             stringResource(R.string.screen_time_none_today),
@@ -310,11 +315,13 @@ private fun UsedApps(today: FeedDay, kind: AppKind, share: (Long) -> Float) {
         )
     }
     // Only the feeds' bars stand against a limit, the head's step, and their warning is said in
-    // words on the card as well ([OverLine]). The other kinds' stand against the busiest app, whose
-    // full bar is no warning — nor is the busiest day's on the week's card.
-    used.forEach { (app, ms) ->
-        val over = kind == AppKind.FEED && share(ms) >= 1f
-        AppRow(app.label, minutesText(ms), share(ms), if (over) PwnWarn else kind.color)
+    // words as well ([OverLine]). The other kinds' stand against the busiest app, whose
+    // full bar is no warning.
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        used.forEach { (app, ms) ->
+            val over = kind == AppKind.FEED && share(ms) >= 1f
+            AppRow(app.label, minutesText(ms), share(ms), if (over) PwnWarn else kind.color)
+        }
     }
 }
 
@@ -326,14 +333,7 @@ private fun AppRow(name: String, value: String, share: Float, color: Color) {
             Spacer(Modifier.width(8.dp))
             Text(value, style = MaterialTheme.typography.bodyMedium, color = PwnMuted)
         }
-        LinearProgressIndicator(
-            progress = { share.coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-            color = color,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
-        )
+        PwnMeter(share, color = color)
     }
 }
 
@@ -343,50 +343,48 @@ private fun AppRow(name: String, value: String, share: Float, color: Color) {
  * reminder from showing.
  */
 @Composable
-private fun RemindersCard(
+private fun Reminders(
     settings: ScreenTimeSettings,
     enabled: Boolean,
     allowNotices: (() -> Unit)?,
     onChange: (ScreenTimeSettings) -> Unit,
 ) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            PwnSwitchRow(
-                title = stringResource(R.string.screen_time_eyes_switch),
-                body = stringResource(R.string.screen_time_eyes_switch_body),
-                checked = settings.eyesOn,
-                enabled = enabled || settings.eyesOn,
-                onCheckedChange = { onChange(settings.copy(eyesOn = it)) },
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            )
-            if (settings.eyesOn) {
-                MinuteChoices(EYES_MINUTE_CHOICES, settings.eyesMinutes, enabled) {
-                    onChange(settings.copy(eyesMinutes = it))
-                }
+    Column {
+        PwnSwitchRow(
+            title = stringResource(R.string.screen_time_eyes_switch),
+            body = stringResource(R.string.screen_time_eyes_switch_body),
+            checked = settings.eyesOn,
+            enabled = enabled || settings.eyesOn,
+            onCheckedChange = { onChange(settings.copy(eyesOn = it)) },
+            contentPadding = PaddingValues(vertical = 8.dp),
+        )
+        if (settings.eyesOn) {
+            MinuteChoices(EYES_MINUTE_CHOICES, settings.eyesMinutes, enabled) {
+                onChange(settings.copy(eyesMinutes = it))
             }
-            PwnSwitchRow(
-                title = stringResource(R.string.screen_time_brain_switch),
-                body = stringResource(R.string.screen_time_brain_switch_body),
-                checked = settings.brainOn,
-                enabled = enabled || settings.brainOn,
-                onCheckedChange = { onChange(settings.copy(brainOn = it)) },
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            )
-            if (settings.brainOn) {
-                MinuteChoices(BRAIN_MINUTE_CHOICES, settings.brainMinutes, enabled) {
-                    onChange(settings.copy(brainMinutes = it))
-                }
+        }
+        PwnSwitchRow(
+            title = stringResource(R.string.screen_time_brain_switch),
+            body = stringResource(R.string.screen_time_brain_switch_body),
+            checked = settings.brainOn,
+            enabled = enabled || settings.brainOn,
+            onCheckedChange = { onChange(settings.copy(brainOn = it)) },
+            contentPadding = PaddingValues(vertical = 8.dp),
+        )
+        if (settings.brainOn) {
+            MinuteChoices(BRAIN_MINUTE_CHOICES, settings.brainMinutes, enabled) {
+                onChange(settings.copy(brainMinutes = it))
             }
-            if (settings.anyOn && allowNotices != null) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(
-                        stringResource(R.string.med_chat_ask_remind_notify),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PwnMuted,
-                    )
-                    OutlinedButton(allowNotices, Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.med_chat_notify_allow))
-                    }
+        }
+        if (settings.anyOn && allowNotices != null) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                Text(
+                    stringResource(R.string.med_chat_ask_remind_notify),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PwnMuted,
+                )
+                PwnOutlinedButton(allowNotices, Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.med_chat_notify_allow))
                 }
             }
         }
@@ -398,7 +396,7 @@ private fun RemindersCard(
 private fun MinuteChoices(choices: List<Int>, selected: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
     val resources = LocalResources.current
     FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(),
+        Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         choices.forEach { minutes ->
@@ -413,17 +411,13 @@ private fun MinuteChoices(choices: List<Int>, selected: Int, enabled: Boolean, o
 }
 
 @Composable
-private fun TipsCard(onBreathing: () -> Unit) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CardTitle(stringResource(R.string.screen_time_tips_title))
-            listOf(
-                R.string.screen_time_tip_eyes,
-                R.string.screen_time_tip_blink,
-                R.string.screen_time_tip_brain,
-                R.string.screen_time_tip_night,
-            ).forEach { Text("• " + stringResource(it), style = MaterialTheme.typography.bodyMedium) }
-            OutlinedButton(onClick = onBreathing) { Text(stringResource(R.string.screen_time_breathing)) }
-        }
+private fun Tips() {
+    SheetPart(stringResource(R.string.screen_time_tips_title)) {
+        listOf(
+            R.string.screen_time_tip_eyes,
+            R.string.screen_time_tip_blink,
+            R.string.screen_time_tip_brain,
+            R.string.screen_time_tip_night,
+        ).forEach { Text("• " + stringResource(it), style = MaterialTheme.typography.bodyMedium) }
     }
 }

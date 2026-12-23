@@ -3,6 +3,7 @@ package com.pwnall.health
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 /**
  * What one square of the calendar has to say.
@@ -53,8 +54,11 @@ fun CycleFacts.calendarMonth(
     val first = month.atDay(1)
     val lead = ((first.dayOfWeek.value - firstDayOfWeek.value) + CALENDAR_WEEK) % CALENDAR_WEEK
     val start = first.minusDays(lead.toLong())
-    val days = (0 until CALENDAR_CELLS).map { start.plusDays(it.toLong()) }
+    return calendarDays((0 until CALENDAR_CELLS).map { start.plusDays(it.toLong()) }, acts)
+}
 
+/** The same for any run of [days]. */
+private fun CycleFacts.calendarDays(days: List<LocalDate>, acts: Boolean): List<CycleCalendarDay> {
     val bleeding = recordedBleedingDays(entries)
     val predicted = predictedPeriodDays(summary, today, days.last())
     val windows = fertileWindows()
@@ -76,6 +80,52 @@ fun CycleFacts.calendarMonth(
             intimacy = acts && day in intimate,
         )
     }
+}
+
+/** What a day is called, all that it is, the bleeding first. */
+internal fun CycleCalendarDay.words(): List<Int> = listOfNotNull(
+    bleedingWord(bleeding, spotting),
+    R.string.cycle_legend_predicted.takeIf { predicted },
+    R.string.cycle_legend_ovulation.takeIf { ovulation },
+    R.string.cycle_legend_fertile.takeIf { fertile && !ovulation },
+    flow?.let { CycleScale.FLOW.logs[it - 1].titleRes },
+    R.string.cycle_intimate_title.takeIf { intimacy },
+)
+
+/** And the dot it is on the ring. Spotting is not a day of a period, and is told in words. */
+internal fun CycleCalendarDay.ringDay(): RingDay = when {
+    bleeding && !spotting -> RingDay.PERIOD
+    predicted -> RingDay.EXPECTED
+    ovulation -> RingDay.OVULATION
+    fertile -> RingDay.FERTILE
+    else -> RingDay.PLAIN
+}
+
+/** The days of the ring over the cycle page, and whether the record [placed] them in one cycle. */
+internal class CycleRing(val cells: List<CycleCalendarDay>, val placed: Boolean) {
+    val days: List<LocalDate> = cells.map { it.date }
+    val marks: List<RingDay> = cells.map { it.ringDay() }
+
+    fun dayOfCycle(day: LocalDate): Int? = days.indexOf(day).plus(1).takeIf { placed && it > 0 }
+}
+
+/**
+ * The cycle [day] stands in, from its first day to the last before the next one: the running one as
+ * long as cycles usually are, and longer once it has gone past that, a finished one as long as it
+ * was. Where the record places [day] in no cycle, or in one no cycle can be, the four weeks to today.
+ */
+internal fun CycleFacts.ringOf(day: LocalDate): CycleRing {
+    val reached = summary.dayOfCycle
+    val cycle = views.lastOrNull { !day.isBefore(it.start) }
+    val length = when {
+        cycle == null -> null
+        cycle.nextStart != null -> ChronoUnit.DAYS.between(cycle.start, cycle.nextStart).toInt()
+        else -> reached?.let { maxOf(it, summary.averageLengthDays) }
+    }
+    val placed = length != null && length in PLAUSIBLE_CYCLE_DAYS
+    val from = if (cycle != null && placed) cycle.start else today.minusDays(DEFAULT_CYCLE_DAYS - 1L)
+    val days = (0L until (length?.takeIf { placed } ?: DEFAULT_CYCLE_DAYS)).map(from::plusDays)
+    return CycleRing(calendarDays(days, acts = false), placed)
 }
 
 internal val INTIMATE_LOGS = setOf(CycleLog.SEX_PROTECTED, CycleLog.SEX_UNPROTECTED)

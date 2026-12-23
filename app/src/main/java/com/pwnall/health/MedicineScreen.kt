@@ -3,26 +3,19 @@ package com.pwnall.health
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,11 +23,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -46,13 +40,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Bloodtype
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MedicalServices
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.NotificationsNone
@@ -61,24 +58,20 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -100,11 +93,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -113,6 +109,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -120,7 +117,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -142,13 +139,13 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * The medicine cabinet, in five numbered blocks: what to take today, how the fortnight went, the
- * courses behind it, the appointments in the diary, and the routine examinations that fall due with
- * age.
+ * The medicine cabinet: what to take today, how the fortnight went, the courses behind it, the
+ * appointments in the diary, and the pages beside them — the routine examinations that fall due with
+ * age, the medical history, the tests.
  *
  * Everything here is something the person typed in — a prescription this app never wrote and cannot
  * check. It keeps the schedule, marks what was taken, and says when an interval has run out. It
- * decides nothing, and the card at the bottom says so where it cannot be missed.
+ * decides nothing, and the info button in the corner says so.
  *
  * The main page stays a summary: every row that has more to it than a line of text opens its own
  * page — a course, an appointment, an examination — because a screen that carries three forms at
@@ -172,6 +169,8 @@ fun MedicineScreen(
     openCourseAt: Long? = null,
     onCourseOpened: () -> Unit = {},
     onReport: () -> Unit = {},
+    onLabs: () -> Unit = {},
+    onPain: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val db = remember { StepsDb.get(context) }
@@ -261,11 +260,13 @@ fun MedicineScreen(
     val visit = rememberVisitForm(today)
     val record = rememberHistoryForm()
     var page by rememberSaveable(stateSaver = PAGE_SAVER) { mutableStateOf(MedPage.MAIN) }
+    // The course being read, by id for the reason the visit below is.
+    var viewingCourseId by rememberSaveable { mutableLongStateOf(0L) }
     // The blood tests beside a saved course whose label says what it holds. The result before a
     // course is often years before it, so the whole record is read — once, off the main thread, and
     // only while that course's page is open, rather than kept in the screen's fourteen-day window.
-    val described = medications.firstOrNull { it.id == course.editingId }
-        ?.takeIf { page == MedPage.COURSE && contentsOf(it.contents).isNotEmpty() }
+    val described = medications.firstOrNull { it.id == viewingCourseId }
+        ?.takeIf { page == MedPage.COURSE_VIEW && contentsOf(it.contents).isNotEmpty() }
     val bloodTests by produceState(emptyList<SupplementResponse>(), described, medications, profile, today, zone) {
         value = described?.let { found ->
             withContext(Dispatchers.Default) {
@@ -344,8 +345,8 @@ fun MedicineScreen(
         if (openCourseAt != null) {
             dao.allMedications().firstOrNull { it.createdAt == openCourseAt }?.let {
                 courseFromHistory = false
-                course.show(it, today)
-                page = MedPage.COURSE
+                viewingCourseId = it.id
+                page = MedPage.COURSE_VIEW
             }
             onCourseOpened()
         }
@@ -356,7 +357,7 @@ fun MedicineScreen(
     // The place field's location button: the picker opens already asking for the nearest places.
     // Cleared once asked, so turning the phone does not ask a second time.
     var pickNear by rememberSaveable { mutableStateOf(false) }
-    // One dialog, two ways in: the trash on a list row and the trash in a page's top bar. By id
+    // What the bin in a page's top bar has asked to delete. By id
     // rather than by value for the same reason the visit above is, with a second one behind it: a
     // row cannot be carried through a rotation, and the question has to be asked again afterwards
     // rather than answered by a dialog that vanished mid-thought. Nothing has the id zero.
@@ -390,7 +391,11 @@ fun MedicineScreen(
 
         MedPage.VISIT_FIELD, MedPage.VISIT_REMIND -> MedPage.VISIT
 
-        MedPage.COURSE -> if (courseFromHistory) MedPage.COURSE_HISTORY else MedPage.MAIN
+        MedPage.COURSE -> if (course.editingId == 0L) MedPage.MAIN else MedPage.COURSE_VIEW
+
+        MedPage.COURSE_VIEW -> if (courseFromHistory) MedPage.COURSE_HISTORY else MedPage.MAIN
+
+        MedPage.SCREENING -> MedPage.CHECKUPS
 
         MedPage.VISIT -> if (visit.editingId == 0L) MedPage.MAIN else MedPage.VISIT_VIEW
 
@@ -470,10 +475,9 @@ fun MedicineScreen(
                 },
                 onOpenCourse = {
                     courseFromHistory = false
-                    course.show(it, today)
-                    page = MedPage.COURSE
+                    viewingCourseId = it.id
+                    page = MedPage.COURSE_VIEW
                 },
-                onDeleteCourse = { deletingCourseId = it.id },
                 onCourseHistory = { page = MedPage.COURSE_HISTORY },
                 onAddVisit = {
                     visit.show(null, VISIT_SPECIALTY_UNANSWERED, today)
@@ -493,7 +497,16 @@ fun MedicineScreen(
                     viewingId = it.id
                     page = MedPage.VISIT_VIEW
                 },
-                onOpenCheckup = {
+                onCheckups = { page = MedPage.CHECKUPS },
+                onLabs = onLabs,
+                onPain = onPain,
+            )
+
+            MedPage.CHECKUPS -> CheckupsPage(
+                modifier = pageModifier,
+                statuses = statuses,
+                onBack = ::back,
+                onOpen = {
                     screening = it
                     page = MedPage.SCREENING
                 },
@@ -527,18 +540,39 @@ fun MedicineScreen(
                 onBack = ::back,
                 onOpen = {
                     courseFromHistory = true
-                    course.show(it, today)
-                    page = MedPage.COURSE
+                    viewingCourseId = it.id
+                    page = MedPage.COURSE_VIEW
                 },
-                onDelete = { deletingCourseId = it.id },
             )
+
+            MedPage.COURSE_VIEW -> medications.firstOrNull { it.id == viewingCourseId }?.let { medication ->
+                // The last week the course ran: up to today while it does, up to its end once it has ended,
+                // which the fortnight above does not hold.
+                val until = medication.endDay?.toLocalDateOrNull()?.takeIf { it < today } ?: today
+                val marks by remember(until) {
+                    dao.journalBetween(until.minusDays(COURSE_WEEK - 1L).toString(), until.toString())
+                }.collectAsStateWithLifecycle(emptyList())
+                CourseViewPage(
+                    modifier = pageModifier,
+                    medication = medication,
+                    week = remember(medication, marks, until, nowMinute) {
+                        val asked = if (until == today) nowMinute else MINUTES_IN_A_DAY
+                        medAdherence(listOf(medication), marks, until, COURSE_WEEK, asked, zone)
+                    },
+                    bloodTests = bloodTests,
+                    sex = profile.sex,
+                    imperial = profile.imperial,
+                    onBack = ::back,
+                    onEdit = {
+                        course.show(medication, today)
+                        page = MedPage.COURSE
+                    },
+                )
+            }
 
             MedPage.COURSE -> CoursePage(
                 modifier = pageModifier,
                 form = course,
-                bloodTests = bloodTests,
-                sex = profile.sex,
-                imperial = profile.imperial,
                 onBack = ::back,
                 // Null while adding: there is nothing to delete until the course exists.
                 onDelete = medications.firstOrNull { it.id == course.editingId }
@@ -718,7 +752,7 @@ fun MedicineScreen(
                         historyDoctor = null
                         page = MedPage.VISIT_HISTORY
                     },
-                    onBack = ::home,
+                    onBack = ::back,
                     // "I have been" opens the same form the booking does, in the mode that writes a
                     // visit down: a date to say when, a note for what was said, and room for the sheet
                     // that came home with it. Saving a row dated now and walking away would be right
@@ -739,9 +773,14 @@ fun MedicineScreen(
         sheet = nested,
         onClose = ::back,
         modifier = modifier,
-        backdrop = { medicinePage(Modifier, backFrom(page)) },
     ) { pageBase ->
-        medicinePage(pageBase, page)
+        // The taking of medicine is blue and the seeing of doctors azure; a day with every dose marked is green.
+        val ground = when (page) {
+            MedPage.MAIN -> if (doses.isNotEmpty() && doses.all { it.taken }) PwnGround.TEAL else PwnGround.BLUE
+            MedPage.COURSE, MedPage.COURSE_VIEW, MedPage.COURSE_HISTORY -> PwnGround.BLUE
+            else -> PwnGround.AZURE
+        }
+        PwnSection(ground) { medicinePage(pageBase, page) }
     }
 
     if (showingAbout) {
@@ -789,9 +828,8 @@ fun MedicineScreen(
             onDismiss = { deletingCourseId = 0L },
             onConfirm = {
                 deletingCourseId = 0L
-                // Off the course's own page to wherever it was opened from; a row's bin leaves the
-                // list it is in standing.
-                if (page == MedPage.COURSE) back()
+                // Past the course's own page, which has nothing left to show, to wherever that was opened from.
+                page = backFrom(MedPage.COURSE_VIEW)
                 write("deletecourse${medication.id}") {
                     db.withTransaction { dao.deleteCourse(medication) }
                     withContext(Dispatchers.IO) { deleteMedicinePhoto(context, medication.photo) }
@@ -836,16 +874,19 @@ fun MedicineScreen(
  * The appointment has four of them because booking one is four decisions — who, when, where, and
  * when to be told — and a single scrolling form makes every one of them look equally urgent.
  * [VISIT_VIEW] is what a row opens: reading an appointment is the common act, editing it the rare
- * one, and a form that opens on arrival invites a stray tap into a change nobody meant.
+ * one, and a form that opens on arrival invites a stray tap into a change nobody meant. A course has
+ * its [COURSE_VIEW] for the same reason.
  */
 private enum class MedPage {
     MAIN,
     COURSE,
+    COURSE_VIEW,
     COURSE_HISTORY,
     VISIT,
     VISIT_VIEW,
     VISIT_FIELD,
     VISIT_REMIND,
+    CHECKUPS,
     SCREENING,
     VISIT_HISTORY,
     HISTORY,
@@ -864,7 +905,12 @@ private val PAGE_SAVER: Saver<MedPage, String> =
 private val CHECKUP_SAVER: Saver<Checkup?, String> =
     Saver(save = { it?.name }, restore = { Checkup.valueOf(it) })
 
+/**
+ * The front page: a capsule that fills with the day's doses, the doses themselves, and under them
+ * what the tab keeps — how the fortnight went, the courses, the diary, and the pages behind the tiles.
+ */
 @Composable
+@Suppress("LongParameterList")
 private fun MedicineMainPage(
     modifier: Modifier,
     scroll: ScrollState,
@@ -888,563 +934,392 @@ private fun MedicineMainPage(
     onUndo: (PlannedDose) -> Unit,
     onAddCourse: () -> Unit,
     onOpenCourse: (Medication) -> Unit,
-    onDeleteCourse: (Medication) -> Unit,
     onCourseHistory: () -> Unit,
     onAddVisit: () -> Unit,
     onOpenVisit: (Appointment) -> Unit,
-    onOpenCheckup: (Checkup) -> Unit,
+    onCheckups: () -> Unit,
     onVisitHistory: () -> Unit,
     onMedicalHistory: () -> Unit,
+    onLabs: () -> Unit,
+    onPain: () -> Unit,
     onReport: () -> Unit,
 ) {
-    Column(
-        modifier
-            .panelVerticalScroll(scroll)
-            .padding(horizontal = 20.dp)
-            .padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                // The tab's name is its first heading, the one a screen reader's heading navigation
-                // starts from before it steps through the cards' own.
-                Box(Modifier.semantics(mergeDescendants = true) { heading() }) {
-                    ProfileSectionHeader(stringResource(R.string.med_title), R.drawable.ic_art_doctor)
+    val left = doses.count { !it.taken }
+    MedFrame(
+        modifier,
+        scroll = scroll,
+        hero = {
+            val taken = if (doses.isEmpty()) 0f else (doses.size - left) / doses.size.toFloat()
+            PwnHero(
+                title = stringResource(R.string.med_title),
+                sub = when {
+                    medications.isEmpty() -> stringResource(R.string.med_empty_title)
+                    doses.isEmpty() -> stringResource(R.string.med_today_none)
+                    left == 0 -> stringResource(R.string.med_today_all_done)
+                    else -> pluralStringResource(R.plurals.med_today_left, left, left)
+                },
+                scene = remember(taken) { CapsuleScene(taken) },
+                share = MED_MAIN_SHARE,
+            ) {
+                IconButton(onClick = onAbout) {
+                    Icon(Icons.Outlined.Info, stringResource(R.string.med_disclaimer_title))
                 }
-                Text(
-                    stringResource(R.string.med_subtitle),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
             }
-            IconButton(onClick = onAbout, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(
-                    Icons.Outlined.Info,
-                    stringResource(R.string.med_disclaimer_title),
-                )
-            }
-        }
-
-        // No courses at all: one invitation instead of three empty cards in a row. The diary and the
+        },
+    ) {
+        // No courses at all: one invitation instead of three empty sections in a row. The diary and the
         // examinations stay below — they are worth keeping even for someone who takes nothing.
         if (medications.isEmpty()) {
-            NoCoursesCard(onAddCourse)
+            Text(
+                stringResource(R.string.med_empty_body),
+                Modifier.padding(vertical = 8.dp),
+                color = PwnMuted,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            MedAddButton(stringResource(R.string.med_add), onAddCourse)
         } else {
             // Above the day's doses, which are what will not be announced.
             reminderBlock?.let { block -> ReminderBlockCard(block) { onLiftReminderBlock(block) } }
             val photos = remember(medications) { medications.associate { it.id to it.photo } }
-            TodayDosesCard(doses, photos, nowMinute, onTake, onUndo)
-            AdherenceCard(adherence)
-            CoursesCard(running, onAddCourse, onOpenCourse, onDeleteCourse, onCourseHistory.takeIf { hasCourseHistory })
-        }
-
-        VisitsCard(appointments, nowMs, zone, onAddVisit, onOpenVisit, onVisitHistory, onReport)
-        MedicalHistoryCard(history, sex, onMedicalHistory)
-        CheckupsCard(statuses, onOpenCheckup)
-        AllergyTestCard(allergies)
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-/**
- * The numbered blocks of the summary, and the numbered steps of the booking form. The number is the
- * reading order, which is fixed.
- *
- * [content] is what sits at the end of the row — a counter, a question mark, or nothing. [badge]
- * is the disc the number sits on, which has to be told apart from whatever the card behind it is:
- * surfaceVariant is the same pale step as the card tier and the disc would vanish into it, so it is
- * the page's own surface.
- *
- * The disc is a floor rather than a fixed circle: the number is text and grows with the font
- * scale, and a fixed 22dp ring would clip it. Wider than it is tall, the circle becomes a pill.
- */
-@Composable
-private fun MedSectionHeader(
-    number: Int,
-    title: String,
-    badge: Color = MaterialTheme.colorScheme.surface,
-    content: (@Composable () -> Unit)? = null,
-) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Surface(Modifier.sizeIn(minWidth = 22.dp, minHeight = 22.dp), shape = CircleShape, color = badge) {
-            Box(Modifier.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    number.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = PwnMuted,
-                )
+            Column {
+                doses.forEachIndexed { index, dose ->
+                    val photo = photos[dose.medicationId].orEmpty()
+                    DoseRow(dose, photo, nowMinute, rule = index != doses.lastIndex) {
+                        if (dose.taken) onUndo(dose) else onTake(dose)
+                    }
+                }
+            }
+            AdherenceSection(adherence)
+            MedSection(
+                stringResource(R.string.med_list_title),
+                // Only where there is one: an icon that opens an empty page is a promise it cannot keep.
+                end = { if (hasCourseHistory) HistoryIcon(stringResource(R.string.med_history), onCourseHistory) },
+            ) {
+                if (running.isEmpty()) Text(stringResource(R.string.med_empty_title), color = PwnMuted)
+                running.forEachIndexed { index, course ->
+                    CourseRow(course, rule = index != running.lastIndex) { onOpenCourse(course) }
+                }
+                MedAddButton(stringResource(R.string.med_add), onAddCourse)
             }
         }
-        Spacer(Modifier.size(10.dp))
-        // A heading, so a screen reader can skim the summary's cards and the form's steps by them.
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        content?.invoke()
-    }
-}
 
-@Composable
-private fun NoCoursesCard(onAdd: () -> Unit) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // The pill, not the doctor. What is missing here is a course of medicine; the doctor
-            // is what the tab itself is called, and drawing it over "No course is running" would say
-            // the page was empty of doctors.
-            Image(
-                themePainterResource(R.drawable.ic_art_pills),
-                contentDescription = null,
-                modifier = Modifier.size(84.dp),
-            )
-            Text(
-                stringResource(R.string.med_empty_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                stringResource(R.string.med_empty_body),
-                color = PwnMuted,
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(2.dp))
-            MedAddButton(onAdd)
-        }
+        VisitsSection(appointments, nowMs, zone, onAddVisit, onOpenVisit, onVisitHistory)
+        Spacer(Modifier.height(6.dp))
+        MedTiles(statuses, history, sex, onCheckups, onMedicalHistory, onLabs, onPain)
+        // What a visit is for: the record on paper, for whoever the person sits across a desk from.
+        PwnRow(
+            stringResource(R.string.report_menu),
+            sub = stringResource(R.string.report_menu_body),
+            icon = Icons.Outlined.Description,
+            rule = false,
+            onClick = onReport,
+        )
+        AllergyTestNote(allergies)
     }
 }
 
 /**
- * "Add a medicine", white with an outline on its tinted card, as the booking button below it is:
- * the page's buttons are to look alike, and white.
+ * One page of the tab: [hero] on the ground, and the sheet's own scroll under it, down to the bar
+ * the app keeps at the foot.
  */
 @Composable
-private fun MedAddButton(onAdd: () -> Unit) {
-    OutlinedButton(
+internal fun MedFrame(
+    modifier: Modifier,
+    hero: @Composable () -> Unit,
+    scroll: ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxSize()) {
+        hero()
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                .panelVerticalScroll(scroll)
+                .padding(horizontal = 20.dp)
+                .padding(bottom = LocalBottomBarInset.current + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
+    }
+}
+
+/**
+ * A section of a page: its name, what stands at the name's [end], and its rows straight on the sheet.
+ * The [first] one needs no air over its name: the sheet's rounded edge is that already.
+ */
+@Composable
+internal fun MedSection(
+    title: String,
+    end: (@Composable () -> Unit)? = null,
+    first: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = if (first) 0.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // A heading, so a screen reader can skim the page by its sections.
+            Text(
+                title,
+                Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+            )
+            end?.invoke()
+        }
+        content()
+    }
+}
+
+/** The clock beside a list's name, which opens what has left the list. */
+@Composable
+private fun HistoryIcon(description: String, onClick: () -> Unit) {
+    IconButton(onClick) { Icon(Icons.Outlined.History, description, tint = MaterialTheme.colorScheme.primary) }
+}
+
+/** The pages behind the tab, each with the one thing worth knowing before it is opened. */
+@Composable
+private fun MedTiles(
+    statuses: List<CheckupStatus>,
+    history: List<MedicalHistoryRow>,
+    sex: String,
+    onCheckups: () -> Unit,
+    onMedicalHistory: () -> Unit,
+    onLabs: () -> Unit,
+    onPain: () -> Unit,
+) {
+    val first = remember(statuses) { statuses.mostPressing() }
+    val kinds = remember(sex) { historyKindsFor(sex) }
+    val written = history.count { it.historyKind() in kinds }
+    val tiles = listOf(
+        MedTile(R.drawable.ic_art_labs, stringResource(R.string.labs_title), null, onLabs),
+        MedTile(R.drawable.ic_art_pain, stringResource(R.string.pain_title), null, onPain),
+        MedTile(
+            R.drawable.ic_art_doctor,
+            stringResource(R.string.checkup_title),
+            first?.let { "${stringResource(it.checkup.titleRes)} · ${nextDueText(it)}" },
+            onCheckups,
+        ),
+        MedTile(
+            R.drawable.ic_art_history,
+            stringResource(R.string.history_title),
+            if (written == 0) {
+                stringResource(R.string.history_none)
+            } else {
+                pluralStringResource(R.plurals.backup_records, written, written)
+            },
+            onMedicalHistory,
+        ),
+    )
+    // Two by two: a grid that fits three to a row would leave the fourth alone on the next.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(2).forEach { pair ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { tile ->
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        PwnTile(tile.art, tile.title, tile.detail, onClick = tile.onClick)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private class MedTile(val art: Int, val title: String, val detail: String?, val onClick: () -> Unit)
+
+/** The examination to speak of first: the one longest past its date, else the next to fall due. */
+internal fun List<CheckupStatus>.mostPressing(): CheckupStatus? =
+    filter { it.daysLeft != null }.minByOrNull { it.daysLeft ?: 0L } ?: firstOrNull()
+
+/** How much of the window the front page's capsule takes. */
+private const val MED_MAIN_SHARE = 0.45f
+
+/** What adds one more line to the list above it. */
+@Composable
+private fun MedAddButton(label: String, onAdd: () -> Unit) {
+    PwnOutlinedButton(
         onClick = onAdd,
-        modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.minimumTarget),
     ) {
         Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
         Spacer(Modifier.size(8.dp))
-        Text(stringResource(R.string.med_add))
+        Text(label)
     }
 }
 
-/**
- * Why no dose will be announced ([reminderBlock]), and the one button that lifts it: white with an
- * outline on its tinted card, as the page's other buttons are.
- */
+/** Why no dose will be announced ([ReminderBlock]), and the one button that lifts it. */
 @Composable
 private fun ReminderBlockCard(block: ReminderBlock, onLift: () -> Unit) {
     PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Outlined.NotificationsNone, null, tint = PwnMuted)
+                Icon(Icons.Outlined.NotificationsNone, null, tint = MaterialTheme.colorScheme.primary)
                 Text(stringResource(block.bodyRes), style = MaterialTheme.typography.bodyMedium)
             }
-            OutlinedButton(
-                onClick = onLift,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) { Text(stringResource(block.actionRes)) }
+            Button(onClick = onLift, modifier = Modifier.fillMaxWidth()) { Text(stringResource(block.actionRes)) }
         }
     }
 }
 
 /**
- * What today asks for: the time on the right, the name and the instruction on the left, and the
- * course's photograph before the name where it has one ([photos], by course id).
+ * One dose of the day, and the whole of it is the button: a capsule that is filled once the dose is
+ * marked, or the course's photograph where it has one, then the name and the instruction, and at the end
+ * the hour it is for and what became of it.
  */
 @Composable
-private fun TodayDosesCard(
-    doses: List<PlannedDose>,
-    photos: Map<Long, String>,
-    nowMinute: Int,
-    onTake: (PlannedDose) -> Unit,
-    onUndo: (PlannedDose) -> Unit,
-) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val left = doses.count { !it.taken }
-            MedSectionHeader(1, stringResource(R.string.med_today_title)) {
-                if (doses.isNotEmpty()) {
-                    Text(
-                        if (left == 0) {
-                            stringResource(R.string.med_today_all_done)
-                        } else {
-                            pluralStringResource(R.plurals.med_today_left, left, left)
-                        },
-                        color = if (left == 0) PwnGreen else PwnIndigo,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            // Every course has ended, or every one of them starts tomorrow.
-            if (doses.isEmpty()) {
-                Text(stringResource(R.string.med_today_none), color = PwnMuted)
-            }
-            doses.forEachIndexed { index, dose ->
-                DoseRow(dose, photos[dose.medicationId].orEmpty(), nowMinute, onTake, onUndo)
-                if (index != doses.lastIndex) HorizontalDivider(color = PwnBorder)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DoseRow(
-    dose: PlannedDose,
-    photo: String,
-    nowMinute: Int,
-    onTake: (PlannedDose) -> Unit,
-    onUndo: (PlannedDose) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        MedicineGlyph(photo, dose.name, 46.dp) {
-            PwnGlyph(
-                R.drawable.ic_art_pills,
-                Icons.Outlined.Medication,
-                if (dose.taken) PwnGreenSoft else PwnIndigoSoft,
-                null,
-                Modifier.size(46.dp),
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            // Wrapped rather than cut to one line: this is the name of what the button beside it
-            // marks as taken, and two courses that share a prefix would be one ellipsis apart at a
-            // large font. The row is top-aligned, so it simply grows.
-            Text(
-                dose.name,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                listOfNotNull(
-                    stringResource(R.string.med_dose_on_waking).takeIf { dose.onWaking },
-                    dose.dose.takeIf { it.isNotBlank() },
-                    stringResource(dose.food.titleRes).takeIf { dose.food != MedFood.ANY },
-                ).joinToString(" · "),
-                color = PwnMuted,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // Keyed on whether the dose is marked, so the swap plays once per tap and never otherwise;
-        // the side fading out keeps the dose it was drawn from rather than borrowing the new one.
-        AnimatedContent(
-            targetState = dose,
-            contentKey = { it.taken },
-            contentAlignment = Alignment.TopEnd,
-            transitionSpec = { fadeIn(PwnMotion.effects()) togetherWith fadeOut(PwnMotion.effects()) },
-            label = "dose mark",
-        ) { shown -> DoseAction(shown, nowMinute, onTake, onUndo) }
-    }
-}
-
-/** The right of a dose row: when it was taken, is due or is late, and the one button that changes it. */
-@Composable
-private fun DoseAction(
-    dose: PlannedDose,
-    nowMinute: Int,
-    onTake: (PlannedDose) -> Unit,
-    onUndo: (PlannedDose) -> Unit,
-) {
-    // A dose of the evening before, still listed past midnight, is late whatever the clock says now.
+private fun DoseRow(dose: PlannedDose, photo: String, nowMinute: Int, rule: Boolean, onTap: () -> Unit) {
+    // The evening before's dose, still listed past midnight, is late whatever the clock says now — and
+    // says so: tonight's dose of the course has the same name and time.
+    val yesterday = if (dose.day != null) stringResource(R.string.pain_onset_yesterday) else null
     val late = !dose.taken && (dose.day != null || nowMinute > dose.minuteOfDay)
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val takenAt = dose.takenAtMs
-        when {
-            takenAt != null -> Column(horizontalAlignment = Alignment.End) {
-                // Which dose it was above when it was taken: two of one course marked together read the
-                // same otherwise, and the evening before's, marked past midnight, says so.
-                val yesterday = if (dose.day != null) stringResource(R.string.pain_onset_yesterday) else null
-                val time = clockText(dose.minuteOfDay).takeIf { !dose.onWaking }
-                if (yesterday != null || time != null) {
-                    Text(
-                        listOfNotNull(yesterday, time).joinToString(" "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+    val hour = clockText(dose.minuteOfDay).takeIf { !dose.onWaking }
+    PwnRow(
+        title = dose.name,
+        // Said as a tick that is on or off, with the dose's own words: every row of the day is one.
+        modifier = Modifier.toggleable(value = dose.taken, role = Role.Checkbox) { onTap() },
+        sub = listOfNotNull(
+            stringResource(R.string.med_dose_on_waking).takeIf { dose.onWaking },
+            dose.dose.takeIf { it.isNotBlank() },
+            stringResource(dose.food.titleRes).takeIf { dose.food != MedFood.ANY },
+        ).joinToString(" · "),
+        lead = {
+            Box {
+                // The row's tap marks the dose; the photograph opens from the course's own page.
+                MedicineGlyph(photo, dose.name, DOSE_GLYPH, openable = false) { DoseCapsule(dose.taken) }
+                if (dose.taken && isMedicinePhotoName(photo)) {
+                    Box(Modifier.align(Alignment.BottomEnd)) { SelectedTick() }
                 }
+            }
+        },
+        rule = rule,
+    ) {
+        Column(Modifier.widthIn(max = rowEndWidth()), horizontalAlignment = Alignment.End) {
+            // The hour it is for stays beside what became of it: two doses of one course read the same otherwise.
+            listOfNotNull(yesterday, hour).takeIf { it.isNotEmpty() }?.let {
+                Text(it.joinToString(" "), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End)
+            }
+            val said = dose.takenAtMs?.let { takenAt ->
                 val at = Instant.ofEpochMilli(takenAt).atZone(ZoneId.systemDefault())
+                stringResource(R.string.med_dose_taken_at, clockText(at.hour * 60 + at.minute))
+            } ?: stringResource(R.string.med_dose_late).takeIf { late }
+            said?.let {
                 Text(
-                    stringResource(
-                        R.string.med_dose_taken_at,
-                        clockText(at.hour * 60 + at.minute),
-                    ),
-                    color = PwnGreen,
+                    it,
+                    color = if (dose.taken) MaterialTheme.colorScheme.primary else PwnWarn,
                     style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.End,
                 )
-            }
-
-            // Its time stays beside the warning: two late doses of one course read the same otherwise.
-            late -> Column(horizontalAlignment = Alignment.End) {
-                // The evening before's says so: tonight's dose of the course has the same name and time.
-                val yesterday = if (dose.day != null) stringResource(R.string.pain_onset_yesterday) else null
-                if (!dose.onWaking || yesterday != null) {
-                    Text(
-                        listOfNotNull(yesterday, clockText(dose.minuteOfDay).takeIf { !dose.onWaking })
-                            .joinToString(" "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Text(
-                    stringResource(R.string.med_dose_late),
-                    color = PwnWarn,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            !dose.onWaking -> Text(
-                clockText(dose.minuteOfDay),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        // Material 3 Expressive's pressed shape, as the wide button has it: the round button
-        // squares its corners under the finger and springs back when it lifts.
-        val interaction = remember { MutableInteractionSource() }
-        val pressed by interaction.collectIsPressedAsState()
-        val corner by animateDpAsState(
-            if (pressed) PwnCorners.medium else ButtonDefaults.MinHeight / 2,
-            PwnMotion.fastSpatial(),
-            label = "dose button corner",
-        )
-        // Said with the dose it acts on. In a screen reader's list of a card's actions, "Undo" on
-        // its own does not say which of the day's doses it takes back.
-        val time = if (dose.onWaking) {
-            stringResource(R.string.med_dose_on_waking)
-        } else {
-            clockText(dose.minuteOfDay)
-        }
-        // The evening before's dose is said to be, beside tonight's of the same course and time.
-        val subject = if (dose.day != null) "${stringResource(R.string.pain_onset_yesterday)} $time" else time
-        val spoken = stringResource(
-            if (dose.taken) R.string.med_a11y_undo_dose else R.string.med_a11y_mark_dose,
-            dose.name,
-            subject,
-        )
-        // Filled, not outlined: an outline on a white card reads as a label rather than a button,
-        // in both themes.
-        FilledTonalButton(
-            onClick = { if (dose.taken) onUndo(dose) else onTake(dose) },
-            modifier = Modifier.semantics { contentDescription = spoken },
-            shape = RoundedCornerShape(corner),
-            contentPadding = DOSE_BUTTON_PADDING,
-            interactionSource = interaction,
-        ) {
-            if (dose.taken) {
-                Text(stringResource(R.string.med_dose_undo))
-            } else {
-                Icon(Icons.Outlined.Check, null, Modifier.size(17.dp))
-                Spacer(Modifier.size(6.dp))
-                Text(stringResource(R.string.med_dose_take))
             }
         }
     }
 }
 
-private val DOSE_BUTTON_PADDING = PaddingValues(
-    horizontal = 14.dp,
-    vertical = 6.dp,
-)
+/** A dose as a capsule: an outline while it waits, filled once it is marked. */
+@Composable
+private fun DoseCapsule(taken: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    val seam = MaterialTheme.colorScheme.background
+    val edge = PwnMuted
+    val full by animateFloatAsState(if (taken) 1f else 0f, PwnMotion.effects(), label = "dose")
+    Canvas(Modifier.size(DOSE_GLYPH, DOSE_GLYPH * 0.56f)) {
+        val line = 2.dp.toPx()
+        val round = CornerRadius(size.height / 2)
+        drawRoundRect(accent.copy(alpha = full), cornerRadius = round)
+        drawRoundRect(
+            lerp(edge, accent, full),
+            topLeft = Offset(line / 2, line / 2),
+            size = Size(size.width - line, size.height - line),
+            cornerRadius = round,
+            style = Stroke(line),
+        )
+        drawLine(lerp(edge, seam, full), Offset(center.x, 0f), Offset(center.x, size.height), line)
+    }
+}
+
+private val DOSE_GLYPH = 46.dp
+
+/**
+ * As much of a row as the words at its end may take: at a large font they wrap rather than push the name
+ * out, and have a quarter more room to do it in, so that a word is not broken in the middle.
+ */
+@Composable
+private fun rowEndWidth(): Dp = 116.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.25f)
 
 /** Room for a whole label on a button that only has half a screen to say it in. */
-private val HALF_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+internal val HALF_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
 
 /**
- * A fortnight of doses as one row of bars: how much of each day's schedule was marked.
+ * A fortnight of doses as one row of columns: how much of each day's schedule was marked.
  *
- * Bars rather than a line, because the quantity is a share of a small whole number — three doses out
- * of four is a bar two thirds full, and a curve smoothed between such points would invent a
- * precision the record does not have. A full day is green, a partial one warm, an empty one grey:
- * the same three colours the legend names.
+ * Columns rather than a line, because the quantity is a share of a small whole number — three doses
+ * out of four is a column three quarters full, and a curve smoothed between such points would invent a
+ * precision the record does not have.
  */
 @Composable
-private fun AdherenceCard(days: List<MedDay>) {
+private fun AdherenceSection(days: List<MedDay>) {
     val planned = days.sumOf(MedDay::planned)
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val title = stringResource(R.string.med_chart_title)
-            // How to read the bars sits behind the question mark beside their heading; the figures
-            // and the legend stay on the card. With no chart drawn there is nothing to explain.
-            MedSectionHeader(
-                2,
-                title,
-                content = if (planned > 0) {
-                    { HelpDot(title) { Text(stringResource(R.string.med_chart_legend)) } }
-                } else {
-                    null
-                },
+    val title = stringResource(R.string.med_chart_title)
+    // How to read the columns sits behind the question mark. With no chart drawn there is nothing to explain.
+    MedSection(
+        title,
+        end = { if (planned > 0) HelpDot(title) { Text(stringResource(R.string.med_chart_legend)) } },
+    ) {
+        if (planned == 0) {
+            Text(stringResource(R.string.med_chart_empty), color = PwnMuted)
+            return@MedSection
+        }
+        val percent = (days.sumOf(MedDay::taken) * 100.0 / planned).roundToInt()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.med_chart_percent, percent),
+                Modifier.alignByBaseline(),
+                style = MaterialTheme.typography.headlineSmall,
             )
-            if (planned == 0) {
-                Text(stringResource(R.string.med_chart_empty), color = PwnMuted)
-                return@Column
-            }
-            val taken = days.sumOf(MedDay::taken)
-            val percent = (taken * 100.0 / planned).roundToInt()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.med_chart_percent, percent),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (percent >= MED_GOOD_ADHERENCE_PERCENT) PwnGreen else PwnWarn,
-                )
-                Spacer(Modifier.size(12.dp))
-                Text(
-                    pluralStringResource(R.plurals.med_chart_of, planned, planned),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            // Read here rather than inside the draw lambda, which cannot ask the theme itself.
-            // A bar is a shape, and a shape has to clear 3:1 against what it touches. Two things
-            // here touch: the day's slot against the card, and the kept part of a day against the
-            // rest of that slot. One colour cannot serve both — a track dark enough to be seen on
-            // white (L <= 0.30) is closer to the deep green and deep amber drawn over it than the
-            // 3:1 those need — so the slot keeps its pale fill and gains an outline, which is what
-            // carries its shape. The outline is PwnMuted: 5.46:1 on the white card, 9.43:1 on the
-            // night one. The fill stays surfaceVariant, where the kept part reads 5.01:1 by day
-            // and 6.42:1 at night against it.
-            //
-            // PwnWarn rather than PwnOrange, which is 2.29:1 against that fill: PwnWarn is the same
-            // orange deepened for daylight, and its night half is what the tertiary resolves to.
-            val empty = MaterialTheme.colorScheme.surfaceVariant
-            val edge = PwnMuted
-            val full = PwnGreen
-            val partial = PwnWarn
-            // A row of bars publishes nothing on its own, and the two figures above it are
-            // already text. What the drawing has to add is the shape of the fortnight: how many
-            // days were carried through, how many were half kept, how many went by untouched.
-            val spoken = stringResource(
-                R.string.med_chart_description,
-                days.count { it.planned > 0 && it.taken >= it.planned },
-                days.count { it.taken > 0 && it.taken < it.planned },
-                days.count { it.planned > 0 && it.taken == 0 },
+            Text(
+                pluralStringResource(R.plurals.med_chart_of, planned, planned),
+                Modifier.alignByBaseline(),
+                color = PwnMuted,
+                style = MaterialTheme.typography.bodyMedium,
             )
-            Canvas(
-                Modifier.fillMaxWidth().height(72.dp).semantics { contentDescription = spoken },
-            ) {
-                val slot = size.width / days.size
-                val bar = (slot - 6f).coerceAtLeast(2f)
-                val radius = CornerRadius(bar / 2f)
-                val hairline = Stroke(width = 1.dp.toPx())
-                // Oldest to today along the reading direction, the way the caption under the bars
-                // runs: that Row mirrors in a right-to-left language, and a canvas does not, so the
-                // slots are mirrored here too, or in Arabic "today" would stand under the oldest bar.
-                val rtl = layoutDirection == LayoutDirection.Rtl
-                days.forEachIndexed { index, day ->
-                    val slotIndex = if (rtl) days.lastIndex - index else index
-                    val left = slotIndex * slot + (slot - bar) / 2f
-                    drawRoundRect(empty, Offset(left, 0f), Size(bar, size.height), radius)
-                    if (day.planned > 0 && day.taken > 0) {
-                        val height = (day.share * size.height).toFloat().coerceAtLeast(bar)
-                        drawRoundRect(
-                            color = if (day.taken >= day.planned) full else partial,
-                            topLeft = Offset(left, size.height - height),
-                            size = Size(bar, height),
-                            cornerRadius = radius,
-                        )
-                    }
-                    // Last, and over both: a day nobody touched is nothing but this line, and on a
-                    // day half kept it is what says where the slot ends and the card begins.
-                    drawRoundRect(edge, Offset(left, 0f), Size(bar, size.height), radius, style = hairline)
+        }
+        // A row of columns publishes nothing on its own. What the drawing adds to the figures above it is
+        // the shape of the fortnight: the days carried through, half kept, and gone by untouched.
+        val spoken = stringResource(
+            R.string.med_chart_description,
+            days.count { it.planned > 0 && it.taken >= it.planned },
+            days.count { it.taken > 0 && it.taken < it.planned },
+            days.count { it.planned > 0 && it.taken == 0 },
+        )
+        val track = MaterialTheme.colorScheme.surfaceContainerHighest
+        val accent = MaterialTheme.colorScheme.primary
+        val foot = lerp(accent, MaterialTheme.colorScheme.background, 0.55f)
+        Canvas(Modifier.fillMaxWidth().height(76.dp).semantics { contentDescription = spoken }) {
+            val slot = size.width / days.size
+            val bar = (slot - 4.dp.toPx()).coerceAtLeast(2f)
+            val round = CornerRadius(7.dp.toPx())
+            val fill = Brush.verticalGradient(0f to accent, 0.45f to accent, 1f to foot)
+            // Oldest to today along the reading direction, as the caption under them runs: that row mirrors
+            // in a right-to-left language, and a canvas does not.
+            val rtl = layoutDirection == LayoutDirection.Rtl
+            days.forEachIndexed { index, day ->
+                val left = (if (rtl) days.lastIndex - index else index) * slot + (slot - bar) / 2f
+                drawRoundRect(track, Offset(left, 0f), Size(bar, size.height), round)
+                if (day.planned > 0 && day.taken > 0) {
+                    val height = (day.share * size.height).toFloat().coerceAtLeast(bar)
+                    drawRoundRect(fill, Offset(left, size.height - height), Size(bar, height), round)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    pluralStringResource(
-                        R.plurals.med_chart_days_ago,
-                        MED_CHART_DAYS - 1,
-                        MED_CHART_DAYS - 1,
-                    ),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    stringResource(R.string.med_today_title),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ChartKey(full, stringResource(R.string.med_chart_full))
-                ChartKey(partial, stringResource(R.string.med_chart_partial))
-                ChartKey(empty, stringResource(R.string.med_chart_none), edge = edge)
-            }
         }
-    }
-}
-
-/**
- * One swatch of the chart's legend. [edge] outlines it the way the bars are outlined: the empty
- * day's pale fill does not stand out from the card on its own, and without the ring its key would
- * be a word beside an invisible dot.
- */
-@Composable
-private fun ChartKey(color: Color, label: String, edge: Color? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            Modifier.size(9.dp),
-            shape = CircleShape,
-            color = color,
-            border = edge?.let { BorderStroke(1.dp, it) },
-        ) {}
-        Spacer(Modifier.size(6.dp))
-        Text(label, color = PwnMuted, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-/** Above this share the number reads as "holding to it" and turns green. */
-private const val MED_GOOD_ADHERENCE_PERCENT = 80
-
-/**
- * The courses still running or yet to start. Those that have ended are its history, and the clock in
- * the corner that opens it is there only when there is one ([onHistory] null otherwise): an icon
- * that opens an empty page is a promise the page cannot keep.
- */
-@Composable
-private fun CoursesCard(
-    medications: List<Medication>,
-    onAdd: () -> Unit,
-    onOpen: (Medication) -> Unit,
-    onDelete: (Medication) -> Unit,
-    onHistory: (() -> Unit)?,
-) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            MedSectionHeader(
-                3,
-                stringResource(R.string.med_list_title),
-                content = onHistory?.let { open ->
-                    {
-                        IconButton(
-                            onClick = open,
-                            colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-                        ) {
-                            Icon(Icons.Outlined.History, stringResource(R.string.med_history))
-                        }
-                    }
-                },
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                pluralStringResource(R.plurals.med_chart_days_ago, MED_CHART_DAYS - 1, MED_CHART_DAYS - 1),
+                color = PwnMuted,
+                style = MaterialTheme.typography.bodySmall,
             )
-            if (medications.isEmpty()) Text(stringResource(R.string.med_empty_title), color = PwnMuted)
-            medications.forEach { CourseRow(it, onOpen, onDelete) }
-            MedAddButton(onAdd)
+            Text(
+                stringResource(R.string.med_today_title),
+                color = PwnMuted,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
@@ -1456,100 +1331,53 @@ private fun CourseHistoryPage(
     courses: List<Medication>,
     onBack: () -> Unit,
     onOpen: (Medication) -> Unit,
-    onDelete: (Medication) -> Unit,
 ) {
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    MedFrame(
+        modifier,
+        hero = {
+            PwnTopBar(
+                stringResource(R.string.med_history),
+                onBack,
+                scene = remember { CapsuleScene(1f) },
+                share = 0.36f,
+            )
+        },
     ) {
-        PwnTopBar(stringResource(R.string.med_history), onBack)
-        PwnCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Emptied by a delete made here; the page is left standing rather than pulled away.
-                if (courses.isEmpty()) Text(stringResource(R.string.med_history_empty), color = PwnMuted)
-                courses.forEach { CourseRow(it, onOpen, onDelete) }
-            }
+        // Emptied by a delete made here; the page is left standing rather than pulled away.
+        if (courses.isEmpty()) Text(stringResource(R.string.med_history_empty), color = PwnMuted)
+        courses.forEachIndexed { index, course ->
+            CourseRow(course, rule = index != courses.lastIndex) { onOpen(course) }
         }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
-/** One course in a list: its photograph, name, schedule and end, with its edit and its bin. */
+/** One course in a list: its photograph, name, schedule and end. The row opens its page. */
 @Composable
-private fun CourseRow(medication: Medication, onOpen: (Medication) -> Unit, onDelete: (Medication) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        MedicineGlyph(medication.photo, medication.name, 40.dp) {
-            PwnGlyph(
-                R.drawable.ic_art_pills,
-                Icons.Outlined.Medication,
-                PwnIndigoSoft,
-                null,
-                Modifier.size(40.dp),
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            // Wrapped, as on today's list: the name is what tells two courses apart.
-            Text(
-                medication.name,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                courseSummary(medication),
-                color = PwnMuted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            contentsSummary(medication)?.let {
-                Text(
-                    it,
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+private fun CourseRow(medication: Medication, rule: Boolean, onOpen: () -> Unit) {
+    PwnRow(
+        title = medication.name,
+        sub = listOfNotNull(
+            courseSummary(medication).takeIf { it.isNotEmpty() },
+            contentsSummary(medication),
+            medication.endDay?.let { stringResource(R.string.med_course_until, it.asShownDay()) }
+                ?: stringResource(R.string.med_end_open),
+        ).joinToString("\n"),
+        lead = {
+            MedicineGlyph(medication.photo, medication.name, 44.dp, openable = false) {
+                PwnDisc(Icons.Outlined.Medication)
             }
-            // The column holds an ISO day, and printing it raw would put "до 2026-10-06"
-            // in a list whose very next row says "15 сентября 2026, вт в 10:30". A
-            // day a hand-edited backup left unparseable still shows as it stands
-            // rather than taking the row down.
-            val endsOn = medication.endDay
-            val endsShown = endsOn?.let { day ->
-                val parsed = day.toLocalDateOrNull()
-                if (parsed == null) day else parsed.formatLongDay()
-            }
-            Text(
-                endsShown?.let { stringResource(R.string.med_course_until, it) }
-                    ?: stringResource(R.string.med_end_open),
-                color = PwnMuted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        // Both labels name the course: read out of the row, as a screen reader's list
-        // of actions reads them, a bare "Delete" does not say which course goes.
-        IconButton(onClick = {
-            onOpen(medication)
-        }, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-            Icon(
-                Icons.Outlined.Edit,
-                stringResource(R.string.med_a11y_edit_course, medication.name),
-            )
-        }
-        // Edit stays a quiet glyph; only the bin is drawn, so the destructive one of
-        // the pair is the one the eye lands on without any red being spent on it.
-        IconButton(onClick = { onDelete(medication) }) {
-            Image(
-                themePainterResource(R.drawable.ic_art_delete),
-                stringResource(R.string.med_a11y_delete_course, medication.name),
-                Modifier.size(26.dp),
-            )
-        }
-    }
+        },
+        rule = rule,
+        onClick = onOpen,
+    )
 }
+
+/**
+ * A stored day as a person reads it. One a hand-edited backup left unparseable still shows as it stands
+ * rather than taking the row down.
+ */
+@Composable
+private fun String.asShownDay(): String = toLocalDateOrNull()?.formatLongDay() ?: this
 
 /** "1 таблетка · 08:00, 20:00 · После еды", with the empty parts left out. */
 @Composable
@@ -1590,190 +1418,175 @@ private fun contentsSummary(medication: Medication): String? {
         .takeIf { it.isNotEmpty() }
 }
 
-/**
- * The diary, and the one card of the summary that carries a colour of its own.
- *
- * Booking is the only thing on this screen a person does ahead of time rather than about today, and
- * the tint is what makes it findable in a column of five white cards.
- * The rows inside carry the specialty's icon on a white disc, which is what keeps them legible on
- * the tint.
- */
+/** The diary: what is booked, what has passed with nobody saying how it went, and one more to book. */
 @Composable
-private fun VisitsCard(
+private fun VisitsSection(
     appointments: List<Appointment>,
     nowMs: Long,
     zone: ZoneId,
     onAdd: () -> Unit,
     onOpen: (Appointment) -> Unit,
     onHistory: () -> Unit,
-    onReport: () -> Unit,
 ) {
     val upcoming = remember(appointments, nowMs) { upcomingAppointments(appointments, nowMs) }
     val pastDue = remember(appointments, nowMs) { pastDueAppointments(appointments, nowMs) }
-    PwnCard(
-        Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
+    MedSection(
+        stringResource(R.string.visit_title),
+        end = { HistoryIcon(stringResource(R.string.visit_history), onHistory) },
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.visit_title),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                IconButton(onClick = onHistory, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                    Icon(Icons.Outlined.History, stringResource(R.string.visit_history))
-                }
-            }
-            if (upcoming.isEmpty() && pastDue.isEmpty()) {
-                Text(stringResource(R.string.visit_empty), color = PwnMuted)
-            }
-            upcoming.forEach { VisitRow(it, zone, onOpen) }
-            // A date that has passed with nothing marked is the one thing this list must not hide:
-            // the visit either happened, in which case it winds a screening clock, or it was missed.
-            if (pastDue.isNotEmpty()) {
-                // The token itself, on this card's primaryContainer too: the deepened daylight
-                // amber reads 5.32:1 on that pale indigo, and the night one 6.23:1.
-                Text(
-                    stringResource(R.string.visit_past_title),
-                    color = PwnWarn,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                pastDue.forEach { VisitRow(it, zone, onOpen) }
-            }
-            OutlinedButton(
-                onClick = onAdd,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-            ) {
-                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.visit_add))
-            }
-            // What a visit is for, under a rule: the record on paper, for whoever the person sits
-            // across a desk from. Here rather than in the profile, a tab away from the doctor it is made for.
-            DeviceCardDivider()
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onReport).padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Image(themePainterResource(R.drawable.ic_art_doctor), null, Modifier.size(40.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.report_menu), fontWeight = FontWeight.SemiBold)
-                    Text(
-                        stringResource(R.string.report_menu_body),
-                        color = PwnMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
-            }
+        if (upcoming.isEmpty() && pastDue.isEmpty()) Text(stringResource(R.string.visit_empty), color = PwnMuted)
+        upcoming.forEachIndexed { index, visit -> VisitRow(visit, zone, rule = index != upcoming.lastIndex, onOpen) }
+        // A date that has passed with nothing marked is the one thing this list must not hide:
+        // the visit either happened, in which case it winds a screening clock, or it was missed.
+        if (pastDue.isNotEmpty()) {
+            Text(
+                stringResource(R.string.visit_past_title),
+                color = PwnWarn,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            pastDue.forEachIndexed { index, visit -> VisitRow(visit, zone, rule = index != pastDue.lastIndex, onOpen) }
         }
+        MedAddButton(stringResource(R.string.visit_add), onAdd)
     }
 }
 
+/** One appointment in a list: whom it is with, when, and where. */
 @Composable
-internal fun VisitRow(appointment: Appointment, zone: ZoneId, onOpen: (Appointment) -> Unit) {
-    val at = Instant.ofEpochMilli(appointment.atMs).atZone(zone)
-    Row(
-        // A row that opens a page says it is a button, not only that it can be tapped.
-        Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(appointment) }.padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Image(themePainterResource(specialtyArt(appointment.specialty)), null, Modifier.size(40.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                specialtyLabel(appointment.specialty),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                stringResource(
-                    R.string.visit_at,
-                    at.toLocalDate().formatLongDay(),
-                    clockText(at.hour * 60 + at.minute),
-                ),
-                color = PwnMuted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            listOfNotNull(
-                appointment.doctor.takeIf { it.isNotBlank() },
-                appointment.place.takeIf { it.isNotBlank() },
-            )
-                .takeIf { it.isNotEmpty() }
-                ?.let {
-                    Text(
-                        it.joinToString(" · "),
-                        color = PwnMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-        }
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
-    }
+internal fun VisitRow(appointment: Appointment, zone: ZoneId, rule: Boolean = true, onOpen: (Appointment) -> Unit) {
+    PwnRow(
+        title = specialtyLabel(appointment.specialty),
+        sub = listOf(appointment.whenText(zone), appointment.doctor, appointment.place)
+            .filter(String::isNotBlank).joinToString(" · "),
+        lead = { SpecialtyGlyph(appointment.specialty) },
+        rule = rule,
+        onClick = { onOpen(appointment) },
+    )
+}
+
+/** The picture of a kind of doctor, on a disc the size of the line icons' own. */
+@Composable
+private fun SpecialtyGlyph(specialty: String) =
+    PwnGlyph(specialtyArt(specialty), Icons.Outlined.MedicalServices, null, Modifier.size(44.dp))
+
+/** "15 September 2026, Tue at 10:30". */
+@Composable
+private fun Appointment.whenText(zone: ZoneId): String {
+    val at = Instant.ofEpochMilli(atMs).atZone(zone)
+    return stringResource(R.string.visit_at, at.toLocalDate().formatLongDay(), clockText(at.hour * 60 + at.minute))
 }
 
 /**
- * The examinations that apply at this age and sex: name, interval, and when the next one is due.
- *
- * One line each, and the detail — how much of the interval has gone, when the last visit was, and
- * the two things a person can do about it — lives on its own page. A summary that carried four
- * buttons per row would be a wall of buttons.
+ * The examinations that apply at this age and sex, and how far the most pressing of them has got: a
+ * dial that is full once its interval has run out. Each row opens that examination's own page, with
+ * its last visit and the two things that can be done about it.
  */
 @Composable
-private fun CheckupsCard(statuses: List<CheckupStatus>, onOpen: (Checkup) -> Unit) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                stringResource(R.string.checkup_title),
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+private fun CheckupsPage(
+    modifier: Modifier,
+    statuses: List<CheckupStatus>,
+    onBack: () -> Unit,
+    onOpen: (Checkup) -> Unit,
+) {
+    val first = remember(statuses) { statuses.mostPressing() }
+    val title = stringResource(R.string.checkup_title)
+    MedFrame(
+        modifier,
+        hero = {
+            CheckupHero(
+                title,
+                first?.let { "${stringResource(it.checkup.titleRes)}: ${intervalText(it.checkup)}" },
+                first,
+                onBack,
             )
-            statuses.forEach { status ->
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clickable(role = Role.Button) { onOpen(status.checkup) }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Image(
-                        themePainterResource(specialtyArt(status.checkup.name)),
-                        contentDescription = null,
-                        modifier = Modifier.size(40.dp),
-                    )
-                    Column(Modifier.weight(1f)) {
+        },
+    ) {
+        Column {
+            statuses.forEachIndexed { index, status ->
+                PwnRow(
+                    title = stringResource(status.checkup.titleRes),
+                    sub = listOfNotNull(
+                        intervalText(status.checkup),
+                        status.dueOn?.let { stringResource(R.string.checkup_next, it.formatLongDay()) },
+                    ).joinToString(" · "),
+                    lead = { SpecialtyGlyph(status.checkup.name) },
+                    rule = index != statuses.lastIndex,
+                    onClick = { onOpen(status.checkup) },
+                    trailing = {
+                        // Amber is for a date that has passed. With no visit on record nobody is behind on anything.
                         Text(
-                            stringResource(status.checkup.titleRes),
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            listOf(intervalText(status.checkup), nextDueText(status))
-                                .joinToString(" · "),
+                            checkupStatusText(status),
+                            Modifier.widthIn(max = rowEndWidth()),
                             color = if (status.overdue) PwnWarn else PwnMuted,
                             style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.End,
                         )
-                    }
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
-                }
+                    },
+                )
             }
         }
     }
 }
 
+/** The dial of one examination: how much of its interval has gone, and when it is due. */
+@Composable
+private fun CheckupHero(title: String, sub: String?, status: CheckupStatus?, onBack: () -> Unit) {
+    val gone = status?.elapsedShare?.toFloat() ?: 0f
+    PwnTopBar(
+        title,
+        onBack,
+        sub = sub,
+        scene = remember(gone) { DialScene("checkup", gone) },
+        share = 0.46f,
+        over = {
+            status?.let {
+                val due = it.dueOn?.takeIf { _ -> !it.due }
+                // Kept inside the ring, whose size follows the field's height: a small window's is narrow.
+                Column(
+                    Modifier.align(Alignment.Center).fillMaxHeight(DIAL_INSIDE).aspectRatio(1f),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        due?.shortDay() ?: stringResource(R.string.checkup_due_now),
+                        Modifier.onField(),
+                        style = MaterialTheme.typography.displaySmall,
+                        maxLines = 1,
+                    )
+                    Text(
+                        if (it.lastDay == null) stringResource(R.string.checkup_never) else checkupStatusText(it),
+                        Modifier.onField(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        },
+        // What these are, and that none of it is a diagnosis.
+        content = {
+            HelpDot(stringResource(R.string.checkup_screen_title)) { Text(stringResource(R.string.checkup_body)) }
+        },
+    )
+}
+
+/** The side of the square that stands inside the dial, as a share of the field's height. */
+private const val DIAL_INSIDE = 0.54f
+
+/** A day as a figure large enough for the field: the day and the month, in the order the language has them. */
+@Composable
+private fun LocalDate.shortDay(): String {
+    val locale = LocalLocale.current.platformLocale
+    return format(remember(locale) { localizedDatePattern(locale, "ddMM", "dd.MM") })
+}
+
+/** [text] drawn on the field, in the face the app's headings have. */
+@Composable
+private fun rememberLetters(text: String): DotScene {
+    val resources = LocalResources.current
+    return remember(text, resources) { LettersScene(text, typeface = resources.getFont(R.font.geologica)) }
+}
+
 /**
- * The one card here that is not a screening, and is careful to say so.
+ * The one line here that is not a screening, and is careful to say so.
  *
  * It appears only for somebody who answered that they have never been tested, and it names the test
  * there is. What it deliberately does not do is put a clock on it: no body recommends testing a
@@ -1787,35 +1600,17 @@ private fun CheckupsCard(statuses: List<CheckupStatus>, onOpen: (Checkup) -> Uni
  * advice nobody published.
  */
 @Composable
-private fun AllergyTestCard(answer: AllergyAnswer) {
+private fun AllergyTestNote(answer: AllergyAnswer) {
     if (answer != AllergyAnswer.NotTested) return
-    PwnCard(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Image(themePainterResource(R.drawable.ic_art_labs), contentDescription = null, Modifier.size(40.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val title = stringResource(R.string.allergy_test_title)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        modifier = Modifier.weight(1f, fill = false).semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    // What the guidelines say about testing without symptoms: read once, behind
-                    // the question mark, not under the card on every visit to the tab.
-                    HelpDot(title) { Text(stringResource(R.string.allergy_test_note)) }
-                }
-                Text(
-                    stringResource(R.string.allergy_test_body),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
+    val title = stringResource(R.string.allergy_test_title)
+    PwnRow(
+        title,
+        sub = stringResource(R.string.allergy_test_body),
+        lead = { PwnGlyph(R.drawable.ic_art_labs, Icons.Outlined.MedicalServices, null, Modifier.size(44.dp)) },
+        rule = false,
+    ) {
+        // What the guidelines say about testing without symptoms: read once, behind the question mark.
+        HelpDot(title) { Text(stringResource(R.string.allergy_test_note)) }
     }
 }
 
@@ -1844,16 +1639,135 @@ private fun rememberWakeScheduleGate(onChosen: () -> Unit): () -> Unit {
 }
 
 /**
+ * One course, read: its last week on the field, a dot a dose, then when it is taken and for how long, what a
+ * dose holds, and the blood results beside it. The pencil opens the form.
+ *
+ * [week] is the last seven days the course ran, today last while it is running. A finger along the
+ * columns picks the day the line under the heading speaks of.
+ */
+@Composable
+@Suppress("LongParameterList")
+private fun CourseViewPage(
+    modifier: Modifier,
+    medication: Medication,
+    week: List<MedDay>,
+    bloodTests: List<SupplementResponse>,
+    sex: String,
+    imperial: Boolean,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    val locale = LocalLocale.current.platformLocale
+    val food = medication.foodRelation()
+    val foodText = stringResource(food.titleRes).takeIf { food != MedFood.ANY }
+    val times = if (medication.scheduleKind() == MedSchedule.WAKE) {
+        stringResource(R.string.med_dose_on_waking)
+    } else {
+        medication.timesText(stringResource(R.string.list_comma))
+    }
+    var picked by rememberSaveable(medication.id) { mutableIntStateOf(week.lastIndex) }
+    val chosen = picked.coerceIn(0, week.lastIndex)
+    val taken = remember(week) { week.map(MedDay::taken) }
+    val dayText = "${week[chosen].day.formatLongDay()}: ${markedText(week[chosen].taken, week[chosen].planned)}"
+    MedFrame(
+        modifier,
+        hero = {
+            PwnTopBar(
+                title = medication.name,
+                onBack = onBack,
+                sub = listOfNotNull(medication.dose.takeIf(String::isNotBlank), foodText).joinToString(" · "),
+                scene = remember(taken, chosen) { TallyScene("course", taken, chosen) },
+                share = 0.44f,
+                over = {
+                    HeroBars(
+                        count = week.size,
+                        selected = chosen,
+                        labels = week.mapIndexed { index, day ->
+                            index to day.day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, locale)
+                        },
+                        spoken = dayText,
+                        onSelected = { picked = it },
+                        side = 36f,
+                    )
+                },
+            ) {
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Outlined.Edit, stringResource(R.string.med_a11y_edit_course, medication.name))
+                }
+            }
+        },
+    ) {
+        MedSection(stringResource(R.string.mood_week_title), first = true) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    markedText(week.sumOf(MedDay::taken), week.sumOf(MedDay::planned)),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                // The columns say this to a screen reader themselves.
+                Text(
+                    dayText,
+                    Modifier.clearAndSetSemantics {},
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        if (isMedicinePhotoName(medication.photo)) {
+            MedicineGlyph(medication.photo, medication.name, 120.dp) {}
+        }
+        Column {
+            PwnRow(
+                stringResource(R.string.med_schedule),
+                sub = listOfNotNull(times.takeIf(String::isNotEmpty), foodText).joinToString(" · "),
+                icon = Icons.Outlined.Schedule,
+            )
+            val from = medication.startDay.asShownDay()
+            val until = medication.endDay?.asShownDay()
+            PwnRow(
+                stringResource(R.string.med_step_dates),
+                sub = if (until != null) {
+                    stringResource(R.string.history_between, from, until)
+                } else {
+                    "${stringResource(R.string.history_since, from)} · ${stringResource(R.string.med_end_open)}"
+                },
+                icon = Icons.Outlined.CalendarMonth,
+            )
+            contentsSummary(medication)?.let {
+                PwnRow(stringResource(R.string.med_contents_title), sub = it, icon = Icons.Outlined.Medication)
+            }
+            medication.note.takeIf(String::isNotBlank)?.let {
+                PwnRow(stringResource(R.string.visit_note), sub = it, icon = Icons.AutoMirrored.Outlined.Notes)
+            }
+        }
+        // When the reminder comes, which is not always the hour on the row above.
+        if (food != MedFood.ANY) {
+            Text(stringResource(food.hintRes), color = PwnMuted, style = MaterialTheme.typography.bodyMedium)
+        }
+        CourseBloodTests(bloodTests, sex, imperial)
+        AttachmentList(medication.attachments)
+    }
+}
+
+/** The days a course's own page looks back over. */
+private const val COURSE_WEEK = 7
+
+/** "12 of 14 doses marked". */
+@Composable
+private fun markedText(taken: Int, planned: Int): String = stringResource(
+    R.string.report_lab_context_marked,
+    taken,
+    pluralStringResource(R.plurals.report_lab_context_doses, planned, planned),
+)
+
+/**
  * Adding a medicine, or correcting one. Its own page rather than a card in the list: there are ten
- * fields here, and a form that unfolds inside a summary pushes everything else out of reach.
+ * fields here, and a form that unfolds inside a summary pushes everything else out of reach. The hours
+ * chosen stand on the clock above it.
  */
 @Composable
 private fun CoursePage(
     modifier: Modifier,
     form: CourseFormState,
-    bloodTests: List<SupplementResponse>,
-    sex: String,
-    imperial: Boolean,
     onBack: () -> Unit,
     onDelete: (() -> Unit)?,
     onSave: () -> Unit,
@@ -1865,115 +1779,105 @@ private fun CoursePage(
     // shrink left under a page that has gone answers to that page, not to the next one opened.
     var photoShrinking by remember { mutableStateOf(false) }
     val chooseWake = rememberWakeScheduleGate { form.schedule = MedSchedule.WAKE }
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        PwnTopBar(
-            title = stringResource(
-                if (form.editingId == 0L) R.string.med_add else R.string.med_course_edit_title,
-            ),
-            onBack = onBack,
-            content = medDeleteAction(onDelete),
-        )
-        Column(
-            Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // Numbered blocks, as booking a visit is: what it is, when it is
-            // taken, for how long, then the note and the files. One column of ten fields would give
-            // the note the weight of the name.
-            StepCard(1, stringResource(R.string.med_step_medicine)) {
-                val context = LocalContext.current
-                MedicineNameWithPhoto(
-                    name = form.name,
-                    shown = when {
-                        form.pendingPhoto -> pendingMedicinePhoto(context)
-                        isMedicinePhotoName(form.photo) -> File(medicinePhotoDir(context), form.photo)
-                        else -> null
-                    },
-                    version = form.photoVersion,
-                    onTaken = form::photoTaken,
-                    onRemove = form::removePhoto,
-                    onShrinking = { photoShrinking = it },
-                ) {
-                    CountedField(
-                        value = form.name,
-                        onValue = { form.name = it.take(MED_NAME_MAX) },
-                        label = stringResource(R.string.med_name),
-                        max = MED_NAME_MAX,
+    MedFrame(
+        modifier,
+        hero = {
+            val onWaking = form.schedule == MedSchedule.WAKE
+            val minutes = if (onWaking) listOf(MED_DEFAULT_WAKE_MINUTE) else form.times.sorted()
+            PwnTopBar(
+                title = stringResource(if (form.editingId == 0L) R.string.med_add else R.string.med_course_edit_title),
+                onBack = onBack,
+                scene = remember(minutes) { ClockScene("course", minutes.map { it / 60f }) },
+                share = 0.42f,
+                over = {
+                    HeroFigure(
+                        minutes.size.toDouble().shown(),
+                        if (onWaking) {
+                            stringResource(R.string.med_dose_on_waking)
+                        } else {
+                            pluralStringResource(R.plurals.med_times_a_day, minutes.size)
+                        },
                     )
-                }
-                CountedField(
-                    value = form.dose,
-                    onValue = { form.dose = it.take(MED_NAME_MAX) },
-                    label = stringResource(R.string.med_dose_label),
-                    max = MED_NAME_MAX,
-                )
-                DoseContentsField(form)
-            }
-            // Read-only and a card of its own, so it stands between the steps rather than in one.
-            CourseBloodTests(bloodTests, sex, imperial)
-            StepCard(2, stringResource(R.string.med_schedule)) {
-                PwnSegmentedControl(
-                    options = listOf(
-                        stringResource(R.string.med_schedule_clock) to null,
-                        stringResource(R.string.med_schedule_wake) to null,
-                    ),
-                    selected = if (form.schedule == MedSchedule.CLOCK) 0 else 1,
-                    onSelected = { if (it == 0) form.schedule = MedSchedule.CLOCK else chooseWake() },
-                )
-                if (form.schedule == MedSchedule.CLOCK) {
-                    FieldLabel(stringResource(R.string.med_times))
-                    if (form.times.isEmpty()) {
-                        Text(
-                            stringResource(R.string.med_times_empty),
-                            color = PwnMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        form.times.sorted().forEach { minute ->
-                            AssistChip(
-                                onClick = { form.times = form.times - minute },
-                                label = { Text(clockText(minute)) },
-                                trailingIcon = {
-                                    Icon(
-                                        Icons.Outlined.Close,
-                                        stringResource(R.string.common_delete),
-                                        Modifier.size(16.dp),
-                                    )
-                                },
-                                border = chipEdge(),
-                            )
-                        }
-                        AddTextButton(stringResource(R.string.med_add_time)) { addingTime = true }
-                    }
-                } else {
-                    // What "on waking" is timed by, said where it is chosen. Without a record of
-                    // the night it is a reminder at eight — and the estimate from the phone's use
-                    // is a record only once the app has been opened that morning, so for someone
-                    // who does not open it, eight is the time every day.
+                },
+                content = medDeleteAction(onDelete),
+            )
+        },
+    ) {
+        val context = LocalContext.current
+        Spacer(Modifier.height(4.dp))
+        MedicineNameWithPhoto(
+            name = form.name,
+            shown = when {
+                form.pendingPhoto -> pendingMedicinePhoto(context)
+                isMedicinePhotoName(form.photo) -> File(medicinePhotoDir(context), form.photo)
+                else -> null
+            },
+            version = form.photoVersion,
+            onTaken = form::photoTaken,
+            onRemove = form::removePhoto,
+            onShrinking = { photoShrinking = it },
+        ) {
+            CountedField(
+                value = form.name,
+                onValue = { form.name = it.take(MED_NAME_MAX) },
+                label = stringResource(R.string.med_name),
+                max = MED_NAME_MAX,
+            )
+        }
+        CountedField(
+            value = form.dose,
+            onValue = { form.dose = it.take(MED_NAME_MAX) },
+            label = stringResource(R.string.med_dose_label),
+            max = MED_NAME_MAX,
+        )
+        DoseContentsField(form)
+        MedSection(stringResource(R.string.med_schedule)) {
+            PwnSegmentedControl(
+                options = listOf(
+                    stringResource(R.string.med_schedule_clock) to null,
+                    stringResource(R.string.med_schedule_wake) to null,
+                ),
+                selected = if (form.schedule == MedSchedule.CLOCK) 0 else 1,
+                onSelected = { if (it == 0) form.schedule = MedSchedule.CLOCK else chooseWake() },
+            )
+            if (form.schedule == MedSchedule.CLOCK) {
+                if (form.times.isEmpty()) {
                     Text(
-                        stringResource(R.string.med_schedule_wake_hint, clockText(MED_DEFAULT_WAKE_MINUTE)),
+                        stringResource(R.string.med_times_empty),
                         color = PwnMuted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                // Four options, and "В любое время" in a quarter of the screen is two broken lines.
-                // The hints move into the list with them: they are what the choice is made on.
-                PwnChoiceField(
-                    label = stringResource(R.string.med_food),
-                    options = MedFood.entries.map { stringResource(it.titleRes) },
-                    details = MedFood.entries.map { stringResource(it.hintRes) },
-                    selected = MedFood.entries.indexOf(form.food),
-                    onSelected = { form.food = MedFood.entries[it] },
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    form.times.sorted().forEach { minute -> ChosenPill(clockText(minute)) { form.times -= minute } }
+                    AddTextButton(stringResource(R.string.med_add_time)) { addingTime = true }
+                }
+            } else {
+                // What "on waking" is timed by, said where it is chosen. Without a record of
+                // the night it is a reminder at eight — and the estimate from the phone's use
+                // is a record only once the app has been opened that morning, so for someone
+                // who does not open it, eight is the time every day.
+                Text(
+                    stringResource(R.string.med_schedule_wake_hint, clockText(MED_DEFAULT_WAKE_MINUTE)),
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
-            StepCard(3, stringResource(R.string.med_step_dates)) {
+            // Four options, and "В любое время" in a quarter of the screen is two broken lines.
+            // The hints move into the list with them: they are what the choice is made on.
+            PwnChoiceField(
+                label = stringResource(R.string.med_food),
+                options = MedFood.entries.map { stringResource(it.titleRes) },
+                details = MedFood.entries.map { stringResource(it.hintRes) },
+                selected = MedFood.entries.indexOf(form.food),
+                onSelected = { form.food = MedFood.entries[it] },
+            )
+        }
+        MedSection(stringResource(R.string.med_step_dates)) {
+            Column {
                 FieldButton(
                     label = stringResource(R.string.med_start_label),
                     value = form.start.formatLongDay(),
@@ -1986,34 +1890,26 @@ private fun CoursePage(
                     icon = Icons.Outlined.CalendarMonth,
                     onClick = { pickingEnd = true },
                 )
-                if (form.end != null) {
-                    TextButton(onClick = { form.end = null }) {
-                        Text(stringResource(R.string.med_end_clear))
-                    }
-                }
             }
-            val noteTitle = stringResource(R.string.med_note_label)
-            StepCard(4, noteTitle) {
-                CountedField(
-                    value = form.note,
-                    onValue = { form.note = it.take(MED_NOTE_MAX) },
-                    label = null,
-                    max = MED_NOTE_MAX,
-                    singleLine = false,
-                    description = noteTitle,
-                )
+            if (form.end != null) {
+                ClearTextButton(stringResource(R.string.med_end_clear)) { form.end = null }
             }
-            StepCard(5, stringResource(R.string.attachments_title)) {
-                AttachmentsField(form.attachments, showTitle = false) { form.attachments = it }
-            }
-            Button(
-                onClick = onSave,
-                enabled = form.valid && !photoShrinking,
-                modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                shape = CircleShape,
-            ) { Text(stringResource(R.string.common_save)) }
-            Spacer(Modifier.height(16.dp))
         }
+        val noteTitle = stringResource(R.string.med_note_label)
+        MedSection(noteTitle) {
+            CountedField(
+                value = form.note,
+                onValue = { form.note = it.take(MED_NOTE_MAX) },
+                label = null,
+                max = MED_NOTE_MAX,
+                singleLine = false,
+                description = noteTitle,
+            )
+        }
+        MedSection(stringResource(R.string.attachments_title)) {
+            AttachmentsField(form.attachments, showTitle = false) { form.attachments = it }
+        }
+        SaveButton(enabled = form.valid && !photoShrinking, onSave)
     }
     if (addingTime) {
         ClockTimePickerDialog(
@@ -2046,6 +1942,17 @@ private fun CoursePage(
     }
 }
 
+/** The end of a form: what is on it is kept. */
+@Composable
+internal fun SaveButton(enabled: Boolean, onSave: () -> Unit) {
+    Button(
+        onClick = onSave,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = PwnDimensions.mediumButtonHeight),
+        shape = CircleShape,
+    ) { Text(stringResource(R.string.common_save)) }
+}
+
 /**
  * The blood results on file beside a saved course whose label says what it holds, read-only: each
  * marker a nutrient on the label is read against, with the result before the course and the one
@@ -2059,30 +1966,24 @@ private fun CoursePage(
 private fun CourseBloodTests(responses: List<SupplementResponse>, sex: String, imperial: Boolean) {
     if (responses.isEmpty()) return
     val resources = LocalResources.current
-    val label = stringResource(R.string.labs_title)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        FieldLabel(label, Modifier.weight(1f, fill = false))
-        // What these results are and are not — no verdict on the course — beside the label.
-        HelpDot(label) { Text(stringResource(R.string.med_course_blood_tests_body)) }
-    }
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            responses.forEach { response ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(response.pairing.marker.titleRes), fontWeight = FontWeight.SemiBold)
-                    Text(
-                        response.responseLines(sex, imperial).joinToString(" ") { it.resolve(resources) },
-                        color = PwnMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+    val title = stringResource(R.string.labs_title)
+    // What these results are and are not — no verdict on the course — beside the heading.
+    MedSection(title, end = { HelpDot(title) { Text(stringResource(R.string.med_course_blood_tests_body)) } }) {
+        Column {
+            responses.forEachIndexed { index, response ->
+                PwnRow(
+                    stringResource(response.pairing.marker.titleRes),
+                    sub = response.responseLines(sex, imperial).joinToString(" ") { it.resolve(resources) },
+                    icon = Icons.Outlined.Bloodtype,
+                    rule = index != responses.lastIndex,
+                )
             }
         }
     }
 }
 
 /**
- * What one dose holds, for the course whose label lists it: folded into a button until wanted, the
+ * What one dose holds, for the course whose label lists it: folded into a row until wanted, the
  * way a note is, because most courses are a prescription whose dose is the box's business and this
  * is the section only a supplement fills.
  *
@@ -2095,40 +1996,25 @@ private fun CourseBloodTests(responses: List<SupplementResponse>, sex: String, i
 @Composable
 private fun DoseContentsField(form: CourseFormState) {
     if (!form.contentsOpen) {
-        OutlinedButton(
+        PwnRow(
+            stringResource(R.string.med_contents_title),
+            icon = Icons.Outlined.Medication,
+            rule = false,
             onClick = { form.contentsOpen = true },
-            // A floor, not a fixed height: at a large font the label wraps to a second line, and
-            // a fixed height would cut that line off.
-            modifier = Modifier.fillMaxWidth().heightIn(min = NOTE_BUTTON_HEIGHT),
-            shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-            border = BorderStroke(1.dp, PwnBorder),
-        ) {
-            Icon(Icons.Outlined.Add, null, Modifier.size(20.dp), tint = PwnMuted)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                stringResource(R.string.med_contents_title),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = PwnAccentInk,
-            )
-        }
+        )
         return
     }
     var adding by rememberSaveable { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FieldLabel(stringResource(R.string.med_contents_title))
+    MedSection(stringResource(R.string.med_contents_title)) {
         Text(
             stringResource(R.string.med_contents_presets_hint),
             color = PwnMuted,
             style = MaterialTheme.typography.bodySmall,
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SupplementPreset.entries.forEach { preset ->
                 val title = stringResource(preset.titleRes)
-                AssistChip(onClick = { form.addPreset(preset, title) }, label = { Text(title) }, border = chipEdge())
+                PwnFilterChip(selected = false, onClick = { form.addPreset(preset, title) }, label = title)
             }
         }
         form.contents.forEach { line ->
@@ -2146,20 +2032,17 @@ private fun DoseContentsField(form: CourseFormState) {
         }
         AddTextButton(stringResource(R.string.med_contents_add_nutrient)) { adding = !adding }
         if (adding) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Nutrient.entries
                     .filterNot { nutrient -> form.contents.any { it.nutrient == nutrient } }
                     .forEach { nutrient ->
-                        AssistChip(
+                        PwnFilterChip(
+                            selected = false,
                             onClick = {
                                 form.contents = form.contents + ContentLine(nutrient)
                                 adding = false
                             },
-                            label = { Text(stringResource(nutrient.titleRes)) },
-                            border = chipEdge(),
+                            label = stringResource(nutrient.titleRes),
                         )
                     }
             }
@@ -2290,13 +2173,13 @@ private fun doseAmountText(amount: Double, locale: Locale): String =
 // --- the appointment pages ----------------------------------------------------------------------
 
 /**
- * One appointment, read rather than edited: who and where, when, and what was decided about being
- * told. Nothing on it is a field.
+ * One appointment, read rather than edited: its day on the field, who and where, and what was decided
+ * about being told. Nothing on it is a field.
  *
- * A diary entry is opened to check it far more often than to change it, and the two things that do
- * change it — the correction and the cancellation — are buttons at the end, where a stray tap while
- * scrolling cannot reach them. "I have been" stands above both because it is the one action with a
- * consequence elsewhere: it is what winds the clock on the matching routine examination.
+ * A diary entry is opened to check it far more often than to change it: the correction is the pencil in
+ * the corner, and the cancellation a button at the end, where a stray tap while scrolling cannot
+ * reach it. "I have been" stands above it because it is the one action with a consequence
+ * elsewhere: it is what winds the clock on the matching routine examination.
  */
 @Composable
 private fun VisitViewPage(
@@ -2308,145 +2191,72 @@ private fun VisitViewPage(
     onDone: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val at = Instant.ofEpochMilli(appointment.atMs).atZone(zone)
     val unset = stringResource(R.string.visit_not_set)
     val rows = listOf(
         Triple(stringResource(R.string.visit_place), appointment.place, Icons.Outlined.Place),
-        Triple(
-            stringResource(R.string.visit_date_label),
-            at.toLocalDate().formatLongDay(),
-            Icons.Outlined.CalendarMonth,
-        ),
-        Triple(
-            stringResource(R.string.visit_time),
-            clockText(at.hour * 60 + at.minute),
-            Icons.Outlined.Schedule,
-        ),
+        Triple(stringResource(R.string.visit_doctor), appointment.doctor, Icons.Outlined.PersonOutline),
         Triple(
             stringResource(R.string.visit_remind),
             remindText(appointment.remindDaysBefore),
             Icons.Outlined.NotificationsNone,
         ),
-        Triple(
-            stringResource(R.string.visit_note),
-            appointment.note,
-            Icons.AutoMirrored.Outlined.Notes,
-        ),
+        Triple(stringResource(R.string.visit_note), appointment.note, Icons.AutoMirrored.Outlined.Notes),
     )
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    MedFrame(
+        modifier,
+        hero = {
+            val day = Instant.ofEpochMilli(appointment.atMs).atZone(zone).toLocalDate()
+            PwnTopBar(
+                specialtyLabel(appointment.specialty),
+                onBack,
+                sub = appointment.whenText(zone),
+                scene = rememberLetters(day.shortDay()),
+                share = VISIT_SHARE,
+            ) {
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Outlined.Edit, stringResource(R.string.med_edit))
+                }
+            }
+        },
     ) {
-        PwnTopBar(stringResource(R.string.visit_edit_title), onBack)
-        Column(
-            Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        Column {
+            rows.forEachIndexed { index, (label, value, icon) ->
+                // In full, however many lines it takes: this page is where an appointment is read, and a
+                // note cut at its second line could not be read anywhere else short of editing it.
+                PwnRow(label, sub = value.ifBlank { unset }, icon = icon, rule = index != rows.lastIndex)
+            }
+        }
+        AttachmentList(appointment.attachments)
+        // Not for a visit still ahead: marked done, it would leave every list until its day came,
+        // and wind its screening's clock on from a day that has not happened.
+        if (appointment.doneAt == null && appointment.atMs <= System.currentTimeMillis()) {
+            Button(
+                onClick = onDone,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    .heightIn(min = PwnDimensions.mediumButtonHeight),
+                shape = CircleShape,
+            ) { Text(stringResource(R.string.visit_done)) }
+        }
+        TextButton(
+            onClick = onCancel,
+            modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.minimumTarget),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) {
-            PwnCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Image(
-                            themePainterResource(specialtyArt(appointment.specialty)),
-                            contentDescription = null,
-                            modifier = Modifier.size(52.dp),
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                specialtyLabel(appointment.specialty),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                appointment.doctor.ifBlank { unset },
-                                color = PwnMuted,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    rows.forEachIndexed { index, (label, value, icon) ->
-                        if (index > 0) HorizontalDivider(color = PwnBorder)
-                        VisitFactRow(label, value.ifBlank { unset }, icon)
-                    }
-                }
-            }
-            // Not for a visit still ahead: marked done, it would leave every list until its day came,
-            // and wind its screening's clock on from a day that has not happened.
-            if (appointment.doneAt == null && appointment.atMs <= System.currentTimeMillis()) {
-                Button(
-                    onClick = onDone,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                    shape = CircleShape,
-                ) { Text(stringResource(R.string.visit_done)) }
-            }
-            // Half a screen each, and "Отменить запись" is fifteen characters. The labels wrap
-            // rather than end in an ellipsis — a destructive action is never shown as a fragment —
-            // and the buttons have a floor rather than a height, so a second line makes them taller
-            // instead of being cut; the row's intrinsic height keeps the pair one height when only
-            // one of them wraps. Both keep their outline glyphs and stay at 18dp: the words carry
-            // the meaning here, and a drawn bin beside one of them would shout an action that a
-            // cancelled appointment does not deserve.
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
-                    onClick = onEdit,
-                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = PwnDimensions.mediumButtonHeight),
-                    contentPadding = HALF_BUTTON_PADDING,
-                ) {
-                    Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.med_edit), textAlign = TextAlign.Center)
-                }
-                OutlinedButton(
-                    onClick = onCancel,
-                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = PwnDimensions.mediumButtonHeight),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                    contentPadding = HALF_BUTTON_PADDING,
-                ) {
-                    Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.visit_cancel), textAlign = TextAlign.Center)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
+            Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.visit_cancel), textAlign = TextAlign.Center)
         }
     }
 }
 
-/** One fact of an appointment: what it is on the left, what it says on the right. */
-@Composable
-private fun VisitFactRow(label: String, value: String, icon: ImageVector) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(label, color = PwnMuted, style = MaterialTheme.typography.bodyMedium)
-        // In full, however many lines it takes: this page is where an appointment is read, and a
-        // note cut at its second line could not be read anywhere else short of editing it.
-        Text(
-            value,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.End,
-        )
-        Icon(icon, null, tint = PwnMuted, modifier = Modifier.size(20.dp))
-    }
-}
+/** How much of the window the day of a visit takes. */
+private const val VISIT_SHARE = 0.36f
 
 /**
- * Booking one, or correcting one: numbered steps, one card each.
+ * Booking one, or correcting one: where and who, when, when to be told, then anything to remember to
+ * bring, in the order the decisions get made. The day chosen stands on the field.
  *
- * The steps are the decisions in the order they get made — where and who, then when, then when to
- * be told, then anything to remember to bring. Numbering them is not decoration: a single
- * column of eleven controls would give the note the same weight as the date.
- *
- * The place and the doctor are buttons rather than text fields, because the answer is usually one
+ * The place and the doctor are rows rather than text fields, because the answer is usually one
  * already given: both open a page that lists what has been typed before, with room to type a new
  * one. Nobody should spell out a clinic address twice. The place's own location button opens that
  * page already asking for the nearest places, [onPickPlaceNear], and is offered whether or not the
@@ -2490,75 +2300,72 @@ private fun VisitPage(
     // The location button checks the permission and the switch before the Place page opens, and
     // says which one is missing rather than opening it to a grey line.
     val pickNear = rememberLocationGate(onReady = onPickPlaceNear)
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    MedFrame(
+        modifier,
+        hero = {
+            PwnTopBar(
+                title = stringResource(
+                    when {
+                        // Writing one down is not booking one, and the page says which it is doing.
+                        form.recording && form.editingId == 0L -> R.string.checkup_mark
+
+                        form.editingId == 0L -> R.string.visit_add
+
+                        else -> R.string.visit_edit_title
+                    },
+                ),
+                onBack = onBack,
+                sub = form.specialty.takeIf(String::isNotBlank)?.let { specialtyLabel(it) },
+                scene = rememberLetters(form.day.shortDay()),
+                share = VISIT_SHARE,
+                content = medDeleteAction(onDelete),
+            )
+        },
     ) {
-        PwnTopBar(
-            title = stringResource(
-                when {
-                    // Writing one down is not booking one, and the page says which it is doing.
-                    form.recording && form.editingId == 0L -> R.string.checkup_mark
-
-                    form.editingId == 0L -> R.string.visit_add
-
-                    else -> R.string.visit_edit_title
+        // Confirming a booking rather than making one: everything already agreed is shown as
+        // it stands and cannot be re-typed here. Correcting it is what Edit is for.
+        val settled = form.recording && form.editingId != 0L
+        // Asked for only where they can be given: a booking being confirmed shows them
+        // read-only, so one saved without them can still be marked as done.
+        val missing = if (settled) null else visitMissing(form.place, form.specialty, form.doctor, form.recording)
+        if (settled) {
+            SettledVisit(form, zone)
+        } else {
+            // The place first, then who at it: a doctor is booked at a place, and the place is
+            // what the suggestions for the doctor are drawn from. The kind of doctor opens
+            // unanswered on a new booking; once chosen it narrows the place suggestions too.
+            PickField(
+                label = stringResource(R.string.visit_place),
+                value = form.place,
+                icon = Icons.Outlined.Place,
+                onClear = { form.place = "" },
+                onClick = onPickPlace,
+                onNearMe = pickNear,
+            )
+            val chosen = specialties.indexOf(form.specialty)
+            PwnChoiceField(
+                label = stringResource(R.string.visit_kind_field),
+                options = specialties.map { specialtyLabel(it) },
+                // A word from a newer build reads as another doctor, as everywhere else.
+                selected = when {
+                    chosen >= 0 -> chosen
+                    form.specialty.isBlank() -> -1
+                    else -> specialties.indexOf(VISIT_SPECIALTY_OTHER)
                 },
-            ),
-            onBack = onBack,
-            content = medDeleteAction(onDelete),
-        )
-        Column(
-            Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // Confirming a booking rather than making one: everything already agreed is shown as
-            // it stands and cannot be re-typed here. Correcting it is what Edit is for.
-            val settled = form.recording && form.editingId != 0L
-            // Asked for only where they can be given: a booking being confirmed shows them
-            // read-only, so one saved without them can still be marked as done.
-            val missing = if (settled) null else visitMissing(form.place, form.specialty, form.doctor, form.recording)
-            if (settled) {
-                StepCard(1, stringResource(R.string.visit_details)) {
-                    SettledVisit(form, zone)
-                }
-            } else {
-                // The place first, then who at it: a doctor is booked at a place, and the place is
-                // what the suggestions for the doctor are drawn from. The kind of doctor opens
-                // unanswered on a new booking; once chosen it narrows the place suggestions too.
-                StepCard(1, stringResource(R.string.visit_details)) {
-                    PickField(
-                        label = stringResource(R.string.visit_place),
-                        value = form.place,
-                        onClear = { form.place = "" },
-                        onClick = onPickPlace,
-                        onNearMe = pickNear,
-                    )
-                    val chosen = specialties.indexOf(form.specialty)
-                    PwnChoiceField(
-                        label = stringResource(R.string.visit_kind_field),
-                        options = specialties.map { specialtyLabel(it) },
-                        // A word from a newer build reads as another doctor, as everywhere else.
-                        selected = when {
-                            chosen >= 0 -> chosen
-                            form.specialty.isBlank() -> -1
-                            else -> specialties.indexOf(VISIT_SPECIALTY_OTHER)
-                        },
-                        onSelected = { form.specialty = specialties[it] },
-                        searchLabel = stringResource(R.string.visit_kind_search),
-                        searchAlso = searchAlso,
-                        placeholder = stringResource(R.string.visit_not_set),
-                    )
-                    PickField(
-                        label = stringResource(R.string.visit_doctor),
-                        value = form.doctor,
-                        onClear = { form.doctor = "" },
-                        onClick = onPickDoctor,
-                    )
-                }
-                // The date and the time in a block of their own, under the who and where: stacked
-                // at the end of the first card they read as two more names.
-                StepCard(2, stringResource(R.string.visit_when)) {
+                onSelected = { form.specialty = specialties[it] },
+                searchLabel = stringResource(R.string.visit_kind_search),
+                searchAlso = searchAlso,
+                placeholder = stringResource(R.string.visit_not_set),
+            )
+            PickField(
+                label = stringResource(R.string.visit_doctor),
+                value = form.doctor,
+                icon = Icons.Outlined.PersonOutline,
+                onClear = { form.doctor = "" },
+                onClick = onPickDoctor,
+            )
+            MedSection(stringResource(R.string.visit_when)) {
+                Column {
                     FieldButton(
                         label = stringResource(R.string.visit_date_label),
                         value = form.day.formatLongDay(),
@@ -2571,75 +2378,61 @@ private fun VisitPage(
                         icon = Icons.Outlined.Schedule,
                         onClick = { pickingTime = true },
                     )
+                    if (!form.recording) {
+                        val on = form.day.minusDays(form.remindDaysBefore.toLong()).formatLongDay()
+                        val reminder = stringResource(R.string.visit_remind_on, on)
+                        FieldButton(
+                            label = stringResource(R.string.visit_remind),
+                            value = "${remindText(form.remindDaysBefore)} · $reminder",
+                            icon = Icons.Outlined.NotificationsNone,
+                            onClick = onPickRemind,
+                        )
+                    }
                 }
             }
-            // A booking being confirmed shows its date read-only in the first card, so it has one
-            // step fewer than a form that asks for it.
-            val dated = if (settled) 1 else 2
-            if (!form.recording) {
-                StepCard(dated + 1, stringResource(R.string.visit_remind)) {
-                    val on = form.day.minusDays(form.remindDaysBefore.toLong()).formatLongDay()
-                    FieldButton(
-                        label = stringResource(R.string.visit_remind_on, on),
-                        value = remindText(form.remindDaysBefore),
-                        icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        onClick = onPickRemind,
-                    )
-                }
-            }
-            // Booking one, the note is a reminder to oneself; writing one down afterwards, it is
-            // what was said. Nothing to say about the future in the second case, or the past in
-            // the first — so the step is numbered for the list it is actually in.
-            val noteStep = if (form.recording) dated + 1 else dated + 2
-            val noteTitle = stringResource(
-                if (form.recording) R.string.visit_note_title else R.string.med_note_label,
+        }
+        // Booking one, the note is a reminder to oneself; writing one down afterwards, it is
+        // what was said.
+        val noteTitle = stringResource(if (form.recording) R.string.visit_note_title else R.string.med_note_label)
+        MedSection(noteTitle) {
+            CountedField(
+                value = form.note,
+                onValue = { form.note = it.take(MED_NOTE_MAX) },
+                label = null,
+                max = MED_NOTE_MAX,
+                singleLine = false,
+                description = noteTitle,
             )
-            StepCard(noteStep, noteTitle) {
-                CountedField(
-                    value = form.note,
-                    onValue = { form.note = it.take(MED_NOTE_MAX) },
-                    label = null,
-                    max = MED_NOTE_MAX,
-                    singleLine = false,
-                    description = noteTitle,
-                )
-            }
-            StepCard(noteStep + 1, stringResource(R.string.attachments_title)) {
-                AttachmentsField(form.attachments, showTitle = false) { form.attachments = it }
-            }
-            // A past date on a booking is usually a slip, and worth saying so. On a visit being
-            // written down it is the whole point, so the line stays out of the way.
-            if (!form.recording && form.toAppointment(zone).atMs < System.currentTimeMillis()) {
-                Text(
-                    stringResource(R.string.visit_past),
-                    color = PwnWarn,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Button(
-                onClick = onSave,
-                enabled = missing == null,
-                modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                shape = CircleShape,
-            ) { Text(stringResource(R.string.common_save)) }
-            // Save off says why, in one line, as the pain page's does: a grey button alone reads
-            // as one that does nothing.
-            missing?.let {
-                Text(
-                    stringResource(
-                        when (it) {
-                            VisitMissing.PLACE -> R.string.visit_save_needs_place
-                            VisitMissing.KIND -> R.string.visit_save_needs_kind
-                            VisitMissing.DOCTOR -> R.string.visit_save_needs_doctor
-                        },
-                    ),
-                    Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
+        }
+        MedSection(stringResource(R.string.attachments_title)) {
+            AttachmentsField(form.attachments, showTitle = false) { form.attachments = it }
+        }
+        // A past date on a booking is usually a slip, and worth saying so. On a visit being
+        // written down it is the whole point, so the line stays out of the way.
+        if (!form.recording && form.toAppointment(zone).atMs < System.currentTimeMillis()) {
+            Text(
+                stringResource(R.string.visit_past),
+                color = PwnWarn,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        SaveButton(enabled = missing == null, onSave)
+        // Save off says why, in one line, as the pain page's does: a grey button alone reads
+        // as one that does nothing.
+        missing?.let {
+            Text(
+                stringResource(
+                    when (it) {
+                        VisitMissing.PLACE -> R.string.visit_save_needs_place
+                        VisitMissing.KIND -> R.string.visit_save_needs_kind
+                        VisitMissing.DOCTOR -> R.string.visit_save_needs_doctor
+                    },
+                ),
+                Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
     if (pickingDay) {
@@ -2673,95 +2466,41 @@ private fun VisitPage(
 }
 
 /**
- * One numbered step of the booking form: the header and whatever the step asks for. [help], when
- * given, stands at the end of the header — the "?" of a step that has something to explain.
- */
-@Composable
-internal fun StepCard(
-    number: Int,
-    title: String,
-    help: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            MedSectionHeader(number, title, content = help)
-            content()
-        }
-    }
-}
-
-/**
- * A field whose value is chosen on another page: what it says now, a way to empty it, a chevron.
- *
- * The same object as [FieldButton] and [PwnChoiceField] — full width, one-dp outline, label above
- * it with an eight-dp gap, sixteen-dp inner padding, the [PwnCorners.medium] corner — because the
- * booking form stacks this straight on top of a [FieldButton], and the medicine form stacks that
- * one straight underneath a [PwnChoiceField]. Two radii a step apart in one column read as a slip,
- * not as a distinction. The label is spoken by the button rather than on its own, as in [FieldButton].
+ * A row whose value is chosen on another page: what it says now, a way to empty it, an arrow.
  *
  * The cross names the field it empties. The doctor and the place sit one above the other, and two
  * buttons both called "Delete" on one page would leave a screen reader guessing which was which.
  *
- * [onNearMe], when given, puts the location button in the chevron's corner: a second way into the
+ * [onNearMe], when given, puts the location button in the arrow's place: a second way into the
  * same page, which opens it already asking for the nearest places. It says on its own that the
- * field opens something, so the chevron makes way for it.
+ * row opens something, so the arrow makes way for it.
  */
 @Composable
-internal fun PickField(
+private fun PickField(
     label: String,
     value: String,
+    icon: ImageVector,
     onClear: () -> Unit,
     onClick: () -> Unit,
     onNearMe: (() -> Unit)? = null,
 ) {
-    val shown = value.ifBlank { stringResource(R.string.visit_not_set) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel(label, Modifier.clearAndSetSemantics {})
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().semantics {
-                role = Role.Button
-                contentDescription = "$label, $shown"
-            },
-            shape = FieldShape,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        ) {
-            Row(
-                Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    shown,
-                    Modifier.weight(1f),
-                    color = if (value.isBlank()) PwnMuted else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    PwnRow(label, sub = value.ifBlank { stringResource(R.string.visit_not_set) }, icon = icon, onClick = onClick) {
+        val ink = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)
+        if (value.isNotBlank()) {
+            IconButton(onClick = onClear, colors = ink) {
+                Icon(
+                    Icons.Outlined.Close,
+                    stringResource(R.string.med_contents_remove, label),
+                    modifier = Modifier.size(18.dp),
                 )
-                if (value.isNotBlank()) {
-                    IconButton(
-                        onClick = onClear,
-                        colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-                    ) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            stringResource(R.string.med_contents_remove, label),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                if (onNearMe != null) {
-                    IconButton(
-                        onClick = onNearMe,
-                        colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-                    ) {
-                        Icon(Icons.Outlined.MyLocation, stringResource(R.string.facility_near_me), Modifier.size(20.dp))
-                    }
-                } else {
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
-                }
             }
+        }
+        if (onNearMe != null) {
+            IconButton(onClick = onNearMe, colors = ink) {
+                Icon(Icons.Outlined.MyLocation, stringResource(R.string.facility_near_me), Modifier.size(20.dp))
+            }
+        } else {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted)
         }
     }
 }
@@ -2808,72 +2547,73 @@ private fun VisitFieldPage(
             if (facilities.isNotEmpty()) near.ask(typed)
         }
     }
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        PwnTopBar(
-            stringResource(if (place) R.string.visit_place else R.string.visit_doctor),
-            onBack,
-            content = if (place) {
-                { FacilityHelpDot() }
-            } else {
-                null
-            },
-        )
-        Column(
-            Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // The keyboard's own key finishes the page, as Done under the list does: a name typed
-            // on a hardware keyboard, or with the button hidden under the soft one, is one key
-            // from being used. Names are capitalised by word, an address as a sentence.
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQuery,
-                label = { Text(stringResource(R.string.visit_pick_search)) },
-                trailingIcon = {
-                    if (place) {
-                        NearMeIcon(near, facilities, typed)
-                    } else {
-                        Icon(Icons.Outlined.Search, null, tint = PwnMuted)
-                    }
+    MedFrame(
+        modifier,
+        hero = {
+            PwnTopBar(
+                stringResource(if (place) R.string.visit_place else R.string.visit_doctor),
+                onBack,
+                scene = remember(place) {
+                    IconScene(if (place) Icons.Outlined.Place else Icons.Outlined.PersonOutline)
                 },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = if (place) KeyboardCapitalization.Sentences else KeyboardCapitalization.Words,
-                    imeAction = ImeAction.Done,
-                ),
-                // With nothing typed the key only puts the keyboard away, its default: an action
-                // handed to the field replaces that default, so it is called for here.
-                keyboardActions = KeyboardActions(
-                    onDone = { if (typed.isNotEmpty()) onPick(typed) else defaultKeyboardAction(ImeAction.Done) },
-                ),
-                modifier = Modifier.fillMaxWidth(),
+                share = 0.3f,
+                content = if (place) {
+                    { FacilityHelpDot() }
+                } else {
+                    null
+                },
             )
-            if (place) {
-                // The person's own places stay first; the register's go under them.
-                FacilityFinder(facilities, near, query, specialty, imperial, onPick) {
-                    SavedChoices(elsewhere, typed, place = true, title = null, onPick = onPick)
+        },
+    ) {
+        // The keyboard's own key finishes the page, as Done under the list does: a name typed
+        // on a hardware keyboard, or with the button hidden under the soft one, is one key
+        // from being used. Names are capitalised by word, an address as a sentence.
+        TextField(
+            value = query,
+            onValueChange = onQuery,
+            label = { Text(stringResource(R.string.visit_pick_search)) },
+            trailingIcon = {
+                if (place) {
+                    NearMeIcon(near, facilities, typed)
+                } else {
+                    Icon(Icons.Outlined.Search, null, tint = PwnMuted)
                 }
-            } else {
-                SavedChoices(
-                    here,
-                    typed,
-                    place = false,
-                    title = stringResource(R.string.visit_doctors_here),
-                    onPick = onPick,
-                )
-                SavedChoices(elsewhere, typed, place = false, title = null, onPick = onPick)
+            },
+            singleLine = true,
+            shape = SheetFieldShape,
+            colors = sheetFieldColors(),
+            keyboardOptions = KeyboardOptions(
+                capitalization = if (place) KeyboardCapitalization.Sentences else KeyboardCapitalization.Words,
+                imeAction = ImeAction.Done,
+            ),
+            // With nothing typed the key only puts the keyboard away, its default: an action
+            // handed to the field replaces that default, so it is called for here.
+            keyboardActions = KeyboardActions(
+                onDone = { if (typed.isNotEmpty()) onPick(typed) else defaultKeyboardAction(ImeAction.Done) },
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (place) {
+            // The person's own places stay first; the register's go under them.
+            FacilityFinder(facilities, near, query, specialty, imperial, onPick) {
+                SavedChoices(elsewhere, typed, place = true, title = null, onPick = onPick)
             }
-            Button(
-                onClick = { onPick(typed) },
-                enabled = typed.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                shape = CircleShape,
-            ) { Text(stringResource(R.string.common_done)) }
-            Spacer(Modifier.height(16.dp))
+        } else {
+            SavedChoices(
+                here,
+                typed,
+                place = false,
+                title = stringResource(R.string.visit_doctors_here),
+                onPick = onPick,
+            )
+            SavedChoices(elsewhere, typed, place = false, title = null, onPick = onPick)
         }
+        Button(
+            onClick = { onPick(typed) },
+            enabled = typed.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
+            shape = CircleShape,
+        ) { Text(stringResource(R.string.common_done)) }
     }
 }
 
@@ -2889,47 +2629,18 @@ private fun SavedChoices(
     title: String?,
     onPick: (String) -> Unit,
 ) {
-    if (matches.isNotEmpty()) {
-        PwnCard(Modifier.fillMaxWidth()) {
-            // One of these is the answer, and the tick marks it; selectable says so to a
-            // screen reader, which hears the tick alone as nothing at all.
-            Column(Modifier.padding(horizontal = 16.dp).selectableGroup()) {
-                title?.let {
-                    Text(
-                        it,
-                        Modifier.padding(top = 12.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = PwnMuted,
-                    )
-                }
-                matches.forEachIndexed { index, name ->
-                    if (index > 0) HorizontalDivider(color = PwnBorder)
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .selectable(selected = name == typed, role = Role.RadioButton) { onPick(name) }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        PwnGlyph(
-                            if (place) R.drawable.ic_art_place else R.drawable.ic_art_profile,
-                            if (place) Icons.Outlined.Place else Icons.Outlined.PersonOutline,
-                            PwnIndigoSoft,
-                            null,
-                            Modifier.size(40.dp),
-                        )
-                        // In full: two clinics that share a long prefix are the choice
-                        // this page exists to make, and one line would cut them to the same
-                        // words at a large font. The row is centred and grows.
-                        Text(
-                            name,
-                            Modifier.weight(1f),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        if (name == typed) SelectedTick()
-                    }
-                }
-            }
+    if (matches.isEmpty()) return
+    // One of these is the answer, and the tick marks it; selectable says so to a
+    // screen reader, which hears the tick alone as nothing at all.
+    Column(Modifier.selectableGroup()) {
+        title?.let { FieldLabel(it, Modifier.padding(top = 12.dp)) }
+        matches.forEachIndexed { index, name ->
+            PwnRow(
+                name,
+                Modifier.selectable(selected = name == typed, role = Role.RadioButton) { onPick(name) },
+                icon = if (place) Icons.Outlined.Place else Icons.Outlined.PersonOutline,
+                rule = index != matches.lastIndex,
+            ) { if (name == typed) SelectedTick() }
         }
     }
 }
@@ -2948,41 +2659,28 @@ private fun RemindPage(
     onBack: () -> Unit,
     onPick: (Int) -> Unit,
 ) {
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    MedFrame(
+        modifier,
+        hero = {
+            PwnTopBar(
+                stringResource(R.string.visit_remind),
+                onBack,
+                scene = rememberLetters(day.minusDays(selected.toLong()).shortDay()),
+                share = VISIT_SHARE,
+            )
+        },
     ) {
-        PwnTopBar(stringResource(R.string.visit_remind), onBack)
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            PwnCard(Modifier.fillMaxWidth()) {
-                // Three answers to one question: a group of radio buttons to a screen reader, with
-                // the chosen one said to be chosen rather than only ticked.
-                Column(Modifier.padding(horizontal = 16.dp).selectableGroup()) {
-                    VISIT_REMIND_CHOICES.forEachIndexed { index, days ->
-                        if (index > 0) HorizontalDivider(color = PwnBorder)
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .selectable(selected = days == selected, role = Role.RadioButton) { onPick(days) }
-                                .padding(vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Icon(Icons.Outlined.CalendarMonth, null, tint = PwnMuted)
-                            Column(Modifier.weight(1f)) {
-                                Text(remindText(days), fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    stringResource(
-                                        R.string.visit_remind_on,
-                                        day.minusDays(days.toLong()).formatLongDay(),
-                                    ),
-                                    color = PwnMuted,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                            if (days == selected) SelectedTick()
-                        }
-                    }
-                }
+        // Three answers to one question: a group of radio buttons to a screen reader, with
+        // the chosen one said to be chosen rather than only ticked.
+        Column(Modifier.selectableGroup()) {
+            VISIT_REMIND_CHOICES.forEach { days ->
+                PwnRow(
+                    remindText(days),
+                    Modifier.selectable(selected = days == selected, role = Role.RadioButton) { onPick(days) },
+                    sub = stringResource(R.string.visit_remind_on, day.minusDays(days.toLong()).formatLongDay()),
+                    icon = Icons.Outlined.NotificationsNone,
+                    rule = days != VISIT_REMIND_CHOICES.last(),
+                ) { if (days == selected) SelectedTick() }
             }
         }
     }
@@ -3044,8 +2742,8 @@ private val SPECIALTY_ART: Map<String, Int> = mapOf(
  * One routine examination: the interval its guidance names, where today stands in it, and the two
  * things that can be done about it.
  *
- * The bar is the interval, not a score: full means it has run out. It reads as a bar because "how
- * much of the year has gone" is the question, and a date on its own does not answer that at a glance.
+ * The dial is the interval, not a score: full means it has run out. "How much of the year has gone" is
+ * the question, and a date on its own does not answer that at a glance.
  */
 @Composable
 private fun ScreeningPage(
@@ -3060,115 +2758,50 @@ private fun ScreeningPage(
     onMark: () -> Unit,
     onBook: () -> Unit,
 ) {
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    MedFrame(
+        modifier,
+        hero = { CheckupHero(stringResource(checkup.titleRes), intervalText(checkup), status, onBack) },
     ) {
-        val title = stringResource(R.string.checkup_screen_title)
-        // What the page holds and that none of it is a diagnosis, in the bar rather than under
-        // the buttons.
-        PwnTopBar(title, onBack) { HelpDot(title) { Text(stringResource(R.string.checkup_body)) } }
-        Column(
-            Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            PwnCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Image(
-                            themePainterResource(specialtyArt(checkup.name)),
-                            contentDescription = null,
-                            modifier = Modifier.size(46.dp),
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(checkup.titleRes),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                intervalText(checkup),
-                                color = PwnMuted,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                    status?.let {
-                        // Amber is for a date that has passed. With no visit on record nobody is
-                        // behind on anything — the line under this one says so — and a warning
-                        // colour over "Due" would be the app scolding a blank page.
-                        Text(
-                            checkupStatusText(it),
-                            color = if (it.overdue) PwnWarn else PwnMuted,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        // The bar says what the line above it says: the warning amber once the
-                        // interval has run out, where the tertiary would be one more blue
-                        // beside the on-time bar and say nothing about being late. The track
-                        // is drawn from the outline so the whole interval shows; the filled part
-                        // still stands 3.27:1 off that track by day and 3.80:1 at night in amber,
-                        // 3.53:1 and 4.04:1 in the primary.
-                        LinearProgressIndicator(
-                            progress = { it.elapsedShare.toFloat() },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = if (it.overdue) PwnWarn else MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                        )
-                        Text(
-                            it.lastDay?.let { day ->
-                                stringResource(R.string.checkup_last, day.formatLongDay())
-                            } ?: stringResource(R.string.checkup_never),
-                            color = PwnMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        it.dueOn?.let { due ->
-                            Text(
-                                stringResource(R.string.checkup_next, due.formatLongDay()),
-                                color = PwnMuted,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.visit_recent),
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
+        Column {
+            PwnRow(
+                status?.lastDay?.let { stringResource(R.string.checkup_last, it.formatLongDay()) }
+                    ?: stringResource(R.string.checkup_never),
+                icon = Icons.Outlined.History,
+                rule = status?.dueOn != null,
+            )
+            status?.dueOn?.let {
+                PwnRow(
+                    stringResource(R.string.checkup_next, it.formatLongDay())
+                        .replaceFirstChar { first -> first.titlecase(LocalLocale.current.platformLocale) },
+                    // Said here as well as on the dial, which a short window has no room to draw.
+                    sub = checkupStatusText(status),
+                    icon = Icons.Outlined.CalendarMonth,
+                    rule = false,
                 )
-                IconButton(
-                    onClick = onAllVisits,
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-                ) {
-                    Icon(Icons.Outlined.History, stringResource(R.string.visit_show_all))
-                }
             }
+        }
+        // Both at the Medium button's height, as floors: at a large font scale the label wants more
+        // room than a fixed height would leave, so the buttons grow together instead of cutting it.
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val half = Modifier.weight(1f).fillMaxHeight().heightIn(min = PwnDimensions.mediumButtonHeight)
+            PwnOutlinedButton(onClick = onMark, modifier = half, contentPadding = HALF_BUTTON_PADDING) {
+                Text(stringResource(R.string.checkup_mark), textAlign = TextAlign.Center)
+            }
+            Button(onClick = onBook, modifier = half, contentPadding = HALF_BUTTON_PADDING) {
+                Text(stringResource(R.string.checkup_book), textAlign = TextAlign.Center)
+            }
+        }
+        MedSection(
+            stringResource(R.string.visit_recent),
+            end = { HistoryIcon(stringResource(R.string.visit_show_all), onAllVisits) },
+        ) {
             if (visits.isEmpty()) Text(stringResource(R.string.visit_history_empty), color = PwnMuted)
-            visits.take(3).forEach { appointment ->
-                PwnCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) { VisitRow(appointment, zone, onOpenVisit) }
+            val recent = visits.take(3)
+            Column {
+                recent.forEachIndexed { index, visit ->
+                    VisitRow(visit, zone, rule = index != recent.lastIndex, onOpenVisit)
                 }
             }
-            // Both at the Medium button's height, as floors: two full-width buttons stacked with
-            // nothing between them have to match, and at a large font scale the label wants more
-            // room than a fixed height would leave, so the button grows instead of cutting it.
-            Button(
-                onClick = onMark,
-                modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                shape = CircleShape,
-            ) { Text(stringResource(R.string.checkup_mark)) }
-            OutlinedButton(
-                onClick = onBook,
-                modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                shape = CircleShape,
-            ) {
-                Text(stringResource(R.string.checkup_book))
-            }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -3177,19 +2810,14 @@ private fun ScreeningPage(
 
 /**
  * What an existing row puts at the right of its [PwnTopBar]: the one destructive action it
- * carries, and nothing on a row still being written. That action is the drawn bin, which wears no
- * error red: the picture is painted and takes no tint, and the confirmation behind it is where the
- * warning colour works.
+ * carries, and nothing on a row still being written. The bin wears no error red: the ground gives every
+ * icon on it one ink, and the confirmation behind it is where the warning colour works.
  */
 internal fun medDeleteAction(onDelete: (() -> Unit)?): (@Composable () -> Unit)? {
     if (onDelete == null) return null
     return {
         IconButton(onClick = onDelete) {
-            Image(
-                themePainterResource(R.drawable.ic_art_delete),
-                stringResource(R.string.common_delete),
-                Modifier.size(26.dp),
-            )
+            Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.common_delete))
         }
     }
 }
@@ -3200,33 +2828,31 @@ private fun FieldLabel(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The edge an assist chip wears here: `outline`, the edge [PwnFilterChip] and the field buttons
- * carry, rather than Material's default outlineVariant, a tonal hairline that all but vanishes on
- * the page and the cards.
- */
-@Composable
-private fun chipEdge(): BorderStroke =
-    AssistChipDefaults.assistChipBorder(enabled = true, borderColor = MaterialTheme.colorScheme.outline)
-
-/**
  * "Add a time", "Add a nutrient": the plus is a drawn glyph a screen reader passes over, not a
  * typed character it reads out as "plus" in front of the words.
  */
 @Composable
-private fun AddTextButton(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
+internal fun AddTextButton(label: String, onClick: () -> Unit) {
+    // Level with the rows above it rather than set in by a button's own margin.
+    TextButton(onClick = onClick, contentPadding = PaddingValues(end = 12.dp)) {
         Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
         Spacer(Modifier.size(8.dp))
         Text(label)
     }
 }
 
+/** "Remove the end date": what empties the row above it. */
+@Composable
+internal fun ClearTextButton(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = PaddingValues(end = 12.dp)) { Text(label) }
+}
+
 /**
  * A text field that shows how much of its room is left, the way the meal note does.
  *
- * [label] is null where the card's own header already says what the field is — a floating "Note"
- * inside a card titled "Note (optional)" is the same word twice. The header is a node of its own,
- * though, so a field without a label is handed that header as [description]: otherwise a screen
+ * [label] is null where the section's own heading already says what the field is — a floating "Note"
+ * under "Note (optional)" is the same word twice. The heading is a node of its own,
+ * though, so a field without a label is handed that heading as [description]: otherwise a screen
  * reader landing on it says only the counter and "edit box".
  *
  * A one-line field's keyboard key moves on to the next field, so a form can be filled in without
@@ -3241,7 +2867,7 @@ internal fun CountedField(
     singleLine: Boolean = true,
     description: String? = null,
 ) {
-    OutlinedTextField(
+    TextField(
         value = value,
         onValueChange = onValue,
         label = label?.let { text -> { Text(text) } },
@@ -3255,49 +2881,52 @@ internal fun CountedField(
         keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Next else ImeAction.Default),
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 2,
+        shape = SheetFieldShape,
+        colors = sheetFieldColors(),
         modifier = Modifier.fillMaxWidth().then(
             if (description == null) Modifier else Modifier.semantics { contentDescription = description },
         ),
     )
 }
 
-/**
- * The shape both field-shaped buttons are drawn in: the corner [PwnChoiceField] uses, so a date
- * under a choice in the same column reads as the same kind of object.
- */
-private val FieldShape = RoundedCornerShape(PwnCorners.medium)
+/** A field on the sheet is a tinted block with no line under it, as the tiles are. */
+internal val SheetFieldShape = RoundedCornerShape(PwnCorners.largeIncreased)
+
+@Composable
+internal fun sheetFieldColors(): TextFieldColors {
+    val tint = MaterialTheme.colorScheme.surfaceContainerHigh
+    return TextFieldDefaults.colors(
+        focusedContainerColor = tint,
+        unfocusedContainerColor = tint,
+        disabledContainerColor = tint,
+        errorContainerColor = MaterialTheme.colorScheme.errorContainer,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent,
+        errorIndicatorColor = Color.Transparent,
+    )
+}
 
 /**
- * A field-shaped button: what a date or a time looks like until it is tapped, shaped as [PickField].
- *
- * The label above it is visible text but not a node of its own: the button says it, with the
- * value, so a screen reader or Switch Access lands on one thing that names the field it sets
- * rather than on a bare date. The Surface draws the ripple, which is what keeps the pressed state
- * inside the rounded outline.
+ * A row that holds a date or a time until it is tapped: the name of it, and what it is set to. Said to a
+ * screen reader as one thing that names the field it sets rather than as a bare date.
  */
 @Composable
 internal fun FieldButton(label: String, value: String, icon: ImageVector, onClick: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel(label, Modifier.clearAndSetSemantics {})
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().semantics {
-                role = Role.Button
-                contentDescription = "$label, $value"
-            },
-            shape = FieldShape,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        ) {
-            Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(value, Modifier.weight(1f))
-                Icon(icon, null, tint = PwnMuted, modifier = Modifier.size(20.dp))
+    PwnRow(
+        label,
+        Modifier.clearAndSetSemantics {
+            role = Role.Button
+            contentDescription = "$label, $value"
+            this.onClick {
+                onClick()
+                true
             }
-        }
-    }
+        },
+        sub = value,
+        icon = icon,
+        onClick = onClick,
+    )
 }
 
 /**
@@ -3730,7 +3359,7 @@ private fun rememberVisitForm(today: LocalDate) =
     rememberSaveable(saver = VisitFormState.Saver) { VisitFormState(today) }
 
 /**
- * A booking being confirmed, as it was agreed: who, where and when, in plain text.
+ * What was agreed when the visit was booked, as it stands.
  *
  * Read-only on purpose. Saying "I have been" is not the moment to move the appointment — the visit
  * happened at the time it was booked for, and the page's Edit is where a booking that was wrong
@@ -3740,30 +3369,24 @@ private fun rememberVisitForm(today: LocalDate) =
 private fun SettledVisit(form: VisitFormState, zone: ZoneId) {
     val at = Instant.ofEpochMilli(form.toAppointment(zone).atMs).atZone(zone)
     val rows = listOfNotNull(
-        stringResource(R.string.visit_specialty) to specialtyLabel(form.specialty),
-        form.place.takeIf(String::isNotBlank)?.let { stringResource(R.string.visit_place) to it },
-        form.doctor.takeIf(String::isNotBlank)?.let { stringResource(R.string.visit_doctor) to it },
-        stringResource(R.string.visit_date_label) to at.toLocalDate().formatLongDay(),
-        stringResource(R.string.visit_time) to clockText(form.minute),
+        Triple(
+            stringResource(R.string.visit_specialty),
+            specialtyLabel(form.specialty),
+            Icons.Outlined.MedicalServices,
+        ),
+        form.place.takeIf(String::isNotBlank)
+            ?.let { Triple(stringResource(R.string.visit_place), it, Icons.Outlined.Place) },
+        form.doctor.takeIf(String::isNotBlank)
+            ?.let { Triple(stringResource(R.string.visit_doctor), it, Icons.Outlined.PersonOutline) },
+        Triple(
+            stringResource(R.string.visit_when),
+            stringResource(R.string.visit_at, at.toLocalDate().formatLongDay(), clockText(form.minute)),
+            Icons.Outlined.CalendarMonth,
+        ),
     )
-    // Laid out as the appointment page's facts are: the label at its own width, the value taking
-    // the rest and wrapping at the end edge. Were the value measured first on one line, a long
-    // clinic name would take the whole row and squeeze the label beside it out of sight.
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        rows.forEach { (label, value) ->
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(label, color = PwnMuted, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    value,
-                    Modifier.weight(1f),
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.End,
-                )
-            }
+    Column {
+        rows.forEachIndexed { index, (label, value, icon) ->
+            PwnRow(label, sub = value, icon = icon, rule = index != rows.lastIndex)
         }
     }
 }

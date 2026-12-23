@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">Nokta ne kadar büyükse adım o kadar çok</string>
+    <string name="cal_dots_filtered">Büyük noktalar: “%1$s” olan günler</string>
+    <string name="cal_one_day">Tek gün</string>
+    <string name="cal_whole_month">Tüm ay</string>
+    <string name="cal_to_today">Bugüne dön</string>
+    <string name="cal_filter_clear">Filtreyi kaldır</string>
+    <string name="cal_steps_in_hour">%1$s, bir saatteki adım</string>
+    <string name="prize_day_part">adım, hedefin %1$s kadarı</string>
+    <string name="prize_day_done">adım, hedefe ulaşıldı</string>
+    <string name="prize_month">adım, bu ay toplamı</string>
+    <string name="prize_year">adım, yıl toplamı</string>
+    <string name="prize_average">günlük ortalama</string>
+    <string name="prize_goal_days">hedefli gün</string>
+    <string name="prize_best_day">en iyi gün</string>
+    <string name="prize_best_month">en iyi ay</string>
+    <string name="poster_title">Başarı görseli</string>
+    <string name="poster_note">Görselde ad veya başka veri yoktur, yalnızca görünenler vardır.</string>
+    <string name="poster_open">Görsel paylaş</string>
+    <string name="poster_send">Gönder</string>
+    <string name="poster_saved">Görsel kaydedildi</string>
+    <string name="level_dots">Her nokta yılın bir günü</string>
+    <string name="level_step_medals">Adım madalyaları</string>
+    <string name="level_rule_opens">Günde 1 XP; üst üste 7. günden itibaren 2, 30. günden itibaren 3</string>
+    <string name="level_rule_steps">Her bin adım için 1 XP</string>
+    <string name="level_rule_meals">Her kayıt için 1 XP</string>
+    <string name="level_rule_workouts">Gün başına 2 XP</string>
+    <string name="level_rule_visits">Her doktor ziyareti için 2 XP</string>
+    <string name="level_rule_medals">Her madalya için 50 XP</string>
+    <string name="medal_left">Kalan adım: %1$s</string>
+</resources>

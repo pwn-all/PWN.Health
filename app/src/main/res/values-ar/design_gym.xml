@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>استلقِ على ظهرك مع ثني الركبتين والقدمان على الأرض. اليدان عند الرأس والمرفقان إلى الخارج.</item>
+        <item>مع الزفير ارفع الكتفين نحو الحوض. يبقى أسفل الظهر على الأرض.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>الحوض على الوسادة والقدمان تحت الأسطوانة. انحنِ إلى الأسفل وظهرك مستقيم.</item>
+        <item>ارفع الجذع حتى يصبح على خط واحد مع الساقين، لا أكثر.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>ارتكز على ذراعين مستقيمتين، الكتفان منخفضان والساقان متدليتان.</item>
+        <item>مع الزفير ارفع الساقين المستقيمتين إلى الوضع الأفقي. أنزلهما ببطء دون تأرجح.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>انحنِ إلى الأمام بظهر مستقيم وركبتين مثنيتين قليلًا. يتدلى البار من ذراعين مستقيمتين.</item>
+        <item>اسحب البار نحو الخصر والمرفقان إلى الخلف بمحاذاة الجسم. أنزله بتحكم.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>الركبتان مثنيتان والوزن على مقدمة القدمين. نطّط الكرة إلى جانبك وانظر إلى الأمام.</item>
+        <item>اخطُ إلى الجانب وبدّل الكرة أمامك مع حمايتها بجسمك.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>القدمان على الأرض ولوحا الكتفين متقاربان. أنزل البار إلى منتصف الصدر.</item>
+        <item>مع الزفير افرد الذراعين فوق الصدر. يبقى الحوض ولوحا الكتفين على المقعد.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>قف مستقيمًا والمرفقان قرب الجسم والدمبلان عند الفخذين.</item>
+        <item>ارفع الدمبلين إلى الكتفين دون تحريك المرفقين. أنزلهما ببطء.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>لوحا الكتفين فوق الأرض. قرّب المرفق من الركبة المقابلة والساق الأخرى ممدودة.</item>
+        <item>بدّل الساقين بسلاسة وأدر الجذع. يبقى أسفل الظهر على الأرض.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>قف مستقيمًا والقدمان بعرض الكتفين.</item>
+        <item>انزل إلى القرفصاء وضع كفيك على الأرض أمامك.</item>
+        <item>اقفز بقدميك إلى الخلف حتى يصبح الجسم خطًا واحدًا.</item>
+        <item>أعد القدمين إلى اليدين ثم اقفز عاليًا والذراعان فوق الرأس.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>قف بين البكرتين وتقدّم خطوة. المرفقان مثنيان قليلًا والصدر مفتوح.</item>
+        <item>اجمع المقبضين في قوس دون تغيير زاوية المرفقين. عُد ببطء.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>مقدمة القدمين على حافة المنصة. أنزل الكعبين.</item>
+        <item>ارتفع قدر ما تستطيع، اثبت ثانية ثم انزل بسلاسة.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>الظهر على المسند والمقبضان عند الصدر والمرفقان أدنى من الكتفين قليلًا.</item>
+        <item>مع الزفير ادفع إلى الأمام حتى تكاد الذراعان تستقيمان. يبقى لوحا الكتفين على المسند.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>البار فوق منتصف القدم. الحوض إلى الخلف والظهر والذراعان مستقيمة.</item>
+        <item>ادفع الأرض ومرّر البار بمحاذاة الساقين حتى تقف مستقيمًا.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>ارتكز على ذراعين مستقيمتين، الكتفان منخفضان والجذع مائل قليلًا إلى الأمام.</item>
+        <item>اثنِ المرفقين إلى زاوية قائمة تقريبًا ثم ادفع نفسك إلى الأعلى.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>اجلس إلى آخر المقعد وظهرك مسنود والأسطوانتان خارج الركبتين.</item>
+        <item>ادفع الأسطوانتين إلى الخارج بسلاسة، اثبت، ثم عُد دون ارتطام.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>اجلس إلى آخر المقعد والساقان متباعدتان والأسطوانتان داخل الركبتين.</item>
+        <item>مع الزفير ضم الركبتين ثم أرخِ ببطء.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>لوحا الكتفين على المقعد والبار على الحوض والقدمان تحت الركبتين.</item>
+        <item>ادفع بالكعبين حتى يصبح الجذع والفخذان على خط واحد. الذقن نحو الصدر.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>المرفقان قرب الجسم والحبل خلفك يلامس الأرض.</item>
+        <item>أدر الحبل من المعصمين واقفز قفزات منخفضة على مقدمة القدمين. اهبط بلطف.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>قف مستقيمًا، القدمان متلاصقتان والذراعان إلى الجانبين.</item>
+        <item>اقفز مع فتح القدمين أوسع من الكتفين ورفع الذراعين من الجانبين. اقفز عائدًا.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>أمسك البار أوسع من الكتفين، الفخذان تحت الأسطوانة والذراعان ممدودتان إلى الأعلى.</item>
+        <item>اسحب البار إلى أعلى الصدر والمرفقان إلى الأسفل. لا تؤرجح جسمك.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>أمسك المقبض الضيق والكفان متقابلتان والذراعان ممدودتان إلى الأعلى.</item>
+        <item>أنزل المرفقين بمحاذاة الجسم والمقبض نحو الصدر. أرخِ ببطء.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>قف مستقيمًا والمرفقان مثنيان قليلًا والدمبلان عند الفخذين.</item>
+        <item>ارفع الذراعين إلى الجانبين بما لا يتجاوز الكتفين. أنزلهما بسلاسة.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>استلقِ على بطنك، الأسطوانة فوق الكعبين مباشرة والحوض ملتصق.</item>
+        <item>اسحب الأسطوانة نحو الأرداف دون رفع الحوض. أنزلها ببطء.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>اجلس إلى آخر المقعد والأسطوانة على الساقين فوق القدمين مباشرة.</item>
+        <item>افرد الساقين، اثبت ثانية ثم أنزلهما دون هزة.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>القدمان بعرض الكتفين. أنزل المنصة والركبتان نحو الصدر والحوض على المقعد.</item>
+        <item>ادفع بكامل القدم. في الأعلى أبقِ الركبتين مثنيتين قليلًا.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>اخطُ خطوة واسعة. الجذع مستقيم والنظر إلى الأمام والوزن بين الساقين.</item>
+        <item>انزل حتى تكاد الركبة الخلفية تلامس الأرض. انهض بالكعب الأمامي.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>البار عند الترقوتين والمرفقان تحته والبطن والأرداف مشدودة.</item>
+        <item>مرّر البار قرب الوجه وافرد الذراعين فوق الرأس. لا تقوّس ظهرك.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>الظهر مسنود والذراعان مفتوحتان والمرفقان بمستوى الكتفين.</item>
+        <item>اجمع المقبضين، اثبت ثانية ثم عُد بسلاسة.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>الساعدان على الأرض والمرفقان تحت الكتفين والقدمان متلاصقتان.</item>
+        <item>حافظ على خط مستقيم من الرأس إلى الكعبين. تنفّس بانتظام.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>تعلّق بذراعين مستقيمتين وقبضة أوسع قليلًا من الكتفين.</item>
+        <item>اسحب المرفقين إلى الأسفل حتى يتجاوز الذقن العارضة. انزل بتحكم.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>الكفان تحت الكتفين والجسم على خط واحد من الرأس إلى الكعبين.</item>
+        <item>اثنِ المرفقين حتى يكاد الصدر يلامس الأرض. ازفر وادفع إلى الأعلى.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>اجلس مواجهًا للمسند والمقبضان أمامك بمستوى الكتفين.</item>
+        <item>افتح الذراعين إلى الجانبين والخلف مع تقريب لوحي الكتفين. لا ترفع كتفيك.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>الركبتان مثنيتان والذراعان ممدودتان والجذع مائل قليلًا إلى الأمام.</item>
+        <item>الساقان أولًا ثم الجذع وأخيرًا اليدان نحو البطن. عُد بالترتيب العكسي.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>القدمان على المسندين والركبتان مثنيتان قليلًا والظهر مستقيم. امتد إلى الأمام.</item>
+        <item>اسحب المقبض نحو البطن والمرفقان إلى الخلف. يبقى الجذع ثابتًا.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>الظهر على المسند والمقبضان عند الكتفين والمرفقان تحتهما.</item>
+        <item>مع الزفير افرد الذراعين. أنزل المقبضين إلى مستوى الأذنين.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>البار على أعلى الظهر والقدمان بعرض الكتفين وأصابعهما إلى الخارج قليلًا.</item>
+        <item>أرجع الحوض وانزل والركبتان باتجاه الأصابع. انهض بكامل القدم.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>ضع الكعب أولًا، انظر إلى الأمام وأرخِ الكتفين.</item>
+        <item>انقل الوزن إلى كامل القدم فتغادر القدم الخلفية الدرجة.</item>
+        <item>الوزن على ساق واحدة بينما تمر الأخرى. الجذع مستقيم.</item>
+        <item>ادفع بأصابع القدم الخلفية والذراعان بعكس الساقين.</item>
+        <item>تهبط القدم الأخرى على كعبها. تنفّس بانتظام.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>ذراع ممدودة إلى الأمام والأخرى تمر فوق الماء. خذ الشهيق إلى الجانب.</item>
+        <item>تدخل اليد الماء أمام الكتف والأخرى تسحب تحت الجسم. تتحرك الساقان من الورك.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>اليدان على حافة المقعد خلفك والذراعان مستقيمتان والحوض قريب منه.</item>
+        <item>اثنِ المرفقين إلى الخلف حتى زاوية قائمة تقريبًا ثم ادفع إلى الأعلى.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>اجلس مستقيمًا والدمبل خلف الرأس والمرفقان نحو الأعلى.</item>
+        <item>ارفع الدمبل فوق الرأس دون إبعاد المرفقين.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>قف أمام البكرة والمرفقان قرب الجسم والمقبض عند الصدر.</item>
+        <item>افرد الذراعين تمامًا مع تحريك الساعدين فقط. عُد ببطء.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>وضعية الكلب المنخفض: ادفع الحوض إلى الأعلى والخلف، الذراعان والظهر على خط واحد والكعبان نحو الأرض.</item>
+        <item>وضعية الكوبرا: أنزل الحوض إلى الأرض وافتح الصدر. الكتفان إلى الأسفل والنظر إلى الأمام.</item>
+    </string-array>
+    <string name="gym_history">السجل والأرقام القياسية</string>
+    <string name="gym_history_sub">12 أسبوعًا، كل عمود أسبوع</string>
+    <string name="gym_history_empty">لا تمارين خلال آخر 12 أسبوعًا. سيظهر هنا أول تمرين تنهيه.</string>
+    <string name="gym_week_empty">لا تمارين في هذا الأسبوع.</string>
+    <string name="gym_week_from">أسبوع %1$s</string>
+    <string name="gym_records">الأرقام القياسية الشخصية</string>
+    <string name="gym_today_plan">خطة اليوم: %1$s</string>
+    <string name="gym_no_templates">لا قوالب بعد. رتّب تمارينك ومجموعاتها وفترات الراحة مرة واحدة وابدأها بلمسة.</string>
+    <string name="gym_choose">اختيار هذا التمرين</string>
+    <string name="gym_muscle_filter">تصفية حسب مجموعة العضلات</string>
+    <string name="gym_filter_off">إزالة التصفية: %1$s</string>
+    <string name="gym_details">تفاصيل التمرين</string>
+    <plurals name="gym_sets">
+        <item quantity="zero">%1$d مجموعة</item>
+        <item quantity="one">%1$d مجموعة</item>
+        <item quantity="two">%1$d مجموعتان</item>
+        <item quantity="few">%1$d مجموعات</item>
+        <item quantity="many">%1$d مجموعة</item>
+        <item quantity="other">%1$d مجموعة</item>
+    </plurals>
+</resources>

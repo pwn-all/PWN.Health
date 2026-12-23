@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pain_last_days">Ostatnie 30 dni</string>
+    <string name="pain_around_title">Co działo się wokół bólu</string>
+    <string name="symptom_chat_new">Nowy czat</string>
+</resources>

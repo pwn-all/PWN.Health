@@ -7,59 +7,52 @@ import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.LocalCafe
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -74,9 +67,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -88,7 +78,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -426,11 +415,11 @@ internal fun durationText(resources: Resources, seconds: Int): String {
 }
 
 /**
- * Doing a template: the exercise's drawing
- * across the top, with the way back, the session's own clock and the sound switch over it; a sheet
- * with where the session is, the exercise's name and figures, the whole session's progress, tiles
- * for the time left, the set and the rest to come, the drawing of how it is done where one is drawn,
- * and what comes next; and fixed at the foot, back, pause, skip and finish.
+ * Doing a template: the exercise's sets as rings on the field, one filling at a time, with the rest
+ * as a yellow one round them and the figure that matters now in the middle; over them the exercise's
+ * name, where the session is and its own clock, the sound switch and how the exercise is done; a sheet
+ * with the set's figures, the whole session's progress and what comes next, which lies on the foot
+ * while a set runs ([GymStage]); and fixed at the foot, back, pause, skip and finish.
  *
  * Each stretch is counted down with three short tones before it ends and a longer one as the next
  * begins — taps of the motor on a phone that would play the tones at nothing ([BreathCues]) — and the
@@ -444,7 +433,7 @@ internal fun durationText(resources: Resources, seconds: Int): String {
  * logging anything. Back once something was done ([sessionHasWork]) asks first: it is one swipe from
  * the screen's edge, and "Complete set" is held for two seconds for less.
  *
- * The card of the next exercise does not open it: Skip does that, and a card just over Skip would be
+ * The row of the next exercise does not begin it: Skip does that, and a row just over Skip would be
  * hit by mistake.
  *
  * Counted from elapsedRealtime: leaving the app and coming back finds the session where the time says. While the
@@ -456,6 +445,7 @@ internal fun RoutinePlayer(
     routine: Routine,
     rows: List<RoutineExercise>,
     imperial: Boolean,
+    sex: String,
     onLog: suspend (outcomes: List<RoutineOutcome>, endedAt: Long) -> Int,
     onAtStake: (Boolean) -> Unit,
     onClose: () -> Unit,
@@ -739,7 +729,7 @@ internal fun RoutinePlayer(
     }
     val current = phases.getOrNull(phase)
     if (logged >= 0 || current == null) {
-        SessionDone(modifier, logged, finished, imperial, onClose, recordsBefore)
+        SessionDone(modifier, logged, finished, imperial, sex, onClose, recordsBefore)
         return
     }
     val left = (current.seconds * 1_000L - stretchRan(pausedRan, startedAt, now)).coerceAtLeast(0)
@@ -770,140 +760,145 @@ internal fun RoutinePlayer(
     // The next exercise other than this one: a superset's partner, or the next step's first.
     val upcoming = phases.drop(phase + 1).firstOrNull { it.exercise != null && it.index != current.index }
 
-    Column(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Box(Modifier.fillMaxSize().panelVerticalScroll(rememberScrollState())) {
-                PhaseHero(current.exercise ?: upcoming?.exercise)
-                Column(
-                    Modifier.padding(top = HERO_HEIGHT - SHEET_OVERLAP)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = SHEET_CORNER, topEnd = SHEET_CORNER))
-                        .background(MaterialTheme.colorScheme.background)
-                        // The cards reach 10dp nearer the edges than the words.
-                        .padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    PhaseTitle(phases, phase, imperial, Modifier.padding(horizontal = 10.dp))
-                    OverallProgress(
-                        (done / total).toFloat().coerceIn(0f, 1f),
-                        Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    )
-                    if (current.kind ==
-                        PhaseKind.REST
-                    ) {
-                        RestCircle(secondsLeft, current.seconds)
-                    } else {
-                        PhaseTiles(current, secondsLeft, phases.getOrNull(phase + 1))
-                        tracker?.let { TrackedTile(setCode, it) }
-                    }
-                    val leave = asking
-                    when {
-                        !current.manual -> Unit
-
-                        current.kind == PhaseKind.EXERCISE && leave != null -> SetQuestion(
-                            figures = phaseFigures(current, imperial),
-                            plannedReps =
-                            current.exercise?.let(::routineSets)?.getOrNull((current.set - 1).coerceAtLeast(0))
-                                ?.reps ?: 0,
-                            code = setCode,
-                            counted = counted.takeIf { it >= 0 },
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                            onCancel = { asking = null },
-                        ) { reps ->
-                            // Done in full, or the reps that were done: written either way, and a set
-                            // short of its reps marks the exercise's goal as not reached.
-                            asking = null
-                            recordCompletion(reps)
-                            if (leave == SetLeave.FINISH) {
-                                end(askedAt)
-                            } else {
-                                val next = phases.getOrNull(phase + 1)
-                                jump(
-                                    phase + 1,
-                                    askedAt,
-                                    begunAfterQuestion(
-                                        next,
-                                        askedAt,
-                                        if (pausedRan >= 0) pausedSince else SystemClock.elapsedRealtime(),
-                                    ),
-                                )
-                            }
-                        }
-
-                        // A counted set says what was counted before it is done, and one whose count was
-                        // lost asks; any other is done as planned.
-                        current.kind == PhaseKind.EXERCISE -> HoldToComplete(Modifier.padding(horizontal = 10.dp)) {
-                            if (completeAsks(tracker != null, tracker?.blind == true, tracker?.interrupted == true)) {
-                                leave(SetLeave.COMPLETE)
-                            } else {
-                                recordCompletion(null)
-                                jump(phase + 1)
-                            }
-                        }
-
-                        else -> Button(
-                            onClick = { jump(phase + 1) },
-                            modifier = Modifier.fillMaxWidth()
-                                .heightIn(min = PwnDimensions.mediumButtonHeight)
-                                .padding(horizontal = 10.dp),
-                        ) {
-                            Text(
-                                stringResource(R.string.workout_start_next_set),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                    }
-                    // Where the phone goes, while there is still time to put it there: on the rest before too.
-                    (current.exercise ?: upcoming?.exercise)?.let { PhonePlacementCard(it.activityCode) }
-                    current.exercise
-                        ?.takeIf { current.kind == PhaseKind.EXERCISE }
-                        ?.let { exercise -> ACTIVITY_CATALOG.firstOrNull { it.code == exercise.activityCode } }
-                        ?.howTo()
-                        ?.let { HowToCard(it) }
-                    upcoming?.exercise?.let { NextCard(it, imperial) }
-                    // With the screen off a notification is the only word that a rest is up.
-                    if (sound && !rings) {
-                        Text(
-                            stringResource(R.string.med_chat_ask_remind_notify),
-                            Modifier.padding(horizontal = 10.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PwnMuted,
-                        )
-                        OutlinedButton(
-                            onClick = allowNotices,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-                        ) { Text(stringResource(R.string.med_chat_notify_allow)) }
-                    }
+    // The set the page is about: the one under way, or the one that getting ready and resting lead into.
+    val about = current.takeIf { it.exercise != null } ?: upcoming
+    val spec = about?.exercise?.let { row -> ACTIVITY_CATALOG.firstOrNull { it.code == row.activityCode } }
+    var technique by rememberSaveable { mutableStateOf("") }
+    ACTIVITY_CATALOG.firstOrNull { it.code == technique }?.let { shown ->
+        // Only the page gives way: the clock, the count and the end of the session above go on under it.
+        TechniquePage(shown, sex, onBack = { technique = "" }, modifier = modifier)
+        return
+    }
+    val atSet = current.kind == PhaseKind.EXERCISE
+    val leave = asking
+    val hold = remember { Animatable(0f) }
+    val pressed by remember { derivedStateOf { (hold.value * HOLD_NOTCHES).roundToInt() / HOLD_NOTCHES } }
+    val gone = if (current.seconds > 0) 1f - left / (current.seconds * 1_000f) else 0f
+    val (figure, caption) = stageWords(current, secondsLeft, pausedRan >= 0, tracker, imperial)
+    GymStage(
+        title = about?.exercise?.let { routineExerciseName(resources, it) } ?: phaseName(resources, current),
+        onBack = ::back,
+        modifier = modifier,
+        sub = sessionPlace(phases, phase, elapsed),
+        scene = setRings(
+            sets = about?.sets ?: 1,
+            done = ((about?.set ?: 1) - 1).coerceAtLeast(0),
+            part = if (!atSet) {
+                0f
+            } else if (current.manual) {
+                pressed
+            } else {
+                gone
+            },
+            rest = if (atSet) 0f else 1f - gone,
+        ),
+        falls = atSet && leave == null && !ending,
+        peek = listOfNotNull(
+            stringResource(R.string.routines_set_number, current.set).takeIf { current.set > 0 },
+            if (atSet) phaseFigures(current, imperial) else null,
+        ).joinToString(" · "),
+        over = { StageFigure(figure, caption, spoken = phaseName(resources, current)) },
+        actions = {
+            IconButton(onClick = { sound = !sound }) {
+                Icon(
+                    if (sound) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+                    stringResource(R.string.breathing_sound),
+                )
+            }
+            // Not over a question: the answer to it is on the page the drawing would cover.
+            if (spec != null && leave == null) {
+                IconButton(onClick = { technique = spec.code }) {
+                    Icon(Icons.Outlined.Visibility, stringResource(R.string.workout_how_to))
                 }
             }
-            // Fixed over the drawing: the way back on one side, the session's clock and its sound on
-            // the other, where the thumb left them however far the sheet has been read.
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoutineHeroButton(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    stringResource(R.string.common_back),
-                    onPicture = true,
-                    onClick = ::back,
-                )
-                Spacer(Modifier.weight(1f))
-                SessionClock(elapsed)
-                RoutineHeroButton(
-                    if (sound) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                    stringResource(R.string.breathing_sound),
-                    onPicture = true,
-                ) { sound = !sound }
+        },
+        foot = {
+            when {
+                leave != null -> Unit
+
+                // A counted set says what was counted before it is done, and one whose count was
+                // lost asks; any other is done as planned.
+                current.isRepsSet() -> HoldToComplete(hold) {
+                    if (completeAsks(tracker != null, tracker?.blind == true, tracker?.interrupted == true)) {
+                        leave(SetLeave.COMPLETE)
+                    } else {
+                        recordCompletion(null)
+                        jump(phase + 1)
+                    }
+                }
+
+                else -> Button(
+                    onClick = { jump(phase + 1) },
+                    enabled = !ending,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
+                ) {
+                    val label = when {
+                        atSet -> R.string.workout_complete_set
+                        current.kind == PhaseKind.READY || current.owner < 0 -> R.string.common_start
+                        else -> R.string.workout_start_next_set
+                    }
+                    Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            PlayerControls(
+                paused = pausedRan >= 0,
+                canGoBack = phase > 0,
+                finishing = ending,
+                onPrevious = { jump(phase - 1) },
+                onPause = ::pauseOrGoOn,
+                // A set gone back to that was already said to be done is not asked about again.
+                onSkip = { if (current.isRepsSet() && !held[phase]) leave(SetLeave.SKIP) else jump(phase + 1) },
+                onFinish = { if (current.isRepsSet() && !held[phase]) leave(SetLeave.FINISH) else end() },
+            )
+        },
+    ) {
+        if (current.isRepsSet() && leave != null) {
+            SetQuestion(
+                figures = phaseFigures(current, imperial),
+                plannedReps =
+                current.exercise?.let(::routineSets)?.getOrNull((current.set - 1).coerceAtLeast(0))?.reps ?: 0,
+                code = setCode,
+                counted = counted.takeIf { it >= 0 },
+                onCancel = { asking = null },
+            ) { reps ->
+                // Done in full, or the reps that were done: written either way, and a set
+                // short of its reps marks the exercise's goal as not reached.
+                asking = null
+                recordCompletion(reps)
+                if (leave == SetLeave.FINISH) {
+                    end(askedAt)
+                } else {
+                    val next = phases.getOrNull(phase + 1)
+                    jump(
+                        phase + 1,
+                        askedAt,
+                        begunAfterQuestion(
+                            next,
+                            askedAt,
+                            if (pausedRan >= 0) pausedSince else SystemClock.elapsedRealtime(),
+                        ),
+                    )
+                }
             }
         }
-        PlayerControls(
-            paused = pausedRan >= 0,
-            canGoBack = phase > 0,
-            finishing = ending,
-            onPrevious = { jump(phase - 1) },
-            onPause = ::pauseOrGoOn,
-            // A set gone back to that was already said to be done is not asked about again.
-            onSkip = { if (current.isRepsSet() && !held[phase]) leave(SetLeave.SKIP) else jump(phase + 1) },
-            onFinish = { if (current.isRepsSet() && !held[phase]) leave(SetLeave.FINISH) else end() },
-        )
+        about?.let { PhaseStats(it, imperial, rest = phases.getOrNull(phase + 1)?.takeIf { atSet }) }
+        if (atSet) tracker?.let { TrackedTile(setCode, it) }
+        OverallProgress((done / total).toFloat().coerceIn(0f, 1f))
+        // Where the phone goes, while there is still time to put it there: on the rest before too.
+        about?.exercise?.let { PhonePlacementCard(it.activityCode) }
+        phases.drop(phase + 1).firstOrNull { it.exercise != null && it.index != about?.index }?.exercise?.let {
+            NextExercise(it, imperial) { shown -> technique = shown.code }
+        }
+        // With the screen off a notification is the only word that a rest is up.
+        if (sound && !rings) {
+            StageNote(
+                Icons.Outlined.NotificationsOff,
+                stringResource(R.string.med_chat_ask_remind_notify),
+            )
+            PwnOutlinedButton(onClick = allowNotices, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.med_chat_notify_allow))
+            }
+        }
     }
 }
 
@@ -917,25 +912,6 @@ private var Context.lastLoggedSession: Long
 
 private const val LAST_LOGGED_KEY = "lastLoggedSession"
 
-/**
- * The drawing of the exercise under way — or of the one coming, while getting ready or resting —
- * centred in what the buttons over it and the sheet's edge leave in sight: the box less the overlap.
- */
-@Composable
-private fun PhaseHero(exercise: RoutineExercise?) {
-    val spec = exercise?.let { row -> ACTIVITY_CATALOG.firstOrNull { it.code == row.activityCode } }
-    Box(
-        Modifier.fillMaxWidth().height(HERO_HEIGHT).background(PwnIndigoSoft).padding(top = SHEET_OVERLAP),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (spec != null) {
-            Image(themePainterResource(spec.heroArt()), null, Modifier.size(HERO_ART), colorFilter = washTint())
-        } else {
-            Icon(Icons.Outlined.Bedtime, null, Modifier.size(HERO_ART / 2), tint = PwnMuted)
-        }
-    }
-}
-
 /** What a stretch is called: "Get ready", "Rest", its exercise — and past the last of them, the session done. */
 private fun phaseName(resources: Resources, phase: RoutinePhase?): String = when (phase?.kind) {
     PhaseKind.READY -> resources.getString(R.string.routines_get_ready)
@@ -944,129 +920,124 @@ private fun phaseName(resources: Resources, phase: RoutinePhase?): String = when
     null -> resources.getString(R.string.routines_finished)
 }
 
-/** Where the session is, the stretch's name in large type, and the exercise's figures under it. */
+/** Which of its exercises the session is at, and its own clock: "Step 2 of 6 · 12:40". */
 @Composable
-private fun PhaseTitle(phases: List<RoutinePhase>, phase: Int, imperial: Boolean, modifier: Modifier = Modifier) {
-    val resources = LocalResources.current
-    val current = phases[phase]
+private fun sessionPlace(phases: List<RoutinePhase>, phase: Int, elapsed: Long): String {
     val exercises = phases.filter { it.exercise != null }.distinctBy { it.index }.size
     // Getting ready and resting count as the exercise they lead into.
     val at = phases.drop(phase).firstOrNull { it.exercise != null }?.index ?: (exercises - 1)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            stringResource(R.string.lab_add_step, at + 1, exercises),
-            style = MaterialTheme.typography.bodySmall,
-            color = PwnMuted,
-        )
-        Text(
-            phaseName(resources, current),
-            // Said as each stretch begins, for whoever is not looking: the figures below change every
-            // second and are not, or a screen reader would read a clock aloud.
-            Modifier.semantics {
-                heading()
-                liveRegion = LiveRegionMode.Polite
-            },
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        current.exercise?.takeIf { current.kind == PhaseKind.EXERCISE }?.let {
-            // The set under way, where each has its own figures: "10 × 25 kg".
-            val set = routineSets(it).takeIf { _ ->
-                it.setsJson.isNotEmpty()
-            }?.getOrNull((current.set - 1).coerceAtLeast(0))
-            Text(
-                set?.let { figures -> routineSetText(resources, figures, imperial, it.activityCode) }
-                    ?: routineSetSpan(resources, it)
-                    ?: routineExerciseSummary(resources, it, imperial),
-                style = MaterialTheme.typography.bodyLarge,
-                color = PwnMuted,
-            )
-        }
-    }
+    val clock = (elapsed / 1_000).toInt().coerceAtLeast(0).elapsedClockText()
+    return "${stringResource(R.string.lab_add_step, at + 1, exercises)} · $clock"
 }
 
 /**
- * The whole session done so far, by time: a bar and its percentage. The track is drawn under the bar
- * rather than by it: M3 draws the two as round-capped strokes that only touch, which would leave a
- * notch of the page where the fill ends.
+ * The figure in the middle of the rings and the words under it: the time left of what runs by the
+ * clock, and of a set of reps the reps — those the phone has counted, where it counts them.
  */
 @Composable
-private fun OverallProgress(fraction: Float, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun stageWords(
+    current: RoutinePhase,
+    secondsLeft: Int,
+    paused: Boolean,
+    tracker: SetTracker?,
+    imperial: Boolean,
+): Pair<String, String> {
+    val resources = LocalResources.current
+    val set = current.exercise?.let(::routineSets)?.getOrNull((current.set - 1).coerceAtLeast(0))
+    val live = tracker?.takeIf { !it.blind && !it.interrupted }?.count
+    val figure = when {
+        current.kind == PhaseKind.READY -> secondsLeft.toString()
+        !current.isRepsSet() -> secondsLeft.elapsedClockText()
+        else -> (live ?: set?.reps ?: 0).toString()
+    }
+    val caption = when {
+        paused -> stringResource(R.string.work_state_paused)
+
+        current.kind != PhaseKind.EXERCISE -> phaseName(resources, current)
+
+        !current.manual -> stringResource(R.string.routines_left)
+
+        live != null -> phaseFigures(current, imperial)
+
+        else -> listOfNotNull(
+            stringResource(R.string.workout_reps_short),
+            set?.loadKg?.let { shownWeight(resources, it, imperial) },
+        ).joinToString(" · ")
+    }
+    return figure to caption
+}
+
+/** The whole session done so far, by time: a bar and its percentage. */
+@Composable
+private fun OverallProgress(fraction: Float) {
+    Column(
+        Modifier.semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Row {
             Text(
                 stringResource(R.string.routines_overall),
                 Modifier.weight(1f).alignByBaseline(),
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
             )
             Text(
                 // Where the sign goes is the language's: "%50" in Turkish.
                 stringResource(R.string.home_percent, (fraction * 100).roundToInt()),
                 Modifier.alignByBaseline(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = PwnMuted,
             )
         }
-        LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier.fillMaxWidth()
-                .height(10.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            trackColor = Color.Transparent,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
-        )
+        PwnMeter(fraction)
     }
 }
 
-/**
- * The tiles: the stretch's time left — for a rest that waits, the suggested minute — but for a set of
- * reps, which has no clock; the set, for an exercise counted in sets; the rest to come, where [next] is one.
- */
+/** What is planned for the set [at]: which one it is, its reps and load or its time, and the [rest] after it. */
 @Composable
-private fun PhaseTiles(current: RoutinePhase, secondsLeft: Int, next: RoutinePhase?) {
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!current.manual) {
-            Tile(Icons.Outlined.Schedule, stringResource(R.string.routines_left), secondsLeft.elapsedClockText())
-        }
-        if (current.set > 0) {
-            Tile(
-                Icons.Outlined.BarChart,
-                stringResource(R.string.routines_set),
-                stringResource(R.string.routines_of, current.set, current.sets),
-            )
-        }
-        if (current.kind == PhaseKind.EXERCISE && next?.kind == PhaseKind.REST) {
-            Tile(
-                Icons.Outlined.LocalCafe,
-                stringResource(R.string.routines_rest_after),
-                durationText(LocalResources.current, next.seconds),
-                weight = REST_TILE_WEIGHT,
-            )
-        }
-    }
+private fun PhaseStats(at: RoutinePhase, imperial: Boolean, rest: RoutinePhase?) {
+    val resources = LocalResources.current
+    val set = at.exercise?.let(::routineSets)?.getOrNull((at.set - 1).coerceAtLeast(0))
+    StatRow(
+        listOfNotNull(
+            if (at.set > 0) {
+                stringResource(R.string.routines_of, at.set, at.sets) to stringResource(R.string.routines_set)
+            } else {
+                null
+            },
+            set?.reps?.takeIf { it > 0 }?.let { it.toString() to stringResource(R.string.workout_reps_short) },
+            set?.loadKg?.let {
+                shownWeight(resources, it, imperial) to stringResource(R.string.editor_working_weight)
+            },
+            if (at.manual) {
+                null
+            } else {
+                at.seconds.elapsedClockText() to stringResource(R.string.editor_time)
+            },
+            rest?.takeIf { it.kind == PhaseKind.REST }?.let {
+                it.seconds.elapsedClockText() to stringResource(R.string.routines_rest_after)
+            },
+        ),
+    )
 }
 
 /**
  * "Complete set", held for [SET_HOLD_MILLIS] rather than tapped: a set of reps ends when the person
- * says it has, and a brush of the screen on the bench must not end it. The button fills while it is
- * held and empties when let go early; the phone ticks once as the hold completes. A screen reader's
- * double tap completes it at once — a hold is not a gesture TalkBack passes through.
+ * says it has, and a brush of the screen on the bench must not end it. The button, and the set's ring
+ * with it ([fill]), fills while it is held and empties when let go early; the phone ticks once as the
+ * hold completes. A screen reader's double tap completes it at once — a hold is not a gesture TalkBack
+ * passes through.
  */
 @Composable
-private fun HoldToComplete(modifier: Modifier = Modifier, onDone: () -> Unit) {
+private fun HoldToComplete(fill: Animatable<Float, AnimationVector1D>, onDone: () -> Unit) {
     val done by rememberUpdatedState(onDone)
     val scope = rememberCoroutineScope()
-    val fill = remember { Animatable(0f) }
     val haptics = LocalHapticFeedback.current
     val label = stringResource(R.string.workout_complete_set)
     val hint = stringResource(R.string.workout_hold_to_complete)
     val ink = MaterialTheme.colorScheme.onPrimary
     Box(
-        modifier.fillMaxWidth()
+        Modifier.fillMaxWidth()
             .heightIn(min = PwnDimensions.mediumButtonHeight)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
@@ -1128,49 +1099,6 @@ private fun phaseFigures(current: RoutinePhase, imperial: Boolean): String {
 }
 
 /**
- * The rest as a circle in the middle of the sheet: the time left in large type inside it and a ring
- * round its edge that empties as the rest runs out, turning smoothly between the seconds.
- */
-@Composable
-private fun RestCircle(secondsLeft: Int, seconds: Int) {
-    val left by animateFloatAsState(
-        if (seconds <= 0) 0f else (secondsLeft / seconds.toFloat()).coerceIn(0f, 1f),
-        tween(1_000, easing = LinearEasing),
-        label = "rest left",
-    )
-    ClockCircle(secondsLeft, { left }, stringResource(R.string.routines_left))
-}
-
-/** [seconds] as a clock in large type inside a ring filled to [fraction], with [label] under the figure. */
-@Composable
-internal fun ClockCircle(seconds: Int, fraction: () -> Float, label: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(REST_CIRCLE), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = fraction,
-                modifier = Modifier.fillMaxSize(),
-                strokeWidth = REST_RING,
-                trackColor = PwnIndigoSoft,
-                strokeCap = StrokeCap.Round,
-                gapSize = 0.dp,
-            )
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    seconds.elapsedClockText(),
-                    style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PwnMuted,
-                )
-            }
-        }
-    }
-}
-
-/**
  * Asked when a set of reps is skipped or the session finished on it: was it done? Yes counts it in
  * full; No asks how many reps were done, on a minus and a plus, and those are what is written — with
  * the exercise marked as short of its goal. Cancel goes back to the set, which is then neither.
@@ -1188,7 +1116,6 @@ private fun SetQuestion(
     plannedReps: Int,
     code: String,
     counted: Int?,
-    modifier: Modifier = Modifier,
     onCancel: () -> Unit,
     onAnswer: (Int?) -> Unit,
 ) {
@@ -1212,7 +1139,7 @@ private fun SetQuestion(
         else -> R.string.track_count_question
     }
     val said = counted?.takeIf { it > 0 && !short }?.let { trackedText(LocalResources.current, code, it, 0) }
-    RoutineCard(modifier.fillMaxWidth()) {
+    RoutineCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1233,7 +1160,7 @@ private fun SetQuestion(
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { short = true }, modifier = Modifier.weight(1f)) {
+                    PwnOutlinedButton(onClick = { short = true }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.common_no))
                     }
                     Button(onClick = { onAnswer(counted) }, modifier = Modifier.weight(1f)) {
@@ -1246,98 +1173,22 @@ private fun SetQuestion(
     }
 }
 
-/** A tile: its disc on the left, the label over the figure beside it. */
+/** What comes next: the exercise's drawing, which opens how it is done, its name and its figures. */
 @Composable
-internal fun RowScope.Tile(icon: ImageVector, label: String, value: String, weight: Float = 1f) {
-    RoutineCard(Modifier.weight(weight).fillMaxHeight()) {
-        // One stop for a screen reader: "Left, 00:35" rather than three.
-        Row(
-            Modifier.fillMaxHeight()
-                .padding(horizontal = 8.dp, vertical = 14.dp)
-                .semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(TILE_DISC).background(PwnIndigoSoft, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, null, Modifier.size(18.dp), tint = PwnMuted)
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label, style = MaterialTheme.typography.bodySmall, color = PwnMuted, maxLines = 2)
-                // Steps down rather than wrapping, which would leave a bare "150" with its unit hidden.
-                Text(
-                    value,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 22.sp, stepSize = 1.sp),
-                )
-            }
-        }
-    }
-}
-
-/**
- * How the exercise is done, as a technique card: its heading inside, the drawn steps
- * under it, and the name not said again — the headline above says it.
- */
-@Composable
-private fun HowToCard(panel: Int) {
-    RoutineCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CardHeading(stringResource(R.string.workout_how_to))
-            RoutineHowToPanel(panel, Modifier.align(Alignment.CenterHorizontally).heightIn(max = HOW_TO_MAX_HEIGHT))
-        }
-    }
-}
-
-/** What comes next: the next exercise's drawing, its name and its figures. */
-@Composable
-private fun NextCard(exercise: RoutineExercise, imperial: Boolean) {
+private fun NextExercise(exercise: RoutineExercise, imperial: Boolean, onTechnique: (ActivitySpec) -> Unit) {
     val resources = LocalResources.current
-    val spec = ACTIVITY_CATALOG.firstOrNull { it.code == exercise.activityCode }
-    RoutineCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CardHeading(stringResource(R.string.common_next))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(width = NEXT_ART_WIDTH, height = NEXT_ART_HEIGHT)
-                        .clip(RoundedCornerShape(PwnCorners.medium))
-                        .background(PwnIndigoSoft),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    spec?.let {
-                        Image(
-                            themePainterResource(it.art()),
-                            null,
-                            Modifier.size(NEXT_ART_HEIGHT - 4.dp),
-                            colorFilter = washTint(),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        routineExerciseName(resources, exercise),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        routineSetSpan(resources, exercise) ?: routineExerciseSummary(resources, exercise, imperial),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PwnMuted,
-                    )
-                }
-            }
-        }
+    Column {
+        RoutineSection(stringResource(R.string.common_next))
+        ExerciseRow(
+            ACTIVITY_CATALOG.firstOrNull { it.code == exercise.activityCode },
+            routineExerciseName(resources, exercise),
+            routineSetSpan(resources, exercise) ?: routineExerciseSummary(resources, exercise, imperial),
+            onTechnique = onTechnique,
+        )
     }
 }
 
-@Composable
-private fun CardHeading(text: String) {
-    Text(text, Modifier.semantics { heading() }, style = RoutineHeadingStyle, fontWeight = FontWeight.Bold)
-}
-
-/** The session's own clock over the drawing, in the accent, as tall as the discs beside it. */
+/** The clock of a session under way, on a pill of the accent. */
 @Composable
 internal fun SessionClock(elapsed: Long) {
     Row(
@@ -1364,11 +1215,7 @@ internal fun SessionClock(elapsed: Long) {
     }
 }
 
-/**
- * Fixed at the foot: back a stretch, pause — the wide one, what a hand reaches
- * for mid-set — skip, and finish, all rounded squares on the page's pale fill but pause. Words step
- * down in size before they would wrap.
- */
+/** Fixed at the foot: back a stretch, pause, skip and finish. Words step down in size before they would wrap. */
 @Composable
 private fun PlayerControls(
     paused: Boolean,
@@ -1379,68 +1226,31 @@ private fun PlayerControls(
     onSkip: () -> Unit,
     onFinish: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(PwnCorners.large)
-    val tonal = routineTonalColors()
-    val padding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val tall = Modifier.heightIn(min = PwnDimensions.mediumButtonHeight).fillMaxHeight()
-        FilledTonalButton(
-            onClick = onPrevious,
+    Row(Modifier.fillMaxWidth()) {
+        StageControl(
+            Icons.Outlined.SkipPrevious,
+            stringResource(R.string.routines_previous),
             enabled = canGoBack && !finishing,
-            modifier = tall.width(PwnDimensions.mediumButtonHeight),
-            shape = shape,
-            colors = tonal,
-            contentPadding = PaddingValues(0.dp),
-        ) {
-            Icon(Icons.Filled.SkipPrevious, stringResource(R.string.routines_previous))
-        }
-        Button(
+            onClick = onPrevious,
+        )
+        StageControl(
+            if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+            stringResource(if (paused) R.string.common_continue else R.string.work_pause),
+            enabled = !finishing,
             onClick = onPause,
+        )
+        StageControl(
+            Icons.Outlined.SkipNext,
+            stringResource(R.string.common_skip),
             enabled = !finishing,
-            modifier = tall.weight(PAUSE_WEIGHT),
-            shape = shape,
-            contentPadding = padding,
-        ) {
-            Icon(
-                if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                null,
-                Modifier.size(PwnDimensions.mediumButtonIcon),
-            )
-            Spacer(Modifier.width(8.dp))
-            ControlLabel(stringResource(if (paused) R.string.common_continue else R.string.work_pause))
-        }
-        FilledTonalButton(
             onClick = onSkip,
+        )
+        StageControl(
+            Icons.Outlined.Stop,
+            stringResource(R.string.routines_finish),
             enabled = !finishing,
-            modifier = tall.weight(1f),
-            shape = shape,
-            colors = tonal,
-            contentPadding = padding,
-        ) {
-            StackedLabel(Icons.Filled.SkipNext, stringResource(R.string.common_skip))
-        }
-        FilledTonalButton(
             onClick = onFinish,
-            enabled = !finishing,
-            modifier = tall.weight(1f),
-            shape = shape,
-            colors = tonal,
-            contentPadding = padding,
-        ) {
-            StackedLabel(Icons.Filled.Stop, stringResource(R.string.routines_finish))
-        }
-    }
-}
-
-/** Skip's and finish's glyph over a word one size under pause's. */
-@Composable
-internal fun StackedLabel(icon: ImageVector, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, Modifier.size(PwnDimensions.mediumButtonIcon))
-        ControlLabel(label, maxSize = MaterialTheme.typography.labelMedium.fontSize)
+        )
     }
 }
 
@@ -1458,15 +1268,14 @@ internal fun ControlLabel(label: String, maxSize: TextUnit = 14.sp) {
 /** The seconds before the first exercise, and the last seconds of a stretch that each get a tone. */
 private const val READY_SECONDS = 5
 
-/** The rest's circle and the width of the ring round it. */
-private val REST_CIRCLE = 220.dp
-private val REST_RING = 12.dp
-
 /** How long "Complete set" is held: the hint under it says two seconds in every language. */
 private const val SET_HOLD_MILLIS = 2_000
 private const val HOLD_RELEASE_MILLIS = 200
 private const val HOLD_FILL_ALPHA = 0.16f
 private const val COUNTDOWN_TONES = 3
+
+/** How finely the set's ring follows the hold: its dots spring from one notch to the next. */
+private const val HOLD_NOTCHES = 24f
 
 /** Most reps a set the phone counted can be corrected to. */
 private const val MAX_SET_REPS = 999
@@ -1474,21 +1283,4 @@ private const val MAX_SET_REPS = 999
 /** Most sets an exercise's minutes are shared out among; past it the exercise is one stretch. */
 internal const val MAX_SPLIT_SETS = 20
 
-/** The pause button's share of the foot against skip's and finish's one each. */
-private const val PAUSE_WEIGHT = 1.7f
-
-/** The rest tile's share of the row: its label is the longest of the three. */
-private const val REST_TILE_WEIGHT = 1.15f
-private val HERO_HEIGHT = 260.dp
-private val SHEET_OVERLAP = 28.dp
-private val SHEET_CORNER = PwnCorners.largeIncreased
-private val HERO_ART = 200.dp
-private val TILE_DISC = 32.dp
 private val CLOCK_HEIGHT = 36.dp
-
-/** The next exercise's drawing, landscape. */
-private val NEXT_ART_WIDTH = 92.dp
-private val NEXT_ART_HEIGHT = 56.dp
-
-/** Tallest the how-to drawing stands in the player. */
-private val HOW_TO_MAX_HEIGHT = 120.dp

@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Лягте на спину, колени согнуты, стопы на полу. Руки у головы, локти в стороны.</item>
+        <item>На выдохе скрутите плечи к бёдрам. Поясница остаётся на полу.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Бёдра на подушке, стопы под валиком. Наклонитесь вниз с прямой спиной.</item>
+        <item>Поднимите корпус в одну линию с ногами, дальше не прогибайтесь.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Держите вес на прямых руках, плечи опущены, ноги свободно висят.</item>
+        <item>На выдохе поднимите прямые ноги до горизонтали. Опускайте медленно, без раскачки.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Наклонитесь с прямой спиной, колени чуть согнуты. Штанга висит на прямых руках.</item>
+        <item>Тяните штангу к поясу, локти назад вдоль корпуса. Опустите под контролем.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Колени согнуты, вес на носках. Ведите мяч сбоку, взгляд вперёд.</item>
+        <item>Шагните в сторону и переведите мяч перед собой, прикрывая его корпусом.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Стопы на полу, лопатки сведены. Опустите гриф к середине груди.</item>
+        <item>На выдохе выпрямите руки над грудью. Таз и лопатки не отрывайте от скамьи.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>Встаньте прямо, локти прижаты к корпусу, гантели у бёдер.</item>
+        <item>Поднимите гантели к плечам, не двигая локтями. Опускайте медленно.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Лопатки над полом. Тяните локоть к колену с другой стороны, вторая нога вытянута.</item>
+        <item>Плавно смените ноги и поверните корпус. Поясница прижата к полу.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>Встаньте прямо, ноги на ширине плеч.</item>
+        <item>Присядьте и поставьте ладони на пол перед собой.</item>
+        <item>Прыжком отведите ноги назад, тело одной линией.</item>
+        <item>Верните ноги к рукам и выпрыгните, вытянув руки над головой.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Встаньте между блоками, шаг вперёд. Локти чуть согнуты, грудь раскрыта.</item>
+        <item>Сведите рукояти по дуге, не меняя угол в локтях. Возвращайтесь медленно.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Носки на краю платформы. Опустите пятки.</item>
+        <item>Поднимитесь как можно выше, задержитесь на секунду и плавно опуститесь.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Спина прижата к опоре, рукояти у груди, локти чуть ниже плеч.</item>
+        <item>На выдохе выжмите вперёд, пока руки почти не выпрямятся. Лопатки остаются на спинке.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>Гриф над серединой стопы. Таз назад, спина и руки прямые.</item>
+        <item>Толкните пол ногами и ведите гриф вдоль ног, пока не встанете ровно.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Держите вес на прямых руках, плечи опущены, корпус чуть вперёд.</item>
+        <item>Согните локти примерно до прямого угла и выжмите себя вверх.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Сядьте глубоко, спина прижата, валики снаружи коленей.</item>
+        <item>Плавно толкните валики в стороны, задержитесь и вернитесь без удара.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Сядьте глубоко, ноги разведены, валики изнутри коленей.</item>
+        <item>На выдохе сведите колени и медленно отпустите.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Лопатки на скамье, штанга на бёдрах, стопы под коленями.</item>
+        <item>Толкнитесь пятками, пока корпус и бёдра не станут одной линией. Подбородок к груди.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Локти у корпуса, скакалка за спиной касается пола.</item>
+        <item>Крутите кистями и прыгайте невысоко, на носках. Приземляйтесь мягко.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>Встаньте прямо, ноги вместе, руки вдоль тела.</item>
+        <item>Прыжком поставьте ноги шире плеч, руки вверх через стороны. Прыжком вернитесь.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Возьмите гриф шире плеч, бёдра под валиком, руки вытянуты вверх.</item>
+        <item>Тяните гриф к верху груди, локти вниз. Корпусом не раскачивайтесь.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Возьмите узкую рукоять, ладони друг к другу, руки вытянуты вверх.</item>
+        <item>Ведите локти вниз вдоль корпуса, рукоять к груди. Отпускайте медленно.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>Встаньте прямо, локти чуть согнуты, гантели у бёдер.</item>
+        <item>Поднимите руки в стороны, не выше плеч. Опускайте плавно.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Лягте на живот, валик чуть выше пяток, бёдра прижаты.</item>
+        <item>Подтяните валик к ягодицам, не поднимая таз. Опускайте медленно.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Сядьте глубоко, валик на голенях чуть выше стоп.</item>
+        <item>Выпрямите ноги, задержитесь на секунду и опустите без рывка.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Стопы на ширине плеч. Опустите платформу, колени к груди, таз на сиденье.</item>
+        <item>Толкайте всей стопой. Наверху оставьте колени чуть согнутыми.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Сделайте широкий шаг. Корпус прямо, взгляд вперёд, вес между ног.</item>
+        <item>Опуститесь, пока заднее колено почти не коснётся пола. Вставайте через пятку передней ноги.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Гриф у ключиц, локти под ним, живот и ягодицы напряжены.</item>
+        <item>Ведите гриф близко к лицу и выпрямите руки над головой. Не прогибайтесь в пояснице.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Спина прижата, руки разведены, локти на уровне плеч.</item>
+        <item>Сведите рукояти, задержитесь на секунду и плавно верните.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Предплечья на полу, локти под плечами, ноги вместе.</item>
+        <item>Держите одну прямую от макушки до пяток. Дышите ровно.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Повисните на прямых руках, хват чуть шире плеч.</item>
+        <item>Тяните локти вниз, пока подбородок не окажется над перекладиной. Опускайтесь под контролем.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Ладони под плечами, тело от головы до пяток одной линией.</item>
+        <item>Согните локти, пока грудь почти не коснётся пола. На выдохе вернитесь вверх.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Сядьте лицом к спинке, рукояти перед собой на уровне плеч.</item>
+        <item>Отведите руки в стороны и назад, сводя лопатки. Плечи к ушам не поднимайте.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Колени согнуты, руки вытянуты, корпус чуть вперёд.</item>
+        <item>Сначала ноги, потом корпус, в конце руки к животу. Возвращайтесь в обратном порядке.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Стопы на упорах, колени чуть согнуты, спина прямая. Потянитесь вперёд.</item>
+        <item>Тяните рукоять к животу, локти назад. Корпус остаётся на месте.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Спина прижата к опоре, рукояти у плеч, локти под ними.</item>
+        <item>На выдохе выпрямите руки. Опускайте рукояти до уровня ушей.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Гриф на верху спины, стопы на ширине плеч, носки чуть наружу.</item>
+        <item>Отведите таз назад и опуститесь, колени идут за носками. Встаньте через всю стопу.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Поставьте ногу на пятку, взгляд вперёд, плечи расслаблены.</item>
+        <item>Перекатитесь на всю стопу, задняя нога отрывается от ступени.</item>
+        <item>Вес на одной ноге, вторая проходит рядом. Корпус прямой.</item>
+        <item>Оттолкнитесь носком задней ноги, руки движутся навстречу ногам.</item>
+        <item>Другая нога приходит на пятку. Дышите ровно.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Одна рука вытянута вперёд, вторая проносится над водой. Вдох в сторону.</item>
+        <item>Рука входит в воду перед плечом, другая гребёт под корпусом. Ноги работают от бедра.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Ладони на краю скамьи за спиной, руки прямые, таз рядом с ней.</item>
+        <item>Согните локти назад примерно до прямого угла и выжмите себя вверх.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Сядьте прямо, гантель за головой, локти смотрят вверх.</item>
+        <item>Поднимите гантель над головой, не разводя локти.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>Встаньте у блока, локти прижаты к корпусу, рукоять у груди.</item>
+        <item>Выпрямите руки до конца, двигаются только предплечья. Возвращайтесь медленно.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Собака мордой вниз: толкните таз вверх и назад, руки и спина одной линией, пятки к полу.</item>
+        <item>Кобра: опустите таз к полу и раскройте грудь. Плечи вниз, взгляд вперёд.</item>
+    </string-array>
+    <string name="gym_history">История и рекорды</string>
+    <string name="gym_history_sub">12 недель, столбик — неделя</string>
+    <string name="gym_history_empty">За 12 недель тренировок нет. Первая завершённая появится здесь.</string>
+    <string name="gym_week_empty">На этой неделе тренировок не было.</string>
+    <string name="gym_week_from">Неделя с %1$s</string>
+    <string name="gym_records">Личные рекорды</string>
+    <string name="gym_today_plan">Сегодня по плану: %1$s</string>
+    <string name="gym_no_templates">Шаблонов пока нет. Соберите упражнения, подходы и отдых один раз и запускайте одним касанием.</string>
+    <string name="gym_choose">Выбрать это упражнение</string>
+    <string name="gym_muscle_filter">Выбрать группу мышц</string>
+    <string name="gym_filter_off">Убрать фильтр: %1$s</string>
+    <string name="gym_details">Подробности упражнения</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d подход</item>
+        <item quantity="few">%1$d подхода</item>
+        <item quantity="many">%1$d подходов</item>
+        <item quantity="other">%1$d подхода</item>
+    </plurals>
+</resources>

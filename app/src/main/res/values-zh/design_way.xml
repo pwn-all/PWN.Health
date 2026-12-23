@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">飞越路线</string>
+    <string name="track_map_flat">俯视</string>
+    <string name="track_map_tilted">倾斜视角</string>
+    <string name="track_map_north">将地图转向北方</string>
+    <string name="track_map_turn">地图随手机转动</string>
+    <string name="walk_open_route">打开路线</string>
+    <string name="walk_from_start">距起点 %1$s，%2$s</string>
+    <string name="walk_month_distance">本月 %1$s</string>
+    <string name="walk_figure_time">时长</string>
+    <string name="walk_figure_distance">距离</string>
+    <string name="walk_figure_speed">速度</string>
+    <string name="walk_figure_energy">消耗</string>
+    <plurals name="device_nearby">
+        <item quantity="other">附近有 %1$d 台设备</item>
+    </plurals>
+    <string name="device_looking">正在查找设备…</string>
+    <string name="device_search_hint">设备名称或类型</string>
+    <string name="device_filter">按类型筛选</string>
+    <string name="device_filter_clear">移除筛选：%1$s</string>
+    <string name="device_group_scale">体重秤</string>
+    <string name="device_group_vital">血压、脉搏、血糖</string>
+    <string name="device_group_sport">运动</string>
+    <string name="device_group_wearable">戒指和手表</string>
+    <string name="device_state_connecting">正在连接…</string>
+    <string name="device_state_waiting">正在等待数据…</string>
+    <string name="device_state_received">已收到数据</string>
+    <string name="device_state_failed">未连接</string>
+    <string name="device_state_connected">已连接</string>
+    <string name="device_state_nearby">在附近</string>
+    <string name="device_sends">它会发送什么</string>
+    <string name="device_title">蓝牙</string>
+</resources>

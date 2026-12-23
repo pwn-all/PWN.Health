@@ -67,7 +67,6 @@ internal fun MedicinePickReply(reply: ChatReply.MedicinePick, report: SymptomRep
     Column(
         Modifier.fillMaxWidth().selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.End,
     ) {
         (if (folded) reply.choices.take(PICK_FIRST) else reply.choices).forEach { choice ->
             val value = MED_COURSE_PREFIX + choice.createdAt + choice.slot?.let { "@$it" }.orEmpty()
@@ -108,7 +107,6 @@ private fun MedicineChoiceChip(choice: MedicineChoice, detail: String, selected:
             PwnGlyph(
                 R.drawable.ic_art_pills,
                 Icons.Outlined.Medication,
-                PwnIndigoSoft,
                 null,
                 Modifier.size(CHOICE_GLYPH),
             )

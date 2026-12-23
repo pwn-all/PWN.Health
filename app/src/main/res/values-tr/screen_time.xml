@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">Ekran süresi</string>
-    <string name="screen_time_add_body">Sosyal medya, video, mesajlaşma ve oyunlarda geçen süre, göz ve zihin molalarıyla</string>
     <string name="screen_time_help">Sosyal medya ve akışlar, video, mesajlaşma ve oyunların bugün ve bu hafta ekranda ne kadar kaldığı, Android’in kullanım geçmişinden. Göz ve zihin hatırlatmaları yalnızca sosyal medya ve akışları izler; ara vermeden aralarında geçiş yapmak tek oturum sayılır. Geri kalanı yalnızca sayılır. Günlüğe hiçbir şey yazılmaz ve hiçbir şey telefondan çıkmaz.</string>
     <string name="screen_time_channel">Ekran molaları</string>
     <string name="screen_time_access_title">Kullanım erişimi gerekli</string>

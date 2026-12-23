@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">圆点越大，步数越多</string>
+    <string name="cal_dots_filtered">大圆点：有“%1$s”的日子</string>
+    <string name="cal_one_day">单日</string>
+    <string name="cal_whole_month">整月</string>
+    <string name="cal_to_today">回到今天</string>
+    <string name="cal_filter_clear">清除筛选</string>
+    <string name="cal_steps_in_hour">%1$s，该小时步数</string>
+    <string name="prize_day_part">步，完成目标的 %1$s</string>
+    <string name="prize_day_done">步，目标已达成</string>
+    <string name="prize_month">步（本月合计）</string>
+    <string name="prize_year">步（全年合计）</string>
+    <string name="prize_average">日均</string>
+    <string name="prize_goal_days">达标天数</string>
+    <string name="prize_best_day">最佳一天</string>
+    <string name="prize_best_month">最佳月份</string>
+    <string name="poster_title">成就图片</string>
+    <string name="poster_note">图片中没有姓名或其他数据，只有所见内容。</string>
+    <string name="poster_open">分享图片</string>
+    <string name="poster_send">发送</string>
+    <string name="poster_saved">图片已保存</string>
+    <string name="level_dots">每个圆点代表一年中的一天</string>
+    <string name="level_step_medals">步数奖章</string>
+    <string name="level_rule_opens">每天 1 XP；连续第 7 天起 2，第 30 天起 3</string>
+    <string name="level_rule_steps">每一千步 1 XP</string>
+    <string name="level_rule_meals">每条记录 1 XP</string>
+    <string name="level_rule_workouts">每天 2 XP</string>
+    <string name="level_rule_visits">每次就诊 2 XP</string>
+    <string name="level_rule_medals">每枚奖章 50 XP</string>
+    <string name="medal_left">还差 %1$s 步</string>
+</resources>

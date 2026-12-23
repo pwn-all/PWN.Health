@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">Registra con un tocco</string>
+    <string name="measurement_month">Ultimi 30 giorni</string>
+    <string name="pulse_measure_again">Misura di nuovo</string>
+    <string name="pulse_how_lie">Sdraiati sulla schiena</string>
+    <string name="pulse_how_lie_body">Resta prima un minuto a riposo</string>
+    <string name="pulse_how_phone">Telefono sul petto</string>
+    <string name="pulse_how_phone_body">Schermo in alto, sopra il cuore</string>
+    <string name="pulse_how_sounds">Ascolta i segnali</string>
+    <string name="pulse_how_sounds_body">Tre segnali brevi e uno lungo: è iniziata. Due di seguito: è finita.</string>
+    <string name="food_find">Cerca</string>
+    <string name="drink_own_amount">Altra quantità</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_quick">Записать одним касанием</string>
+    <string name="measurement_month">Последние 30 дней</string>
+    <string name="pulse_measure_again">Измерить ещё раз</string>
+    <string name="pulse_how_lie">Лягте на спину</string>
+    <string name="pulse_how_lie_body">Минуту полежите спокойно</string>
+    <string name="pulse_how_phone">Телефон на грудь</string>
+    <string name="pulse_how_phone_body">Экраном вверх, напротив сердца</string>
+    <string name="pulse_how_sounds">Слушайте сигналы</string>
+    <string name="pulse_how_sounds_body">Три коротких и длинный — началось, два подряд — готово</string>
+    <string name="food_find">Найти</string>
+    <string name="drink_own_amount">Другое количество</string>
+</resources>

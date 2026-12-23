@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pain_last_days">पिछले 30 दिन</string>
+    <string name="pain_around_title">दर्द के आसपास क्या था</string>
+    <string name="symptom_chat_new">नई चैट</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="other">kali sehari</item>
+    </plurals>
+    <string name="visit_search">Dokter, tempat, atau catatan</string>
+    <string name="visit_filter">Filter</string>
+    <string name="visit_none_found">Tidak ada kunjungan yang cocok.</string>
+</resources>

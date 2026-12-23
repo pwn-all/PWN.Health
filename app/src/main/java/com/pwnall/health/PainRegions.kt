@@ -1013,12 +1013,12 @@ internal fun areaAt(view: PainView, point: Offset, map: PainMapVersion = PainMap
     return grid(view, map).areaAt(rowOf(point.y) * GRID_COLUMNS + columnOf(point.x))
 }
 
-private fun columnOf(x: Float): Int = floor(x * GRID_COLUMNS).toInt().coerceIn(0, GRID_COLUMNS - 1)
+internal fun columnOf(x: Float): Int = floor(x * GRID_COLUMNS).toInt().coerceIn(0, GRID_COLUMNS - 1)
 
-private fun rowOf(y: Float): Int =
+internal fun rowOf(y: Float): Int =
     floor((y - FIGURE_TOP) / FIGURE_HEIGHT * GRID_ROWS).toInt().coerceIn(0, GRID_ROWS - 1)
 
-private fun cellCentre(column: Int, row: Int) =
+internal fun cellCentre(column: Int, row: Int) =
     Offset((column + 0.5f) / GRID_COLUMNS, FIGURE_TOP + (row + 0.5f) * FIGURE_HEIGHT / GRID_ROWS)
 
 /** Every cell of the box from ([minX], [minY]) to ([maxX], [maxY]), clamped to the grid. */
@@ -1061,7 +1061,7 @@ private fun distanceToSegment(point: Offset, a: Offset, b: Offset): Float {
 }
 
 /** The cells a stroke covers, whether or not they are on the body. A single point is a dab. */
-private fun coveredCells(stroke: PainStroke): Set<Int> {
+internal fun coveredCells(stroke: PainStroke): Set<Int> {
     val points = stroke.points
     val segments = if (points.size == 1) listOf(points[0] to points[0]) else points.zipWithNext()
     val reachX = stroke.radius / PLATE_ASPECT

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">軽め</string>
+    <string name="breathing_pace_calm">穏やか</string>
+    <string name="breathing_pace_slow">ゆっくり</string>
+    <string name="breathing_pace_deep">深め</string>
+    <string name="breathing_pace_very_deep">とても深い</string>
+    <string name="breathing_sound_body">消音中は振動でお知らせします</string>
+    <string name="work_this_week">今週</string>
+    <string name="work_last_week">先週</string>
+</resources>

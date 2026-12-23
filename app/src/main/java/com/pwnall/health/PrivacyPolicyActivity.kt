@@ -12,28 +12,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -58,11 +49,16 @@ class PrivacyPolicyActivity : ComponentActivity() {
         val licences = intent.getBooleanExtra(EXTRA_LICENCES, false)
         setContent {
             PwnFitTheme(darkTheme = isSystemInDarkTheme()) {
-                if (licences) LicenceTextsPage(onClose = ::finish) else PrivacyPolicyPage(onClose = ::finish)
+                PwnWindow(PwnGround.SLATE) {
+                    if (licences) LicenceTextsPage(onClose = ::finish) else PrivacyPolicyPage(onClose = ::finish)
+                }
             }
         }
     }
 }
+
+/** A document is read, not looked at: its page keeps most of the window for the words. */
+private const val PAPER_SHARE = 0.3f
 
 private const val EXTRA_LICENCES = "licences"
 
@@ -149,24 +145,14 @@ private fun PrivacyPolicyPage(onClose: () -> Unit) {
             }
         }
     }
-    Surface(Modifier.fillMaxSize()) {
-        // The system bars and the display cutout together, the set Scaffold gives the app's own
-        // pages: in landscape a camera cutout on the side edge is not part of the system bars.
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
-            PwnTopBar(stringResource(R.string.about_privacy_policy), onClose)
-            // The scroll spans the whole width, so a wide window scrolls from anywhere on it; the
-            // text inside is held to a readable measure and centred.
-            SelectionContainer(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Column(
-                    Modifier.fillMaxWidth()
-                        .wrapContentWidth(Alignment.CenterHorizontally)
-                        .widthIn(max = PwnDimensions.maxPaneWidth)
-                        .fillMaxWidth()
-                        .padding(PwnDimensions.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    policy.forEach { PolicyBlockText(it) }
-                }
+    Column(Modifier.fillMaxSize()) {
+        PwnTopBar(stringResource(R.string.about_privacy_policy), onClose, scene = PaperScene(7), share = PAPER_SHARE)
+        SelectionContainer(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier.fillMaxWidth().padding(PwnDimensions.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                policy.forEach { PolicyBlockText(it) }
             }
         }
     }
@@ -188,26 +174,18 @@ private fun LicenceTextsPage(onClose: () -> Unit) {
         }
     }
     val typography = MaterialTheme.typography
-    // The policy's measure, held row by row: a lazy list has no one column to hold and centre.
-    val measure = Modifier.widthIn(max = PwnDimensions.maxPaneWidth).fillMaxWidth()
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
-            PwnTopBar(stringResource(R.string.about_licence_texts), onClose)
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(PwnDimensions.cardPadding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                texts.forEach { (title, runs) ->
-                    item {
-                        Text(
-                            title,
-                            measure.padding(top = 12.dp, bottom = 8.dp).semantics { heading() },
-                            style = typography.titleMedium,
-                        )
-                    }
-                    items(runs) { Text(it, measure, style = typography.bodySmall) }
+    Column(Modifier.fillMaxSize()) {
+        PwnTopBar(stringResource(R.string.about_licence_texts), onClose, scene = PaperScene(5), share = PAPER_SHARE)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(PwnDimensions.cardPadding)) {
+            texts.forEach { (title, runs) ->
+                item {
+                    Text(
+                        title,
+                        Modifier.padding(top = 12.dp, bottom = 8.dp).semantics { heading() },
+                        style = typography.titleMedium,
+                    )
                 }
+                items(runs) { Text(it, style = typography.bodySmall) }
             }
         }
     }

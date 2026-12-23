@@ -7,23 +7,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -34,17 +27,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -52,28 +44,24 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.RamenDining
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.ShoppingBasket
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.TextField
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -87,23 +75,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -113,6 +99,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
+import kotlin.math.abs
 
 /**
  * Which of the two things is being logged, and so which recogniser a photograph of it belongs to.
@@ -152,80 +140,10 @@ private val MEAL_GROUPS = setOf(FoodCategory.FAST_FOOD, FoodCategory.DISH)
 internal enum class FoodStep { HUB, SEARCH, DISH, LABEL, EDIT, DONE }
 
 /**
- * The two doors, side by side in one card with a hairline between them.
- *
- * One card cut in half reads as one choice with two answers; two separate bordered cards with a gap
- * down the middle would read as two unrelated choices. The tiles carry no camera: a lens hung in
- * each corner would ask for the kind twice over — once here and again in the recogniser — and leave
- * no room for the icon to sit beside its title. Photographing lives on the search field, where the
- * kind is already decided.
- *
- * The halves are a matched pair, a plate and a carton: two doors made of the same stuff read as one
- * choice with two answers, which is what they are.
+ * What a photograph needs, from the tap that opens a camera to the page that reads what came back:
+ * [take] opens it, and [plate] is that page while a plate is being read.
  */
-@Composable
-internal fun FoodKindTiles(onKind: (FoodKind) -> Unit) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        // Intrinsic height so the divider is exactly as tall as the taller half rather than
-        // stretching the card or falling short of it.
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            FoodKindTile(
-                art = R.drawable.ic_art_dish,
-                title = stringResource(R.string.photo_capture_meal),
-                hint = stringResource(R.string.food_kind_meal_hint),
-                modifier = Modifier.weight(1f),
-                onClick = { onKind(FoodKind.MEAL) },
-            )
-            VerticalDivider(Modifier.padding(vertical = 14.dp), color = PwnBorder)
-            FoodKindTile(
-                art = R.drawable.ic_art_product,
-                title = stringResource(R.string.photo_capture_product),
-                hint = stringResource(R.string.food_kind_product_hint),
-                modifier = Modifier.weight(1f),
-                onClick = { onKind(FoodKind.PRODUCT) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun FoodKindTile(
-    art: Int,
-    title: String,
-    hint: String,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    Row(
-        // A drawing needs more room than a 24 dp glyph, and it comes out of the padding rather
-        // than out of the title beside it: the two halves still share the row equally.
-        modifier.fillMaxHeight().clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Image(themePainterResource(art), null, Modifier.size(FOOD_KIND_PICTURE))
-        // Two lines each rather than one: half a card is narrow, and at a large font a single line
-        // would cut the title itself down to its first letters. The row sits in an intrinsic-height card,
-        // so the other half grows with whichever wraps.
-        Column {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
+internal class FoodCamera(val take: (FoodKind) -> Unit, val plate: (@Composable (Modifier) -> Unit)?)
 
 /**
  * Everything a photograph needs, from the tap that opens a camera to the sheet that reads what came
@@ -244,7 +162,7 @@ private fun FoodKindTile(
 internal fun rememberFoodPhotography(
     onDish: (String, String, List<DishItem>) -> Unit,
     onLabelPhoto: (Uri) -> Unit,
-): (FoodKind) -> Unit {
+): FoodCamera {
     val context = LocalContext.current
     // Saved rather than remembered, and as a string, the way the editor keeps the label page's
     // photograph. Turning the phone, a dark theme coming on or a second window rebuilds the
@@ -275,32 +193,32 @@ internal fun rememberFoodPhotography(
         if (picked != null) shot = picked.toString()
     }
 
-    photo?.let { taken ->
-        if (kind == FoodKind.MEAL) {
-            PhotoDishSheet(
-                photo = taken,
+    if (photo != null && kind == FoodKind.PRODUCT) {
+        // The table is marked out first, then read — on the flow's own page, which takes the
+        // photograph over from here, cache file and all: the packet decides where it printed
+        // the table, and the page decides what becomes of the reading.
+        LabelCropDialog(
+            photo = photo,
+            onDismiss = clearPhoto,
+            onCrop = { chosen ->
+                shot = null
+                onLabelPhoto(chosen)
+            },
+        )
+    }
+    val plate: @Composable (Modifier) -> Unit = { modifier ->
+        PwnSheetPage(onClose = clearPhoto, modifier = modifier) {
+            PhotoDishPage(
+                photo = photo ?: Uri.EMPTY,
                 onDismiss = clearPhoto,
                 onApply = { title, subtitle, items ->
                     clearPhoto()
                     onDish(title, subtitle, items)
                 },
             )
-        } else {
-            // The table is marked out first, then read — on the flow's own page, which takes the
-            // photograph over from here, cache file and all: the packet decides where it printed
-            // the table, and the page decides what becomes of the reading.
-            LabelCropDialog(
-                photo = taken,
-                onDismiss = clearPhoto,
-                onCrop = { chosen ->
-                    shot = null
-                    onLabelPhoto(chosen)
-                },
-            )
         }
     }
-
-    return { chosen ->
+    val take: (FoodKind) -> Unit = { chosen ->
         kind = chosen
         // A tablet without a camera app throws on launch; the gallery is the same feature, one step
         // later, so it stands in rather than the tap doing nothing.
@@ -308,348 +226,192 @@ internal fun rememberFoodPhotography(
             gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
     }
+    return FoodCamera(take, plate.takeIf { photo != null && kind == FoodKind.MEAL })
+}
+
+/** The day a meal goes into, as its ring is drawn: what was eaten by what it was made of, and what is left. */
+internal class FoodDay(val parts: List<Pair<Float, DotTone>>, val energy: EnergyDay)
+
+/** [journal] and [steps] of [day] against the budget of [profile]. */
+internal fun foodDay(profile: UserProfile, journal: List<JournalEntry>, steps: Long, day: LocalDate): FoodDay {
+    val meals = journal.filter { it.kind == KIND_EAT }
+    return FoodDay(
+        macroTones(meals.sumOf { it.proteinG }, meals.sumOf { it.fatG }, meals.sumOf { it.carbsG }),
+        energyDay(profile, journal, steps, day),
+    )
 }
 
 /**
  * The first page: how this food is going to be named, and what has been named already.
  *
- * Everything here is a door — the two kinds, the dish builder, the catalogue, a favourite, a
+ * Everything here is a door — the two halves of the catalogue, the two cameras, a favourite, a
  * recent — and every one of them ends in the same edit form, except the vitamin table's, which
  * leaves the meal for a page of its own. The page keeps no state of its own.
  */
 @Composable
+@Suppress("LongParameterList")
 internal fun FoodHubPage(
     modifier: Modifier,
+    sub: String?,
+    day: FoodDay?,
     selected: FoodState?,
     favorites: List<FavoriteFood>,
     recent: List<JournalEntry>,
+    onBack: () -> Unit,
     onKind: (FoodKind) -> Unit,
+    onPhoto: (FoodKind) -> Unit,
     onFavorite: (FavoriteFood) -> Unit,
     onRecent: (JournalEntry) -> Unit,
     onEditSelected: () -> Unit,
     onClearSelected: () -> Unit,
 ) {
-    // The hub is the one step of the meal flow that is NOT a panel, so the bottom bar stands over
-    // it: without the inset the selected-item card at the foot — its Edit link and its clear
-    // button — goes under the pill in landscape or at a large font scale.
-    Column(
-        modifier.fillMaxSize()
-            .panelVerticalScroll(rememberScrollState())
-            .padding(20.dp)
-            .padding(bottom = LocalBottomBarInset.current),
+    val left = day?.energy?.remainingKcal
+    val word = stringResource(if ((left ?: 0.0) < 0) R.string.budget_over else R.string.budget_left)
+    val scene = remember(day) { day?.let { BudgetScene("day", it.parts, it.energy.limitKcal.toFloat()) } }
+    FormPage(
+        title = stringResource(R.string.editor_food_title),
+        modifier = modifier,
+        onBack = onBack,
+        // What the ring says is said here where a window has no room for the ring.
+        sub = left?.takeUnless { heroFits() }?.let { "${abs(it).wholeKcal()} $word" } ?: sub,
+        scene = scene,
+        share = HUB_SHARE,
+        over = { left?.let { HeroFigure(abs(it).wholeKcal(), word) } },
     ) {
-        Text(
-            stringResource(R.string.editor_food_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(18.dp))
-        // The two doors are the whole of the choice. A catalogue row under them would offer the
-        // same five thousand rows both of these lead to, unsorted — a third door onto the two
-        // rooms already standing open. Photographing is on the search field of whichever room
-        // you walk into, where the kind is settled and the camera knows what it is reading.
-        FoodKindTiles(onKind = onKind)
-        if (favorites.isNotEmpty()) {
-            Spacer(Modifier.height(24.dp))
-            FoodSectionHeader(stringResource(R.string.food_favourites))
-            Spacer(Modifier.height(10.dp))
-            FoodChipRow {
-                favorites.forEach { favorite ->
-                    FoodChip(
-                        label = favorite.title,
-                        art = rememberFoodArt(favorite.title, favorite.key),
-                        onClick = { onFavorite(favorite) },
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        FoodSectionHeader(stringResource(R.string.editor_recent))
-        Spacer(Modifier.height(10.dp))
-        if (recent.isEmpty()) {
-            RecentPlaceholder()
-        } else {
-            FoodChipRow {
-                recent.forEach { meal ->
-                    // The recents wear the food, not a clock: a row of identical clock
-                    // faces says only "these are recent", which the heading above already said.
-                    FoodChip(
-                        label = meal.title,
-                        art = rememberFoodArt(meal.title),
-                        onClick = { onRecent(meal) },
-                    )
-                }
-            }
-        }
-        // A way out of the meal rather than into it, so it stands under the doors in and the recents,
-        // in the catalogue's own door row: what the meals picked here add up to against the day.
-        LocalOpenVitamins.current?.let { openVitamins ->
-            Spacer(Modifier.height(24.dp))
-            FoodRowGroup {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = openVitamins),
-                    color = Color.Transparent,
-                ) {
-                    DoorRowContent(
-                        icon = Icons.Outlined.Eco,
-                        title = stringResource(R.string.report_part_micronutrients),
-                        hint = stringResource(R.string.vitamins_door_body),
-                    )
-                }
-            }
-        }
-        // Only once something has been named: an empty card headed "selected item" is a hole in the
+        // Only once something has been named: an empty line headed "selected item" is a hole in the
         // page, and there is nothing to edit behind it.
-        if (selected != null && selected.title.isNotBlank()) {
-            // The rule under the recents. It is the one place on this page where the subject
-            // changes — everything above is a way in, everything below is what came back — and a
-            // gap alone would not say so.
-            Spacer(Modifier.height(20.dp))
-            HorizontalDivider(color = PwnBorder)
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                FoodSectionHeader(stringResource(R.string.food_selected), Modifier.weight(1f))
-                // A bare Text is clickable over exactly its own layout box, and a 14sp line lays
-                // out 20dp tall — 42% of the 48dp minimum, and short even of WCAG 2.2's weaker
-                // 24dp. The padding sits inside the click node, so the word keeps its place in its
-                // own box while the tap area becomes 48dp tall and about 54dp wide.
-                Text(
-                    stringResource(R.string.common_edit),
-                    Modifier.clickable(role = Role.Button, onClick = onEditSelected)
-                        .padding(horizontal = 12.dp, vertical = 14.dp),
-                    color = PwnAccentInk,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
+        if (selected != null) {
+            FormHeading(stringResource(R.string.food_selected))
             SelectedFoodCard(selected, onEditSelected, onClearSelected)
+            Spacer(Modifier.height(16.dp))
         }
-        Spacer(Modifier.height(16.dp))
-    }
-}
+        TileGrid(FOOD_DOORS, columns = 2) { index ->
+            val kind = if (index % 2 == 0) FoodKind.MEAL else FoodKind.PRODUCT
+            when (index) {
+                0 -> PwnTile(
+                    null,
+                    stringResource(R.string.photo_capture_meal),
+                    stringResource(R.string.food_kind_meal_hint),
+                    Icons.Outlined.RamenDining,
+                ) { onKind(kind) }
 
-/**
- * Where the recents will be once there are some.
- *
- * A holding shape rather than a designed empty state. It keeps the heading above it from pointing
- * at nothing and holds a fixed height, so nothing below it moves when the first recent arrives.
- */
-@Composable
-private fun RecentPlaceholder() {
-    Box(
-        Modifier.fillMaxWidth()
-            .height(RECENT_PLACEHOLDER_HEIGHT)
-            // The app's card corner, so the holding shape matches the cards on the page around it.
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(PwnCorners.extraLarge)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            stringResource(R.string.food_recent_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = PwnMuted,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
+                1 -> PwnTile(
+                    null,
+                    stringResource(R.string.photo_capture_product),
+                    stringResource(R.string.food_kind_product_hint),
+                    Icons.Outlined.ShoppingBasket,
+                ) { onKind(kind) }
 
-/**
- * What came back from whichever door was opened.
- *
- * Given a shadow where the cards above it lie flat, on purpose: those are doors, all alike, and
- * this is the one thing on the page that is a result. Three lines stand against the picture, so
- * the energy joins the name and the detail as a line rather than sitting off to the right as a
- * figure — where, next to a title, it would read as the card's subject rather than its size.
- */
-@Composable
-internal fun SelectedFoodCard(selected: FoodState, onClick: () -> Unit, onClear: () -> Unit) {
-    val shape = RoundedCornerShape(SELECTED_CARD_RADIUS)
-    // The clickable Surface rather than a clickable modifier handed to a plain one: that would run
-    // ahead of the Surface's own clip, so the press would draw a rectangle past the rounded corners.
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().pwnShadow(shape, SELECTED_CARD_SHADOW),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            PwnGlyph(
-                rememberFoodArt(selected.title),
-                Icons.Outlined.RamenDining,
-                PwnIndigoSoft,
-                null,
-                Modifier.size(56.dp),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    selected.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (selected.subtitle.isNotBlank()) {
-                    Text(
-                        selected.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PwnMuted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                2 -> PwnTile(
+                    null,
+                    stringResource(R.string.photo_dish_title),
+                    stringResource(R.string.food_photograph_meal),
+                    Icons.Outlined.PhotoCamera,
+                ) { onPhoto(kind) }
+
+                else -> PwnTile(
+                    null,
+                    stringResource(R.string.product_label_title),
+                    stringResource(R.string.food_photograph_product),
+                    Icons.Outlined.DocumentScanner,
+                ) { onPhoto(kind) }
+            }
+        }
+        if (favorites.isNotEmpty()) {
+            FormHeading(stringResource(R.string.food_favourites))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                favorites.forEach { favorite ->
+                    // A pill that opens the food, not a filter: nothing about it is on or off.
+                    FilledTonalButton(onClick = { onFavorite(favorite) }) {
+                        Text(favorite.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                Text(
-                    stringResource(R.string.entry_energy, selected.portionCalories),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PwnMuted,
-                )
-            }
-            IconButton(onClick = onClear, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(
-                    Icons.Outlined.Close,
-                    contentDescription = stringResource(R.string.food_recent_clear),
-                    modifier = Modifier.size(20.dp),
-                )
             }
         }
-    }
-}
-
-/**
- * The picture for a food somebody logged, kept the same wherever that food appears.
- *
- * A chip that guessed its plate from the name while the catalogue list beside it reads the row's
- * own `group` column would wear two different pictures on two screens — "Big Mac" a burger in the
- * results and a nothing-in-particular plate as a recent. So the guess is a fallback, not the
- * first answer: a favourite files itself under its catalogue id where it has one, and
- * a name that is a catalogue row verbatim finds itself back through [catalogPhraseMatch].
- *
- * Whichever end answers, the picture asked for is the food's own — an egg, a banana, a slice of
- * bread — and the category's plate only where nothing was drawn for that food: [TopFood.art] and
- * [foodArt] hold that rule between them, so a chip and a catalogue row still agree.
- *
- * Both sides are map lookups, the name folded first, so the answer is remembered.
- * Both read a catalogue the app's window loaded as it opened ([warmFoodCatalog]): asked for here
- * first, it would be a megabyte parsed and every row's phrases folded inside the hub's first frame.
- */
-@Composable
-internal fun rememberFoodArt(title: String, catalogId: String? = null): Int = remember(title, catalogId) {
-    val known = catalogId?.let(TOP_FOODS_BY_ID::get) ?: catalogPhraseMatch(title)
-    known?.art() ?: foodArt(title)
-}
-
-/** The scrolling rail the favourites and the recents both ride on. */
-@Composable
-private fun FoodChipRow(content: @Composable () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) { content() }
-}
-
-/** One recent or kept food, wearing its own picture. */
-@Composable
-private fun FoodChip(label: String, art: Int, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(FOOD_CHIP_RADIUS)
-    // The clickable Surface, so the press is clipped to the chip's corners, and flat: the outline
-    // is the chip's boundary, the way a Material outlined chip has no shadow of its own.
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        // The row rule's hairline as this chip's only edge would not say there is anything here
-        // to tap; the control edge reads 4.20:1 against the white fill and 4.13:1 against the
-        // page, over the 3:1 that boundary needs.
-        border = BorderStroke(1.dp, PwnControlEdge),
-    ) {
-        Row(
-            // 13dp above and below the 22dp picture: 13 + 22 + 13 = 48dp, the Android minimum.
-            // The same 48dp the category chips reach with 14dp around their 20dp glyph — one
-            // height for both chips.
-            Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Image(themePainterResource(art), null, Modifier.size(22.dp))
+        FormHeading(stringResource(R.string.editor_recent))
+        if (recent.isEmpty()) {
             Text(
-                label,
+                stringResource(R.string.food_recent_empty),
+                Modifier.padding(vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                color = PwnMuted,
+            )
+        }
+        recent.forEach { meal ->
+            FoodLine(meal.title, meal.subtitle, Modifier.clickable(role = Role.Button) { onRecent(meal) }) {
+                FoodEnergy(meal.calories)
+            }
+        }
+        // A way out of the meal rather than into it, so it stands under the doors in and the recents:
+        // what the meals picked here add up to against the day.
+        LocalOpenVitamins.current?.let { openVitamins ->
+            Spacer(Modifier.height(12.dp))
+            PwnRow(
+                stringResource(R.string.report_part_micronutrients),
+                sub = stringResource(R.string.vitamins_door_body),
+                icon = Icons.Outlined.Eco,
+                rule = false,
+                onClick = openVitamins,
             )
         }
     }
 }
 
+/** The two halves of the catalogue and the two cameras. */
+private const val FOOD_DOORS = 4
+private const val HUB_SHARE = 0.4f
+
+/** What a whole portion of a food comes to, at the end of its line. */
 @Composable
-private fun FoodSectionHeader(text: String, modifier: Modifier = Modifier) {
-    // A heading to a screen reader as well, so a page of sixty catalogue rows can be crossed by
-    // section rather than row by row.
+private fun FoodEnergy(kcal: Double) {
     Text(
-        text,
-        modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleMedium,
+        stringResource(R.string.entry_energy, kcal),
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
     )
 }
 
-/** A door's contents, with no box of its own. */
+/** What came back from whichever door was opened: a tap goes on editing it, the cross drops it. */
 @Composable
-private fun DoorRowContent(icon: ImageVector, title: String, hint: String) {
-    Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = PwnMuted, modifier = Modifier.size(24.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+internal fun SelectedFoodCard(selected: FoodState, onClick: () -> Unit, onClear: () -> Unit) {
+    FoodLine(selected.title, selected.subtitle, Modifier.clickable(role = Role.Button, onClick = onClick)) {
+        FoodEnergy(selected.portionCalories)
+        IconButton(onClick = onClear, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
+            Icon(Icons.Outlined.Close, stringResource(R.string.food_recent_clear), Modifier.size(20.dp))
         }
-        Icon(
-            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = PwnMuted,
-            modifier = Modifier.size(22.dp),
-        )
     }
 }
 
 /**
- * The catalogue as a page rather than a dialog.
- *
- * Not an `AlertDialog`, which is the wrong shape for the one screen a person spends the longest
- * on: a window that floats above the form cannot be scrolled comfortably, cannot show recents and
- * favourites beside the results, and reads as an interruption of the thing it is actually the main
- * step of. The entry editor keeps a dialog form of the catalogue for adding one row from its card.
- *
- * Everything on it is grouped rather than loose. Rows lying straight on the page with a rule under
- * each would run the whole width of the screen and make three sections look like one long list;
- * each run of rows sits in its own card with the rules inset to start where the text does, so the
- * eye can see where a group begins and ends.
+ * The picture for a food somebody logged, kept the same wherever that food appears: the catalogue
+ * row's own where the name is a row verbatim ([catalogPhraseMatch]), and a guess from the words
+ * otherwise. Both sides are map lookups, the name folded first, so the answer is remembered.
  */
 @Composable
+internal fun rememberFoodArt(title: String): Int =
+    remember(title) { catalogPhraseMatch(title)?.art() ?: foodArt(title) }
+
+/**
+ * The catalogue as a page: one search over the half of it the door opened, with what was eaten
+ * before standing where the results will. Its filter is in the field, and the category chosen in it
+ * stands under the field as a pill that a tap takes off.
+ */
+@Composable
+@Suppress("LongParameterList")
 internal fun FoodSearchPage(
     modifier: Modifier,
     kind: FoodKind,
+    query: String,
+    onQuery: (String) -> Unit,
     favorites: List<FavoriteFood>,
     recent: List<JournalEntry>,
     onBack: () -> Unit,
     onPhoto: (FoodKind) -> Unit,
-    onBuildDish: () -> Unit,
+    /** Starts putting a dish together, or drops the one being put together. */
+    onBuildDish: (Boolean) -> Unit,
     /** A food the catalogue has no row for, under the name that was searched. */
     onManual: (String) -> Unit,
     onPick: (TopFood) -> Unit,
@@ -663,7 +425,6 @@ internal fun FoodSearchPage(
     onSavedDish: (SavedDish) -> Unit = {},
     onDeleteDish: (SavedDish) -> Unit = {},
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
     // "Clear" hides the list, it does not delete anything. Recents are read straight off the food
     // diary, so wiping them would mean deleting meals somebody logged — which is not what a person
     // tidying a search page is asking for.
@@ -672,311 +433,185 @@ internal fun FoodSearchPage(
     val group = remember(groupName) { FoodCategory.entries.firstOrNull { it.name == groupName } }
     val groups = remember(kind) { kind.groups }
     val results = rememberFoodSearchAnswer(query, group, CATALOG_PAGE_RESULT_LIMIT, groups)
-    // Only the groups this door actually carries. Offering "Dairy" on the meal page would be a
-    // chip that empties the list, and the meal page has two groups to choose between anyway.
-    val rail = remember(groups) { TOP_FOOD_GROUPS.filter { it in groups } }
     val searching = query.isNotBlank() || group != null
+    val continues: @Composable ColumnScope.() -> Unit = {
+        FormButton(stringResource(R.string.common_continue), enabled = picked.isNotEmpty(), onClick = onContinue)
+    }
 
-    Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back))
-            }
-            Spacer(Modifier.width(4.dp))
-            // The picture off the door that was just opened. Both rooms are the same list of rows
-            // and the same field above them, so the word alone would carry the whole of which
-            // half of the catalogue is underneath — and the drawing says it faster than the word.
-            Image(
-                themePainterResource(if (kind == FoodKind.MEAL) R.drawable.ic_art_dish else R.drawable.ic_art_product),
-                null,
-                Modifier.size(FOOD_KIND_MARK),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(
-                    if (kind == FoodKind.MEAL) R.string.photo_capture_meal else R.string.photo_capture_product,
-                ),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
+    FormPage(
+        title = stringResource(
+            if (kind == FoodKind.MEAL) R.string.photo_capture_meal else R.string.photo_capture_product,
+        ),
+        modifier = modifier,
+        onBack = onBack,
+        scene = rememberLetters(stringResource(R.string.food_find)),
+        share = FIND_SHARE,
+        foot = continues.takeIf { building },
+    ) {
+        FoodFinder(
+            query = query,
+            onQuery = onQuery,
+            group = group,
+            onGroup = { groupName = it?.name.orEmpty() },
+            // Only the groups this door actually carries: "Dairy" on the meal page would be a filter
+            // that empties the list.
+            groups = remember(groups) { TOP_FOOD_GROUPS.filter { it in groups } },
+            kind = kind,
+            onPhoto = { onPhoto(kind) },
+        )
         // A dish is several products, so the builder belongs on the products page and nowhere else.
         if (kind == FoodKind.PRODUCT) {
-            val joined = RoundedCornerShape(
-                topStart = SEARCH_FIELD_RADIUS,
-                topEnd = SEARCH_FIELD_RADIUS,
-                bottomStart = DOOR_ROW_RADIUS,
-                bottomEnd = DOOR_ROW_RADIUS,
-            )
-            Surface(
-                modifier = Modifier.fillMaxWidth().pwnShadow(joined),
-                shape = joined,
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Column {
-                    SearchFieldRow(query, { query = it }, kind) { onPhoto(kind) }
-                    HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = PwnBorder)
-                    if (building) {
-                        DishModeBanner(picked.size)
-                    } else {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onBuildDish),
-                            color = Color.Transparent,
-                        ) {
-                            DoorRowContent(
-                                icon = Icons.Outlined.Add,
-                                title = stringResource(R.string.dish_build_open),
-                                hint = stringResource(R.string.food_build_dish_hint),
-                            )
-                        }
-                    }
-                }
-            }
-        } else {
-            FoodSearchField(
-                query = query,
-                onQuery = { query = it },
-                kind = kind,
-                onPhoto = { onPhoto(kind) },
-            )
-        }
-        // The list scrolls up to this edge; flush against the card it would run into the card's shadow.
-        Spacer(Modifier.height(4.dp))
-        Column(Modifier.fillMaxWidth().weight(1f).panelVerticalScroll(rememberScrollState())) {
-            // Recents and favourites are what the page is for when nothing has been typed; once a
-            // query narrows the catalogue they would only push the answer off the screen.
-            if (!searching && !building) {
-                if (favorites.isNotEmpty()) {
-                    Spacer(Modifier.height(20.dp))
-                    FoodSectionHeader(stringResource(R.string.food_favourites))
-                    Spacer(Modifier.height(10.dp))
-                    FoodRowGroup {
-                        favorites.forEachIndexed { index, favorite ->
-                            if (index > 0) FoodRowRule()
-                            FoodListRow(
-                                title = favorite.title,
-                                detail = favorite.subtitle,
-                                art = rememberFoodArt(favorite.title, favorite.key),
-                                trailing = Icons.Outlined.Favorite,
-                                onClick = { onFavorite(favorite) },
-                            )
-                        }
-                    }
-                }
-                if (recent.isNotEmpty() && !recentHidden) {
-                    Spacer(Modifier.height(20.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        FoodSectionHeader(stringResource(R.string.editor_recent), Modifier.weight(1f))
-                        // Same 20dp-tall hit box as the hub's "edit" link, and the same remedy:
-                        // padding inside the click node lifts it to 48dp without moving the word
-                        // within its own box.
-                        Text(
-                            stringResource(R.string.food_recent_clear),
-                            Modifier.clickable(role = Role.Button) { recentHidden = true }
-                                .padding(horizontal = 12.dp, vertical = 14.dp),
-                            color = PwnAccentInk,
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    FoodRowGroup {
-                        recent.forEachIndexed { index, meal ->
-                            if (index > 0) FoodRowRule()
-                            FoodListRow(
-                                title = meal.title,
-                                detail = meal.subtitle,
-                                art = rememberFoodArt(meal.title),
-                                trailing = Icons.Outlined.Schedule,
-                                onClick = { onRecent(meal) },
-                            )
-                        }
-                    }
-                }
-            }
-            // A dish somebody built themselves outranks the catalogue: it is the one row on this
-            // page they have already decided about. Hidden while assembling another one, where the
-            // question is which products go in, not which finished plate to have.
-            val matchingDishes = remember(savedDishes, query) {
-                savedDishes.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
-            }
-            if (!building && matchingDishes.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
-                FoodSectionHeader(stringResource(R.string.dish_saved_section))
-                Spacer(Modifier.height(10.dp))
-                FoodRowGroup {
-                    matchingDishes.forEachIndexed { index, dish ->
-                        if (index > 0) FoodRowRule()
-                        SavedDishRow(dish, { onSavedDish(dish) }, { onDeleteDish(dish) })
-                    }
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-            FoodSectionHeader(stringResource(R.string.food_browse_categories))
-            Spacer(Modifier.height(10.dp))
-            // One choice across the rail: each chip says whether it is the filter applied below.
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // "Popular" is not a category the catalogue carries — it is the catalogue's own
-                // order, curated first and USDA-ranked after, which is exactly what an empty query
-                // returns. So the chip clears the filter rather than applying one.
-                CategoryChip(
-                    label = stringResource(R.string.food_group_popular),
-                    icon = Icons.Outlined.StarOutline,
-                    selected = group == null,
-                    onClick = { groupName = "" },
-                )
-                rail.forEach { category ->
-                    CategoryChip(
-                        label = foodGroupLabel(category),
-                        art = category.art(),
-                        selected = group == category,
-                        onClick = { groupName = if (group == category) "" else category.name },
-                    )
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-            FoodSectionHeader(
-                if (searching) {
-                    stringResource(
-                        R.string.food_search_results,
-                    )
-                } else {
-                    stringResource(R.string.food_group_popular)
+            Spacer(Modifier.height(8.dp))
+            PwnSwitchRow(
+                title = stringResource(R.string.dish_build_open),
+                checked = building,
+                onCheckedChange = onBuildDish,
+                // What to do while nothing has been ticked, and how far along once something has.
+                body = when {
+                    !building -> stringResource(R.string.food_build_dish_hint)
+                    picked.isEmpty() -> stringResource(R.string.dish_build_hint)
+                    else -> stringResource(R.string.dish_build_chosen, picked.size)
                 },
+                contentPadding = PaddingValues(vertical = 8.dp),
             )
-            Spacer(Modifier.height(10.dp))
-            if (results?.isEmpty() == true) {
-                Text(
-                    stringResource(R.string.food_catalog_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PwnMuted,
-                )
-            } else if (results != null) {
-                FoodRowGroup {
-                    results.forEachIndexed { index, food ->
-                        if (index > 0) FoodRowRule()
-                        if (building) {
-                            DishPickRow(food, food.id in picked) { onToggle(food) }
-                        } else {
-                            CatalogFoodRow(food) { onPick(food) }
-                        }
+        }
+        // Recents and favourites are what the page is for when nothing has been typed; once a
+        // query narrows the catalogue they would only push the answer off the screen.
+        if (!searching && !building) {
+            if (favorites.isNotEmpty()) {
+                FormHeading(stringResource(R.string.food_favourites))
+                favorites.forEach { favorite ->
+                    FoodLine(
+                        favorite.title,
+                        favorite.subtitle,
+                        Modifier.clickable(role = Role.Button) { onFavorite(favorite) },
+                    ) { FoodEnergy(favorite.calories) }
+                }
+            }
+            if (recent.isNotEmpty() && !recentHidden) {
+                FormHeading(stringResource(R.string.editor_recent)) {
+                    TextButton(onClick = { recentHidden = true }) { Text(stringResource(R.string.food_recent_clear)) }
+                }
+                recent.forEach { meal ->
+                    FoodLine(meal.title, meal.subtitle, Modifier.clickable(role = Role.Button) { onRecent(meal) }) {
+                        FoodEnergy(meal.calories)
                     }
                 }
             }
-            // Under the matches too, not only where there are none: the search forgives typos, so a dish
-            // of one's own nearly always finds something it is not.
-            if (!building && query.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = { onManual(query.trim()) }) { Text(stringResource(R.string.food_enter_manually)) }
-            }
-            Spacer(Modifier.height(16.dp))
         }
-        if (building) {
-            Button(
-                onClick = onContinue,
-                enabled = picked.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = NOTE_BUTTON_HEIGHT),
-                shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-            ) {
-                Text(stringResource(R.string.common_continue), fontWeight = FontWeight.Bold)
+        // A dish somebody built themselves outranks the catalogue: it is the one row on this
+        // page they have already decided about. Hidden while assembling another one, where the
+        // question is which products go in, not which finished plate to have.
+        val matchingDishes = remember(savedDishes, query) {
+            savedDishes.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+        }
+        if (!building && matchingDishes.isNotEmpty()) {
+            FormHeading(stringResource(R.string.dish_saved_section))
+            matchingDishes.forEach { dish -> SavedDishRow(dish, { onSavedDish(dish) }, { onDeleteDish(dish) }) }
+        }
+        FormHeading(stringResource(if (searching) R.string.food_search_results else R.string.food_group_popular))
+        if (results?.isEmpty() == true) {
+            Text(
+                stringResource(R.string.food_catalog_empty),
+                Modifier.padding(vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PwnMuted,
+            )
+        }
+        results?.forEach { food ->
+            if (building) {
+                DishPickRow(food, food.id in picked) { onToggle(food) }
+            } else {
+                CatalogFoodRow(food) { onPick(food) }
             }
-            Spacer(Modifier.height(12.dp))
+        }
+        // Under the matches too, not only where there are none: the search forgives typos, so a dish
+        // of one's own nearly always finds something it is not.
+        if (!building && query.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = { onManual(query.trim()) }) { Text(stringResource(R.string.food_enter_manually)) }
         }
     }
 }
 
-/** What mode this page is in: a dish being assembled, and how far along it is. */
-@Composable
-private fun DishModeBanner(count: Int) {
-    Row(
-        Modifier.fillMaxWidth().background(PwnIndigoSoft).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(Icons.Outlined.Add, contentDescription = null, tint = PwnMuted, modifier = Modifier.size(24.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.dish_build_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = PwnIndigoDark,
-            )
-            // What to do while nothing has been ticked, and how far along once something has:
-            // the instruction is only worth its line until it has been followed.
-            Text(
-                if (count == 0) {
-                    stringResource(R.string.dish_build_hint)
-                } else {
-                    stringResource(R.string.dish_build_chosen, count)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                // The accent as ink on its own pale container measures 4.061:1, short of the 4.5:1
-                // this 12sp line needs; deepened it is 4.79:1 on that container by day and 5.64:1
-                // on the night one. The title above keeps the container's own on-colour, 7.563:1,
-                // so the two lines stay a heading and its hint rather than one block of ink.
-                color = PwnAccentInk,
-            )
-        }
-    }
-}
+private const val FIND_SHARE = 0.28f
 
 /** A catalogue row while a dish is being assembled: the same row, with a box to tick. */
 @Composable
 private fun DishPickRow(food: TopFood, checked: Boolean, onToggle: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
-    // Toggleable, not clickable: a clickable row is announced as a button with no state, and the
-    // tick beside it would be a second focusable node carrying the state with no name — two nodes for
-    // one control, neither of which says both halves. One toggleable node speaks the food and
-    // whether it is chosen, and the tick becomes the drawing of that answer rather than a control.
-    Row(
-        Modifier.fillMaxWidth()
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    // Toggleable, not clickable: one node speaks the food and whether it is chosen, and the tick
+    // becomes the drawing of that answer rather than a second control.
+    FoodLine(
+        title = food.name.localized(locale),
+        detail = food.detail.localized(locale),
+        modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() }),
+        allergens = food.allergens,
     ) {
-        Image(themePainterResource(food.art()), null, Modifier.size(40.dp))
-        Column(Modifier.weight(1f)) {
-            // Two lines each: catalogue variants share their first words ("Chicken breast, grilled"
-            // and "…, boiled"), and at a large font one line would cut them down to the same stem.
-            Text(
-                food.name.localized(locale),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                food.detail.localized(locale),
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            FoodAllergenLine(food.allergens)
-        }
-        // The row owns the toggle, so the box itself must not be a second stop for a screen
-        // reader — but a Checkbox handed no callback also drops Material's own 48dp floor and
-        // shrinks from 48dp to 24dp, sliding the tick 12dp toward the edge. The floor is asked
-        // for by name so the tick stays where it was drawn.
-        Checkbox(
-            checked = checked,
-            onCheckedChange = null,
-            modifier = Modifier.minimumInteractiveComponentSize(),
-        )
+        // A Checkbox handed no callback also drops Material's own 48dp floor; asked for by name, the
+        // tick stays where every other row's end is.
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.minimumInteractiveComponentSize())
     }
 }
 
 /**
- * The field, and the lens beside it.
- *
- * The scan button is the only camera on this page: by the time anyone is here the kind has already
- * been chosen at the hub, so the button knows whether it is looking at a plate or at a printed table
- * and does not have to ask. It stands at the one place where typing a name has just failed to find
- * the thing.
+ * The search field with its filter in it. The filter opens the categories of this list and wears a
+ * mark while one is chosen; the one chosen stands under the field, with the cross that takes it off.
+ */
+@Composable
+internal fun FoodFinder(
+    query: String,
+    onQuery: (String) -> Unit,
+    group: FoodCategory?,
+    onGroup: (FoodCategory?) -> Unit,
+    groups: List<FoodCategory>,
+    kind: FoodKind = FoodKind.MEAL,
+    onPhoto: (() -> Unit)? = null,
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    FoodSearchField(query, onQuery, kind, onPhoto, onFilter = { choosing = true })
+    group?.let {
+        PwnFilterChip(
+            selected = true,
+            onClick = { onGroup(null) },
+            label = foodGroupLabel(it),
+            modifier = Modifier.padding(top = 4.dp),
+            trailingIcon = Icons.Outlined.Close,
+        )
+    }
+    if (choosing) {
+        PwnPickerSheet(
+            title = stringResource(R.string.food_browse_categories),
+            subtitle = stringResource(R.string.food_catalog_title),
+            onDismiss = { choosing = false },
+            action = null,
+        ) {
+            FlowRow(
+                Modifier.fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                (listOf(null) + groups).forEach { choice ->
+                    PwnChoiceChip(
+                        selected = choice == group,
+                        onClick = {
+                            onGroup(choice)
+                            choosing = false
+                        },
+                        // The whole of the list, in the order people ask for it.
+                        label = choice?.let { foodGroupLabel(it) } ?: stringResource(R.string.food_group_all),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The field: what is looked for, and at its end the filter and the lens. By the time anyone is here
+ * the kind has already been chosen, so the lens knows whether it is looking at a plate or at a
+ * printed table; it stands where typing a name has just failed to find the thing. A chat's record
+ * card picks from the catalogue alone and has neither.
  */
 @Composable
 internal fun FoodSearchField(
@@ -984,46 +619,31 @@ internal fun FoodSearchField(
     onQuery: (String) -> Unit,
     kind: FoodKind,
     onPhoto: (() -> Unit)?,
-) {
-    val shape = RoundedCornerShape(SEARCH_FIELD_RADIUS)
-    Surface(
-        modifier = Modifier.fillMaxWidth().pwnShadow(shape),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        SearchFieldRow(query, onQuery, kind, onPhoto)
-    }
-}
-
-/** The field's contents, with no box of its own — so a joined container can hold them instead. */
-@Composable
-private fun SearchFieldRow(
-    query: String,
-    onQuery: (String) -> Unit,
-    kind: FoodKind,
-    onPhoto: (() -> Unit)?,
+    onFilter: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.padding(start = 14.dp, end = 8.dp),
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+            .heightIn(min = 56.dp)
+            .padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Search, contentDescription = null, tint = PwnMuted, modifier = Modifier.size(22.dp))
-        // The bare field rather than an OutlinedTextField: the card around it is already
-        // drawing the box, and a second one inside it would double the edge on this screen.
+        // The bare field rather than an OutlinedTextField: the pill around it is already the box.
         val text = rememberSyncedText(query, onQuery)
         BasicTextField(
             state = text.state,
             inputTransformation = text.handOff,
-            modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 18.dp),
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 16.dp),
             lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = PwnInk),
-            cursorBrush = SolidColor(PwnIndigo),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = PwnInk),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             decorator = TextFieldDecorator { field ->
                 if (query.isEmpty()) {
                     Text(
                         stringResource(R.string.food_search_hint),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = PwnMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1032,163 +652,28 @@ private fun SearchFieldRow(
                 field()
             },
         )
-        // The painted bubble stays 38dp; what grows is what answers a finger. Tapped as a bare Box
-        // the target would be 38 x 38dp against the 48 x 48dp minimum — 5dp short on every edge,
-        // 63% of the area — because a raw clickable gets
-        // none of the floor a Material control carries. The IconButton around it is that floor,
-        // and the row is 56dp tall already, so nothing above or below it moves.
-        // No camera where the field stands without one: a chat's record card picks from the catalogue alone.
-        onPhoto ?: return@Row
-        IconButton(
-            onClick = onPhoto,
-            modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-        ) {
-            Box(
-                Modifier.size(38.dp).background(PwnIndigoSoft, RoundedCornerShape(PwnCorners.medium)),
-                contentAlignment = Alignment.Center,
-            ) {
+        val colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+        onFilter?.let {
+            IconButton(onClick = it, colors = colors) {
+                Icon(Icons.Outlined.Tune, stringResource(R.string.food_browse_categories))
+            }
+        }
+        onPhoto?.let {
+            IconButton(onClick = it, colors = colors) {
                 Icon(
                     Icons.Outlined.PhotoCamera,
-                    contentDescription = stringResource(
-                        if (kind == FoodKind.PRODUCT) {
+                    stringResource(
+                        if (kind ==
+                            FoodKind.PRODUCT
+                        ) {
                             R.string.food_photograph_product
                         } else {
                             R.string.food_photograph_meal
                         },
                     ),
-                    modifier = Modifier.size(20.dp),
                 )
             }
         }
-    }
-}
-
-/**
- * A run of rows inside one card.
- *
- * The app's own card, tonal and flat: a group of rows is a container rather than a control, and a
- * shadow around every group would make the page a stack of raised blocks.
- */
-@Composable
-private fun FoodRowGroup(content: @Composable () -> Unit) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column { content() }
-    }
-}
-
-/** The rule between two rows of a group: inset to the row's own padding, crossing under the art. */
-@Composable
-private fun FoodRowRule() {
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = PwnBorder)
-}
-
-/**
- * One filter, drawn as a card rather than a Material chip.
- *
- * A tick when it is on is a checkbox's word for it — and with thirteen groups on one rail a tick
- * would make the selected chip a different width from the rest, so the rail would shift every time
- * somebody changed their mind. Filling it instead says the same thing without
- * moving anything, and leaves the leading picture to say which group it is. The fill is the solid
- * accent, so the chosen chip is the most prominent one on the rail rather than a pale blob a
- * step off the page, and the selectable Surface says the same to a screen reader.
- */
-@Composable
-private fun CategoryChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    icon: ImageVector? = null,
-    art: Int? = null,
-) {
-    val shape = RoundedCornerShape(FOOD_CHIP_RADIUS)
-    val scheme = MaterialTheme.colorScheme
-    // The selectable Surface: it carries the chosen state to a screen reader, and it clips the
-    // press to the chip's corners, which a clickable handed in ahead of a plain Surface does not.
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        shape = shape,
-        // The accent reads 6.32:1 against the page by day and 10.61:1 at night.
-        color = if (selected) scheme.primary else scheme.surface,
-        // An unselected chip is white on a near-white page, so its hairline is the whole of what
-        // says it is a control: the control edge reads 4.20:1 against the fill and 4.13:1 against
-        // the page, over the 3:1 a boundary needs.
-        border = if (selected) null else BorderStroke(1.dp, PwnControlEdge),
-    ) {
-        Row(
-            // 14dp above and below the 20dp glyph: 14 + 20 + 14 = 48dp, the Android minimum.
-            Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            when {
-                art != null -> {
-                    // On the chosen chip's accent fill the drawing turns to the fill's own ink, the
-                    // way its label does; resting, it wears the app's quiet icon set.
-                    val onFill = ThemeIconColors(
-                        ink = scheme.onPrimary,
-                        mid = lerp(scheme.onPrimary, scheme.primary, ON_FILL_MID_MIX),
-                        light = scheme.primary,
-                        line = scheme.onPrimary,
-                    )
-                    CompositionLocalProvider(
-                        LocalThemeIconColors provides if (selected) onFill else LocalThemeIconColors.current,
-                    ) { Image(themePainterResource(art), null, Modifier.size(20.dp)) }
-                }
-
-                icon != null -> Icon(
-                    icon,
-                    null,
-                    Modifier.size(20.dp),
-                    tint = if (selected) scheme.onPrimary else PwnMuted,
-                )
-            }
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                // The accent's own on-colour on the chosen fill, 6.44:1 by day and 10.61:1 at
-                // night; the muted ink on the surface of the others, 5.71:1 and 7.87:1.
-                color = if (selected) scheme.onPrimary else PwnMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** A row of the search page: its picture, a name, what distinguishes it, and why it is on the list. */
-@Composable
-private fun FoodListRow(
-    title: String,
-    detail: String,
-    art: Int,
-    trailing: ImageVector,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Image(themePainterResource(art), null, Modifier.size(40.dp))
-        Column(Modifier.weight(1f)) {
-            // Two lines each, as the dish picker allows: a name cut to one line at a large font can
-            // leave two different foods reading the same.
-            Text(title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (detail.isNotBlank()) {
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PwnMuted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Icon(trailing, contentDescription = null, tint = PwnMuted, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -1206,156 +691,33 @@ internal fun FoodSuccessPage(
     onAddAnother: () -> Unit,
     onDone: () -> Unit,
 ) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-
-    Column(modifier.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(20.dp)) {
-        Box(Modifier.fillMaxWidth()) {
-            IconButton(
-                onClick = onDone,
-                modifier = Modifier.align(Alignment.TopEnd),
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = PwnIndigoSoft,
-                    contentColor = PwnIndigoDark,
-                ),
-            ) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.common_done), tint = PwnMuted)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(SUCCESS_BADGE_BOX), contentAlignment = Alignment.Center) {
-            WorkoutSalute(Modifier.fillMaxWidth().height(SUCCESS_BADGE_BOX), running = shown)
-            // Fully qualified: the enclosing Column would otherwise pick the ColumnScope
-            // overload, which cannot be called from inside this Box.
-            androidx.compose.animation.AnimatedVisibility(
-                visible = shown,
-                enter = scaleIn(spring(dampingRatio = 0.55f)) + fadeIn(),
-            ) {
-                // The same rosette the workout summary ends on, and for the same reason: one app,
-                // one mark for "it is written down". It also brings its own disc and fills it, so
-                // the sentence under it reads as this badge's caption — a stock tick at half the
-                // width of the circle behind it would leave a ring of empty green between the two.
-                Image(themePainterResource(R.drawable.ic_art_done), null, Modifier.size(SUCCESS_BADGE_ART))
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stringResource(R.string.food_added),
-            Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = PwnGreen,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stringResource(R.string.food_added_body, state.title),
-            Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = PwnMuted,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(22.dp))
-        PwnCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PwnGlyph(
-                        rememberFoodArt(state.title),
-                        Icons.Outlined.RamenDining,
-                        PwnIndigoSoft,
-                        null,
-                        Modifier.size(44.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            state.title,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (state.subtitle.isNotBlank()) {
-                            Text(
-                                state.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PwnMuted,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            grams(state.servingG),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            stringResource(R.string.photo_dish_portion),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PwnMuted,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = PwnBorder)
-                Spacer(Modifier.height(8.dp))
-                FoodSummaryLine(
-                    stringResource(R.string.editor_calories),
-                    stringResource(R.string.entry_energy, state.portionCalories),
-                )
-                FoodSummaryLine(stringResource(R.string.editor_protein), grams(state.portionProtein))
-                FoodSummaryLine(stringResource(R.string.editor_fat), grams(state.portionFat))
-                FoodSummaryLine(stringResource(R.string.editor_carbs), grams(state.portionCarbs))
-                ExtraNutrient.entries.forEach { extra ->
-                    val value = state.portionExtra(extra)
-                    if (value != null && value > 0.0) {
-                        FoodSummaryLine(
-                            stringResource(extra.labelRes),
-                            "${value.shown()} ${stringResource(extra.unitRes)}",
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = onAddAnother,
-            modifier = Modifier.fillMaxWidth().heightIn(min = ACTION_HEIGHT),
-            shape = CircleShape,
-        ) {
-            Text(stringResource(R.string.food_add_another), fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(10.dp))
-            RingedIcon(Icons.Outlined.Add, MaterialTheme.colorScheme.onPrimary)
-        }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = onDone,
-            modifier = Modifier.fillMaxWidth().heightIn(min = ACTION_HEIGHT),
-            shape = CircleShape,
-        ) {
-            Text(stringResource(R.string.common_done), fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(10.dp))
-            RingedIcon(Icons.Outlined.Check, PwnIndigo)
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-/**
- * The mark beside a button's word: the glyph, ringed, in the button's own colour.
- *
- * Beside it and not at the far end of the row: the mark pinned to the right edge and the word to
- * the left would read as two controls in one capsule on a phone this wide; the label
- * and its mark travel together in the middle instead, which is where a button's content belongs.
- */
-@Composable
-private fun RingedIcon(icon: ImageVector, tint: Color) {
-    Box(
-        Modifier.size(26.dp).border(1.5.dp, tint, CircleShape),
-        contentAlignment = Alignment.Center,
+    FormPage(
+        title = stringResource(R.string.food_added),
+        modifier = modifier,
+        onBack = onDone,
+        sub = stringResource(R.string.food_added_body, state.title),
+        scene = remember { StarScene("meal") },
+        foot = {
+            FormButton(stringResource(R.string.common_done), onClick = onDone)
+            FormButton(stringResource(R.string.food_add_another), tonal = true, onClick = onAddAnother)
+        },
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+        FormHeading(stringResource(R.string.photo_dish_portion)) {
+            Text(
+                grams(state.servingG),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        SummaryRow(R.string.editor_calories, stringResource(R.string.entry_energy, state.portionCalories))
+        SummaryRow(R.string.editor_protein, grams(state.portionProtein))
+        SummaryRow(R.string.editor_fat, grams(state.portionFat))
+        SummaryRow(R.string.editor_carbs, grams(state.portionCarbs))
+        ExtraNutrient.entries.forEach { extra ->
+            state.portionExtra(extra)?.takeIf { it > 0.0 }?.let {
+                SummaryRow(extra.labelRes, "${it.shown()} ${stringResource(extra.unitRes)}")
+            }
+        }
     }
 }
 
@@ -1364,10 +726,9 @@ private fun RingedIcon(icon: ImageVector, tint: Color) {
 private fun grams(value: Double): String = "${value.shown()} ${stringResource(R.string.unit_grams)}"
 
 @Composable
-private fun FoodSummaryLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = PwnMuted)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+private fun SummaryRow(label: Int, value: String) {
+    FoodLine(stringResource(label), "") {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1380,7 +741,7 @@ internal fun FavoriteToggle(marked: Boolean, enabled: Boolean = true, onToggle: 
             contentDescription = stringResource(
                 if (marked) R.string.food_favourite_remove else R.string.food_favourite_add,
             ),
-            tint = if (marked) PwnIndigo else PwnMuted,
+            tint = if (marked) PwnSun else LocalContentColor.current,
         )
     }
 }
@@ -1531,24 +892,25 @@ internal fun FoodState.withMeal(meal: JournalEntry): FoodState = withPortion(
 /**
  * The second half of building a dish: what was picked, and how much of each.
  *
- * One spoiler per ingredient rather than one long form, because a dish of six products is six
+ * One fold per ingredient rather than one long form, because a dish of six products is six
  * portion controls and all six open at once is a wall. Shut, a row says the name and the weight,
  * which is the whole of what a person scanning the list wants; open, it is the same standard
  * portion controls the catalogue offers anywhere else — the packet's own portions as chips, the
- * fat contents it is sold at where there are several, and a stepper for everything in between.
+ * fat contents it is sold at where there are several, and a step for everything in between.
  *
  * Two ways in and one page: a dish being assembled for the first time, and a dish opened again out
- * of "your dishes". The second is [alreadySaved] and differs by one block — it is here to be
- * weighed and logged, and asking it for a name it already has would send the person round the same
- * loop they have just come out of.
+ * of "your dishes". The second is [alreadySaved] and is here to be weighed and logged: it already
+ * has a name, and its products are the ones it was kept with.
  *
- * The dish is recomputed into the form's own [FoodState] on every change rather than at the end,
- * so the button at the foot is the same button the ordinary food form ends with and saves by
- * exactly the same road.
+ * The dish is recomputed into the form's own [FoodState], [state], on every change rather than at
+ * the end, so the button at the foot is the same button the ordinary food form ends with and saves
+ * by exactly the same road.
  */
 @Composable
+@Suppress("LongParameterList")
 internal fun DishBuilderPage(
     modifier: Modifier,
+    state: FoodState,
     foods: List<TopFood>,
     /** What the dish is kept under, and empty until it is kept. */
     name: String,
@@ -1569,22 +931,17 @@ internal fun DishBuilderPage(
 ) {
     val locale = LocalLocale.current.platformLocale
     var open by rememberSaveable { mutableStateOf(foods.firstOrNull()?.id.orEmpty()) }
-
-    Column(modifier.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back))
-            }
-            Spacer(Modifier.width(4.dp))
-            Text(
-                stringResource(R.string.dish_build_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
+    FormPage(
+        title = stringResource(R.string.dish_build_title),
+        modifier = modifier,
+        onBack = onBack,
+        sub = name.ifBlank { stringResource(R.string.dish_build_chosen, foods.size) },
+        scene = rememberMealScene(state),
+        over = { HeroFigure(calories.wholeKcal(), stringResource(R.string.unit_kcal)) },
+        foot = { FormButton(stringResource(R.string.food_add), enabled = saveable, onClick = onAdd) },
+    ) {
         foods.forEach { food ->
-            DishIngredientCard(
+            DishIngredient(
                 food = food,
                 grams = grams[food.id] ?: food.defaultPortion.grams,
                 fatPercent = fats[food.id],
@@ -1595,43 +952,30 @@ internal fun DishBuilderPage(
                 onFat = { onFat(food, it) },
                 onRemove = { onRemove(food) },
             )
-            Spacer(Modifier.height(10.dp))
         }
-        Spacer(Modifier.height(4.dp))
-        PwnCard(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.dish_build_total),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    stringResource(R.string.entry_energy, calories),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = PwnAccentInk,
-                )
-            }
+        // The products it is being put together from are the page behind this one.
+        if (!alreadySaved) {
+            PwnRow(stringResource(R.string.photo_dish_add), icon = Icons.Outlined.Add, onClick = onBack)
         }
-        Spacer(Modifier.height(12.dp))
+        PwnRow(
+            stringResource(R.string.dish_build_total),
+            sub = grams(foods.sumOf { grams[it.id] ?: it.defaultPortion.grams }),
+            rule = false,
+        ) {
+            Text(
+                stringResource(R.string.entry_energy, calories),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         // The name may say what no product in it does: "chicken with peanut sauce", built of chicken and rice.
         FoodAllergenLine(remember(name) { FoodAllergens.typed(name) })
+        Spacer(Modifier.height(12.dp))
         if (!alreadySaved) {
             SaveDishField(onSaveDish)
             Spacer(Modifier.height(12.dp))
         }
         NoteField(note, onNote)
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = onAdd,
-            enabled = saveable,
-            modifier = Modifier.fillMaxWidth().heightIn(min = NOTE_BUTTON_HEIGHT),
-            shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-        ) {
-            Text(stringResource(R.string.food_add), fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -1650,62 +994,43 @@ private fun SaveDishField(onSave: (String) -> String) {
     var saved by rememberSaveable { mutableStateOf(false) }
 
     when {
-        saved -> Row(
-            Modifier.fillMaxWidth().padding(vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = PwnGreen)
-            Spacer(Modifier.width(8.dp))
-            // Worded, as the kept packet's row is: the tick is drawn for the eye, and a screen reader
-            // handed the name alone would never hear that anything had been kept.
-            Text(stringResource(R.string.dish_kept, name), color = PwnMuted, fontWeight = FontWeight.SemiBold)
-        }
+        // Worded, as the kept packet's row is: the tick is drawn for the eye, and a screen reader
+        // handed the name alone would never hear that anything had been kept.
+        saved -> KeptLine(stringResource(R.string.dish_kept, name))
 
-        open -> Column {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(FOOD_NAME_MAX) },
-                    modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.dish_name_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                )
-                Spacer(Modifier.width(10.dp))
-                Button(
-                    onClick = {
-                        name = onSave(name.trim())
-                        saved = true
-                    },
-                    enabled = name.isNotBlank(),
-                    modifier = Modifier.heightIn(min = NOTE_BUTTON_HEIGHT),
-                    shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-                ) { Text(stringResource(R.string.common_save)) }
-            }
-            FoodAllergenLine(remember(name) { FoodAllergens.typed(name) })
-        }
-
-        else -> OutlinedButton(
-            onClick = { open = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = NOTE_BUTTON_HEIGHT),
-            shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-            // An outlined button has no fill, so this line is the button: the row rule's outline
-            // would draw it at 1.28:1 on white, the control edge at 4.20:1 there and 4.13:1 on the page,
-            // over what 1.4.11 asks of a boundary that identifies a control.
-            border = BorderStroke(1.dp, PwnControlEdge),
-        ) {
-            Icon(Icons.Outlined.FavoriteBorder, null, Modifier.size(20.dp), tint = PwnMuted)
-            Spacer(Modifier.width(10.dp))
-            // Centred, because at a large font the label wraps and the button grows round it.
-            Text(
-                stringResource(R.string.dish_save),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = PwnAccentInk,
-                textAlign = TextAlign.Center,
+        open -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextField(
+                value = name,
+                onValueChange = { name = it.take(FOOD_NAME_MAX) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.dish_name_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                shape = SheetFieldShape,
+                colors = sheetFieldColors(),
             )
+            FoodAllergenLine(remember(name) { FoodAllergens.typed(name) })
+            FormButton(stringResource(R.string.common_save), enabled = name.isNotBlank(), tonal = true) {
+                name = onSave(name.trim())
+                saved = true
+            }
         }
+
+        else -> FormButton(stringResource(R.string.dish_save), tonal = true) { open = true }
+    }
+}
+
+/** That a thing has been kept, in the place of the button that kept it. */
+@Composable
+private fun KeptLine(text: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = PwnGreen)
+        Spacer(Modifier.width(8.dp))
+        Text(text, color = PwnMuted, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1715,7 +1040,7 @@ private fun SavedDishRow(dish: SavedDish, onClick: () -> Unit, onDelete: () -> U
     val locale = LocalLocale.current.platformLocale
     var deleting by rememberSaveable(dish.key) { mutableStateOf(false) }
     if (deleting) {
-        // A recipe put together by hand, and the cross stands beside the row that opens it.
+        // A recipe put together by hand, and the bin stands beside the row that opens it.
         AlertDialog(
             onDismissRequest = { deleting = false },
             title = { Text(stringResource(R.string.delete_record_title)) },
@@ -1727,33 +1052,15 @@ private fun SavedDishRow(dish: SavedDish, onClick: () -> Unit, onDelete: () -> U
         )
     }
     val items = remember(dish.items) { dish.items.decodeDish() }
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    FoodLine(
+        title = dish.name,
+        detail = items.joinToString(" · ") { it.food.name.localized(locale) },
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     ) {
-        Image(themePainterResource(R.drawable.ic_art_dish), null, Modifier.size(40.dp))
-        Column(Modifier.weight(1f)) {
-            Text(dish.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                items.joinToString(" · ") { it.food.name.localized(locale) },
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
         IconButton(
             onClick = { deleting = true },
             colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
-        ) {
-            Icon(
-                Icons.Outlined.Close,
-                contentDescription = stringResource(R.string.common_delete),
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        ) { Icon(Icons.Outlined.Delete, stringResource(R.string.common_delete), Modifier.size(20.dp)) }
     }
 }
 
@@ -1767,7 +1074,8 @@ private fun SavedDishRow(dish: SavedDish, onClick: () -> Unit, onDelete: () -> U
  * right row in the search this page was reached through.
  */
 @Composable
-private fun DishIngredientCard(
+@Suppress("LongParameterList")
+private fun DishIngredient(
     food: TopFood,
     grams: Double,
     fatPercent: Double?,
@@ -1778,161 +1086,61 @@ private fun DishIngredientCard(
     onFat: (Double) -> Unit,
     onRemove: () -> Unit,
 ) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column {
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = onToggle)
-                    // The chevron shows whether the portion controls are open; the expand and
-                    // collapse actions let a screen reader say it too.
-                    .semantics {
-                        if (expanded) {
-                            collapse {
-                                onToggle()
-                                true
-                            }
-                        } else {
-                            expand {
-                                onToggle()
-                                true
-                            }
-                        }
+    val weight = stringResource(R.string.dish_build_grams, grams.asWeightText(locale))
+    FoodLine(
+        title = food.name.localized(locale),
+        detail = weight,
+        // Named on the product it is in, so that the dish can be saved without it.
+        allergens = if (grams > 0.0) food.allergens else emptySet(),
+        modifier = Modifier
+            .clickable(role = Role.Button, onClick = onToggle)
+            // The chevron shows whether the portion controls are open; the expand and
+            // collapse actions let a screen reader say it too.
+            .semantics {
+                if (expanded) {
+                    collapse {
+                        onToggle()
+                        true
                     }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Image(themePainterResource(food.art()), null, Modifier.size(40.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        food.name.localized(locale),
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        stringResource(R.string.dish_build_grams, grams.asWeightText(locale)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PwnMuted,
-                    )
-                    // Named on the product it is in, so that the dish can be saved without it.
-                    if (grams > 0.0) FoodAllergenLine(food.allergens)
-                }
-                Icon(
-                    if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = PwnMuted,
-                )
-            }
-            if (expanded) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = PwnBorder)
-                Column(Modifier.padding(16.dp)) {
-                    CatalogPortions(
-                        food = food,
-                        selectedGrams = grams,
-                        // Nothing picked is not nothing on the plate: the row's own fat content is
-                        // one of the steps, so the rail opens on where the product already stands
-                        // rather than blank.
-                        selectedFat = fatPercent ?: food.nutrition.fatG,
-                        onFat = onFat,
-                    ) { portion -> onGrams(portion.grams) }
-                    Spacer(Modifier.height(12.dp))
-                    DishGramsStepper(grams, locale, onGrams)
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = onRemove, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.common_delete), color = PwnMuted)
+                } else {
+                    expand {
+                        onToggle()
+                        true
                     }
                 }
-            }
-        }
-    }
-}
-
-/** The weight, nudged rather than retyped — the same shape the portion card uses on the food form. */
-@Composable
-private fun DishGramsStepper(grams: Double, locale: java.util.Locale, onGrams: (Double) -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(PwnCorners.large),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+            },
     ) {
-        Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            DishStep(Icons.Outlined.Remove, R.string.editor_portion_less) {
-                onGrams((grams - DISH_STEP_G).coerceAtLeast(0.0))
-            }
-            Text(
-                stringResource(R.string.dish_build_grams, grams.asWeightText(locale)),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-            DishStep(Icons.Outlined.Add, R.string.editor_portion_more) { onGrams(grams + DISH_STEP_G) }
-        }
+        Icon(
+            if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+            contentDescription = null,
+            tint = PwnMuted,
+        )
     }
-}
-
-@Composable
-private fun DishStep(icon: ImageVector, descriptionRes: Int, onClick: () -> Unit) {
-    Surface(shape = RoundedCornerShape(PwnCorners.medium), color = MaterialTheme.colorScheme.surface) {
-        // The full minimum target: a size handed to an IconButton replaces its own 48dp floor.
-        IconButton(onClick = onClick, modifier = Modifier.size(PwnDimensions.minimumTarget)) {
-            Icon(icon, stringResource(descriptionRes), tint = PwnIndigo, modifier = Modifier.size(22.dp))
-        }
+    if (expanded) {
+        CatalogPortions(
+            food = food,
+            selectedGrams = grams,
+            // Nothing picked is not nothing on the plate: the row's own fat content is
+            // one of the steps, so the rail opens on where the product already stands
+            // rather than blank.
+            selectedFat = fatPercent ?: food.nutrition.fatG,
+            onFat = onFat,
+        ) { portion -> onGrams(portion.grams) }
+        StepRow(
+            title = stringResource(R.string.editor_portion_weight),
+            figure = weight,
+            onLess = { onGrams((grams - DISH_STEP_G).coerceAtLeast(0.0)) }.takeIf { grams > 0.0 },
+            onMore = { onGrams(grams + DISH_STEP_G) },
+        )
+        PwnRow(stringResource(R.string.common_delete), icon = Icons.Outlined.Delete, onClick = onRemove) {}
     }
 }
 
 /** A mouthful rather than a gram: the chips above cover the weights anyone actually measures. */
 private const val DISH_STEP_G = 10.0
 
-/** The doors' pictures. A drawn plate and a drawn carton carry detail a 24 dp glyph never had, and want the room. */
-// 32, not the 40 a tile drawing usually takes: two of these share a phone's width with a title
-// and a line of hint each, and at 40 the hint would come out as "Packaged fo…". The drawing is still
-// well above the size a glassy one turns to mush at.
-private val FOOD_KIND_PICTURE = 32.dp
-
-/**
- * The same picture again in the title bar of the room it opens on. Smaller than the door, because
- * there it is the subject and here it is only a reminder — but not much smaller: these drawings are
- * glass and shadow, and under about 24 dp they stop being a carton and become a smudge.
- */
-private val FOOD_KIND_MARK = 28.dp
-
 /** Enough rows to scroll through without the page turning into the whole catalogue. */
 private const val CATALOG_PAGE_RESULT_LIMIT = 60
-
-/** The result of the flow: the card corner, and a shadow the flat doors that lead to it do not have. */
-private val SELECTED_CARD_RADIUS = PwnCorners.extraLarge
-private val SELECTED_CARD_SHADOW = PwnElevation.level2
-
-/** A door. Softer than a result, squarer than a chip. */
-private val DOOR_ROW_RADIUS = PwnCorners.largeIncreased
-
-/** A chip: a recent, a favourite, a category. */
-private val FOOD_CHIP_RADIUS = PwnCorners.large
-
-/** The search field's capsule. */
-private val SEARCH_FIELD_RADIUS = PwnCorners.extraLarge
-
-/** The fixed height of the empty recents' holding shape. */
-private val RECENT_PLACEHOLDER_HEIGHT = 120.dp
-
-/**
- * The two actions that close the flow, sized so the ringed mark has room to sit in them. A floor
- * rather than a height, and a full capsule at whatever height the label needs.
- */
-private val ACTION_HEIGHT = 56.dp
-
-/**
- * The rosette and the room the salute is fired into. The box is only a little wider than the badge
- * on purpose: the fireworks are placed around the centre and scaled to the box, so a taller one
- * would buy them height by pushing the sentence away from the mark it belongs to.
- */
-private val SUCCESS_BADGE_BOX = 150.dp
-private val SUCCESS_BADGE_ART = 120.dp
 
 /**
  * Deletes what a photograph left in the cache. The crop screen hands back a file:// URI of the cut
@@ -2021,60 +1229,53 @@ internal fun ProductLabelPage(
     val kept = justKept ||
         (named.isNotEmpty() && found != null && favorites.favoriteOf(found.toFavorite(named, "", 0L)) != null)
 
-    Column(modifier.fillMaxSize().panelVerticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back))
-            }
-            Spacer(Modifier.width(4.dp))
-            Image(themePainterResource(R.drawable.ic_art_product), null, Modifier.size(FOOD_KIND_MARK))
-            Spacer(Modifier.width(8.dp))
-            val title = stringResource(R.string.product_label_title)
-            Text(
-                title,
-                Modifier.weight(1f, fill = false),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
+    FormPage(
+        title = stringResource(R.string.product_label_title),
+        modifier = modifier,
+        onBack = onBack,
+        scene = remember { LabelScene() },
+        actions = {
             // What the page is for and what keeping does are read once, not under the fields on
             // every packet.
-            HelpDot(title) {
+            HelpDot(stringResource(R.string.product_label_title)) {
                 Text(stringResource(R.string.photo_label_hint))
                 Text(stringResource(R.string.product_keep_hint))
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        PwnCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                when {
-                    working -> LabelReadingProgress(steps)
-
-                    // The outcome is announced when it replaces the reader's progress, which takes
-                    // seconds and may be waited out with the phone held at the packet.
-                    read == null -> Text(
-                        stringResource(R.string.photo_label_empty),
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        color = PwnMuted,
-                    )
-
-                    else -> PhotoLabelFound(
-                        reading = read,
-                        typed = typed,
-                        onTyped = { figure, value ->
-                            typed[figure] = value
-                            if (figure == LabelFigure.ENERGY) energyTyped = true
-                        },
-                        approximate = corrected?.approximate == true,
-                        perHundred = perHundred,
-                        onBasis = { perHundred = it },
-                    )
-                }
+        },
+        foot = {
+            FormButton(stringResource(R.string.common_continue), enabled = found != null) {
+                found?.let { onContinue(named, it) }
             }
+        },
+    ) {
+        Spacer(Modifier.height(8.dp))
+        when {
+            working -> LabelReadingProgress(steps)
+
+            // The outcome is announced when it replaces the reader's progress, which takes
+            // seconds and may be waited out with the phone held at the packet.
+            read == null -> Text(
+                stringResource(R.string.photo_label_empty),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = PwnMuted,
+            )
+
+            else -> PhotoLabelFound(
+                reading = read,
+                typed = typed,
+                onTyped = { figure, value ->
+                    typed[figure] = value
+                    if (figure == LabelFigure.ENERGY) energyTyped = true
+                },
+                approximate = corrected?.approximate == true,
+                perHundred = perHundred,
+                onBasis = { perHundred = it },
+            )
         }
         if (read != null) {
-            FoodAllergenLine(remember(named) { FoodAllergens.typed(named) })
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            FoodAllergenLine(remember(named) { FoodAllergens.typed(named) })
+            TextField(
                 value = name,
                 onValueChange = {
                     name = it.take(FOOD_NAME_MAX)
@@ -2085,67 +1286,24 @@ internal fun ProductLabelPage(
                 label = { Text(stringResource(R.string.product_name_hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                shape = SheetFieldShape,
+                colors = sheetFieldColors(),
             )
             Spacer(Modifier.height(12.dp))
-            KeepProductField(
-                kept = kept,
-                enabled = named.isNotEmpty() && found != null,
-                onKeep = {
+            // One tap keeps the packet; kept, the line says so and asks nothing more.
+            if (kept) {
+                KeptLine(stringResource(R.string.product_kept))
+            } else {
+                FormButton(
+                    stringResource(R.string.product_keep),
+                    enabled = named.isNotEmpty() && found != null,
+                    tonal = true,
+                ) {
                     found?.let { onKeep(named, it) }
                     justKept = true
-                },
-            )
+                }
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = { found?.let { onContinue(named, it) } },
-            enabled = found != null,
-            modifier = Modifier.fillMaxWidth().heightIn(min = NOTE_BUTTON_HEIGHT),
-            shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-        ) {
-            Text(stringResource(R.string.common_continue), fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-/** One tap keeps the packet; kept, the row says so and asks nothing more. */
-@Composable
-private fun KeepProductField(kept: Boolean, enabled: Boolean, onKeep: () -> Unit) {
-    if (kept) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = PwnGreen)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.product_kept), color = PwnMuted, fontWeight = FontWeight.SemiBold)
-        }
-        return
-    }
-    OutlinedButton(
-        onClick = onKeep,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = NOTE_BUTTON_HEIGHT),
-        shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-        // The control edge standing in for the whole edge of a fill-less button, on the page and not
-        // in a card. It fades with the label while no name is typed, as Material's own outlined
-        // button does, so a button that cannot be pressed yet does not keep a live-looking edge.
-        border = BorderStroke(
-            1.dp,
-            if (enabled) PwnControlEdge else MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_EDGE_ALPHA),
-        ),
-    ) {
-        Icon(Icons.Outlined.FavoriteBorder, null, Modifier.size(20.dp), tint = PwnMuted)
-        Spacer(Modifier.width(10.dp))
-        // Centred, because at a large font the label wraps and the button grows round it.
-        Text(
-            stringResource(R.string.product_keep),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -2184,12 +1342,9 @@ private fun PhotoLabelFound(
                 Column(Modifier.weight(1f).padding(top = 12.dp)) {
                     Text(label, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
                     MacroValue(
-                        text = typed[figure].orEmpty(),
                         typed = typed[figure].orEmpty(),
-                        editable = true,
                         onTyped = { onTyped(figure, it.decimalInput()) },
                         unit = stringResource(figure.unit),
-                        accent = false,
                         description = label,
                     )
                 }
@@ -2386,12 +1541,6 @@ internal fun restoredReading(saved: List<String>): NutritionLabel? {
         approximate = saved[9].toBoolean(),
     )
 }
-
-/** Material's disabled outline: the on-surface colour at twelve per cent. */
-private const val DISABLED_EDGE_ALPHA = 0.12f
-
-/** How far the chosen chip's mid tone sits from its ink toward the fill. */
-private const val ON_FILL_MID_MIX = 0.35f
 
 /**
  * The catalogue's answer to [query], found off the main thread and a beat after the last keystroke.

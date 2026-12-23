@@ -1,6 +1,7 @@
 package com.pwnall.health
 
 import android.content.res.Resources
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Accessibility
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
@@ -56,7 +59,7 @@ import java.util.Locale
 
 // The pain thread's own replies and bubbles: the area chips the words proposed, the in-chat body map
 // with its list and the head's chips — its own item of the list, its state held by the conversation —
-// the 1–10 and "how long did it last" rulers, the sent painting as the person's bubble, and the lines
+// the 1–10 and "how long did it last" controls, the sent painting as the person's bubble, and the lines
 // of "the same pain?". Each reuses the pain page's own pieces; none is a dialog.
 
 /**
@@ -211,7 +214,7 @@ internal fun chatMapHeight(tallest: Dp, width: Dp): Dp {
 }
 
 private const val MAP_SHARE = 0.55f
-private val LIST_SIDES = 32.dp
+private val LIST_SIDES = 40.dp
 private val CONTROLS_ROOM = 108.dp
 private val SCROLL_ROOM = 160.dp
 
@@ -246,7 +249,6 @@ internal fun PainAreaChipsReply(reply: ChatReply.AreaChips, inputs: ReplyInputs,
     val given = inputs.report.values[reply.step].orEmpty()
     Column(
         Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ReplyRow(single = !toggles) {
@@ -373,6 +375,7 @@ private fun MapCanvas(map: ChatMapState, sex: String, height: Dp, resources: Res
     } else {
         stringResource(R.string.pain_canvas_marked, side, marked.joinToString(comma) { resources.painArea(it) })
     }
+    val ground = groundColor(LocalPwnGround.current)
     key(map.thread) {
         PainCanvas(
             drawing = map.drawing,
@@ -388,7 +391,9 @@ private fun MapCanvas(map: ChatMapState, sex: String, height: Dp, resources: Res
             },
             onCleared = {},
             onListAreas = { map.list = true },
-            modifier = Modifier.fillMaxWidth().height(height),
+            modifier = Modifier.fillMaxWidth().height(height)
+                .clip(RoundedCornerShape(PwnCorners.extraLarge))
+                .background(ground),
             map = PainMapVersion.CURRENT,
             commitAs = { stroke ->
                 chatStroke(stroke).also { kept ->
@@ -434,7 +439,7 @@ private fun MapExtraChips(map: ChatMapState, headQuestion: Boolean) {
 internal fun PainHeadChips(named: List<RegionSide>, map: ChatMapState) {
     val resources = LocalResources.current
     val chips = (named + HEAD_CHIPS).distinct()
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.forEach { area ->
             PwnFilterChip(
                 selected = area in map.marked,
@@ -474,7 +479,7 @@ private fun MapFootRow(map: ChatMapState, onSend: () -> Unit) {
 }
 
 /**
- * The pain page's 1–10 ruler ([ChatReply.PainScale]), its question the bot's: the needle resting on
+ * The pain page's 1–10 slider ([ChatReply.PainScale]), its question the bot's: the knob resting on
  * the same pain's earlier rating or on the person's own number — which the caption shows with its
  * mark — and nothing recorded until it is moved or tapped. The clock takes it, held while a finger
  * is on it.
@@ -483,18 +488,16 @@ private fun MapFootRow(map: ChatMapState, onSend: () -> Unit) {
 internal fun PainScaleReply(reply: ChatReply.PainScale, report: SymptomReport, actions: ReplyActions) {
     val nrs = report.values[reply.step]?.toIntOrNull()
     val resting = reply.start ?: reply.rest ?: DEFAULT_NRS
-    Box(Modifier.fillMaxWidth().padding(start = BUBBLE_GUTTER)) {
-        PainIntensity(
-            nrs = nrs,
-            onNrs = { actions.onValue(reply.step, it.toString()) },
-            onHeld = actions.onHeld,
-            label = null,
-            resting = resting,
-        ) {
-            val rest = reply.rest
-            if (nrs == null && rest != null && reply.start == null) {
-                WordsMark(stringResource(R.string.pain_nrs_value, rest))
-            }
+    PainIntensity(
+        nrs = nrs,
+        onNrs = { actions.onValue(reply.step, it.toString()) },
+        onHeld = actions.onHeld,
+        label = null,
+        resting = resting,
+    ) {
+        val rest = reply.rest
+        if (nrs == null && rest != null && reply.start == null) {
+            WordsMark(stringResource(R.string.pain_nrs_value, rest))
         }
     }
 }
@@ -514,24 +517,18 @@ private fun WordsMark(text: String) {
 }
 
 /**
- * How long the pain lasted ([ChatReply.PainLasted]), on the pain page's ruler: settled by the clock;
- * a tap, or a screen reader's double tap, takes the length under the needle.
+ * How long the pain lasted ([ChatReply.PainLasted]), on the pain page's knob: settled by the clock;
+ * a tap, or a screen reader's double tap, takes the length it stands on.
  */
 @Composable
 internal fun PainLastedReply(reply: ChatReply.PainLasted, report: SymptomReport, actions: ReplyActions) {
     val lasted = report.values[reply.step]?.toIntOrNull() ?: reply.start
-    Box(Modifier.fillMaxWidth().padding(start = BUBBLE_GUTTER)) {
-        PwnCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PainLastedRuler(
-                    lasted = lasted,
-                    onLasted = { actions.onValue(reply.step, it.toString()) },
-                    onHeld = actions.onHeld,
-                    label = null,
-                ) {}
-            }
-        }
-    }
+    PainLastedKnob(
+        lasted = lasted,
+        onLasted = { actions.onValue(reply.step, it.toString()) },
+        onHeld = actions.onHeld,
+        label = null,
+    ) {}
 }
 
 /**
@@ -576,9 +573,6 @@ private const val BUBBLE_ZOOM = 3f
 private val BUBBLE_FIGURE_WIDTH = 80.dp
 private val BUBBLE_FIGURE_HEIGHT = 170.dp
 
-/** The plates' height in pixels, which their width follows ([PLATE_ASPECT]): what a small figure is framed on. */
-private const val PLATE_PIXELS_HIGH = 900f
-
 /**
  * The sent painting as the person's bubble: one small figure for each view that shows a stroke or an
  * area chosen without painting, framed on what was marked there, the areas named under them. One
@@ -602,7 +596,9 @@ internal fun PainFigureBubble(report: PainReport, sex: String, onEdit: (() -> Un
     )
     val editLabel = stringResource(R.string.common_edit)
     val frame = with(density) { Size(BUBBLE_FIGURE_WIDTH.toPx(), BUBBLE_FIGURE_HEIGHT.toPx()) }
-    val fit = figureFit(PLATE_PIXELS_HIGH * PLATE_ASPECT, PLATE_PIXELS_HIGH, frame)
+    val fit = figureFit(PLATE_ASPECT, 1f, frame)
+    val glow = remember(report) { painGlow(listOf(shown), unshown.associateWith { 1 }, report.map) }
+    val ground = groundColor(LocalPwnGround.current)
     Box(Modifier.fillMaxWidth().padding(start = BUBBLE_GUTTER), contentAlignment = Alignment.TopEnd) {
         Surface(
             shape = PERSON_SHAPE,
@@ -620,14 +616,15 @@ internal fun PainFigureBubble(report: PainReport, sex: String, onEdit: (() -> Un
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     views.forEach { view ->
                         val target = painMarksTarget(view, shown, unshown, report.map)
+                        val camera = target?.let { painFraming(it, fit, frame, BUBBLE_ZOOM) } ?: PainCamera()
                         PainFigure(
                             view = view,
                             sex = sex,
-                            lit = unshown.associateWith { 1f },
-                            modifier = Modifier.size(BUBBLE_FIGURE_WIDTH, BUBBLE_FIGURE_HEIGHT),
-                            camera = target?.let { painFraming(it, fit, frame, BUBBLE_ZOOM) } ?: PainCamera(),
-                            marks = listOf(shown),
-                            map = report.map,
+                            glow = glow,
+                            modifier = Modifier.size(BUBBLE_FIGURE_WIDTH, BUBBLE_FIGURE_HEIGHT)
+                                .clip(RoundedCornerShape(PwnCorners.large))
+                                .background(ground),
+                            camera = { camera },
                         )
                     }
                 }

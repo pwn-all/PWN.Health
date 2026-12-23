@@ -1,31 +1,15 @@
 package com.pwnall.health
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,15 +19,13 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.LocalDate
@@ -230,7 +212,7 @@ internal fun MedicalHistoryRow.standingFrom(): String =
  * The answer of a [HistoryKind.current] kind that stands on [today]: its newest row, unless that
  * row has ended. Null for a kind that is a list, which has no such row.
  *
- * An end before today is the person saying the answer stopped being true, and the card and the
+ * An end before today is the person saying the answer stopped being true, and the
  * page would otherwise go on giving "combined pill, until last June" as the method in use. Nothing takes its
  * place: the rows under it are answers it replaced, not answers waiting to come back, so until a
  * new one is written down the kind has a history and no current answer. An end on [today] still
@@ -242,70 +224,6 @@ internal fun List<MedicalHistoryRow>.currentAnswer(kind: HistoryKind, today: Loc
 /** A day column that may be empty, as the day it holds or as nothing at all. */
 internal fun String.asHistoryDay(): LocalDate? =
     takeIf { it.isNotBlank() }?.let { it.toLocalDateOrNull() }
-
-/**
- * The card in the medicine tab: what is written down, counted, and a line saying what this is.
- *
- * Counts rather than the records themselves. The tab is already four cards long, and a person who
- * wants to read their operations is a tap away from the page that lists them — whereas the one
- * thing everybody needs to see from here is whether there is anything to read at all. A state is
- * the exception while it has an answer standing ([currentAnswer]): that one word is the record.
- * Once its newest answer has ended it is counted like the rest.
- */
-@Composable
-internal fun MedicalHistoryCard(rows: List<MedicalHistoryRow>, sex: String, onOpen: () -> Unit) {
-    val kinds = remember(sex) { historyKindsFor(sex) }
-    val today = rememberToday()
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // A heading, as the tab's other cards have, so a screen reader can skim them by it.
-            Text(
-                stringResource(R.string.history_title),
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                stringResource(R.string.history_card_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-            )
-            kinds.forEach { kind ->
-                val held = rows.ofHistoryKind(kind)
-                if (held.isEmpty()) return@forEach
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(kind.titleRes),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        // In the digits of the app's language, as the screen's other figures are.
-                        held.currentAnswer(kind, today)?.let { historyLabel(it) } ?: held.size.toDouble().shown(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            if (rows.none { it.historyKind() in kinds }) {
-                Text(
-                    stringResource(R.string.history_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PwnMuted,
-                )
-            }
-            // White with an outline on the tinted card, as the booking button above it is: the
-            // medicine page's buttons look alike.
-            OutlinedButton(
-                onClick = onOpen,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Text(stringResource(R.string.history_open))
-            }
-        }
-    }
-}
 
 /** What a row is called on screen: the option's own word, or the words the person typed. */
 @Composable
@@ -330,114 +248,69 @@ internal fun MedicalHistoryPage(
 ) {
     val kinds = remember(sex) { historyKindsFor(sex) }
     val today = rememberToday()
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    val written = rows.count { it.historyKind() in kinds }
+    val title = stringResource(R.string.history_title)
+    MedFrame(
+        modifier,
+        hero = {
+            PwnTopBar(
+                title = title,
+                onBack = onBack,
+                sub = if (written == 0) {
+                    stringResource(R.string.history_none)
+                } else {
+                    pluralStringResource(R.plurals.backup_records, written, written)
+                },
+                scene = remember(written) { PaperScene(written) },
+                share = 0.4f,
+            ) {
+                // What this record is — what the person was told, as typed — is said once, in the bar.
+                HelpDot(title) { Text(stringResource(R.string.history_caveat)) }
+            }
+        },
     ) {
-        val title = stringResource(R.string.history_title)
-        // What this record is — what the person was told, as typed — is said once, in the bar.
-        PwnTopBar(title = title, onBack = onBack) { HelpDot(title) { Text(stringResource(R.string.history_caveat)) } }
-        Column(
-            Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            kinds.forEach { kind ->
-                PwnCard(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            stringResource(kind.titleRes),
-                            modifier = Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        val held = rows.ofHistoryKind(kind)
-                        if (held.isEmpty()) {
-                            Text(
-                                stringResource(R.string.history_none),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PwnMuted,
-                            )
-                        }
-                        val standing = held.currentAnswer(kind, today)
-                        held.forEach { row -> HistoryRow(row, current = row === standing) { onOpen(row) } }
-                        // White with an outline, as the medicine page's own buttons are: a tonal fill
-                        // would make it the one button here unlike them.
-                        OutlinedButton(
-                            onClick = { onAdd(kind) },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                            ),
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(kind.oneRes))
-                        }
+        kinds.forEachIndexed { place, kind ->
+            MedSection(stringResource(kind.titleRes), first = place == 0) {
+                val held = rows.ofHistoryKind(kind)
+                val standing = held.currentAnswer(kind, today)
+                Column {
+                    held.forEachIndexed { index, row ->
+                        HistoryRow(row, current = row === standing, rule = index != held.lastIndex) { onOpen(row) }
                     }
                 }
+                AddTextButton(stringResource(kind.oneRes)) { onAdd(kind) }
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 /**
- * One written-down record: what it is, when, and — for a state — whether it is the one standing now.
- *
- * The floor sits before the click so the whole minimum target is the pointer area: a record with no
- * date or detail under its name is a single line and would fall short of it. The answer standing now
- * is told by more than its weight — a tag beside it says so in words, and a screen reader hears it
- * as the row's state, so the current and the earlier answers do not sound the same.
+ * One written-down record: what it is, when, and — for a state — whether it is the one standing now,
+ * which a word at the end of the row says to the eye and the row's state to a screen reader.
  */
 @Composable
-private fun HistoryRow(row: MedicalHistoryRow, current: Boolean, onOpen: () -> Unit) {
+private fun HistoryRow(row: MedicalHistoryRow, current: Boolean, rule: Boolean, onOpen: () -> Unit) {
     val currentLabel = stringResource(R.string.med_history_current)
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = PwnDimensions.minimumTarget)
-            .clickable(role = Role.Button, onClick = onOpen)
-            .then(if (current) Modifier.semantics { stateDescription = currentLabel } else Modifier)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+    PwnRow(
+        historyLabel(row),
+        if (current) Modifier.semantics { stateDescription = currentLabel } else Modifier,
+        sub = listOfNotNull(historyDates(row), row.detail.takeIf(String::isNotBlank)).joinToString(" · "),
+        rule = rule,
+        onClick = onOpen,
+        trailing = if (current) {
+            {
+                // Said once, by the row's state; the word is for the eye.
                 Text(
-                    historyLabel(row),
-                    Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                    currentLabel,
+                    Modifier.clearAndSetSemantics {},
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                if (current) {
-                    // Said once, by the row's state; the tag is for the eye.
-                    Surface(
-                        Modifier.clearAndSetSemantics {},
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                    ) {
-                        Text(
-                            currentLabel,
-                            Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
             }
-            val dates = historyDates(row)
-            val detail = listOfNotNull(dates, row.detail.takeIf(String::isNotBlank))
-                .joinToString(" · ")
-            if (detail.isNotBlank()) {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-            }
-        }
-    }
+        } else {
+            null
+        },
+    )
 }
 
 /** The dates of a record as one phrase, or nothing where none were given. */
@@ -488,87 +361,77 @@ internal fun MedicalHistoryFormPage(
     var pickingStart by rememberSaveable { mutableStateOf(false) }
     var pickingEnd by rememberSaveable { mutableStateOf(false) }
     val today = rememberToday()
-    Column(
-        modifier.panelVerticalScroll(rememberScrollState()).padding(bottom = LocalBottomBarInset.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    MedFrame(
+        modifier,
+        hero = {
+            PwnTopBar(
+                title = stringResource(form.kind.oneRes),
+                onBack = onBack,
+                scene = remember { IconScene(Icons.AutoMirrored.Outlined.Assignment) },
+                share = 0.33f,
+                content = medDeleteAction(onDelete),
+            )
+        },
     ) {
-        PwnTopBar(
-            title = stringResource(form.kind.oneRes),
-            onBack = onBack,
-            content = medDeleteAction(onDelete),
-        )
-        Column(
-            Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            StepCard(1, stringResource(form.kind.oneRes)) {
-                if (form.kind.options.isEmpty()) {
-                    // No label inside the field: the card above it already says what it is, and
-                    // with one the word would stand three times on one screen.
-                    CountedField(
-                        value = form.title,
-                        onValue = { form.title = it.take(HISTORY_NAME_MAX) },
-                        label = null,
-                        max = HISTORY_NAME_MAX,
-                        description = stringResource(form.kind.oneRes),
-                    )
-                } else {
-                    PwnChoiceField(
-                        label = stringResource(form.kind.oneRes),
-                        options = form.kind.options.map { stringResource(it.titleRes) },
-                        selected = form.kind.options
-                            .indexOfFirst { it.code == form.title }
-                            .coerceAtLeast(0),
-                        onSelected = { form.title = form.kind.options[it].code },
-                    )
-                }
-            }
-            StepCard(2, stringResource(R.string.history_when)) {
-                FieldButton(
-                    label = stringResource(
-                        if (form.kind.hasEnd) R.string.history_from else R.string.history_on,
-                    ),
-                    value = form.start?.formatLongDay() ?: stringResource(R.string.history_no_date),
-                    icon = Icons.Outlined.CalendarMonth,
-                    onClick = { pickingStart = true },
-                )
-                if (form.start != null) {
-                    TextButton(onClick = { form.start = null }) {
-                        Text(stringResource(R.string.history_date_clear))
-                    }
-                }
-                if (form.kind.hasEnd) {
-                    FieldButton(
-                        label = stringResource(R.string.history_to),
-                        value = form.end?.formatLongDay()
-                            ?: stringResource(R.string.history_ongoing),
-                        icon = Icons.Outlined.CalendarMonth,
-                        onClick = { pickingEnd = true },
-                    )
-                    if (form.end != null) {
-                        TextButton(onClick = { form.end = null }) {
-                            Text(stringResource(R.string.med_end_clear))
-                        }
-                    }
-                }
-            }
-            StepCard(3, stringResource(R.string.history_detail)) {
-                CountedField(
-                    value = form.detail,
-                    onValue = { form.detail = it.take(HISTORY_NAME_MAX) },
-                    label = stringResource(R.string.history_detail_hint),
-                    max = HISTORY_NAME_MAX,
-                )
-                NoteField(form.note, onNote = { form.note = it.take(NOTE_MAX_CHARS) })
-            }
-            Button(
-                onClick = onSave,
-                enabled = form.canSave,
-                modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                shape = CircleShape,
-            ) { Text(stringResource(R.string.common_save)) }
-            Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(4.dp))
+        if (form.kind.options.isEmpty()) {
+            CountedField(
+                value = form.title,
+                onValue = { form.title = it.take(HISTORY_NAME_MAX) },
+                label = stringResource(form.kind.oneRes),
+                max = HISTORY_NAME_MAX,
+            )
+        } else {
+            PwnChoiceField(
+                label = stringResource(form.kind.oneRes),
+                options = form.kind.options.map { stringResource(it.titleRes) },
+                selected = form.kind.options
+                    .indexOfFirst { it.code == form.title }
+                    .coerceAtLeast(0),
+                onSelected = { form.title = form.kind.options[it].code },
+            )
         }
+        MedSection(stringResource(R.string.history_when)) {
+            FieldButton(
+                label = stringResource(
+                    if (form.kind.hasEnd) R.string.history_from else R.string.history_on,
+                ),
+                value = form.start?.formatLongDay() ?: stringResource(R.string.history_no_date),
+                icon = Icons.Outlined.CalendarMonth,
+                onClick = { pickingStart = true },
+            )
+            if (form.start != null) {
+                ClearTextButton(stringResource(R.string.history_date_clear)) { form.start = null }
+            }
+            if (form.kind.hasEnd) {
+                FieldButton(
+                    label = stringResource(R.string.history_to),
+                    value = form.end?.formatLongDay()
+                        ?: stringResource(R.string.history_ongoing),
+                    icon = Icons.Outlined.CalendarMonth,
+                    onClick = { pickingEnd = true },
+                )
+                if (form.end != null) {
+                    ClearTextButton(stringResource(R.string.med_end_clear)) { form.end = null }
+                }
+            }
+        }
+        MedSection(stringResource(R.string.history_detail)) {
+            CountedField(
+                value = form.detail,
+                onValue = { form.detail = it.take(HISTORY_NAME_MAX) },
+                label = stringResource(R.string.history_detail_hint),
+                max = HISTORY_NAME_MAX,
+            )
+            CountedField(
+                value = form.note,
+                onValue = { form.note = it.take(NOTE_MAX_CHARS) },
+                label = stringResource(R.string.editor_note),
+                max = NOTE_MAX_CHARS,
+                singleLine = false,
+            )
+        }
+        SaveButton(enabled = form.canSave, onSave)
     }
     // Each picker opens on a day it offers: the start on the end where only the end is known, the
     // end on the start, and either on today where the form has no date yet.

@@ -27,7 +27,6 @@
         <item quantity="many">%1$d cviku</item>
         <item quantity="other">%1$d cviků</item>
     </plurals>
-    <string name="routines_menu">Akce šablony</string>
     <string name="routines_overall">Celkový postup</string>
     <string name="routines_left">Zbývá</string>
     <string name="routines_set">Série</string>
@@ -39,8 +38,6 @@
     <string name="routines_leave_title">Opustit trénink?</string>
     <string name="routines_leave_body">Co jste zatím odcvičili, se neuloží. Chcete-li to uložit, klepněte na „Dokončit“.</string>
     <string name="routines_pick_title">Výběr cviku</string>
-    <string name="routines_pick_lead">Najděte cvik, který potřebujete</string>
-    <string name="routines_setup_lead">Nastavení cviku</string>
     <string name="routines_sets_count">Počet sérií</string>
     <string name="routines_sets_count_lead">Zvolte, kolikrát cvik provést</string>
     <string name="routines_not_done">Neprovedeno</string>

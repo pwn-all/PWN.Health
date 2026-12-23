@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The number stands above the word, as large as the page allows. -->
+    <plurals name="med_times_a_day" tools:ignore="ImpliedQuantity">
+        <item quantity="one">раз в день</item>
+        <item quantity="few">раза в день</item>
+        <item quantity="many">раз в день</item>
+        <item quantity="other">раза в день</item>
+    </plurals>
+    <string name="visit_search">Врач, место или заметка</string>
+    <string name="visit_filter">Фильтр</string>
+    <string name="visit_none_found">Подходящих визитов нет.</string>
+</resources>

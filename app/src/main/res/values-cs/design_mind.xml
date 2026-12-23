@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">Lehké</string>
+    <string name="breathing_pace_calm">Klidné</string>
+    <string name="breathing_pace_slow">Pomalé</string>
+    <string name="breathing_pace_deep">Hluboké</string>
+    <string name="breathing_pace_very_deep">Velmi hluboké</string>
+    <string name="breathing_sound_body">Nebo vibrace, když má telefon vypnutý zvuk</string>
+    <string name="work_this_week">tento týden</string>
+    <string name="work_last_week">minulý týden</string>
+</resources>

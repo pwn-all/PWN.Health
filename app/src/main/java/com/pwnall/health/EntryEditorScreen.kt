@@ -4,36 +4,19 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.net.Uri
 import android.os.SystemClock
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,12 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,45 +35,36 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material.icons.outlined.Mood
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SmokingRooms
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.Wc
+import androidx.compose.material.icons.outlined.WineBar
 import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -103,7 +74,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,70 +85,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.DecimalFormatSymbols
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -186,7 +133,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -195,27 +141,6 @@ import kotlin.math.roundToInt
  */
 private fun String.asEditorKind() =
     if (this in setOf("SLEEP", "HEIGHT", "HEART_RATE", "GIRTH")) KIND_MEASUREMENT else this
-
-/**
- * What a pull off [step] lands on, and so what the panel over it draws behind itself.
- *
- * Not always the hub. The dish builder is opened from the products and goes back to them, and a
- * blurred hub behind it would be a picture of somewhere the pull is not going. Back off the
- * products while a dish is being assembled only drops the assembly and stays put, so the products
- * take the hub as their backdrop either way — it is what is conceptually underneath them.
- *
- * Null for three steps. The hub is not a panel at all. The label reader runs a recogniser for
- * seconds at a time, and the products page kept running behind it is a cost the view does not earn,
- * so it stands over a photograph of that page instead — see [BackdropCamera]. And leaving the
- * success page leaves the whole flow rather than landing anywhere in it, so the hub behind it would
- * be a picture of somewhere nobody is going, still holding the meal just logged; it stands over a
- * photograph of where it does land, [LocalReturnPhoto].
- */
-private fun foodBackdrop(step: FoodStep): FoodStep? = when (step) {
-    FoodStep.DISH -> FoodStep.SEARCH
-    FoodStep.SEARCH, FoodStep.EDIT -> FoodStep.HUB
-    FoodStep.HUB, FoodStep.LABEL, FoodStep.DONE -> null
-}
 
 /**
  * Which form the editor's form scroll belongs to, for [kind] at meal step [foodStep].
@@ -293,9 +218,8 @@ fun EntryEditorScreen(
     /** A chat for the day the hub was opened for: only an earlier day's, today's is the home screen's circle. */
     onSymptom: (() -> Unit)? = null,
     onIntimate: (() -> Unit)? = null,
+    onCycle: (() -> Unit)? = null,
     onRoutines: (() -> Unit)? = null,
-    /** Opens the drink dialog the water and caffeine widgets open, for the phone without one. */
-    onDrink: ((String) -> Unit)? = null,
     /** Opens a record a chat's card names, over this editor; none, no Open. */
     onOpenRecord: ((ChatRecordRef) -> Unit)? = null,
     onJournal: ((ChatJournalEvent) -> Unit)? = null,
@@ -394,13 +318,15 @@ fun EntryEditorScreen(
     // Saved, not merely remembered: a machine session ends on this screen, and a phone turned on
     // the handlebars must not come back to an empty form with the ride gone.
     var showActivitySummary by rememberSaveable(entryId) { mutableStateOf(false) }
-    // The form as it stood when the label reader, the progress gallery or the workout summary was
-    // opened over it: the picture those panels stand over, since only one of them is open at once.
-    val behind = rememberBackdropShot()
-    val returnPhoto = LocalReturnPhoto.current
     // The gallery is a page of this screen rather than a screen of its own, the way the summary and
     // the food flow are: it is reached from the weight form and returns to it.
     var showPhotoGallery by rememberSaveable(entryId) { mutableStateOf(false) }
+    // So are the phone's own pulse measurement and everything measured before.
+    var showPhonePulse by rememberSaveable(entryId) { mutableStateOf(false) }
+    var showReadings by rememberSaveable(entryId) { mutableStateOf(false) }
+
+    /** The kind of drink whose page stands over the hub, empty while none does. */
+    var drinkPage by rememberSaveable(entryId) { mutableStateOf("") }
     // What a body-composition scale measured beside the weight. This screen has no field for it,
     // so without keeping it the figure the scale actually took would be dropped on save.
     var deviceBodyFatPercent by rememberSaveable(entryId) { mutableStateOf<Double?>(null) }
@@ -721,6 +647,13 @@ fun EntryEditorScreen(
         ?.takeIf { simpleForm }
         ?.let { rebuiltSimpleEntry(resources, it, simpleValue) }
 
+    val nightMinutes = sleepDurationMinutes(
+        sleepEndDay,
+        sleepStartMinute,
+        sleepEndMinute,
+        sleepZone,
+        SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
+    )
     val valid = when {
         kind.isEmpty() -> false
 
@@ -744,13 +677,7 @@ fun EntryEditorScreen(
             weightKg = measuredWeightKg,
             heightCm = measuredHeightCm,
             heartRateBpm = measuredHeartRateBpm,
-            sleepMinutes = sleepDurationMinutes(
-                sleepEndDay,
-                sleepStartMinute,
-                sleepEndMinute,
-                sleepZone,
-                SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
-            ),
+            sleepMinutes = nightMinutes,
             chatSleepDuration = chatSleepDuration,
             // Moved on a new entry, or read off the row being corrected: its note can be changed
             // without the tape being taken out again.
@@ -780,7 +707,7 @@ fun EntryEditorScreen(
     val labelSource = stringResource(R.string.photo_label_source)
     // One camera for the whole flow, opened from whichever tile was tapped. Both recognisers write
     // into the same form, so both land here rather than inside a page that is about to go away.
-    val takeFoodPhoto = rememberFoodPhotography(
+    val foodCamera = rememberFoodPhotography(
         onDish = { dishTitle, dishSubtitle, items ->
             // One product the camera named is that catalogue row, as it is when the meal is opened again.
             foodCatalogId = items.singleOrNull()?.food?.id
@@ -789,10 +716,8 @@ fun EntryEditorScreen(
             foodStep = FoodStep.EDIT
         },
         onLabelPhoto = { taken ->
-            behind.open {
-                labelPhoto = taken.toString()
-                foodStep = FoodStep.LABEL
-            }
+            labelPhoto = taken.toString()
+            foodStep = FoodStep.LABEL
         },
     )
     // Back off the label page returns to the products, and the photograph goes with it: it was an
@@ -833,6 +758,8 @@ fun EntryEditorScreen(
     }
 
     var dishBuilding by rememberSaveable(entryId) { mutableStateOf(false) }
+    // What the search page looks for, kept through a photograph that was taken from it and dropped.
+    var foodQuery by rememberSaveable(entryId) { mutableStateOf("") }
     // A dish left behind is a dish forgotten. Every way out of the flow comes through here, because
     // the one thing nobody means by "Build a dish" is last time's products still ticked — and a
     // plate that has been logged is finished with, not a draft the next meal starts from.
@@ -850,12 +777,6 @@ fun EntryEditorScreen(
         if (!dishBuilding) clearDish()
         foodStep = FoodStep.SEARCH
     }
-    // Every panel below leaves through the dispatcher rather than through a close of its own: the
-    // handlers just below know what "back" means at each step of the meal flow — the search returns
-    // to the hub, the dish page to where it was opened from — and a panel that shut itself would
-    // have to repeat all of it. Its own handler is off by then, so the press lands on theirs.
-    val pageBack = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val leavePage: () -> Unit = { pageBack?.onBackPressed() }
     // What a row that has been written does to its page. A new meal stays for another, on the
     // success page — a dish's products going with it, so the next dish starts from nothing — and
     // every other save takes the way back. Read off the page's own state rather than handed to the
@@ -1028,18 +949,6 @@ fun EntryEditorScreen(
         onWorkoutAtStake?.invoke(workoutAtStake)
         onDispose { onWorkoutAtStake?.invoke(false) }
     }
-    // The type chooser is a step, not a screen: the system back gesture returns to it before
-    // leaving the editor.
-    BackHandler(
-        enabled = entryId == null && kind.isNotEmpty() && !showActivitySummary &&
-            !(eating && foodStep != FoodStep.HUB),
-    ) {
-        if (workoutAtStake) {
-            confirmWorkoutDiscard = true
-        } else {
-            kind = ""
-        }
-    }
     fun takeMachineResult(result: MachineResult) {
         // The machine counted the time and, where it could, the energy; both go in the same fields a
         // hand-logged session fills, so the summary that follows is the ordinary one and every
@@ -1066,7 +975,7 @@ fun EntryEditorScreen(
         } else {
             listOf(note, result.note).filter(String::isNotBlank).joinToString(" · ")
         }
-        behind.open { showActivitySummary = true }
+        showActivitySummary = true
     }
     // Not saved: a turn of the phone drops the question, and the machine, still on the line until the answer is
     // yes, is there to be asked again.
@@ -1103,16 +1012,13 @@ fun EntryEditorScreen(
     }
     // A saved workout has no Save of its own: a set put right on it is written by End and the
     // summary's Done, and until then it is in this page and nowhere else. So Back asks first rather
-    // than leaving with it gone and nothing said, and so does the panel's own close, which leaves through
-    // the same dispatcher. Above the summary's handler, which is composed later and so answers
-    // first while the summary stands.
+    // than leaving with it gone and nothing said, and so does the page's own arrow.
     val savedRow = original
     val correctionAtStake = savedRow != null && sessionWorkout && savedWorkoutCorrected(
         draftChanged = workoutDraftChanged,
         formSets = workoutSetsJson,
         rowSets = savedRow.measurementPayloadJson?.takeUnless { it.isMachinePayload() },
     )
-    BackHandler(enabled = correctionAtStake && !showActivitySummary) { confirmCorrectionLeave = true }
     if (confirmCorrectionLeave) {
         WorkoutCorrectionLeaveDialog(
             timed = spec.input == ActivityInput.DURATION,
@@ -1123,8 +1029,6 @@ fun EntryEditorScreen(
             },
         )
     }
-    BackHandler(enabled = showActivitySummary) { showActivitySummary = false }
-    BackHandler(enabled = showPhotoGallery) { showPhotoGallery = false }
     // Two scrolls, held up here above every page that stands in for the form, so that each of them
     // is still where it was left when the form comes back. The chooser keeps one of its own: going
     // into a form and back out of it lands on the card that was tapped, not at the top of the list.
@@ -1137,17 +1041,52 @@ fun EntryEditorScreen(
     // chooser, the tab would be put back where it was left and then thrown to its top a frame later.
     val chooserScroll = rememberScrollState()
     val formScroll = rememberSaveable(formScrollKey(kind, foodStep), saver = ScrollState.Saver) { ScrollState(0) }
-    // Inside a meal, back walks the flow rather than leaving it: search returns to the hub, the
-    // form to wherever it was opened from, and the success page is done with — it goes home.
-    BackHandler(enabled = eating && foodStep == FoodStep.SEARCH && dishBuilding) {
-        dishBuilding = false
-        clearDish()
+    // What back means at the step this editor stands on, and nothing where it means leaving the editor.
+    // Inside a meal it walks the flow: search returns to the hub, the form to wherever it was opened
+    // from, and the success page is done with, so it goes home. The type chooser is a step too, and a
+    // new record goes back to it before the editor is left.
+    val stepBack: (() -> Unit)? = when {
+        eating && foodStep == FoodStep.DONE -> onSaved
+
+        eating && foodStep == FoodStep.EDIT && entryId == null -> ({ foodStep = FoodStep.HUB })
+
+        eating && foodStep == FoodStep.LABEL -> leaveLabelPage
+
+        eating && foodStep == FoodStep.DISH -> leaveDishPage
+
+        eating && foodStep == FoodStep.SEARCH && dishBuilding -> (
+            {
+                dishBuilding = false
+                clearDish()
+            }
+            )
+
+        eating && foodStep == FoodStep.SEARCH -> ({ foodStep = FoodStep.HUB })
+
+        drinkPage.isNotEmpty() -> ({ drinkPage = "" })
+
+        showReadings -> ({ showReadings = false })
+
+        showPhonePulse -> ({ showPhonePulse = false })
+
+        showPhotoGallery -> ({ showPhotoGallery = false })
+
+        showActivitySummary -> ({ showActivitySummary = false })
+
+        correctionAtStake -> ({ confirmCorrectionLeave = true })
+
+        workoutAtStake -> ({ confirmWorkoutDiscard = true })
+
+        entryId == null && kind.isNotEmpty() -> ({ kind = "" })
+
+        else -> null
     }
-    BackHandler(enabled = eating && foodStep == FoodStep.SEARCH && !dishBuilding) { foodStep = FoodStep.HUB }
-    BackHandler(enabled = eating && foodStep == FoodStep.DISH, onBack = leaveDishPage)
-    BackHandler(enabled = eating && foodStep == FoodStep.LABEL, onBack = leaveLabelPage)
-    BackHandler(enabled = eating && foodStep == FoodStep.EDIT && entryId == null) { foodStep = FoodStep.HUB }
-    BackHandler(enabled = eating && foodStep == FoodStep.DONE) { onSaved() }
+    BackHandler(enabled = stepBack != null) { stepBack?.invoke() }
+    // The arrow of every page below, and the close of the ones that stand as a sheet of their own. Such
+    // a sheet answers the back gesture itself, so a step is taken here and never sent through the
+    // dispatcher: it would come straight back to the same sheet, for ever.
+    val pageBack = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val leavePage: () -> Unit = { stepBack?.invoke() ?: pageBack?.onBackPressed() }
 
     // A pain is painted on the body, not typed into this form, and its page stands in for the
     // editor. Gated on the loaded row rather than on [kind], which reads "EAT" until it loads.
@@ -1176,7 +1115,19 @@ fun EntryEditorScreen(
         return
     }
 
+    foodCamera.plate?.takeIf { eating }?.let { plate ->
+        PwnSection(PwnGround.TEAL) { plate(modifier) }
+        return
+    }
+
     if (eating && foodStep != FoodStep.EDIT) {
+        // The day this meal goes into, for the ring of what is left of it.
+        val mealDay = initialDay.toLocalDateOrNull() ?: todayDate
+        val dayJournal by remember(mealDay) { dao.journalOn(mealDay.toString()) }.collectAsStateWithLifecycle(null)
+        val daySteps by remember(mealDay) { dao.day(mealDay.toString()) }.collectAsStateWithLifecycle(null)
+        val budgetDay = remember(profile, dayJournal, daySteps, mealDay) {
+            dayJournal?.let { foodDay(profile, it, daySteps?.steps ?: 0L, mealDay) }
+        }
         val pickFavorite: (FavoriteFood) -> Unit = { favorite ->
             foodCatalogId = favorite.key.takeIf(TOP_FOODS_BY_ID::containsKey)
             foodNamesake = null
@@ -1202,21 +1153,24 @@ fun EntryEditorScreen(
             onFood(food.withMeal(meal))
             foodStep = FoodStep.EDIT
         }
-        // The step in front and the step behind it are the same `when`, told which to draw. Two
-        // call sites rather than one: the panel is handed the open step, and the panel's backdrop
-        // the step a pull off it lands on — so what comes back into focus is the page actually
-        // being returned to rather than always the hub. The builder came off the products, and it
-        // is the products it goes back to.
         val foodPage: @Composable (Modifier, FoodStep) -> Unit = { pageBase, shown ->
             when (shown) {
                 FoodStep.HUB -> FoodHubPage(
                     modifier = pageBase,
+                    sub = otherDayText(initialDay),
+                    day = budgetDay,
                     selected = food.takeIf { it.title.isNotBlank() },
                     favorites = favorites,
                     recent = recentMeals,
+                    onBack = leavePage,
                     onKind = { chosen ->
                         foodKind = chosen
+                        foodQuery = ""
                         foodStep = FoodStep.SEARCH
+                    },
+                    onPhoto = { chosen ->
+                        foodKind = chosen
+                        foodCamera.take(chosen)
                     },
                     onFavorite = pickFavorite,
                     onRecent = pickRecent,
@@ -1232,13 +1186,15 @@ fun EntryEditorScreen(
                 FoodStep.SEARCH -> FoodSearchPage(
                     modifier = pageBase,
                     kind = foodKind,
-                    onPhoto = takeFoodPhoto,
-                    onBuildDish = {
+                    query = foodQuery,
+                    onQuery = { foodQuery = it },
+                    onPhoto = foodCamera.take,
+                    onBuildDish = { on ->
                         // Every build opens empty: what went into the last dish is not a suggestion
                         // about this one, and a tick left over from it is a wrong meal waiting to be
                         // logged by somebody who did not look.
                         clearDish()
-                        dishBuilding = true
+                        dishBuilding = on
                     },
                     favorites = favorites,
                     recent = recentMeals,
@@ -1284,6 +1240,7 @@ fun EntryEditorScreen(
 
                 FoodStep.DISH -> DishBuilderPage(
                     modifier = pageBase,
+                    state = food,
                     foods = dishFoods,
                     name = dishName,
                     grams = dishGrams,
@@ -1363,26 +1320,20 @@ fun EntryEditorScreen(
                 FoodStep.EDIT -> Unit
             }
         }
-        PwnPageHost(
-            sheet = foodStep != FoodStep.HUB,
-            onClose = leavePage,
-            modifier = modifier,
-            backdrop = foodBackdrop(foodStep)?.let { under -> { foodPage(Modifier, under) } }
-                ?: when (foodStep) {
-                    FoodStep.LABEL -> behind.backdrop
-                    FoodStep.DONE -> returnPhoto?.let { shot -> { BackdropPhoto(shot) } }
-                    else -> null
-                },
-        ) { pageBase ->
-            foodPage(pageBase, foodStep)
+        PwnSection(PwnGround.TEAL) {
+            PwnSheetPage(onClose = leavePage, modifier = modifier) { foodPage(Modifier, foodStep) }
         }
         return
     }
 
+    // Everything measured of this kind before: the line under the figure and the history page.
+    val readings by remember(measurementForm, measurementMode) {
+        if (measurementForm) dao.recentMeasurements(measurementMode, MEASUREMENT_READINGS) else flowOf(emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
     // Not before the row has loaded: the day is what a new photograph is filed under, and an
     // unloaded row would file it under today. The same guard the card downstairs carries.
     if (showPhotoGallery && savedRowLoaded(entryId, original)) {
-        PwnSheetPage(onClose = leavePage, modifier = modifier, backdrop = behind.backdrop) {
+        PwnSheetPage(onClose = leavePage, modifier = modifier) {
             ProgressPhotosScreen(
                 modifier = Modifier,
                 day = original?.day ?: initialDay ?: rememberToday().toString(),
@@ -1392,8 +1343,33 @@ fun EntryEditorScreen(
         return
     }
 
+    if (measurementForm && (showPhonePulse || showReadings)) {
+        PwnSheetPage(onClose = leavePage, modifier = modifier) {
+            if (showPhonePulse) {
+                PulseMeasurePage(
+                    bpm = measuredHeartRateBpm,
+                    onBpm = {
+                        measuredHeartRateBpm = it
+                        measurementSource = "MANUAL"
+                        deviceSourceMode = measurementMode
+                    },
+                    onMeasured = {
+                        measuredHeartRateBpm = it
+                        measurementSource = "PHONE_SENSOR"
+                        deviceSourceMode = measurementMode
+                    },
+                    onBack = { showPhonePulse = false },
+                    onSave = ::commitSave.takeIf { valid && !saving && savedRowLoaded(entryId, original) },
+                )
+            } else {
+                MeasurementHistoryPage(readings, measurementMode, profile.imperial, onBack = { showReadings = false })
+            }
+        }
+        return
+    }
+
     if (showActivitySummary) {
-        PwnSheetPage(onClose = leavePage, modifier = modifier, backdrop = behind.backdrop) {
+        PwnSheetPage(onClose = leavePage, modifier = modifier) {
             WorkoutSummaryScreen(
                 modifier = Modifier,
                 spec = spec,
@@ -1441,468 +1417,206 @@ fun EntryEditorScreen(
         return
     }
 
-    val scroll = if (kind.isEmpty()) chooserScroll else formScroll
-    Column(
-        modifier.fillMaxSize().panelVerticalScroll(scroll).padding(20.dp).padding(bottom = LocalBottomBarInset.current),
-    ) {
-        if (eating) {
-            // The food form is a page of a flow rather than the whole editor, so it carries the
-            // flow's furniture: the way back to the hub, and the heart for keeping this food.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (entryId == null) {
-                    IconButton(onClick = {
-                        foodStep = FoodStep.HUB
-                    }, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
+    if (kind.isEmpty() && drinkPage.isNotEmpty()) {
+        val closeDrink = { drinkPage = "" }
+        PwnSection(if (drinkPage == KIND_WATER) PwnGround.AZURE else PwnGround.COFFEE) {
+            PwnSheetPage(onClose = closeDrink, modifier = modifier) {
+                if (drinkPage == KIND_WATER) {
+                    WaterPage(profile, initialDay, closeDrink)
+                } else {
+                    CaffeinePage(profile, initialDay, closeDrink)
                 }
-                Text(
-                    stringResource(R.string.editor_food_title),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                )
-                FavoriteToggle(favoriteKept != null, enabled = food.title.isNotBlank()) {
-                    scope.launch {
-                        // Not cut off by leaving the form: the star was tapped, so the row changes.
-                        withContext(NonCancellable) {
-                            if (favoriteKept != null) {
-                                dao.deleteFavoriteFood(favoriteKept.key)
-                            } else {
-                                val now = System.currentTimeMillis()
-                                val source = if (chatFoods.isEmpty()) foodPicked else chatFoods.combinedFoodSource()
-                                dao.saveFavoriteFood(food.toFavorite(favoriteId, source, now))
+            }
+        }
+        return
+    }
+
+    if (kind.isEmpty()) {
+        AddHub(
+            modifier = modifier,
+            day = initialDay,
+            onMeal = { kind = KIND_EAT },
+            // Today's workout is chosen and run on the workouts page; an earlier day's is written
+            // here, since a session cannot be run in the past.
+            onWorkout = {
+                val today = initialDay == null || initialDay == LocalDate.now().toString()
+                onRoutines?.takeIf { today }?.invoke() ?: run { kind = KIND_ACTIVITY }
+            },
+            onTrack = { onTrack?.invoke() },
+            onMeasurement = {
+                measurementMode = "WEIGHT"
+                kind = KIND_MEASUREMENT
+            },
+            // Everything a widget records, so a phone with no widget can still record it. No callback, no
+            // tile: a profile's age, say, is not offered a drink or a cigarette ([AgeGate]).
+            quick = listOfNotNull(
+                QuickAdd(PwnGround.AZURE, Icons.Outlined.WaterDrop, R.string.water_title) { drinkPage = KIND_WATER },
+                QuickAdd(PwnGround.COFFEE, Icons.Outlined.LocalCafe, R.string.caffeine_title) {
+                    drinkPage = KIND_CAFFEINE
+                },
+                onAlcohol?.let { QuickAdd(PwnGround.PLUM, Icons.Outlined.WineBar, R.string.alcohol_title, it) },
+                onSmoking?.let { QuickAdd(PwnGround.SLATE, Icons.Outlined.SmokingRooms, R.string.smoking_title, it) },
+                onMood?.let { QuickAdd(PwnGround.INDIGO, Icons.Outlined.Mood, R.string.add_mood, it) },
+                onBreathing?.let { QuickAdd(PwnGround.INDIGO, Icons.Outlined.Air, R.string.add_breathing, it) },
+                onPain?.let { QuickAdd(PwnGround.ROSE, PainIcon, R.string.pain_title, it) },
+                onLabs?.let { QuickAdd(PwnGround.BLOOD, Icons.Outlined.Science, R.string.add_labs, it) },
+                onCycle?.let { QuickAdd(PwnGround.ROSE, Icons.Outlined.CalendarMonth, R.string.cycle_title, it) },
+                onBathroom?.let { QuickAdd(PwnGround.SLATE, Icons.Outlined.Wc, R.string.bathroom_title, it) },
+                onScreenTime?.let {
+                    QuickAdd(PwnGround.VIOLET, Icons.Outlined.Visibility, R.string.screen_time_title, it)
+                },
+                onWork?.let { QuickAdd(PwnGround.INDIGO, Icons.Outlined.Work, R.string.work_title, it) },
+                onIntimate?.let { QuickAdd(PwnGround.PLUM, Icons.Outlined.FavoriteBorder, R.string.sexual_title, it) },
+                onSymptom?.let { QuickAdd(PwnGround.VIOLET, SymptomIcon, R.string.symptom_chat_title, it) },
+            ),
+            scroll = chooserScroll,
+        )
+        return
+    }
+
+    val formTitle = stringResource(if (entryId != null) R.string.editor_edit_title else R.string.editor_new_title)
+    val formDay =
+        otherDayText(initialDay) ?: fullDayText((original?.day ?: initialDay).toLocalDateOrNull() ?: todayDate)
+    // A row with nothing to choose has nothing to save, and a session ends in its summary: neither has a Save.
+    val save: @Composable ColumnScope.() -> Unit = {
+        FormButton(
+            label = stringResource(
+                when {
+                    entryId != null -> R.string.editor_save_changes
+
+                    // "Add food": the food screen is a thing you add, not a form you save.
+                    eating -> R.string.food_add
+
+                    else -> R.string.common_save
+                },
+            ),
+            // Dark until the row being corrected has loaded: the fields come back from a recreation
+            // before it does, and a Save in between would write the correction as a new row dated
+            // today.
+            enabled = valid && !saving && !phoneCounting && savedRowLoaded(entryId, original),
+        ) {
+            // A workout gets a finish screen between Save and the actual write; a meal gets one
+            // after it — see leaveSaved — because "add another" needs the first row already
+            // written. Every other kind commits the moment its button is tapped, and so does an
+            // imported session: the finish screen is drawn with the form's exercise, which for such
+            // a row is only the fallback.
+            if (kind == KIND_ACTIVITY && imported == null) {
+                showActivitySummary = true
+            } else {
+                commitSave()
+            }
+        }
+    }
+    val foot = save.takeIf { (!simpleForm || simpleChoices.isNotEmpty()) && !sessionWorkout }
+    val form: @Composable (Modifier) -> Unit = { base ->
+        when {
+            eating -> PwnSection(PwnGround.TEAL) {
+                FormPage(
+                    title = stringResource(
+                        if (entryId == null) R.string.editor_food_title else R.string.editor_edit_title,
+                    ),
+                    modifier = base,
+                    sub = formDay,
+                    onBack = leavePage,
+                    scene = rememberMealScene(food),
+                    over = { HeroFigure(food.portionCalories.wholeKcal(), stringResource(R.string.unit_kcal)) },
+                    actions = {
+                        FavoriteToggle(favoriteKept != null, enabled = food.title.isNotBlank()) {
+                            scope.launch {
+                                // Not cut off by leaving the form: the star was tapped, so the row changes.
+                                withContext(NonCancellable) {
+                                    if (favoriteKept != null) {
+                                        dao.deleteFavoriteFood(favoriteKept.key)
+                                    } else {
+                                        val now = System.currentTimeMillis()
+                                        val source =
+                                            if (chatFoods.isEmpty()) foodPicked else chatFoods.combinedFoodSource()
+                                        dao.saveFavoriteFood(food.toFavorite(favoriteId, source, now))
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    scroll = formScroll,
+                    foot = foot,
+                ) {
+                    if (chatFoods.isEmpty()) {
+                        FoodFields(
+                            state = food,
+                            catalogId = foodCatalogId,
+                            onState = onFood,
+                            onCatalogPick = { item ->
+                                foodCatalogId = item?.food?.id
+                                foodPicked = item?.let { listOf(it).encodeDish() }
+                            },
+                        )
+                        // What the catalogue rows behind the meal usually contain, here as on the search
+                        // row it may have been picked from: a plate the camera recognised and a dish put
+                        // together never passed one, and without this would be logged with no reminder at all.
+                        val pickedAllergens = remember(foodPicked, food.title, food.subtitle) {
+                            // By the words as well: a product typed by hand or read off a label has no row behind it.
+                            foodPicked?.decodeDish().orEmpty().flatMap { it.food.allergens }.toSet() +
+                                FoodAllergens.typed(food.title, food.subtitle)
+                        }
+                        if (pickedAllergens.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            FoodAllergenLine(pickedAllergens)
+                        }
+                    } else {
+                        chatFoods.forEachIndexed { index, item ->
+                            if (index > 0) {
+                                Spacer(Modifier.height(20.dp))
+                                HorizontalDivider()
+                                Spacer(Modifier.height(20.dp))
+                            }
+                            FoodFields(
+                                state = item.state,
+                                catalogId = item.catalogId,
+                                preserveServing = true,
+                                onState = { state -> updateChatFood(index) { it.copy(state = state) } },
+                                onCatalogPick = { picked ->
+                                    updateChatFood(index) {
+                                        it.copy(catalogId = picked?.food?.id, fatPercent = picked?.fatPercent)
+                                    }
+                                },
+                            )
+                            val itemAllergens = remember(item.catalogId, item.state.title, item.state.subtitle) {
+                                TOP_FOODS_BY_ID[item.catalogId]?.let(FoodAllergens::of).orEmpty() +
+                                    FoodAllergens.typed(item.state.title, item.state.subtitle)
+                            }
+                            if (itemAllergens.isNotEmpty()) {
+                                Spacer(Modifier.height(10.dp))
+                                FoodAllergenLine(itemAllergens)
                             }
                         }
                     }
-                }
-            }
-        } else {
-            Text(
-                stringResource(
-                    when {
-                        entryId != null -> R.string.editor_edit_title
-                        kind.isEmpty() -> R.string.add_sheet_title
-                        else -> R.string.editor_new_title
-                    },
-                ),
-                // Over the type chooser's three sections of cards, or over a form of several cards:
-                // either way a long scroll, and headings are what a screen reader jumps between.
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            )
-        }
-        OtherDayNote(initialDay)
-        Spacer(Modifier.height(18.dp))
-        if (kind.isEmpty()) {
-            Text(
-                stringResource(R.string.add_sheet_subtitle),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(22.dp))
-            Text(
-                stringResource(R.string.add_section_food),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Spacer(Modifier.height(10.dp))
-            RecordTypeCard(
-                art = R.drawable.ic_art_food,
-                icon = FoodIcon,
-                tint = PwnOrange,
-                background = PwnOrangeSoft,
-                title = stringResource(R.string.add_meal),
-                description = stringResource(R.string.add_meal_body),
-                onClick = { kind = KIND_EAT },
-            )
-            // A glass, a cup, a drink and a cigarette: logged most often and typed least, so one row
-            // of pictures under the meal — each the same dialog or screen its
-            // widget opens, so a phone with no widget can still record them. Drink and tobacco sit
-            // under food because that is when they are thought of. No alcohol or smoking callback
-            // means the profile's age is not offered either ([AgeGate]): their places stay empty,
-            // so the other two keep their size.
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                RecordTypeIcon(R.drawable.ic_art_water, PwnBlue, stringResource(R.string.water_title)) {
-                    onDrink?.invoke(WidgetRoute.WATER)
-                }
-                RecordTypeIcon(R.drawable.ic_art_coffee, PwnOrange, stringResource(R.string.caffeine_title)) {
-                    onDrink?.invoke(WidgetRoute.CAFFEINE)
-                }
-                RecordTypeIcon(R.drawable.ic_art_beer, PwnOrange, stringResource(R.string.alcohol_title), onAlcohol)
-                RecordTypeIcon(
-                    R.drawable.ic_art_cigarette,
-                    PwnOrange,
-                    stringResource(R.string.smoking_title),
-                    onSmoking,
-                )
-            }
-            Spacer(Modifier.height(22.dp))
-            Text(
-                stringResource(R.string.add_section_activity),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Spacer(Modifier.height(10.dp))
-            RecordTypeCard(
-                art = R.drawable.ic_art_sport,
-                icon = ActivityIcon,
-                tint = PwnPurple,
-                background = PwnPurpleSoft,
-                title = stringResource(R.string.add_workout),
-                description = stringResource(R.string.add_workout_body),
-                // Today's workout is chosen and run on the workouts page; an
-                // earlier day's is written here, since a session cannot be run in the past.
-                onClick = {
-                    val today = initialDay == null || initialDay == LocalDate.now().toString()
-                    onRoutines?.takeIf { today }?.invoke() ?: run { kind = KIND_ACTIVITY }
-                },
-            )
-            Spacer(Modifier.height(10.dp))
-            RecordTypeCard(
-                art = R.drawable.ic_art_place,
-                icon = WalkIcon,
-                tint = PwnPurple,
-                background = PwnPurpleSoft,
-                title = stringResource(R.string.add_walk_route),
-                description = stringResource(R.string.add_walk_route_body),
-                onClick = { onTrack?.invoke() },
-            )
-            onWork?.let { open ->
-                Spacer(Modifier.height(10.dp))
-                RecordTypeCard(
-                    art = R.drawable.ic_art_time,
-                    icon = Icons.Outlined.Work,
-                    tint = PwnPurple,
-                    background = PwnPurpleSoft,
-                    title = stringResource(R.string.work_title),
-                    description = stringResource(R.string.work_add_body),
-                    onClick = open,
-                )
-            }
-            Spacer(Modifier.height(22.dp))
-            Text(
-                stringResource(R.string.add_section_health),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Spacer(Modifier.height(10.dp))
-            // One door rather than four: the editor behind it already asks which measurement this
-            // is, so offering the same choice twice only makes the sheet longer.
-            RecordTypeCard(
-                art = R.drawable.ic_art_weight,
-                icon = WeightIcon,
-                tint = PwnIndigo,
-                background = PwnIndigoSoft,
-                title = stringResource(R.string.add_measurement),
-                description = stringResource(R.string.add_measurement_body),
-                onClick = {
-                    measurementMode = "WEIGHT"
-                    kind = KIND_MEASUREMENT
-                },
-            )
-            Spacer(Modifier.height(10.dp))
-            // IntrinsicSize.Min, because the two descriptions wrap to different numbers of lines in
-            // some languages and a pair of side-by-side cards of different heights reads as a bug.
-            Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PwnCompactHealthCard(
-                    R.drawable.ic_art_mood,
-                    Icons.Outlined.Mood,
-                    stringResource(R.string.add_mood),
-                    stringResource(R.string.add_mood_body),
-                ) { onMood?.invoke() }
-                PwnCompactHealthCard(
-                    R.drawable.ic_art_breathing,
-                    Icons.Outlined.Air,
-                    stringResource(R.string.add_breathing),
-                    stringResource(R.string.add_breathing_body),
-                ) { onBreathing?.invoke() }
-            }
-            Spacer(Modifier.height(10.dp))
-            RecordTypeCard(
-                art = R.drawable.ic_art_labs,
-                icon = Icons.Outlined.Science,
-                tint = PwnIndigo,
-                background = PwnIndigoSoft,
-                title = stringResource(R.string.add_labs),
-                description = stringResource(R.string.add_labs_body),
-                onClick = { onLabs?.invoke() },
-            )
-            Spacer(Modifier.height(10.dp))
-            RecordTypeCard(
-                art = R.drawable.ic_art_toilet,
-                icon = Icons.Outlined.Wc,
-                tint = PwnIndigo,
-                background = PwnIndigoSoft,
-                title = stringResource(R.string.bathroom_title),
-                description = stringResource(R.string.add_bathroom_body),
-                onClick = { onBathroom?.invoke() },
-            )
-            onScreenTime?.let { open ->
-                Spacer(Modifier.height(10.dp))
-                RecordTypeCard(
-                    art = R.drawable.ic_art_eye,
-                    icon = Icons.Outlined.Visibility,
-                    tint = PwnIndigo,
-                    background = PwnIndigoSoft,
-                    title = stringResource(R.string.screen_time_title),
-                    description = stringResource(R.string.screen_time_add_body),
-                    onClick = open,
-                )
-            }
-            onPain?.let { open ->
-                Spacer(Modifier.height(10.dp))
-                RecordTypeCard(
-                    art = R.drawable.ic_art_pain,
-                    icon = PainIcon,
-                    tint = PwnIndigo,
-                    background = PwnIndigoSoft,
-                    title = stringResource(R.string.pain_title),
-                    description = stringResource(R.string.pain_add_body),
-                    onClick = open,
-                )
-            }
-            onSymptom?.let { open ->
-                Spacer(Modifier.height(10.dp))
-                RecordTypeCard(
-                    art = R.drawable.ic_art_doctor,
-                    icon = SymptomIcon,
-                    tint = PwnIndigo,
-                    background = PwnIndigoSoft,
-                    title = stringResource(R.string.symptom_chat_title),
-                    description = stringResource(R.string.symptom_chat_add_body),
-                    onClick = open,
-                )
-            }
-            onIntimate?.let { open ->
-                Spacer(Modifier.height(10.dp))
-                RecordTypeCard(
-                    art = R.drawable.ic_art_sex,
-                    icon = Icons.Outlined.FavoriteBorder,
-                    tint = PwnPurple,
-                    background = PwnPurpleSoft,
-                    title = stringResource(R.string.sexual_title),
-                    description = stringResource(R.string.add_intimate_body),
-                    onClick = open,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            DataNoteLink(R.string.add_local_body)
-            Spacer(Modifier.height(16.dp))
-        } else {
-            if (kind == KIND_EAT) {
-                if (chatFoods.isEmpty()) {
-                    FoodFields(
-                        state = food,
-                        catalogId = foodCatalogId,
-                        onState = onFood,
-                        onCatalogPick = { item ->
-                            foodCatalogId = item?.food?.id
-                            foodPicked = item?.let { listOf(it).encodeDish() }
-                        },
-                    )
-                    // What the catalogue rows behind the meal usually contain, here as on the search
-                    // row it may have been picked from: a plate the camera recognised and a dish put
-                    // together never passed one, and without this would be logged with no reminder at all.
-                    val pickedAllergens = remember(foodPicked, food.title, food.subtitle) {
-                        // By the words as well: a product typed by hand or read off a label has no row behind it.
-                        foodPicked?.decodeDish().orEmpty().flatMap { it.food.allergens }.toSet() +
-                            FoodAllergens.typed(food.title, food.subtitle)
-                    }
-                    if (pickedAllergens.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        FoodAllergenLine(pickedAllergens)
-                    }
-                } else {
-                    chatFoods.forEachIndexed { index, item ->
-                        if (index > 0) {
-                            Spacer(Modifier.height(20.dp))
-                            HorizontalDivider()
-                            Spacer(Modifier.height(20.dp))
-                        }
-                        FoodFields(
-                            state = item.state,
-                            catalogId = item.catalogId,
-                            preserveServing = true,
-                            onState = { state -> updateChatFood(index) { it.copy(state = state) } },
-                            onCatalogPick = { picked ->
-                                updateChatFood(index) {
-                                    it.copy(catalogId = picked?.food?.id, fatPercent = picked?.fatPercent)
-                                }
-                            },
-                        )
-                        val itemAllergens = remember(item.catalogId, item.state.title, item.state.subtitle) {
-                            TOP_FOODS_BY_ID[item.catalogId]?.let(FoodAllergens::of).orEmpty() +
-                                FoodAllergens.typed(item.state.title, item.state.subtitle)
-                        }
-                        if (itemAllergens.isNotEmpty()) {
-                            Spacer(Modifier.height(10.dp))
-                            FoodAllergenLine(itemAllergens)
-                        }
-                    }
-                }
-            } else if (imported != null) {
-                ImportedSessionFields(
-                    session = imported,
-                    fallback = spec,
-                    duration = duration,
-                    onDuration = { duration = it.decimalInput() },
-                    onSpec = {
-                        activityCode = it.code
-                        // The console's frame, where the session came with one, was about the
-                        // session it came with, not about an exercise that machine is not for.
-                        if (!frameMayBe(machinePayload, it.code)) {
-                            machineKcal = null
-                            machinePayload = ""
-                        }
-                    },
-                )
-            } else if (kind == KIND_ACTIVITY) {
-                ActivityFields(
-                    spec = spec,
-                    reported = typedWorkout,
-                    sex = profile.sex,
-                    duration = duration,
-                    sets = sets,
-                    reps = reps,
-                    load = load,
-                    calories = workoutCalories,
-                    // The console's own energy, where the row holds one: Save writes it rather
-                    // than the estimate ([workoutRow]), so the form shows it and lets it be typed.
-                    machineKcal = machineKcal,
-                    onMachineKcal = { kcal: Int? -> machineKcal = kcal }.takeIf { machinePayload.isNotBlank() },
-                    loadUnitRes = if (profile.imperial) {
-                        R.string.unit_lb
-                    } else {
-                        R.string.unit_kg
-                    },
-                    loadUnitFactor = loadUnitFactor,
-                    workoutSetsJson = workoutSetsJson,
-                    plannedFromChat = chatPlannedSets,
-                    phoneCounted = phoneCounted,
-                    onPhoneCounted = { phoneCounted = it },
-                    onPhoneCounting = { phoneCounting = it },
-                    draftChanged = workoutDraftChanged,
-                    partner = partnerSpec,
-                    onSpec = {
-                        activityCode = it.code
-                        journalActivityConfirmed = true
-                        // The machine's numbers are about what may be done on it: a run put right to a
-                        // walk keeps them, and yoga leaves them describing nothing.
-                        if (!frameMayBe(machinePayload, it.code)) {
-                            machineKcal = null
-                            machinePayload = ""
-                        }
-                    },
-                    onPartner = { partnerCode = it?.code },
-                    onDuration = { duration = it.decimalInput() },
-                    onSets = { sets = it.digitsOnly() },
-                    onReps = { reps = it.digitsOnly() },
-                    onLoad = { load = it.decimalInput() },
-                    onDraftChanged = { workoutDraftChanged = it },
-                    allowAdditionalExercises = entryId == null,
-                    // Only on a new workout: a saved one is corrected here, and a template would
-                    // start a different session on top of it.
-                    onTemplates = onRoutines.takeIf { entryId == null },
-                    onWorkoutFinished = { finished ->
-                        // The flat columns on this row describe this row's exercise. The pair's
-                        // other half is a row of its own, built from the sets flagged `second`, and
-                        // the payload keeps the whole interleaved plan so the summary can read the
-                        // round back in the order it happened.
-                        val agg = finished.filter { it.exercise(spec, partnerSpec).code == spec.code }.aggregate()
-                        val whole = agg.durationMinutes + (original?.untimedMinutes() ?: 0.0)
-                        duration = (whole.takeIf { it > 0.0 } ?: agg.durationMinutes).asTypedInput()
-                        sets = agg.sets.takeIf { it > 0 }?.toString().orEmpty()
-                        reps = agg.reps.takeIf { it > 0 }?.toString().orEmpty()
-                        // Already in the box's own units — see WorkoutAggregate.load. Converting
-                        // here and dividing again in commitSave would store 100 lb as 100 kg.
-                        load = agg.load.asTypedInput()
-                        // The payload, unlike the box above, stores kilograms.
-                        // Ended once more after a figure was put right, it was over when it was over.
-                        val before = decodeSetsFromJson(workoutSetsJson).count { it.completed }
-                        if (finished.count { it.completed } > before) sessionEndedAt = System.currentTimeMillis()
-                        workoutSetsJson = finishedSetsJson(finished, original?.measurementPayloadJson, loadUnitFactor)
-                        // Ending the workout is the end of the workout: it goes straight
-                        // from the rest to the summary, rather than dropping back onto a form whose
-                        // every field this session has just filled in.
-                        // The sets just run are this session's own account of it. A machine's
-                        // figures from earlier in the same form would otherwise be saved over
-                        // them — its energy instead of the sets' MET estimate, its frame instead
-                        // of the plan.
-                        machineKcal = null
-                        machinePayload = ""
-                        if (agg.sets > 0) behind.open { showActivitySummary = true }
-                    },
-                    imperial = profile.imperial,
-                    onMachineResult = { result, hangUp ->
-                        if (machineReplacesSession(workoutDraftChanged, workoutSetsJson)) {
-                            machineOverSession = result to hangUp
-                        } else {
-                            hangUp()
-                            takeMachineResult(result)
-                        }
-                    },
-                    entryId = entryId,
-                )
-            } else if (simpleForm) {
-                if (simpleChoices.isNotEmpty()) {
-                    SimpleEntryFields(simpleChoices, simpleValue) { simpleValue = it }
-                } else {
-                    ReadOnlyEntryCard(original, profile.imperial)
-                }
-            } else {
-                if (measurementMode == "SLEEP" && chatSleepDuration.isNotBlank()) {
-                    NumberField(
-                        chatSleepDuration,
-                        { chatSleepDuration = it.decimalInput() },
-                        stringResource(R.string.sleep_duration_label),
-                        stringResource(R.string.unit_minutes),
-                        decimal = true,
-                    )
-                    // Save takes a night only when this number and the dial agree, and while they
-                    // do not it would stay dark with nothing to say why, so this line says what the
-                    // dial shows: a chat that named both times and a length that contradicts them,
-                    // or a number typed over.
-                    sleepLengthMismatch(
-                        sleepDurationMinutes(
-                            sleepEndDay,
-                            sleepStartMinute,
-                            sleepEndMinute,
-                            sleepZone,
-                            SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
-                        ),
-                        chatSleepDuration,
-                    )
-                        ?.let { dialMinutes ->
-                            Text(
-                                stringResource(R.string.sleep_duration_mismatch, dialMinutes.toString()),
-                                color = PwnWarn,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
                     Spacer(Modifier.height(12.dp))
+                    NoteField(note, { note = it })
                 }
-                MeasurementFields(
+            }
+
+            measurementForm -> PwnSection(measurementGround(measurementMode)) {
+                MeasurementForm(
+                    modifier = base,
+                    title = formTitle,
+                    sub = formDay,
                     mode = measurementMode,
-                    weightKg = measuredWeightKg,
-                    heightCm = measuredHeightCm,
-                    heartRateBpm = measuredHeartRateBpm,
-                    sleepStartMinute = sleepStartMinute,
-                    sleepEndMinute = sleepEndMinute,
-                    sleepEndDay = sleepEndDay,
-                    sleepOffsets = SleepDialOffsets(sleepStartLaterOffset, sleepEndLaterOffset),
-                    unitSystem = profile.unitSystem,
+                    figures = MeasuredFigures(
+                        weightKg = measuredWeightKg,
+                        heightCm = measuredHeightCm,
+                        heartRateBpm = measuredHeartRateBpm,
+                        girthCm = measuredGirthCm,
+                        sleepStartMinute = sleepStartMinute,
+                        sleepEndMinute = sleepEndMinute,
+                        sleepMinutes = nightMinutes,
+                    ),
+                    readings = readings,
                     source =
                     measurementSource.takeIf { deviceSourceMode == null || deviceSourceMode == measurementMode }
                         ?: "MANUAL",
+                    imperial = profile.imperial,
+                    scroll = formScroll,
+                    onBack = leavePage,
                     onMode = if (measurementTabsOffered(entryId)) {
                         { measurementMode = it }
                     } else {
@@ -1923,11 +1637,6 @@ fun EntryEditorScreen(
                     onHeartRateBpm = {
                         measuredHeartRateBpm = it
                         measurementSource = "MANUAL"
-                        deviceSourceMode = measurementMode
-                    },
-                    onSensorHeartRateBpm = {
-                        measuredHeartRateBpm = it
-                        measurementSource = "PHONE_SENSOR"
                         deviceSourceMode = measurementMode
                     },
                     // The length a chat said follows the dial once the dial is moved: the two are one
@@ -1962,147 +1671,269 @@ fun EntryEditorScreen(
                         measurementSource = "MANUAL"
                         deviceSourceMode = measurementMode
                     },
-                    girthCm = measuredGirthCm,
                     onGirthCm = { vital, cm ->
                         measuredGirthCm = measuredGirthCm + (vital to cm)
                         touchedGirth = touchedGirth + vital
                         measurementSource = "MANUAL"
                         deviceSourceMode = measurementMode
                     },
-                )
-                // The scale says how much; a photograph says where. Only under a weight — a pulse
-                // or a night's sleep has no picture worth keeping — and keyed by the row's day, so
-                // an old weigh-in reopened shows the pictures of its own day, not today's. Not
-                // before that row has loaded: a camera result redelivered after process death
-                // would otherwise file the picture under today.
-                val weighing = measurementMode == "WEIGHT" || measurementMode == "BOTH"
-                if (weighing && savedRowLoaded(entryId, original)) {
-                    Spacer(Modifier.height(14.dp))
-                    ProgressPhotosCard { behind.open { showPhotoGallery = true } }
-                }
-                // A number a device already knows is not a number worth dragging a ruler to, and
-                // the device list opens over this form rather than on a screen of its own: the
-                // person is standing on the scale, and leaving the half-filled form to go and find
-                // it elsewhere is how the reading would end up in a row this form never saw.
-                if (measurementDeviceKinds(measurementMode).isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    // A pulse tab and a body tab ask different devices: the card, its link and its list
-                    // start again between them, and stay across the body tabs, which one scale answers.
-                    key(measurementDeviceKinds(measurementMode)) {
-                        MeasurementDeviceCard(measurementMode) { taken ->
-                            taken.weightKg?.let { measuredWeightKg = it }
-                            taken.heightCm?.let { measuredHeightCm = it }
-                            taken.heartRateBpm?.let { measuredHeartRateBpm = it }
-                            // A weighing taken again brings its own body fat, or none: never the last one's.
-                            if (taken.weightKg != null) deviceBodyFatPercent = taken.bodyFatPercent
-                            measurementSource = taken.source
-                            deviceSourceMode = measurementMode
+                    onReading = { taken ->
+                        taken.weightKg?.let { measuredWeightKg = it }
+                        taken.heightCm?.let { measuredHeightCm = it }
+                        taken.heartRateBpm?.let { measuredHeartRateBpm = it }
+                        // A weighing taken again brings its own body fat, or none: never the last one's.
+                        if (taken.weightKg != null) deviceBodyFatPercent = taken.bodyFatPercent
+                        measurementSource = taken.source
+                        deviceSourceMode = measurementMode
+                    },
+                    // The scale says how much; a photograph says where. Only with a weight — a pulse
+                    // or a night's sleep has no picture worth keeping — and keyed by the row's day, so
+                    // an old weigh-in reopened shows the pictures of its own day, not today's. Not
+                    // before that row has loaded: a camera result redelivered after process death
+                    // would otherwise file the picture under today.
+                    onPhotos = { showPhotoGallery = true }.takeIf {
+                        (measurementMode == "WEIGHT" || measurementMode == "BOTH") && savedRowLoaded(entryId, original)
+                    },
+                    onPhonePulse = { showPhonePulse = true },
+                    onHistory = { showReadings = true },
+                    foot = save,
+                    lead = {
+                        if (measurementMode == "SLEEP" && chatSleepDuration.isNotBlank()) {
+                            NumberField(
+                                chatSleepDuration,
+                                { chatSleepDuration = it.decimalInput() },
+                                stringResource(R.string.sleep_duration_label),
+                                stringResource(R.string.unit_minutes),
+                                decimal = true,
+                            )
+                            // Save takes a night only when this number and the dial agree, and while they
+                            // do not it would stay dark with nothing to say why, so this line says what the
+                            // dial shows: a chat that named both times and a length that contradicts them,
+                            // or a number typed over.
+                            sleepLengthMismatch(nightMinutes, chatSleepDuration)?.let { dialMinutes ->
+                                Text(
+                                    stringResource(R.string.sleep_duration_mismatch, dialMinutes.toString()),
+                                    color = PwnWarn,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
                         }
+                    },
+                    note = { NoteField(note, { note = it }) },
+                )
+            }
+
+            kind == KIND_ACTIVITY -> PwnSection(PwnGround.CORAL) {
+                // Whether the equipment list is up. What it opens stands under the name, in this form's
+                // own scroll, so choosing a bike never takes the person off the exercise they were logging.
+                var machineOpen by rememberSaveable { mutableStateOf(false) }
+                var howTo by rememberSaveable { mutableStateOf(false) }
+                // What the exercise works stands on the field, and once there is energy to name, the energy.
+                val energy = (
+                    imported?.let { it.energyOver(it.copy(durationMinutes = duration.toDoubleOrNull())) }
+                        ?: machineKcal?.toDouble()
+                        ?: workoutCalories
+                    ).wholeKcal()
+                val letters = rememberLetters(energy)
+                val dumbbell = remember { IconScene(Icons.Outlined.FitnessCenter) }
+                val body = muscleScene(spec.muscles, profile.sex).takeIf {
+                    imported == null && spec.muscles.isNotEmpty()
+                }
+                FormPage(
+                    title = formTitle,
+                    modifier = base,
+                    sub = formDay,
+                    onBack = leavePage,
+                    scene = if (sessionWorkout || energy == "0") body ?: dumbbell else letters,
+                    share = ENERGY_SHARE,
+                    actions = {
+                        if (imported == null) {
+                            IconButton(onClick = { machineOpen = true }) {
+                                Icon(Icons.Outlined.Bluetooth, stringResource(R.string.machine_connect))
+                            }
+                            val fold = {
+                                howTo = !howTo
+                                // It opens at the head of the form, which may have been scrolled past.
+                                if (howTo) scope.launch { formScroll.animateScrollTo(0) }
+                                Unit
+                            }
+                            IconButton(onClick = fold, Modifier.foldSemantics(howTo, fold)) {
+                                Icon(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.workout_how_to))
+                            }
+                        }
+                    },
+                    scroll = formScroll,
+                    foot = foot,
+                ) {
+                    if (imported != null) {
+                        ImportedSessionFields(
+                            session = imported,
+                            fallback = spec,
+                            duration = duration,
+                            onDuration = { duration = it.decimalInput() },
+                            onSpec = {
+                                activityCode = it.code
+                                // The console's frame, where the session came with one, was about the
+                                // session it came with, not about an exercise that machine is not for.
+                                if (!frameMayBe(machinePayload, it.code)) {
+                                    machineKcal = null
+                                    machinePayload = ""
+                                }
+                            },
+                        )
+                    } else {
+                        ActivityFields(
+                            spec = spec,
+                            reported = typedWorkout,
+                            duration = duration,
+                            sets = sets,
+                            reps = reps,
+                            load = load,
+                            calories = workoutCalories,
+                            // The console's own energy, where the row holds one: Save writes it rather
+                            // than the estimate ([workoutRow]), so the form shows it and lets it be typed.
+                            machineKcal = machineKcal,
+                            onMachineKcal = { kcal: Int? -> machineKcal = kcal }.takeIf { machinePayload.isNotBlank() },
+                            loadUnitRes = if (profile.imperial) {
+                                R.string.unit_lb
+                            } else {
+                                R.string.unit_kg
+                            },
+                            loadUnitFactor = loadUnitFactor,
+                            workoutSetsJson = workoutSetsJson,
+                            plannedFromChat = chatPlannedSets,
+                            phoneCounted = phoneCounted,
+                            onPhoneCounted = { phoneCounted = it },
+                            onPhoneCounting = { phoneCounting = it },
+                            draftChanged = workoutDraftChanged,
+                            partner = partnerSpec,
+                            onSpec = {
+                                activityCode = it.code
+                                journalActivityConfirmed = true
+                                // The machine's numbers are about what may be done on it: a run put right to a
+                                // walk keeps them, and yoga leaves them describing nothing.
+                                if (!frameMayBe(machinePayload, it.code)) {
+                                    machineKcal = null
+                                    machinePayload = ""
+                                }
+                            },
+                            onPartner = { partnerCode = it?.code },
+                            onDuration = { duration = it.decimalInput() },
+                            onSets = { sets = it.digitsOnly() },
+                            onReps = { reps = it.digitsOnly() },
+                            onLoad = { load = it.decimalInput() },
+                            onDraftChanged = { workoutDraftChanged = it },
+                            allowAdditionalExercises = entryId == null,
+                            // Only on a new workout: a saved one is corrected here, and a template would
+                            // start a different session on top of it.
+                            onTemplates = onRoutines.takeIf { entryId == null },
+                            onWorkoutFinished = { finished ->
+                                // The flat columns on this row describe this row's exercise. The pair's
+                                // other half is a row of its own, built from the sets flagged `second`, and
+                                // the payload keeps the whole interleaved plan so the summary can read the
+                                // round back in the order it happened.
+                                val agg = finished.filter {
+                                    it.exercise(spec, partnerSpec).code == spec.code
+                                }.aggregate()
+                                val whole = agg.durationMinutes + (original?.untimedMinutes() ?: 0.0)
+                                duration = (whole.takeIf { it > 0.0 } ?: agg.durationMinutes).asTypedInput()
+                                sets = agg.sets.takeIf { it > 0 }?.toString().orEmpty()
+                                reps = agg.reps.takeIf { it > 0 }?.toString().orEmpty()
+                                // Already in the box's own units — see WorkoutAggregate.load. Converting
+                                // here and dividing again in commitSave would store 100 lb as 100 kg.
+                                load = agg.load.asTypedInput()
+                                // The payload, unlike the box above, stores kilograms.
+                                // Ended once more after a figure was put right, it was over when it was over.
+                                val before = decodeSetsFromJson(workoutSetsJson).count { it.completed }
+                                if (finished.count { it.completed } > before) {
+                                    sessionEndedAt = System.currentTimeMillis()
+                                }
+                                workoutSetsJson =
+                                    finishedSetsJson(finished, original?.measurementPayloadJson, loadUnitFactor)
+                                // Ending the workout is the end of the workout: it goes straight
+                                // from the rest to the summary, rather than dropping back onto a form whose
+                                // every field this session has just filled in.
+                                // The sets just run are this session's own account of it. A machine's
+                                // figures from earlier in the same form would otherwise be saved over
+                                // them — its energy instead of the sets' MET estimate, its frame instead
+                                // of the plan.
+                                machineKcal = null
+                                machinePayload = ""
+                                if (agg.sets > 0) showActivitySummary = true
+                            },
+                            imperial = profile.imperial,
+                            onMachineResult = { result, hangUp ->
+                                if (machineReplacesSession(workoutDraftChanged, workoutSetsJson)) {
+                                    machineOverSession = result to hangUp
+                                } else {
+                                    hangUp()
+                                    takeMachineResult(result)
+                                }
+                            },
+                            entryId = entryId,
+                            machineOpen = machineOpen,
+                            onMachineOpen = { machineOpen = it },
+                            howTo = howTo,
+                        )
+                    }
+                    if (!sessionWorkout) {
+                        Spacer(Modifier.height(12.dp))
+                        NoteField(note, { note = it })
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                // What was recorded before is the context that makes today's number mean something.
-                var wholeHistory by rememberSaveable(measurementMode) { mutableStateOf(false) }
-                val history by remember(measurementMode, wholeHistory) {
-                    dao.recentMeasurements(
-                        measurementMode,
-                        if (wholeHistory) MEASUREMENT_HISTORY_ALL else MEASUREMENT_HISTORY_LIMIT,
-                    )
-                }.collectAsStateWithLifecycle(emptyList())
-                MeasurementHistoryCard(
-                    history,
-                    measurementMode,
-                    profile.imperial,
-                    onAll = { wholeHistory = true }
-                        .takeIf { !wholeHistory && history.size == MEASUREMENT_HISTORY_LIMIT },
-                )
-                Spacer(Modifier.height(12.dp))
-                MeasurementTipCard(measurementMode)
             }
 
             // No note on a one-tap row: there was never a field to type one in, and for a mood the
             // note column holds the word for the face, so offering it here would invite a person to
             // overwrite the label with a thought.
-            if (!simpleForm && !sessionWorkout) {
-                Spacer(Modifier.height(12.dp))
-                NoteField(note, { note = it })
-            }
-            Spacer(Modifier.height(12.dp))
-            // The bin sits beside Save rather than as a full-width button above it: two wide
-            // buttons stacked read as two equal choices, and deleting is the rarer one.
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // A row with nothing to choose has nothing to save; only the bin stays.
-                if ((!simpleForm || simpleChoices.isNotEmpty()) && !sessionWorkout) {
-                    EditorSaveButton(
-                        modifier = Modifier.weight(1f),
-                        label = stringResource(
-                            when {
-                                entryId != null -> R.string.editor_save_changes
-
-                                // "Add food": the food screen is a
-                                // thing you add, not a form you save.
-                                eating -> R.string.food_add
-
-                                else -> R.string.common_save
+            else -> FormPage(
+                title = formTitle,
+                modifier = base,
+                sub = formDay,
+                onBack = leavePage,
+                actions = {
+                    // Only the one-tap kinds: every other form saves into a row the person can still
+                    // reach from the day's list, and its deletion lives there.
+                    original?.let { entry ->
+                        IconButton(
+                            onClick = {
+                                // As with Save, its flag included: this scope dies with the screen, and
+                                // a deletion the person confirmed may not be half applied. A second tap
+                                // on the bin would take the way back twice, out of the page underneath as
+                                // well; and a phone turned over the deletion would bring the page back
+                                // standing over a row that was gone, with nothing on it to press.
+                                if (!saving) {
+                                    saving = true
+                                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                        writeThenMirror(
+                                            page = scope,
+                                            write = { db.deleteJournalEvent(entry.id) },
+                                            release = leaveSaved,
+                                            mirror = { writeLocalHealthIfAvailable(context, db) },
+                                            failed = saveRefused,
+                                        )
+                                    }
+                                }
                             },
-                        ),
-                        // Dark until the row being corrected has loaded: the fields come back from
-                        // a recreation before it does, and a Save in between would write the correction
-                        // as a new row dated today.
-                        enabled = valid && !saving && !phoneCounting && savedRowLoaded(entryId, original),
-                    ) {
-                        // A workout gets a finish screen between Save and the actual write; a meal
-                        // gets one after it — see leaveSaved — because "add another" needs the first
-                        // row already written. Every other kind commits the moment its button is
-                        // tapped, and so does an imported session: the finish screen is drawn with
-                        // the form's exercise, which for such a row is only the fallback.
-                        if (kind == KIND_ACTIVITY && imported == null) {
-                            behind.open { showActivitySummary = true }
-                        } else {
-                            commitSave()
+                        ) {
+                            Icon(Icons.Outlined.Delete, stringResource(R.string.common_delete))
                         }
                     }
-                }
-                // Only the one-tap kinds: every other form saves into a row the person can still
-                // reach from the day's list, and its deletion lives there.
-                original?.takeIf { simpleForm }?.let { entry ->
-                    IconButton(
-                        onClick = {
-                            // As with Save, its flag included: this scope dies with the screen, and
-                            // a deletion the person confirmed may not be half applied. A second tap
-                            // on the bin would take the way back twice, out of the page underneath as
-                            // well; and a phone turned over the deletion would bring the page back
-                            // standing over a row that was gone, with nothing on it to press.
-                            if (!saving) {
-                                saving = true
-                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                    writeThenMirror(
-                                        page = scope,
-                                        write = { db.deleteJournalEvent(entry.id) },
-                                        release = leaveSaved,
-                                        mirror = { writeLocalHealthIfAvailable(context, db) },
-                                        failed = saveRefused,
-                                    )
-                                }
-                            }
-                        },
-                        modifier = Modifier.size(NOTE_BUTTON_HEIGHT),
-                    ) {
-                        Image(
-                            themePainterResource(R.drawable.ic_art_delete),
-                            stringResource(R.string.common_delete),
-                            Modifier.size(26.dp),
-                        )
-                    }
+                },
+                scroll = formScroll,
+                foot = foot,
+            ) {
+                if (simpleChoices.isNotEmpty()) {
+                    SimpleEntryFields(simpleChoices, simpleValue) { simpleValue = it }
+                } else {
+                    ReadOnlyEntryCard(original, profile.imperial)
                 }
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
+    // A new entry's form is a page opened from the chooser; a saved row's editor is one already.
+    if (entryId == null) PwnSheetPage(onClose = leavePage, modifier = modifier) { form(Modifier) } else form(modifier)
 }
 
 /**
@@ -2904,132 +2735,8 @@ internal fun sleepEpochRange(
     return start.toEpochMilli() to end.toEpochMilli()
 }
 
-/**
- * The form's one filled action, on the note button's height and radius.
- *
- * A floor rather than a height: a label that wraps at a large font size, or in a language whose
- * "Save changes" runs long, grows the button instead of being clipped inside it. Under the finger
- * the corners square off to the medium radius and spring back when it lifts — the pressed shape
- * [PwnWideButton] already wears.
- */
-@Composable
-private fun EditorSaveButton(
-    label: String,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        if (pressed) PwnCorners.medium else NOTE_BUTTON_RADIUS,
-        PwnMotion.fastSpatial(),
-        label = "save corner",
-    )
-    Button(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = NOTE_BUTTON_HEIGHT),
-        enabled = enabled,
-        shape = RoundedCornerShape(corner),
-        interactionSource = interaction,
-    ) {
-        Text(label, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-private fun RecordTypeCard(
-    art: Int?,
-    icon: ImageVector,
-    tint: Color,
-    background: Color,
-    title: String,
-    description: String,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
-        shape = RoundedCornerShape(PwnCorners.extraLarge),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.18f)),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(18.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PwnGlyph(art, icon, background, null)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                // The muted grey taken down a further 22% by alpha composites to #7C8697 on this
-                // card's #EDF2FC, which is 3.27:1 — well under the 4.5:1 a 14sp line needs, and
-                // alpha is the one thing the darker muted token cannot rescue. The same alpha over
-                // the ink is #465162: 7.16:1 by day, and #C7CCD7 at 7.01:1 at night, and the title
-                // above it moves to the full ink so it stays the darker of the two.
-                Text(
-                    description,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            // Drawn, not said: the card is one button already, and the glyph merged into its name
-            // would read a punctuation mark out after every one of the type cards.
-            Text(
-                "›",
-                Modifier.clearAndSetSemantics {},
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** One of a row of type cards that is only its picture, named for a screen reader by [title]. */
-@Composable
-private fun RowScope.RecordTypeIcon(art: Int, tint: Color, title: String, onClick: (() -> Unit)?) {
-    if (onClick == null) {
-        Spacer(Modifier.weight(1f))
-        return
-    }
-    Card(
-        onClick = onClick,
-        modifier = Modifier.weight(1f),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(PwnCorners.extraLarge),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.18f)),
-    ) {
-        Image(
-            themePainterResource(art),
-            title,
-            Modifier.align(Alignment.CenterHorizontally).padding(14.dp).size(PwnDimensions.glyphSize),
-        )
-    }
-}
-
 /** A note is context, not an essay; the counter says so before the field stops accepting text. */
 internal const val NOTE_MAX_CHARS = 120
-
-/** How many past readings the history card shows before deferring to the calendar. */
-private const val MEASUREMENT_HISTORY_LIMIT = 3
-
-// shortcut: the last hundred, drawn at once under the form; the calendar holds the rest.
-private const val MEASUREMENT_HISTORY_ALL = 100
-
-/** The five things this editor records, in the order the tab strip shows them. */
-private val MEASUREMENT_TABS = listOf(
-    "WEIGHT" to R.string.measurement_weight_title,
-    "HEIGHT" to R.string.measurement_height_title,
-    "HEART_RATE" to R.string.measurement_heart_rate_title,
-    "SLEEP" to R.string.measurement_sleep_title,
-    "GIRTH" to R.string.measurement_girth_title,
-)
 
 /**
  * The three circumferences, in the order the form asks for them, and where each is stored.
@@ -3038,9 +2745,6 @@ private val MEASUREMENT_TABS = listOf(
  * land in the same place and are read back by the same parser.
  */
 internal val GIRTH_VITAL_ORDER = listOf(Vital.WAIST, Vital.HIP, Vital.CHEST)
-
-/** Where a wheel opens for somebody who has never measured that circumference, in centimetres. */
-private val GIRTH_DEFAULT_CM = mapOf(Vital.WAIST to 80, Vital.HIP to 95, Vital.CHEST to 95)
 
 /**
  * What [vital]'s ruler offers, in centimetres: exactly the [Vital.valid] its reading is read back
@@ -3089,747 +2793,6 @@ private val GIRTH_TOUCHED_SAVER: Saver<MutableState<Set<Vital>>, Any> = listSave
     },
 )
 
-private fun measurementIcon(mode: String): ImageVector = when (mode) {
-    "HEIGHT", "GIRTH" -> HeightIcon
-    "HEART_RATE" -> HeartIcon
-    "SLEEP" -> SleepIcon
-    else -> WeightIcon
-}
-
-/**
- * The drawn set covers four of the five measurements — the ruler, the heart, the moon and the
- * scales — and girth borrows the ruler.
- */
-private fun measurementArt(mode: String): Int = when (mode) {
-    "HEIGHT", "GIRTH" -> R.drawable.ic_art_height
-    "HEART_RATE" -> R.drawable.ic_art_pulse
-    "SLEEP" -> R.drawable.ic_art_sleep
-    else -> R.drawable.ic_art_weight
-}
-
-internal fun measurementTipRes(mode: String): Int = when (mode) {
-    "HEIGHT" -> R.string.measurement_tip_height
-    "HEART_RATE" -> R.string.measurement_tip_heart_rate
-    "SLEEP" -> R.string.measurement_tip_sleep
-    "GIRTH" -> R.string.measurement_tip_girth
-    else -> R.string.measurement_tip_weight
-}
-
-/**
- * One strip instead of two rows of chips: five choices that are mutually exclusive read as a
- * segmented control, and the icon carries the meaning faster than the word underneath it.
- */
-@Composable
-private fun MeasurementTabs(mode: String, onMode: (String) -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(PwnCorners.largeIncreased),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        // IntrinsicSize.Min, with every pill filling it: a label that wraps further at a large font
-        // size makes its own cell taller, and the lit pill has to stand as tall as its neighbours
-        // rather than a different height from the strip around it.
-        Row(
-            Modifier.selectableGroup().height(IntrinsicSize.Min).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            MEASUREMENT_TABS.forEach { (value, titleRes) ->
-                val selected = mode == value
-                // The lit tab is a solid pill of the primary with its glyph and word in onPrimary,
-                // the treatment PwnSegmentedControl gives its answer. Against the strip the pill
-                // is 5.74:1 by day and 8.25:1 at night, and the word on it 6.44:1 and 10.61:1. A
-                // pale pill would be 1.06:1 against the strip, and at night its word would be
-                // the very tint of the unlit ones. `selectable` says the state to TalkBack; the
-                // weight below still says it without hue. The fill fades rather than jumps, once
-                // per tap, and from the primary made clear rather than from transparent black,
-                // which would have dragged it through grey on the way.
-                val scheme = MaterialTheme.colorScheme
-                val fill by animateColorAsState(
-                    if (selected) scheme.primary else scheme.primary.copy(alpha = 0f),
-                    PwnMotion.effects(),
-                    label = "tab fill",
-                )
-                val content by animateColorAsState(
-                    if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-                    PwnMotion.effects(),
-                    label = "tab ink",
-                )
-                val pill = RoundedCornerShape(PwnCorners.large)
-                Surface(
-                    // Clipped before the tap so the ripple takes the pill's shape, not its box.
-                    Modifier.weight(1f)
-                        .fillMaxHeight()
-                        .clip(pill)
-                        .selectable(selected = selected, role = Role.Tab) { onMode(value) },
-                    shape = pill,
-                    color = fill,
-                ) {
-                    Column(
-                        // 8dp rather than 10dp: the label below is allowed to wrap, and the 2dp
-                        // given back on each edge covers a quarter of the 16dp a second line
-                        // costs, so a cell grows 62dp -> 74dp rather than 62dp -> 78dp.
-                        Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            measurementIcon(value),
-                            null,
-                            tint = content,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        // Five weighted cells leave under 60dp of text width on a 360dp screen,
-                        // and at 11sp "Fréquence cardiaque" wants ~116dp, "Frequência cardíaca"
-                        // the same and "Herzfrequenz" ~75dp. No line cap and no ellipsis: at a
-                        // large font size a long name needs a third line, and a cut name is a tab
-                        // nobody can read. A single overlong word breaks at a character boundary,
-                        // which reads as a typo ("Сердцебиен / ие"), so where a language has a short
-                        // word for the measurement the title is that word: "Пульс", "Puls".
-                        Text(
-                            stringResource(titleRes),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = content,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Recent readings of the kind being edited, newest first. */
-@Composable
-internal fun MeasurementHistoryCard(
-    entries: List<JournalEntry>,
-    mode: String,
-    imperial: Boolean,
-    /** Shows them all, in this same card; null where there are no more to show. */
-    onAll: (() -> Unit)?,
-) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.measurement_history),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                // A clickable Text is exactly its own bounds — 14sp on one line is 20dp tall, 42%
-                // of the 48dp minimum, because LocalMinimumInteractiveComponentSize only reaches
-                // Material components. 14dp above and below makes the box 48dp without moving the
-                // words, the clip keeps the ripple to a pill, and the role is what a bare Text
-                // never announces.
-                if (onAll != null) {
-                    Text(
-                        stringResource(R.string.measurement_history_all),
-                        color = PwnAccentInk,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(PwnCorners.medium))
-                            .clickable(role = Role.Button, onClick = onAll)
-                            .padding(horizontal = 12.dp, vertical = 14.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            if (entries.isEmpty()) {
-                Text(
-                    stringResource(R.string.measurement_history_empty),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 10.dp),
-                )
-            } else {
-                entries.forEachIndexed { index, entry ->
-                    MeasurementHistoryRow(entry, mode, imperial)
-                    if (index < entries.lastIndex) HorizontalDivider(color = PwnBorder)
-                }
-            }
-        }
-    }
-}
-
-/** The tip is its own tinted card, not a footnote pinned under the history. */
-@Composable
-internal fun MeasurementTipCard(mode: String) {
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(PwnCorners.extraLarge),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(
-                Icons.Outlined.Lightbulb,
-                null,
-                tint = PwnMuted,
-                modifier = Modifier.size(20.dp),
-            )
-            Column {
-                Text(
-                    stringResource(R.string.measurement_tip),
-                    style = MaterialTheme.typography.labelLarge,
-                    // Ink by day and the muted tone at night, which is what PwnAccentInk
-                    // resolves to: 14.04:1 on this container by day and 5.33:1 at night, over
-                    // the 4.5:1 a 14sp label needs. The lightbulb keeps the fill accent: a 20dp
-                    // glyph is judged at 3:1, which it clears.
-                    color = PwnAccentInk,
-                )
-                Text(
-                    stringResource(measurementTipRes(mode)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Lowest and highest pulse the slider reaches. Not a resting range such as 40-140: that could not
- * log a working heart at 165, and — worse — a reading a strap or a ring had already written above
- * 140 would be dragged back to 140 by the first touch of the ruler, because the same constants clamp
- * what the ruler hands back. The bounds are the ones the save rule accepts, 30..250, so the control
- * and the validity check agree.
- */
-private const val PULSE_MIN = 30
-private const val PULSE_MAX = 250
-
-/**
- * The value card: the unit in small grey above, the number large, the ruler under
- * it. The number is a readout, not a field — the ruler is where the value is chosen.
- */
-@Composable
-private fun RulerCard(
-    label: String,
-    headline: String,
-    values: List<Int>,
-    value: Int,
-    tickLabel: (Int) -> String,
-    onValue: (Int) -> Unit,
-) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp)) {
-            Text(label, color = PwnMuted, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                headline,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(12.dp))
-            RulerPicker(values = values, value = value, onValue = onValue, label = tickLabel)
-        }
-    }
-}
-
-/**
- * The height card: the reading large with its unit beside it, and the vertical
- * ruler under them doing the choosing.
- */
-@Composable
-private fun VerticalRulerCard(
-    label: String,
-    headline: String,
-    unit: String,
-    values: List<Int>,
-    value: Int,
-    tickLabel: (Int) -> String,
-    onValue: (Int) -> Unit,
-) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp)) {
-            Text(label, color = PwnMuted, style = MaterialTheme.typography.bodyLarge)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    headline,
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (unit.isNotEmpty()) {
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        unit,
-                        color = PwnMuted,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
-                }
-            }
-            VerticalRulerPicker(values = values, value = value, onValue = onValue, label = tickLabel)
-        }
-    }
-}
-
-/**
- * Sleep as this form records it: the night drawn on a 24-hour dial with a moon and a sun to
- * drag, and under it the same times as text with a pencil — tapping that row unfolds the two clock
- * wheels for anyone who knows the minutes exactly. Two instruments, one value.
- */
-@Composable
-private fun SleepCard(
-    startMinute: Int,
-    endMinute: Int,
-    endDay: LocalDate,
-    offsets: SleepDialOffsets = SleepDialOffsets(),
-    onStart: (Int) -> Unit,
-    onEnd: (Int) -> Unit,
-) {
-    var editing by rememberSaveable { mutableStateOf(false) }
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                stringResource(R.string.measurement_sleep_title),
-                color = PwnMuted,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            SleepDial(startMinute, endMinute, onStart, onEnd, endDay = endDay, offsets = offsets)
-            Spacer(Modifier.height(12.dp))
-            Surface(
-                onClick = { editing = !editing },
-                // The row unfolds the two wheels, and without the standard actions a screen reader
-                // would hear the times and nothing about whether the wheels were open.
-                modifier = Modifier.fillMaxWidth().semantics {
-                    if (editing) {
-                        collapse {
-                            editing = false
-                            true
-                        }
-                    } else {
-                        expand {
-                            editing = true
-                            true
-                        }
-                    }
-                },
-                shape = RoundedCornerShape(PwnCorners.large),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    PwnGlyph(R.drawable.ic_art_sleep, SleepIcon, PwnIndigoSoft, null, Modifier.size(40.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.sleep_time_label),
-                            color = PwnMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Text(
-                            stringResource(
-                                R.string.sleep_clock_summary,
-                                clockText(startMinute),
-                                clockText(endMinute),
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Icon(Icons.Outlined.Edit, null, tint = PwnMuted, modifier = Modifier.size(20.dp))
-                }
-            }
-            InlineReveal(editing) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ClockTimePickerCard(
-                        label = stringResource(R.string.sleep_start),
-                        minuteOfDay = startMinute,
-                        onValue = onStart,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ClockTimePickerCard(
-                        label = stringResource(R.string.sleep_end),
-                        minuteOfDay = endMinute,
-                        onValue = onEnd,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Pulse gets a slider rather than a ruler: the useful range is a hundred beats wide, and
- * a hundred units is the one span where a slider still resolves a single unit per few pixels.
- */
-@Composable
-private fun PulseSliderCard(bpm: Int, onBpm: (Int) -> Unit) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp)) {
-            Text(
-                "${stringResource(R.string.heart_rate)} (${stringResource(R.string.unit_bpm)})",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    bpm.toString(),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.size(8.dp))
-                Text(
-                    stringResource(R.string.unit_bpm),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            PulseTickSlider(bpm = bpm, onBpm = onBpm)
-            PulseScaleLabels()
-        }
-    }
-}
-
-/** The beats printed under the pulse scale: every other tall tick, from the first one in range. */
-private val PULSE_LABELS = (40..PULSE_MAX step 40).toList()
-
-/** Where [bpm] falls along the pulse track, from 0 at [PULSE_MIN] to 1 at [PULSE_MAX]. */
-private fun pulseFraction(bpm: Int): Float =
-    (bpm.coerceIn(PULSE_MIN, PULSE_MAX) - PULSE_MIN) / (PULSE_MAX - PULSE_MIN).toFloat()
-
-/**
- * The printed numbers under the pulse scale, each standing on the beat it names.
- *
- * Spread evenly under a track that runs 30-250, numbers for a 40-140 scale would put the "100"
- * where the thumb means about 162 beats. Each is placed at its
- * own share of the width, over a tall tick, and kept inside the card at the two ends. Placed
- * relative, so a right-to-left layout mirrors them together with the track above.
- */
-@Composable
-private fun PulseScaleLabels() {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Layout(
-        content = {
-            PULSE_LABELS.forEach { Text(it.toString(), color = color, style = MaterialTheme.typography.labelSmall) }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) { measurables, constraints ->
-        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
-        val width = constraints.maxWidth
-        layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
-            placeables.forEachIndexed { index, placeable ->
-                val centre = pulseFraction(PULSE_LABELS[index]) * width
-                val room = (width - placeable.width).coerceAtLeast(0)
-                placeable.placeRelative((centre - placeable.width / 2f).roundToInt().coerceIn(0, room), 0)
-            }
-        }
-    }
-}
-
-/**
- * A slider of the app's own rather than Material's: a thin track, a plain round thumb, and a tick scale
- * under it — a mark every five beats, taller every twenty, with every other tall one numbered.
- *
- * The whole control is a finger's height, the track and thumb centred in its upper part and the
- * ticks under them, so the band a touch lands in is the platform's minimum rather than the strip
- * the drawing happens to need. It runs the way the layout reads: in a right-to-left language the
- * pulse fills from the right, under numbers that count from the right, as Material's own sliders
- * elsewhere in the app do.
- */
-@Composable
-private fun PulseTickSlider(bpm: Int, onBpm: (Int) -> Unit) {
-    val name = stringResource(R.string.heart_rate)
-    val description = "$bpm ${stringResource(R.string.unit_bpm)}"
-    val track = MaterialTheme.colorScheme.outline
-    val accent = MaterialTheme.colorScheme.primary
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    // The rulers' treatment, for the rulers' reason: a tap and a drag are the whole of this
-    // control, and neither is a gesture a screen reader can perform — heard but unmovable, the
-    // scale would be a readout. The beats are listed rather than rebuilt because a drag
-    // recomposes this on every frame, which is what the weight and height ladders above do too.
-    val choices = remember { (PULSE_MIN..PULSE_MAX).toList() }
-    val increase = stringResource(R.string.ruler_increase)
-    val decrease = stringResource(R.string.ruler_decrease)
-    // A fixed height, not a minimum: a Canvas is a Spacer, which measures itself 0dp tall under a
-    // minimum and is then centred in the 48dp it is stretched to — so the drawing would hang 24dp low
-    // and the ticks would run through the beats printed under the control.
-    Canvas(
-        Modifier.fillMaxWidth()
-            .height(PwnDimensions.minimumTarget)
-            .semantics {
-                // The name is what is being set and the state is where it stands, the split the
-                // portion slider makes: "72 bpm" alone would be a value with nothing saying of what.
-                contentDescription = name
-                stateDescription = description
-                progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = bpm.coerceIn(PULSE_MIN, PULSE_MAX).toFloat(),
-                    range = PULSE_MIN.toFloat()..PULSE_MAX.toFloat(),
-                    steps = choices.size - 2,
-                )
-                setProgress { target ->
-                    onBpm(target.roundToInt().coerceIn(PULSE_MIN, PULSE_MAX))
-                    true
-                }
-                customActions = listOf(
-                    CustomAccessibilityAction(increase) { stepRuler(choices, bpm - PULSE_MIN, 1, onBpm) },
-                    CustomAccessibilityAction(decrease) { stepRuler(choices, bpm - PULSE_MIN, -1, onBpm) },
-                )
-            }
-            // With only a tap and a drag, a hardware keyboard, a D-pad or Switch Access could hear
-            // the pulse and never reach it. The arrows step one beat, the
-            // same step the accessibility actions take, and left and right follow the layout.
-            .onPreviewKeyEvent { event ->
-                val step = pulseKeyStep(event.key, rtl)
-                if (event.type != KeyEventType.KeyDown || step == null) return@onPreviewKeyEvent false
-                stepRuler(choices, bpm - PULSE_MIN, step, onBpm)
-                true
-            }
-            .focusable(interactionSource = interaction)
-            .pointerInput(rtl) {
-                detectTapGestures { pos -> onBpm(pulseAt(pos.x, size.width, rtl)) }
-            }
-            .pointerInput(rtl) {
-                detectHorizontalDragGestures { change, _ ->
-                    change.consume()
-                    onBpm(pulseAt(change.position.x, size.width, rtl))
-                }
-            },
-    ) {
-        val trackY = PULSE_TRACK_Y.toPx()
-        val filled = pulseFraction(bpm) * size.width
-        // Drawn left to right and mirrored whole in a right-to-left layout, the way the touch
-        // maths below mirror, so the fill always grows from the side the numbers start at.
-        scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f) {
-            drawLine(track, Offset(0f, trackY), Offset(size.width, trackY), 4.dp.toPx(), StrokeCap.Round)
-            drawLine(accent, Offset(0f, trackY), Offset(filled, trackY), 4.dp.toPx(), StrokeCap.Round)
-            for (v in PULSE_MIN..PULSE_MAX step 5) {
-                val x = pulseFraction(v) * size.width
-                val tall = if (v % 20 == 0) 8.dp.toPx() else 5.dp.toPx()
-                drawLine(
-                    color = track,
-                    start = Offset(x, trackY + 12.dp.toPx()),
-                    end = Offset(x, trackY + 12.dp.toPx() + tall),
-                    strokeWidth = 1.5.dp.toPx(),
-                )
-            }
-            // Keyboard focus needs a mark of its own; the thumb alone looks the same either way.
-            if (focused) {
-                drawCircle(accent, 14.dp.toPx(), Offset(filled, trackY), style = Stroke(2.dp.toPx()))
-            }
-            drawCircle(accent, 10.dp.toPx(), Offset(filled, trackY))
-        }
-    }
-}
-
-/**
- * How far down the pulse control its track runs. The thumb reaches 10dp above it and the tall ticks
- * end 20dp below it, so the whole drawing sits inside the control's 48dp minimum height.
- */
-private val PULSE_TRACK_Y = 20.dp
-
-/** Which way one arrow key moves the pulse, or null for a key that is not an arrow. */
-private fun pulseKeyStep(key: Key, rtl: Boolean): Int? = when (key) {
-    Key.DirectionUp -> 1
-    Key.DirectionDown -> -1
-    Key.DirectionRight -> if (rtl) -1 else 1
-    Key.DirectionLeft -> if (rtl) 1 else -1
-    else -> null
-}
-
-private fun pulseAt(x: Float, width: Int, rtl: Boolean): Int {
-    val along = if (rtl) width - x else x
-    return (PULSE_MIN + along / width * (PULSE_MAX - PULSE_MIN)).roundToInt().coerceIn(PULSE_MIN, PULSE_MAX)
-}
-
-@Composable
-private fun MeasurementHistoryRow(entry: JournalEntry, mode: String, imperial: Boolean) {
-    val clock = entry.clockZone(ZoneId.systemDefault())
-    val time = dayMonthClock(Instant.ofEpochMilli(entry.occurredAt).atZone(clock), rememberDayMonth())
-    // One stop for the reading and its time. No chevron: the row opens nothing, and an arrow on
-    // it would promise a tap that does nothing and read a punctuation mark out as a stop of its own.
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PwnGlyph(
-            measurementArt(mode),
-            measurementIcon(mode),
-            PwnIndigoSoft,
-            null,
-            Modifier.size(40.dp),
-        )
-        Column(Modifier.weight(1f)) {
-            Text(entry.measurementSummary(mode, imperial), fontWeight = FontWeight.SemiBold)
-            Text(time, color = PwnMuted, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
-private fun JournalEntry.measurementSummary(mode: String, imperial: Boolean): String = when {
-    // The mode being browsed decides, not field presence: a row carrying both weight and height
-    // must read as a height under the height tab, not as the weight that happens to be on it too.
-    mode == "HEIGHT" && measurementHeightCm != null -> heightSummary(measurementHeightCm, imperial)
-
-    // Stored in kilograms and centimetres; printed on the scale the picker above this list is
-    // printed on, or the history contradicts the wheel it sits under.
-    measurementWeightKg != null -> if (imperial) {
-        "${imperialWeight(measurementWeightKg).shown()} ${stringResource(R.string.unit_lb)}"
-    } else {
-        stringResource(R.string.measurement_weight_value, measurementWeightKg.shown())
-    }
-
-    measurementHeightCm != null -> heightSummary(measurementHeightCm, imperial)
-
-    measurementHeartRateBpm != null ->
-        stringResource(R.string.measurement_heart_rate_value, measurementHeartRateBpm)
-
-    sleepStartAt != null && sleepEndAt != null -> {
-        val minutes = ((sleepEndAt - sleepStartAt).coerceAtLeast(0) / 60_000).toInt()
-        stringResource(R.string.measurement_sleep_value, minutes / 60, minutes % 60)
-    }
-
-    // Whichever of the three the row actually carries, named: a waist alone is the common one, and
-    // "80" with no word in front of it could be any of them.
-    mode == "GIRTH" && girthCm().isNotEmpty() -> vitalFigures(GIRTH_VITAL_ORDER, imperial)
-
-    else -> title
-}
-
-@Composable
-private fun heightSummary(heightCm: Int, imperial: Boolean): String =
-    if (imperial) imperialHeight(heightCm) else stringResource(R.string.measurement_height_value, heightCm)
-
-@Composable
-private fun MeasurementFields(
-    mode: String,
-    weightKg: Double,
-    heightCm: Int,
-    heartRateBpm: Int,
-    sleepStartMinute: Int,
-    sleepEndMinute: Int,
-    sleepEndDay: LocalDate,
-    sleepOffsets: SleepDialOffsets = SleepDialOffsets(),
-    unitSystem: String,
-    source: String,
-    /** Changes the tab; none on a saved row, which draws no strip — see [measurementTabsOffered]. */
-    onMode: ((String) -> Unit)?,
-    onWeightKg: (Double) -> Unit,
-    onHeightCm: (Int) -> Unit,
-    onHeartRateBpm: (Int) -> Unit,
-    onSensorHeartRateBpm: (Int) -> Unit,
-    onSleepStartMinute: (Int) -> Unit,
-    onSleepEndMinute: (Int) -> Unit,
-    girthCm: Map<Vital, Int>,
-    onGirthCm: (Vital, Int) -> Unit,
-) {
-    val metric = unitSystem == "METRIC"
-    val locale = LocalLocale.current.platformLocale
-    val weightValue = weightTick(weightKg, metric)
-    val heightValue = heightTick(heightCm, metric)
-    // Remembered, not rebuilt: these are 3 800 and 200 boxed Ints, and the rulers below recompose
-    // on every frame of a drag. Only the unit system can change what is in them.
-    val weightChoices = remember(metric) { weightTicks(metric).toList() }
-    val heightChoices = remember(metric) { heightTicks(metric).toList() }
-    if (onMode != null) {
-        MeasurementTabs(mode, onMode)
-        Spacer(Modifier.height(14.dp))
-    }
-    when (mode) {
-        "WEIGHT" -> {
-            val unit = stringResource(if (metric) R.string.unit_kg else R.string.unit_lb)
-            RulerCard(
-                label = "${stringResource(R.string.weight)} ($unit)",
-                headline = String.format(locale, "%.1f", weightValue / 10.0),
-                values = weightChoices,
-                value = weightValue,
-                tickLabel = { String.format(locale, "%.1f", it / 10.0) },
-                onValue = { onWeightKg(weightOfTick(it, metric)) },
-            )
-        }
-
-        "HEIGHT" -> {
-            VerticalRulerCard(
-                label = if (metric) {
-                    "${stringResource(R.string.height)} (${stringResource(R.string.unit_cm)})"
-                } else {
-                    stringResource(R.string.height)
-                },
-                headline = if (metric) heightValue.toString() else "${heightValue / 12}′ ${heightValue % 12}″",
-                unit = if (metric) stringResource(R.string.unit_cm) else "",
-                values = heightChoices,
-                value = heightValue,
-                tickLabel = { if (metric) it.toString() else "${it / 12}′ ${it % 12}″" },
-                onValue = { onHeightCm(heightOfTick(it, metric)) },
-            )
-        }
-
-        "HEART_RATE" -> {
-            PulseSliderCard(heartRateBpm, onHeartRateBpm)
-            Spacer(Modifier.height(10.dp))
-            PulseMeasureCard(onMeasured = onSensorHeartRateBpm)
-        }
-
-        "GIRTH" -> GIRTH_VITAL_ORDER.forEachIndexed { index, vital ->
-            if (index > 0) Spacer(Modifier.height(10.dp))
-            GirthRuler(
-                vital = vital,
-                cm = girthCm[vital],
-                metric = metric,
-                onCm = { onGirthCm(vital, it) },
-            )
-        }
-
-        "SLEEP" -> SleepCard(
-            startMinute = sleepStartMinute,
-            endMinute = sleepEndMinute,
-            endDay = sleepEndDay,
-            offsets = sleepOffsets,
-            onStart = onSleepStartMinute,
-            onEnd = onSleepEndMinute,
-        )
-
-        else -> {
-            val weightUnit = stringResource(if (metric) R.string.unit_kg else R.string.unit_lb)
-            val heightUnit = stringResource(R.string.unit_cm)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WheelPickerCard(
-                    label = stringResource(R.string.weight),
-                    value = weightValue,
-                    values = weightChoices,
-                    formatter = { "${String.format(locale, "%.1f", it / 10.0)} $weightUnit" },
-                    onValue = { onWeightKg(weightOfTick(it, metric)) },
-                    modifier = Modifier.weight(1f),
-                )
-                WheelPickerCard(
-                    label = stringResource(R.string.height),
-                    value = heightValue,
-                    values = heightChoices,
-                    formatter = {
-                        if (metric) "$it $heightUnit" else "${it / 12}′ ${it % 12}″"
-                    },
-                    onValue = { onHeightCm(heightOfTick(it, metric)) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-    // Only a reading that came from somewhere else says where. "Source: Manual" under a form the
-    // reader has just typed into is a line saying what typing into a form means — and the sentence
-    // about the Sync tab under it belongs to the Sync tab.
-    if (source.isNotBlank() && source != "MANUAL") {
-        Spacer(Modifier.height(12.dp))
-        Text(
-            stringResource(R.string.measurement_source_value, measurementSourceLabel(source)),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 /**
  * The row's payload with the girths that were actually measured written into it.
  *
@@ -3848,87 +2811,6 @@ internal fun girthPayload(existing: String?, girths: Map<Vital, Int>, touched: S
     if (!json.has("schema")) json.put("schema", 1)
     return json.toString().takeIf { GIRTH_VITAL_ORDER.any { vital -> json.has(vital.key) } }
         ?: existing
-}
-
-/**
- * One circumference on a ruler, in the unit the profile reads in.
- *
- * Stored in centimetres whatever the ruler showed, which is the rule every measurement in this app
- * follows: the unit system decides what is drawn, never what is written down. A girth nobody has
- * measured opens on a plain middle value and says, above the number, that it has not been measured
- * — so that the figure under the tape is never mistaken for one somebody took.
- */
-@Composable
-private fun GirthRuler(vital: Vital, cm: Int?, metric: Boolean, onCm: (Int) -> Unit) {
-    val unit = stringResource(if (metric) R.string.unit_cm else R.string.unit_in)
-    val shownCm = cm ?: GIRTH_DEFAULT_CM.getValue(vital)
-    val value = girthTick(shownCm, metric)
-    val choices = remember(metric, vital) { girthTicks(vital, metric).toList() }
-    RulerCard(
-        label = "${stringResource(vital.titleRes)} ($unit)",
-        headline = if (cm == null) stringResource(R.string.measurement_girth_untouched) else value.toString(),
-        values = choices,
-        value = value,
-        tickLabel = Int::toString,
-        onValue = { picked -> onCm(girthOfTick(picked, vital, metric)) },
-    )
-}
-
-/*
- * What the measurement rulers draw and what they hand back. A ruler draws the profile's unit and the
- * row stores kilograms and centimetres, so every tick is converted on the way out and back again on
- * the way in, and the trip has to land on the tick it left from: truncating both ways would make
- * 67 in convert back to the same 170 cm it came from, pinning the imperial ruler to one value
- * no matter the drag. Weight ticks are tenths of a kilogram or of a pound, height and girth ticks
- * whole centimetres or inches.
- */
-
-internal fun weightTicks(metric: Boolean): IntRange = if (metric) 200..4_000 else 441..8_818
-
-internal fun weightTick(kg: Double, metric: Boolean): Int =
-    (kg * (if (metric) 1.0 else POUNDS_IN_A_KILOGRAM) * 10).roundToInt()
-
-internal fun weightOfTick(tick: Int, metric: Boolean): Double =
-    (tick / 10.0 / (if (metric) 1.0 else POUNDS_IN_A_KILOGRAM)).coerceIn(PLAUSIBLE_KG)
-
-internal fun heightTicks(metric: Boolean): IntRange = if (metric) 50..250 else 20..98
-
-internal fun heightTick(cm: Int, metric: Boolean): Int =
-    if (metric) cm else (cm * INCHES_IN_A_CENTIMETRE).roundToInt()
-
-internal fun heightOfTick(tick: Int, metric: Boolean): Int =
-    (if (metric) tick else (tick / INCHES_IN_A_CENTIMETRE).roundToInt()).coerceIn(50, 250)
-
-internal fun girthTicks(vital: Vital, metric: Boolean): IntRange {
-    val range = girthRulerCm(vital)
-    return girthTick(range.first, metric)..girthTick(range.last, metric)
-}
-
-internal fun girthTick(cm: Int, metric: Boolean): Int = if (metric) cm else imperialGirth(cm.toDouble()).roundToInt()
-
-internal fun girthOfTick(tick: Int, vital: Vital, metric: Boolean): Int {
-    val range = girthRulerCm(vital)
-    return (if (metric) tick else (tick * CENTIMETRES_IN_AN_INCH).roundToInt()).coerceIn(range.first, range.last)
-}
-
-@Composable
-internal fun measurementSourceLabel(source: String): String = if (source in
-    IMPORTED_SOURCES
-) {
-    source
-} else {
-    stringResource(
-        when (source) {
-            "HEALTH_CONNECT" -> R.string.measurement_source_health_connect
-            "BLUETOOTH_SCALE" -> R.string.measurement_source_scale
-            "BLUETOOTH_HEART_RATE" -> R.string.direct_bluetooth_heart_rate
-            "WATCH" -> R.string.measurement_source_watch
-            "FITNESS_MACHINE" -> R.string.measurement_source_machine
-            "PHONE_USAGE_ESTIMATE" -> R.string.measurement_source_phone_estimate
-            "PHONE_SENSOR" -> R.string.measurement_source_phone_sensor
-            else -> R.string.measurement_source_manual
-        },
-    )
 }
 
 /**
@@ -4100,7 +2982,7 @@ private fun RepCounterCard(
 
     // A set runs with nobody touching the screen for longer than most timeouts, and a phone that
     // dozes off stops delivering the samples — then, behind its lock, the app with them. The pulse
-    // card below keeps it awake for the same reason.
+    // page keeps it awake for the same reason.
     val view = LocalView.current
     // Nothing to keep the phone awake or the sensor on for once the count is lost.
     val counting = running && !interrupted
@@ -4155,378 +3037,105 @@ private fun RepCounterCard(
         }
     }
 
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.rep_counter_title),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.labelLarge,
+        )
+        // Where the phone goes for this exercise, as Freestyle's page says it.
+        phonePlacementRes(spec.code)?.let {
             Text(
-                stringResource(R.string.rep_counter_title),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.labelLarge,
+                stringResource(it),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // Where the phone goes for this exercise, as Freestyle's page says it.
-            phonePlacementRes(spec.code)?.let {
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(it),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    reps.toString(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(
+                        R.string.rep_counter_rate,
+                        "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}",
+                        // In the decimal mark of the sentence it stands in: "0,85 Гц", not "0.85".
+                        String.format(LocalLocale.current.platformLocale, "%.2f", count.cadenceHz),
+                    ),
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (interrupted) {
                     Text(
-                        reps.toString(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        stringResource(R.string.track_count_interrupted),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
+                }
+                // Only for a set that actually left the ground: push-ups have no flight time,
+                // and "0 cm" under every exercise is noise.
+                if (count.bestJumpM > 0.0) {
                     Text(
                         stringResource(
-                            R.string.rep_counter_rate,
-                            "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}",
-                            // In the decimal mark of the sentence it stands in: "0,85 Гц", not "0.85".
-                            String.format(LocalLocale.current.platformLocale, "%.2f", count.cadenceHz),
+                            R.string.rep_counter_jump,
+                            (count.bestJumpM * 100).roundToInt(),
                         ),
                         color = PwnMuted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    if (interrupted) {
-                        Text(
-                            stringResource(R.string.track_count_interrupted),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    // Only for a set that actually left the ground: push-ups have no flight time,
-                    // and "0 cm" under every exercise is noise.
-                    if (count.bestJumpM > 0.0) {
-                        Text(
-                            stringResource(
-                                R.string.rep_counter_jump,
-                                (count.bestJumpM * 100).roundToInt(),
-                            ),
-                            color = PwnMuted,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
                 }
-                // On the left of Start, as on the session of an exercise the phone does not count:
-                // the templates are the other way to begin, and these exercises draw this card
-                // instead of that session. Not while counting, when there is nothing to begin.
-                if (!running) {
-                    onTemplates?.let {
-                        TemplatesButton(it, ButtonDefaults.MinHeight)
-                        Spacer(Modifier.width(8.dp))
-                    }
+            }
+            // On the left of Start, as on the session of an exercise the phone does not count:
+            // the templates are the other way to begin, and these exercises draw this card
+            // instead of that session. Not while counting, when there is nothing to begin.
+            if (!running) {
+                onTemplates?.let {
+                    TemplatesButton(it, ButtonDefaults.MinHeight)
+                    Spacer(Modifier.width(8.dp))
                 }
-                when {
-                    sensor == null -> Text(
-                        stringResource(R.string.rep_counter_missing),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+            }
+            when {
+                sensor == null -> Unit
 
-                    running -> TextButton(onClick = {
-                        running = false
-                        watchSignal()
-                        seconds = ((SystemClock.elapsedRealtime() - startedAt) / 1_000L).toInt()
-                        // Counted once more, to the end: the last look was up to half a second ago.
-                        if (!interrupted) reps = RepCounter.count(samples, profile, handled = true).reps
-                        onStop(if (interrupted) 0 else reps, seconds)
-                    }) {
-                        Text(stringResource(R.string.editor_rest_stop))
-                    }
+                running -> TextButton(onClick = {
+                    running = false
+                    watchSignal()
+                    seconds = ((SystemClock.elapsedRealtime() - startedAt) / 1_000L).toInt()
+                    // Counted once more, to the end: the last look was up to half a second ago.
+                    if (!interrupted) reps = RepCounter.count(samples, profile, handled = true).reps
+                    onStop(if (interrupted) 0 else reps, seconds)
+                }) {
+                    Text(stringResource(R.string.editor_rest_stop))
+                }
 
-                    // Tonal, not filled: Save is the form's one filled action, and a second solid
-                    // button beside it would make the two equally loud.
-                    else -> FilledTonalButton(onClick = {
-                        samples.clear()
-                        count = RepCount(0, 0.0, 0.0)
-                        reps = 0
-                        seconds = 0
-                        interrupted = false
-                        startedAt = SystemClock.elapsedRealtime()
-                        running = true
-                    }) {
-                        Text(stringResource(R.string.rep_counter_start))
-                    }
+                // Tonal, not filled: Save is the form's one filled action, and a second solid
+                // button beside it would make the two equally loud.
+                else -> FilledTonalButton(onClick = {
+                    samples.clear()
+                    count = RepCount(0, 0.0, 0.0)
+                    reps = 0
+                    seconds = 0
+                    interrupted = false
+                    startedAt = SystemClock.elapsedRealtime()
+                    running = true
+                }) {
+                    Text(stringResource(R.string.rep_counter_start))
                 }
             }
         }
-    }
-}
-
-/**
- * The rate the chest recordings this was tuned against were captured at. The estimator reads the
- * real rate off the timestamps, so a phone that delivers faster loses nothing.
- */
-private const val PULSE_SENSOR_RATE_US = 33_000
-
-/** How often to ask whether there is enough recording yet, once past [HEARTBEAT_MEASURE_SECONDS]. */
-private const val RECHECK_EVERY_SECONDS = 5
-
-/**
- * Measures a pulse from the phone lying on the chest, so a heart rate can be logged without a strap.
- *
- * The eyes are on the chest, not the screen, for the whole measurement — which is why every
- * transition is a sound as well as a number: three short beeps count 3…2…1, one prompt starts the
- * listening, and a double acknowledgement means there is a result to look at.
- *
- * The number lands in the picker below, where it can be corrected. See [Ballistocardiogram] for
- * what is actually being measured, and why holding still matters more than holding a breath.
- */
-@Composable
-private fun PulseMeasureCard(onMeasured: (Int) -> Unit) {
-    val context = LocalContext.current
-    val sensors = remember { context.getSystemService(SensorManager::class.java) }
-    val sensor = remember { sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) }
-    val samples = remember { mutableListOf<Accel>() }
-    var run by remember { mutableIntStateOf(0) }
-    var running by remember { mutableStateOf(false) }
-    var countdown by remember { mutableIntStateOf(0) }
-    var seconds by remember { mutableIntStateOf(0) }
-    var result by remember { mutableStateOf<Ballistocardiogram.Result?>(null) }
-
-    val tones = rememberToneGenerator()
-
-    DisposableEffect(running) {
-        val listener = if (running && sensor != null) {
-            object : SensorEventListener {
-                override fun onSensorChanged(event: SensorEvent) {
-                    samples += Accel(event.timestamp, event.values[0], event.values[1], event.values[2])
-                }
-
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-            }.also { sensors.registerListener(it, sensor, PULSE_SENSOR_RATE_US) }
-        } else {
-            null
-        }
-        onDispose { listener?.let(sensors::unregisterListener) }
-    }
-
-    // One pass: count down, listen, answer. Cancelling the effect — leaving the screen, pressing
-    // Cancel — stops the sensor with it, because `running` goes back to false either way.
-    var pass by remember { mutableStateOf<Job?>(null) }
-    LaunchedEffect(run) {
-        if (run == 0) return@LaunchedEffect
-        pass = coroutineContext.job
-        result = null
-        seconds = 0
-        for (i in HEARTBEAT_COUNTDOWN_SECONDS downTo 1) {
-            countdown = i
-            tones?.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
-            kotlinx.coroutines.delay(1_000)
-        }
-        // The prompt is deliberately outside the recording: a phone speaker is a vibration source,
-        // and its own start cue must not become the loudest event in the first signal window.
-        tones?.startTone(ToneGenerator.TONE_PROP_PROMPT, 200)
-        kotlinx.coroutines.delay(350)
-        countdown = 0
-        samples.clear()
-        running = true
-        val startedAt = SystemClock.elapsedRealtime()
-        // Listen for the minimum, then keep listening while the answer is still "not yet" — a faint
-        // signal needs more of it, and a strong one should not be made to wait for the worst case.
-        var elapsed = 0
-        var nextCheck = HEARTBEAT_MEASURE_SECONDS
-        var attempt: Ballistocardiogram.Result? = null
-        while (attempt !is Ballistocardiogram.Result.Ok && elapsed < HEARTBEAT_MAX_MEASURE_SECONDS) {
-            kotlinx.coroutines.delay(200)
-            elapsed = ((SystemClock.elapsedRealtime() - startedAt) / 1_000L).toInt()
-            seconds = elapsed
-            if (elapsed >= nextCheck) {
-                attempt = Ballistocardiogram.estimate(samples.toList())
-                nextCheck = elapsed + RECHECK_EVERY_SECONDS
-            }
-        }
-
-        running = false
-        result = attempt as? Ballistocardiogram.Result.Ok ?: Ballistocardiogram.estimate(samples.toList())
-        (result as? Ballistocardiogram.Result.Ok)?.let { onMeasured(it.estimate.bpm) }
-        tones?.startTone(ToneGenerator.TONE_PROP_ACK, 500)
-    }
-    // The activity stopping — the screen locked, another app in front — ends a pass as Cancel does.
-    // Behind the lock the sensor stops delivering and the tones the measurement is followed by may
-    // not sound: the pass would go on to an answer from part of a recording, or from the hand that
-    // pressed the power button, and put it in the picker unheard. Cancelled here and not left to
-    // the key, because a stopped activity recomposes nothing until it comes back.
-    LifecycleStartEffect(Unit) {
-        onStopOrDispose {
-            pass?.cancel()
-            run = 0
-            running = false
-            countdown = 0
-        }
-    }
-
-    val busy = countdown > 0 || running
-    // The phone is face-up on a chest for half a minute with nobody touching it, which is longer
-    // than most screen timeouts — and a phone that dozes off stops delivering sensor events.
-    val view = LocalView.current
-    DisposableEffect(busy) {
-        view.keepScreenOn = busy
-        onDispose { view.keepScreenOn = false }
-    }
-
-    // The heart and the title head the card; underneath, the filled Measure button anchors the
-    // start of the paragraph and the instructions wrap around it like a drop cap — beside it
-    // first, then full-width below. Theme containers rather than the fixed pale indigo, so dark
-    // mode gets its own deep card instead of a glowing light one.
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(PwnCorners.extraLarge),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PwnGlyph(
-                    R.drawable.ic_art_pulse,
-                    Icons.Outlined.MonitorHeart,
-                    MaterialTheme.colorScheme.surface,
-                    null,
-                    Modifier.size(40.dp),
-                )
-                Text(
-                    stringResource(R.string.pulse_measure_title),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                // How to hold the phone is worth reading once, on the first measurement ever
-                // taken. The shared dot names itself "What is this?" rather than repeating the
-                // card's title, which a screen reader would hear as a second Measure button.
-                HelpDot(title = stringResource(R.string.pulse_measure_title)) {
-                    Text(stringResource(R.string.pulse_measure_how, HEARTBEAT_MEASURE_SECONDS))
-                }
-            }
-            if (sensor == null) {
-                Text(
-                    stringResource(R.string.rep_counter_missing),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            } else {
-                // What is happening, in the middle, with the one thing to do about it under it.
-                Column(
-                    Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    val status = when {
-                        countdown > 0 -> "$countdown · ${stringResource(R.string.pulse_measure_place)}"
-
-                        running ->
-                            stringResource(R.string.breathing_seconds_value, seconds) +
-                                " · ${stringResource(R.string.pulse_measure_hold)}"
-
-                        result != null -> pulseResultText(result)
-
-                        else -> null
-                    }
-                    status?.let {
-                        Text(
-                            it,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                    if (busy) {
-                        FilledTonalButton(onClick = {
-                            run = 0
-                            running = false
-                            countdown = 0
-                        }) {
-                            Text(stringResource(R.string.common_cancel))
-                        }
-                    } else {
-                        // Filled and iconed: the one solid primary element on the card, so it
-                        // reads as the button it is and not as another chip of text.
-                        Button(onClick = { run++ }) {
-                            Icon(Icons.Outlined.MonitorHeart, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.pulse_measure_start))
-                        }
-                    }
-                }
-                result?.let { measured ->
-                    Text(
-                        pulseAdviceText(measured),
-                        color = if (pulseResultNeedsAttention(measured)) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                // The one figure in the app the phone itself produces, from a movement sensor
-                // rather than a pulse sensor. Saying so on the card is what keeps it a convenience
-                // rather than a measurement somebody acts on.
-                Text(
-                    stringResource(R.string.pulse_measure_disclaimer),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+        if (sensor == null) {
+            Text(
+                stringResource(R.string.rep_counter_missing),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
-
-/** Kept for the lifetime of the card and released with it: a leaked one holds an audio track open. */
-@Composable
-private fun rememberToneGenerator(): ToneGenerator? {
-    val tones = remember {
-        runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90) }.getOrNull()
-    }
-    DisposableEffect(tones) { onDispose { tones?.release() } }
-    return tones
-}
-
-@Composable
-private fun pulseResultText(result: Ballistocardiogram.Result?): String = when (result) {
-    is Ballistocardiogram.Result.Ok ->
-        "${result.estimate.bpm} ${stringResource(R.string.unit_bpm)}"
-
-    null -> "—"
-
-    else -> "?"
-}
-
-@Composable
-private fun pulseAdviceText(result: Ballistocardiogram.Result?): String = when (result) {
-    null -> stringResource(R.string.pulse_measure_ready)
-
-    is Ballistocardiogram.Result.Ok -> stringResource(
-        when {
-            result.estimate.hasExcessiveInterference -> R.string.pulse_measure_interference
-            result.estimate.spreadBpm > STEADY_SPREAD_BPM -> R.string.pulse_measure_unsteady
-            else -> R.string.pulse_measure_done
-        },
-    )
-
-    is Ballistocardiogram.Result.Poor -> stringResource(
-        if (result.reason == Ballistocardiogram.Failure.MOVING) {
-            R.string.pulse_measure_moving
-        } else {
-            R.string.pulse_measure_no_rhythm
-        },
-    )
-}
-
-private fun pulseResultNeedsAttention(result: Ballistocardiogram.Result?): Boolean = when (result) {
-    is Ballistocardiogram.Result.Ok ->
-        result.estimate.hasExcessiveInterference || result.estimate.spreadBpm > STEADY_SPREAD_BPM
-
-    is Ballistocardiogram.Result.Poor -> true
-
-    null -> false
-}
-
-/** Windows disagreeing by more than this are not reading one steady rhythm; say so rather than hide it. */
-private const val STEADY_SPREAD_BPM = 20
 
 /**
  * A stopwatch, counting up. Counting up rather than down on purpose: the useful question is "how
@@ -4765,761 +3374,20 @@ internal data class FoodState(
 
 /**
  * The five optional nutrients the "additional information" sheet can add, in the order it lists them.
- *
- * Each names a drawing rather than a Material icon. The icon set has nothing for fibre and nothing
- * for saturated fat, and a borrowed blade of grass, biscuit or water drop would leave a reader taking
- * the label's word for what the picture beside it meant. The drawn set covers all five, so no row
- * needs a fallback.
  */
-internal enum class ExtraNutrient(val labelRes: Int, val unitRes: Int, val art: Int) {
-    FIBER(R.string.editor_fiber, R.string.unit_grams, R.drawable.ic_art_fiber),
-    SUGAR(R.string.editor_sugar, R.string.unit_grams, R.drawable.ic_art_sugar),
-    SATURATED_FAT(R.string.editor_saturated_fat, R.string.unit_grams, R.drawable.ic_art_saturated_fat),
-    SODIUM(R.string.editor_sodium, R.string.unit_milligrams, R.drawable.ic_art_sodium),
-    CHOLESTEROL(R.string.editor_cholesterol, R.string.unit_milligrams, R.drawable.ic_art_cholesterol),
-    CAFFEINE(R.string.caffeine_title, R.string.unit_milligrams, R.drawable.ic_art_coffee),
-}
-
-@Composable
-private fun FoodFields(
-    state: FoodState,
-    catalogId: String?,
-    preserveServing: Boolean = false,
-    onState: (FoodState) -> Unit,
-    /** The row, portion and fat content just picked — or null once the name no longer is that row's. */
-    onCatalogPick: (DishItem?) -> Unit,
-) {
-    val locale = LocalLocale.current.platformLocale
-    val selectedFood = remember(catalogId) {
-        catalogId?.let(TOP_FOODS_BY_ID::get)
-    }
-    val pickFood: (TopFood) -> Unit = { food ->
-        onCatalogPick(DishItem(food, food.defaultPortion.grams))
-        onState(state.withCatalogFood(food, food.defaultPortion, locale))
-    }
-    val pickAtServing: (TopFood, Double?) -> Unit = { food, fat ->
-        onCatalogPick(DishItem(food, state.servingG, fat))
-        onState(state.withJournalCatalogFood(food, locale, fat))
-    }
-    var pickingJournalFood by rememberSaveable { mutableStateOf(false) }
-    if (preserveServing) {
-        TextButton(onClick = { pickingJournalFood = true }) { Text(stringResource(R.string.food_catalog_title)) }
-        if (pickingJournalFood) {
-            CatalogPickerDialog(
-                state.title,
-                onPick = { picked ->
-                    pickAtServing(picked, null)
-                    pickingJournalFood = false
-                },
-                onDismiss = { pickingJournalFood = false },
-            )
-        }
-    }
-
-    MealHeader(
-        title = state.title,
-        subtitle = state.subtitle,
-        // A name is not a nutrition figure: only the macro rows contradict a printed energy, and
-        // the label reader leaves the name for the person to type after applying one.
-        onTitle = {
-            onCatalogPick(null)
-            onState(state.copy(title = it.take(FOOD_NAME_MAX)))
-        },
-        onSubtitle = {
-            onCatalogPick(null)
-            onState(state.copy(subtitle = it.take(FOOD_SUBTITLE_MAX)))
-        },
-    )
-    if (selectedFood == null && state.title.trim().length >= CATALOG_INLINE_QUERY_MIN) {
-        val suggestions = rememberFoodSearch(state.title, limit = 3)
-        if (suggestions.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            CatalogInlineSuggestions(suggestions) { food ->
-                if (preserveServing) {
-                    pickAtServing(food, null)
-                } else {
-                    pickFood(food)
-                }
-            }
-        }
-    }
-    selectedFood?.let { food ->
-        Spacer(Modifier.height(10.dp))
-        CatalogPortions(
-            food = food,
-            selectedGrams = state.servingG,
-            selectedFat = state.per100Of(state.fat).takeIf { food.fatSteps.isNotEmpty() },
-            // Each rail keeps the other's answer: the fat content the weight already on the form, and
-            // the portion the figures already on it, whichever fat content or correction they carry.
-            onFat = { fat -> pickAtServing(food, fat) },
-        ) { picked -> onState(state.atServing(picked.grams)) }
-    }
-    Spacer(Modifier.height(14.dp))
-    // What "+" means when the field is still empty. The catalogue's own serving where the food is
-    // known, and otherwise the hundred grams every per-100 figure is quoted against.
-    PortionWeightCard(
-        serving = state.serving,
-        start = selectedFood?.defaultPortion?.grams ?: PORTION_START_G,
-    ) { onState(state.copy(serving = it.decimalInput())) }
-    Spacer(Modifier.height(14.dp))
-    MealBasisSelector(state.basis, state.servingG) { onState(state.withBasis(it)) }
-    Spacer(Modifier.height(18.dp))
-    NutritionCard(state, onState)
-    Spacer(Modifier.height(14.dp))
-    ExtraNutrientsCard(state, onState)
-}
-
-/**
- * The catalogue itself, as a dialog: opened from the card above, and again from the photo sheet
- * when a product the camera missed has to be added by hand.
- */
-@Composable
-private fun CatalogPickerDialog(initialQuery: String, onPick: (TopFood) -> Unit, onDismiss: () -> Unit) {
-    var query by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
-    var groupName by rememberSaveable { mutableStateOf("") }
-    val selectedGroup = groupName.takeIf(String::isNotEmpty)?.let(FoodCategory::valueOf)
-    val results = rememberFoodSearchAnswer(query, selectedGroup, CATALOG_DIALOG_RESULT_LIMIT)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.food_catalog_title)) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it.take(FOOD_NAME_MAX) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    label = { Text(stringResource(R.string.food_catalog_search)) },
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PwnFilterChip(
-                        selected = selectedGroup == null,
-                        onClick = { groupName = "" },
-                        label = stringResource(R.string.food_group_all),
-                    )
-                    TOP_FOOD_GROUPS.forEach { group ->
-                        PwnFilterChip(
-                            selected = selectedGroup == group,
-                            onClick = { groupName = group.name },
-                            label = foodGroupLabel(group),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                // Null until the first answer: the dialog opens on a query, and an empty list there
-                // would say "nothing found" for the beat the search took.
-                if (results?.isEmpty() == true) {
-                    Text(
-                        stringResource(R.string.food_catalog_empty),
-                        color = PwnMuted,
-                        modifier = Modifier.padding(vertical = 24.dp),
-                    )
-                } else if (results != null) {
-                    LazyColumn(Modifier.fillMaxWidth()) {
-                        items(results, key = TopFood::id) { food ->
-                            CatalogFoodRow(food) { onPick(food) }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
-        },
-    )
-}
-
-/**
- * What the model saw, before any of it is believed.
- *
- * Three things are adjustable here because three things are guesses: which dish it is (the model's
- * runners-up are one tap away), how big the plate was, and what is actually in it. Only the weights
- * are pure invention — the dish comes from the classifier and the nutrition from the catalogue —
- * which is why the portion chips and the per-row grams are the loudest controls on the sheet.
- */
-@Composable
-internal fun PhotoDishSheet(photo: Uri, onDismiss: () -> Unit, onApply: (String, String, List<DishItem>) -> Unit) {
-    val context = LocalContext.current
-    val locale = LocalLocale.current.platformLocale
-    // null while the model is still running; empty means it finished and recognised nothing usable.
-    var guesses by remember(photo) { mutableStateOf<PhotoGuesses?>(null) }
-    // What a rebuilt activity brings back, a turn of the phone being one: the reading, as the
-    // labels and scores it is made of again ([restoredGuesses]), and the sheet as the person left
-    // it. Without them the sheet would come back recognising the photograph a second time, and on the
-    // model's first guess again — the dish chosen, the portion and every weight typed gone with the turn.
-    var savedGuesses by rememberSaveable(photo) { mutableStateOf<List<String>?>(null) }
-    var chosenAt by rememberSaveable(photo) { mutableIntStateOf(NO_GUESS) }
-    var portionName by rememberSaveable(photo) { mutableStateOf(PhotoPortion.MEDIUM.name) }
-    var rows by rememberSaveable(photo, stateSaver = PHOTO_ROWS_SAVER) { mutableStateOf(emptyList<PhotoRow>()) }
-    var adding by rememberSaveable(photo) { mutableStateOf(false) }
-    val steps = remember(photo) { mutableStateListOf<DishStep>() }
-
-    LaunchedEffect(photo) {
-        val kept = savedGuesses
-        val found = withContext(Dispatchers.Default) {
-            // A photograph that cannot be decoded, or a model that will not load, is a dialog that
-            // says nothing was recognised — never a crash in the middle of logging lunch. The log
-            // line is the only place a broken model asset is distinguishable from a blurry plate.
-            kept?.let(::restoredGuesses) ?: runCatching {
-                val scores = FoodRecognizer.scores(context, photo) { step -> steps += step }
-                photoGuesses(scores) { step -> steps += step }
-            }
-                .onFailure { Log.w("MealPhoto", "photo recognition failed", it) }
-                .getOrDefault(PhotoGuesses(emptyList(), emptyList()))
-        }
-        guesses = found
-        // Only a first reading opens the sheet on its best guess: one brought back keeps the dish,
-        // the portion and the weights that were on it.
-        if (kept == null) {
-            savedGuesses = found.saved()
-            chosenAt = found.chosen?.let { found.all.indexOf(it) } ?: NO_GUESS
-            rows = found.chosen?.items.orEmpty().rows()
-        }
-    }
-
-    val found = guesses
-    val dish = found?.all?.getOrNull(chosenAt)
-    val portion = PhotoPortion.entries.firstOrNull { it.name == portionName } ?: PhotoPortion.MEDIUM
-    val source = stringResource(R.string.photo_dish_source)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.photo_dish_title)) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).panelVerticalScroll(rememberScrollState())) {
-                if (found == null) {
-                    DishRecognitionProgress(steps)
-                } else if (dish == null) {
-                    // Plain products are the models' blind spot — neither has a class for a fried
-                    // egg or a boiled chicken breast. The catalogue does, and it is one tap away
-                    // rather than behind closing this dialog first.
-                    Text(stringResource(R.string.photo_dish_empty), color = PwnMuted)
-                    Spacer(Modifier.height(8.dp))
-                } else {
-                    PhotoDishGuesses(found, dish) { guess ->
-                        chosenAt = found.all.indexOf(guess)
-                        portionName = PhotoPortion.MEDIUM.name
-                        rows = guess.items.rows()
-                    }
-                    if (dish.confidence < LOW_CONFIDENCE) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(R.string.photo_dish_unsure),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PwnWarn,
-                        )
-                    }
-                    // The label's own words beside the products': a dish read as a plainer one of its kind
-                    // still says what its name does.
-                    val typical = remember(dish.label, rows) {
-                        FoodAllergens.named(dish.label) + rows.flatMap { it.food.allergens }
-                    }
-                    if (typical.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        FoodAllergenLine(typical)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    PhotoDishPortions(portion) { next ->
-                        // Rescaled from what is on screen, not from the template, so a product
-                        // added or a weight corrected by hand survives the change of portion.
-                        rows = rows.items().scaledBy(next.factor / portion.factor).rows()
-                        portionName = next.name
-                    }
-                    Spacer(Modifier.height(14.dp))
-                }
-                if (found != null) {
-                    PhotoDishItems(
-                        rows = rows,
-                        locale = locale,
-                        onGrams = { index, typed ->
-                            rows = rows.mapIndexed { at, row ->
-                                if (at == index) row.copy(grams = typed.decimalInput()) else row
-                            }
-                        },
-                        onRemove = { index -> rows = rows.filterIndexed { at, _ -> at != index } },
-                        onAdd = { adding = true },
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            // Enabled on the rows, not on the recognition: a photograph the models made nothing of
-            // still ends in a saved meal once the person adds a product by hand.
-            TextButton(
-                enabled = rows.items().any { it.grams > 0.0 },
-                onClick = {
-                    val kept = rows.items().filter { it.grams > 0.0 }
-                    val title = dish?.name?.localized(locale) ?: kept.first().food.name.localized(locale)
-                    onApply(title, source, kept)
-                },
-            ) { Text(stringResource(R.string.photo_dish_apply)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
-        },
-    )
-
-    if (adding) {
-        CatalogPickerDialog(
-            initialQuery = "",
-            onPick = { food ->
-                rows = rows + PhotoRow(food, food.defaultPortion.grams.asWeightText())
-                adding = false
-            },
-            onDismiss = { adding = false },
-        )
-    }
-}
-
-/** The plate recogniser thinking out loud, the same way the label reader does. */
-@Composable
-private fun DishRecognitionProgress(steps: List<DishStep>) {
-    val locale = LocalLocale.current.platformLocale
-    PhotoDishProgress(stringResource(R.string.photo_dish_working))
-    steps.takeLast(PROGRESS_LINES).forEach { step ->
-        Text(
-            step.spoken(locale),
-            style = MaterialTheme.typography.bodySmall,
-            color = PwnMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun DishStep.spoken(locale: Locale): String = when (this) {
-    DishStep.Decoding -> stringResource(R.string.photo_dish_step_decode)
-
-    is DishStep.Looking -> stringResource(
-        if (dishes) R.string.photo_dish_step_dishes else R.string.photo_dish_step_products,
-    )
-
-    is DishStep.Guessed -> stringResource(
-        R.string.photo_dish_step_guess,
-        name.localized(locale),
-        (confidence * PERCENT).roundToInt(),
-        items,
-    )
-
-    DishStep.Empty -> stringResource(R.string.photo_dish_step_empty)
-}
-
-private const val PERCENT = 100
-
-@Composable
-private fun PhotoDishProgress(text: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-        Text(text, color = PwnMuted)
-    }
-}
-
-/** Enough of the reader's train of thought to watch, not so much that it becomes a log file. */
-internal const val PROGRESS_LINES = 4
-
-/**
- * The guesses as two rows of chips, dishes and then plain foods, one of them selected: the photo model's best
- * answers of each kind. The dish stays one tap away when a vegetable in it was the surer answer, and the plain
- * food when a dish was. The runners-up are right often enough to offer.
- */
-@Composable
-private fun PhotoDishGuesses(guesses: PhotoGuesses, chosen: DishGuess, onChoose: (DishGuess) -> Unit) {
-    if (guesses.dishes.isNotEmpty()) {
-        PhotoGuessRow(stringResource(R.string.photo_dish_guess), guesses.dishes, chosen, onChoose)
-    }
-    if (guesses.dishes.isNotEmpty() && guesses.products.isNotEmpty()) Spacer(Modifier.height(10.dp))
-    if (guesses.products.isNotEmpty()) {
-        PhotoGuessRow(stringResource(R.string.photo_dish_guess_products), guesses.products, chosen, onChoose)
-    }
-}
-
-@Composable
-private fun PhotoGuessRow(label: String, row: List<DishGuess>, chosen: DishGuess, onChoose: (DishGuess) -> Unit) {
-    val locale = LocalLocale.current.platformLocale
-    Text(label, style = MaterialTheme.typography.labelMedium, color = PwnMuted)
-    Spacer(Modifier.height(6.dp))
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        row.forEach { guess ->
-            PwnFilterChip(
-                selected = guess == chosen,
-                onClick = { onChoose(guess) },
-                label = stringResource(
-                    R.string.photo_dish_match,
-                    guess.name.localized(locale),
-                    (guess.confidence * 100).roundToInt(),
-                ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun PhotoDishPortions(portion: PhotoPortion, onPortion: (PhotoPortion) -> Unit) {
-    Text(stringResource(R.string.photo_dish_portion), style = MaterialTheme.typography.labelMedium, color = PwnMuted)
-    Spacer(Modifier.height(6.dp))
-    // The three Russian labels need ~299dp of chip against the ~264dp a dialog leaves on a 360dp
-    // screen, so the last one would be handed ~53dp for a 90dp word and cut mid-word. The scroll is
-    // what the guess chips directly above already do with the same problem.
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        PhotoPortion.entries.forEach { option ->
-            PwnFilterChip(
-                selected = option == portion,
-                onClick = { onPortion(option) },
-                label = stringResource(option.labelRes),
-            )
-        }
-    }
-}
-
-@Composable
-private fun PhotoDishItems(
-    rows: List<PhotoRow>,
-    locale: Locale,
-    onGrams: (Int, String) -> Unit,
-    onRemove: (Int) -> Unit,
-    onAdd: () -> Unit,
-    /** False when the list was typed rather than recognised: there is no photo to caveat. */
-    fromPhoto: Boolean = true,
-) {
-    val items = rows.items()
-    val heading = stringResource(R.string.photo_dish_items)
-    val headingStyle = MaterialTheme.typography.labelMedium.copy(color = PwnMuted)
-    // Where the rows came from and what to do about a wrong one, beside the list rather than under
-    // its total; a list typed by hand has no photograph to caveat.
-    if (fromPhoto) {
-        HelpTitle(heading, style = headingStyle) { Text(stringResource(R.string.photo_dish_disclaimer)) }
-    } else {
-        Text(heading, style = headingStyle)
-    }
-    rows.forEachIndexed { index, row ->
-        DishItemRow(
-            row = row,
-            locale = locale,
-            onGrams = { typed -> onGrams(index, typed) },
-            onRemove = { onRemove(index) },
-        )
-    }
-    TextButton(onClick = onAdd) {
-        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(R.string.photo_dish_add))
-    }
-    Spacer(Modifier.height(4.dp))
-    Text(
-        stringResource(
-            R.string.photo_dish_total,
-            items.sumOf(DishItem::grams).asWeightText(locale),
-            items.photoCalories().asKcalText(),
-        ),
-        fontWeight = FontWeight.SemiBold,
-    )
-}
-
-/**
- * One product of a dish: what it is on the first line, how much of it on the second.
- *
- * A person assembling a dish thinks in pieces for some things and grams for others — two eggs, but
- * a hundred and forty grams of rice — so the field always takes grams and the buttons appear only
- * beside a food that is genuinely counted: an egg, a slice, a burger, a packet. Buckwheat's
- * "portion" is a bare 150 g somebody typed into the catalogue, and a button stepping by that is a
- * worse offer than the keyboard. Where the buttons do appear, the unit is named beside them
- * ("1 шт. · 50 г") so the step is never a mystery.
- */
-@Composable
-private fun DishItemRow(row: PhotoRow, locale: Locale, onGrams: (String) -> Unit, onRemove: () -> Unit) {
-    val portion = row.food.defaultPortion.takeIf { it.stepsInPieces }
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                row.food.name.localized(locale),
-                Modifier.weight(1f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            IconButton(onClick = onRemove, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                Icon(
-                    Icons.Outlined.Close,
-                    contentDescription = stringResource(R.string.photo_dish_remove),
-                )
-            }
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (portion != null) {
-                IconButton(onClick = {
-                    onGrams(row.grams.stepped(portion.grams, -1))
-                }, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                    Icon(
-                        Icons.Outlined.Remove,
-                        contentDescription = stringResource(R.string.dish_build_step_down),
-                    )
-                }
-            }
-            // The state-based field, as the other weight fields are, because the separator drawn over
-            // the stored dot is an output transformation. The rows stand by position, so the
-            // field is keyed by its food: a removed row's cursor and undo do not pass to a row of
-            // another food. Two rows of one food share no such key, and the row that moves up keeps
-            // the removed one's.
-            val grams = rememberSyncedText(row.grams, { onGrams(it.decimalInput()) }, row.food.id)
-            // A floor rather than a width, and whatever the row has left beyond it: at a large font
-            // size the digits and the unit beside them outgrow a fixed box.
-            OutlinedTextField(
-                state = grams.state,
-                inputTransformation = grams.handOff,
-                outputTransformation = rememberDecimalSeparator(),
-                modifier = Modifier.widthIn(min = 110.dp).weight(1f, fill = false),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                suffix = { Text(stringResource(R.string.unit_grams)) },
-            )
-            if (portion != null) {
-                IconButton(onClick = {
-                    onGrams(row.grams.stepped(portion.grams, 1))
-                }, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                    Icon(
-                        Icons.Outlined.Add,
-                        contentDescription = stringResource(R.string.dish_build_step_up),
-                    )
-                }
-            }
-        }
-        // Under the stepper rather than beside it: squeezed in after the two buttons and the field,
-        // the caption would have a few dozen dp of a dialog's width and be cut off without a mark.
-        if (portion != null) {
-            Text(
-                stringResource(
-                    R.string.dish_build_step,
-                    portion.label.localized(locale),
-                    portion.grams.asWeightText(locale),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-            )
-        }
-    }
-}
-
-/**
- * One portion more or less of this food, never below nothing. Rounded to whole grams: a scale in
- * the kitchen does not read 133.3, and neither should a row built by tapping a button.
- */
-internal fun String.stepped(portion: Double, direction: Int): String =
-    (number() + portion * direction).coerceAtLeast(0.0).roundToInt().toString()
-
-/**
- * A weight mid-edit is whatever was typed, including "1" on the way to "150" and "" on the way to
- * anything — the same string-first shape the rest of this form uses for every number a person can
- * touch.
- *
- * The fat content rides along untouched: nothing on this sheet offers it, but a row can arrive
- * carrying one, and a trip through here and back must not quietly turn 5% curd into whichever kind
- * the catalogue happens to list first.
- */
-internal data class PhotoRow(val food: TopFood, val grams: String, val fatPercent: Double? = null)
-
-/** [PhotoDishSheet]'s place for the guess it stands on while there is none: nothing was recognised. */
-private const val NO_GUESS = -1
-
-/** A row is three cells of a saved state: the catalogue id, the weight as typed, the fat content or nothing. */
-private const val SAVED_ROW_CELLS = 3
-
-/**
- * The sheet's rows across a rebuilt activity. A catalogue product is nothing a saved state carries,
- * so each row crosses as its id and comes back as that id's product ([TOP_FOODS_BY_ID]).
- */
-private val PHOTO_ROWS_SAVER = listSaver<List<PhotoRow>, String>(
-    save = { rows -> rows.savedRows() },
-    restore = { saved -> restoredRows(saved) },
-)
-
-internal fun List<PhotoRow>.savedRows(): List<String> =
-    flatMap { listOf(it.food.id, it.grams, it.fatPercent?.toString().orEmpty()) }
-
-/** The rows back out of [savedRows]; an id this build's catalogue does not hold goes with its weight. */
-internal fun restoredRows(saved: List<String>): List<PhotoRow> = saved.chunked(SAVED_ROW_CELLS)
-    .filter { it.size == SAVED_ROW_CELLS }
-    .mapNotNull { (id, grams, fat) -> TOP_FOODS_BY_ID[id]?.let { PhotoRow(it, grams, fat.toDoubleOrNull()) } }
-
-private fun List<DishItem>.rows(): List<PhotoRow> =
-    map { PhotoRow(it.food, it.grams.asWeightText(), it.fatPercent) }
-
-private fun List<PhotoRow>.items(): List<DishItem> = map { DishItem(it.food, it.grams.number(), it.fatPercent) }
-
-private enum class PhotoPortion(val factor: Double, val labelRes: Int) {
-    SMALL(0.7, R.string.photo_dish_small),
-    MEDIUM(1.0, R.string.photo_dish_medium),
-    LARGE(1.4, R.string.photo_dish_large),
-}
-
-@Composable
-internal fun CatalogInlineSuggestions(foods: List<TopFood>, onPick: (TopFood) -> Unit) {
-    PwnCard(Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(
-                stringResource(R.string.food_catalog_suggestions),
-                style = MaterialTheme.typography.labelMedium,
-                color = PwnMuted,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-            foods.forEach { food -> CatalogFoodRow(food) { onPick(food) } }
-        }
-    }
-}
-
-/**
- * A line of the catalogue: what the food is, and what a hundred grams of it costs.
- *
- * The picture is asked of the food, not of its shelf. Every entry has its category plate to
- * fall back on, and the couple of dozen foods people log every day are drawn one by one, since a
- * search for a banana that answers with the generic fruit bowl reads as a near miss even when the
- * row beneath it is exactly right.
- */
-@Composable
-internal fun CatalogFoodRow(food: TopFood, onClick: () -> Unit) {
-    val locale = LocalLocale.current.platformLocale
-    Row(
-        Modifier.fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Image(themePainterResource(food.art()), null, Modifier.size(40.dp))
-        Column(Modifier.weight(1f)) {
-            Text(food.name.localized(locale), fontWeight = FontWeight.SemiBold)
-            Text(food.detail.localized(locale), style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-            FoodAllergenLine(food.allergens)
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                stringResource(R.string.editor_kcal_value, food.nutrition.kcal.asKcalText()),
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                stringResource(R.string.food_catalog_per_100),
-                style = MaterialTheme.typography.bodySmall,
-                color = PwnMuted,
-            )
-        }
-    }
-}
-
-/**
- * What this kind of food usually contains, out of the fourteen a label has to declare — [typical],
- * as [FoodAllergens] reads it off one catalogue row or off every row a dish was made of.
- *
- * Two readings of the same line. For somebody who reported no allergens it is a quiet note naming
- * what is typically in this food. For somebody who did, the ones they react to are named first and
- * in the warning colour, because that is the whole reason they told the app.
- *
- * It never says a food is safe. An empty line means this matcher recognised nothing, which is not
- * the same as a packet that contains nothing, and the wording — "usually contains" — is chosen so
- * that no reading of it can be taken as a clearance.
- */
-@Composable
-internal fun FoodAllergenLine(typical: Set<Allergen>) {
-    if (typical.isEmpty()) return
-    val reacted = typical.intersect(LocalAllergyAnswer.current.allergens())
-    // Only what this person reported, where they reported anything: a warning that read "what you
-    // react to: milk, gluten" at somebody who reported only milk would be naming their allergy and
-    // somebody else's in one breath, and the next one it named would be ignored.
-    // map, not joinToString: the transform of a non-inline call cannot hold a composable, and
-    // the allergen's own name is one.
-    val named = if (reacted.isEmpty()) typical else reacted
-    val shown = named.map { stringResource(it.titleRes) }.joinToString()
-    Text(
-        stringResource(
-            if (reacted.isEmpty()) R.string.food_allergens_typical else R.string.food_allergens_yours,
-            shown,
-        ),
-        style = MaterialTheme.typography.bodySmall,
-        color = if (reacted.isEmpty()) PwnMuted else PwnWarn,
-        fontWeight = if (reacted.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
-    )
-}
-
-@Composable
-internal fun CatalogPortions(
-    food: TopFood,
-    selectedGrams: Double,
-    selectedFat: Double? = null,
-    onFat: ((Double) -> Unit)? = null,
-    onPick: (CatalogPortion) -> Unit,
-) {
-    val locale = LocalLocale.current.platformLocale
-    PwnCard(Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(12.dp)) {
-            // That these are reference averages, beside the portions they are averages of.
-            HelpTitle(
-                stringResource(R.string.food_catalog_portion),
-                style = MaterialTheme.typography.labelMedium.copy(color = PwnMuted),
-            ) { Text(stringResource(R.string.food_catalog_disclaimer)) }
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                food.portions.forEach { portion ->
-                    PwnFilterChip(
-                        selected = selectedGrams.sameWeightAs(portion.grams),
-                        onClick = { onPick(portion) },
-                        label = stringResource(
-                            R.string.food_catalog_portion_value,
-                            portion.label.localized(locale),
-                            portion.grams.asWeightText(locale),
-                        ),
-                    )
-                }
-            }
-            // Curd is one product sold at five fat contents, not five rows. The chip picks the
-            // percentage and the rest of the panel is recalculated from it.
-            if (food.fatSteps.isNotEmpty() && onFat != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    stringResource(R.string.food_catalog_fat),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = PwnMuted,
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val nearest = selectedFat?.let { fat -> food.fatSteps.minBy { abs(it - fat) } }
-                    food.fatSteps.forEach { step ->
-                        PwnFilterChip(
-                            selected = step == nearest,
-                            onClick = { onFat(step) },
-                            label = stringResource(R.string.food_catalog_fat_value, step.asGramText(locale)),
-                        )
-                    }
-                }
-            }
-        }
-    }
+internal enum class ExtraNutrient(val labelRes: Int, val unitRes: Int) {
+    FIBER(R.string.editor_fiber, R.string.unit_grams),
+    SUGAR(R.string.editor_sugar, R.string.unit_grams),
+    SATURATED_FAT(R.string.editor_saturated_fat, R.string.unit_grams),
+    SODIUM(R.string.editor_sodium, R.string.unit_milligrams),
+    CHOLESTEROL(R.string.editor_cholesterol, R.string.unit_milligrams),
+    CAFFEINE(R.string.caffeine_title, R.string.unit_milligrams),
 }
 
 internal fun FoodState.withJournalCatalogFood(food: TopFood, locale: Locale, fatPercent: Double? = null): FoodState =
     withCatalogFood(food, food.defaultPortion, locale, fatPercent).copy(serving = serving)
 
-private fun FoodState.withCatalogFood(
+internal fun FoodState.withCatalogFood(
     food: TopFood,
     portion: CatalogPortion,
     locale: Locale,
@@ -5566,688 +3434,6 @@ internal fun foodGroupLabel(group: FoodCategory): String = stringResource(
 )
 
 /**
- * Name and qualifier, behind the group icon.
- *
- * Both are editable in place rather than in labelled boxes: they stand as the heading of the thing
- * being logged, and a name that reads as a heading until you touch it is what
- * a "what am I eating" field should look like.
- */
-@Composable
-private fun MealHeader(
-    title: String,
-    subtitle: String,
-    onTitle: (String) -> Unit,
-    onSubtitle: (String) -> Unit,
-) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            val category = remember(title) { foodCategory(title) }
-            Image(themePainterResource(category.art()), contentDescription = null, modifier = Modifier.size(54.dp))
-            Spacer(Modifier.width(14.dp))
-            // Each field is named for what it holds, so a filled one is more than its text to a
-            // screen reader, and each is given the 48dp floor a raw BasicTextField does not carry:
-            // the lines alone were 28dp and 20dp tall. The floor goes in the decoration box, inside
-            // the node that owns the tap. The name sits against the bottom of its box and the
-            // detail against the top of its own, so the two lines still read as one heading
-            // rather than drifting apart into the extra height.
-            val nameLabel = stringResource(R.string.editor_food_name)
-            val detailLabel = stringResource(R.string.editor_food_subtitle)
-            val titleText = rememberSyncedText(title, onTitle)
-            val subtitleText = rememberSyncedText(subtitle, onSubtitle)
-            Column(Modifier.weight(1f)) {
-                BasicTextField(
-                    state = titleText.state,
-                    inputTransformation = titleText.handOff,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = MaterialTheme.typography.titleLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = nameLabel },
-                    decorator = TextFieldDecorator { field ->
-                        Box(
-                            Modifier.heightIn(min = PwnDimensions.minimumTarget),
-                            contentAlignment = Alignment.BottomStart,
-                        ) {
-                            if (title.isEmpty()) {
-                                // The field already says this name; the placeholder only shows it.
-                                Text(
-                                    nameLabel,
-                                    Modifier.clearAndSetSemantics {},
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = PwnMuted,
-                                )
-                            }
-                            field()
-                        }
-                    },
-                )
-                BasicTextField(
-                    state = subtitleText.state,
-                    inputTransformation = subtitleText.handOff,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = PwnMuted),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = detailLabel },
-                    decorator = TextFieldDecorator { field ->
-                        Box(
-                            Modifier.heightIn(min = PwnDimensions.minimumTarget),
-                            contentAlignment = Alignment.TopStart,
-                        ) {
-                            if (subtitle.isEmpty()) {
-                                Text(
-                                    detailLabel,
-                                    Modifier.clearAndSetSemantics {},
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = PwnMuted,
-                                )
-                            }
-                            field()
-                        }
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PortionWeightCard(serving: String, start: Double, onServing: (String) -> Unit) {
-    // Both words are read twice: once as the heading a sighted person sees, once as the name and
-    // the unit the slider below has to say for itself.
-    val weightLabel = stringResource(R.string.editor_portion_weight)
-    val gramsWord = stringResource(R.string.editor_unit_grams_long)
-    val locale = LocalLocale.current.platformLocale
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    weightLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                // Grams only, so this is a label rather than a menu: there is no second unit to
-                // switch to, and a picker with one entry is a worse lie than plain text.
-                Text(gramsWord, color = PwnMuted)
-            }
-            // A rule sets the heading off from the controls under it, which is what stops
-            // "Portion weight — grams" reading as a label for the stepper's own number.
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = PwnBorder)
-            Spacer(Modifier.height(12.dp))
-            PortionStepper(serving, start, weightLabel, onServing)
-            // The slider is the coarse gesture and the field the fine one, so it only ever moves
-            // in whole steps and stops offering weights a kitchen scale would laugh at. A portion
-            // heavier than the track still shows — it just sits pinned at the far end rather than
-            // being quietly rounded down to fit.
-            val grams = serving.number()
-            // Material's own slider, thumb and all: the bar thumb is the platform's current slider,
-            // and a round thumb on a thin track would mean drawing both by hand in Slider's
-            // thumb/track slots. No tick dots: forty of them read as broken.
-            //
-            // Material gives the slider a role and a range but no name, and its fallback state is
-            // a bare percentage — "32 percent" for a 320 g portion, with neither the word portion
-            // nor the word gram anywhere on the node. The heading is six composables away and
-            // outside these semantics, so both halves are said here, the way the pulse slider does.
-            Slider(
-                state = rememberSyncedSliderState(
-                    grams.coerceIn(0.0, PORTION_SLIDER_MAX).toFloat(),
-                    0f..PORTION_SLIDER_MAX.toFloat(),
-                ),
-                onValueChange = { onServing(it.toDouble().roundToInt().toString()) },
-                // The default unfilled track is the secondary container, which all but vanishes on
-                // this card; the outline role is the one the pulse slider's track is drawn in.
-                colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth().semantics {
-                    contentDescription = weightLabel
-                    // Spoken in the language around it: "12,5 грамма", where the default reads a point.
-                    stateDescription = "${grams.asWeightText(locale)} $gramsWord"
-                },
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf(0, 250, 500, 750, 1_000).forEach { tick ->
-                    Text(
-                        tick.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PwnMuted,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * The weight's − / field / + well: the food form's own, and a meal card's in the chat. [label] names
- * the field to a screen reader, which hears no heading from inside it; [start] is where + starts an
- * empty field.
- */
-@Composable
-internal fun PortionStepper(serving: String, start: Double, label: String, onServing: (String) -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(PwnCorners.large),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // A weight is nudged far more often than it is retyped — one portion up or
-            // down from whatever the catalogue suggested. The field stays, because some
-            // weights are read off a scale and typing 137 beats tapping to it.
-            PortionStep(
-                icon = Icons.Outlined.Remove,
-                description = stringResource(R.string.editor_portion_less),
-                onClick = { onServing(serving.stepped(PORTION_STEP_G, -1)) },
-            )
-            val servingText = rememberSyncedText(serving, onServing)
-            BasicTextField(
-                state = servingText.state,
-                inputTransformation = servingText.handOff,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                outputTransformation = rememberDecimalSeparator(),
-                textStyle = MaterialTheme.typography.headlineMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                // Named with the heading's words, which sit outside this node: filled, the
-                // field would be "320, edit box" and nothing about a portion. The floor makes
-                // the field itself the 48dp target; the row's padding lies outside it.
-                modifier = Modifier.weight(1f).semantics { contentDescription = label },
-                decorator = TextFieldDecorator { field ->
-                    Box(
-                        Modifier.fillMaxWidth().heightIn(min = PwnDimensions.minimumTarget),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (serving.isEmpty()) {
-                            Text(
-                                stringResource(R.string.editor_portion_hint),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = PwnMuted,
-                            )
-                        }
-                        field()
-                    }
-                },
-            )
-            PortionStep(
-                icon = Icons.Outlined.Add,
-                description = stringResource(R.string.editor_portion_more),
-                // From empty, one step lands on a portion rather than on ten grams.
-                //
-                // Stepping up from nothing as 0 + 10 would read as "this meal
-                // weighs ten grams" — and for a meal repeated out of Recent, whose energy
-                // is already filled in and whose weight the row never carried, that turns
-                // the per-100 g column into the whole meal times ten. A 2 710 kcal dish
-                // asked for a weight would answer 27 100 kcal per 100 g, which is arithmetic
-                // nobody wants from a button whose job is to start a number off.
-                onClick = {
-                    onServing(
-                        if (serving.isEmpty()) {
-                            start.asWeightText()
-                        } else {
-                            serving.stepped(PORTION_STEP_G, 1)
-                        },
-                    )
-                },
-            )
-        }
-    }
-}
-
-/** One tap of the weight, in its own soft square well so the two of them read as a pair. */
-@Composable
-private fun PortionStep(icon: ImageVector, description: String, onClick: () -> Unit) {
-    Surface(shape = RoundedCornerShape(PwnCorners.medium), color = MaterialTheme.colorScheme.surfaceVariant) {
-        // 48dp, not 46dp: an explicit size on an IconButton replaces the minimum it would
-        // otherwise carry, and 46dp is 2116dp² against the 2304dp² the platform asks for. The
-        // 22dp glyph inside is unchanged; only the well around it grows.
-        IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-            Icon(icon, contentDescription = description, tint = PwnIndigo, modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
-/** Nudged by a rough mouthful rather than a gram: the field is there for anything exact. */
-private const val PORTION_STEP_G = 10.0
-
-/** Where a weight starts when nothing else suggests one: the unit the other basis is quoted in. */
-private const val PORTION_START_G = 100.0
-private const val PORTION_SLIDER_MAX = 1_000.0
-
-/**
- * Which of the two columns of a nutrition table is on screen, as one switch rather than two cards.
- *
- * A segment rather than a pair of tiles the width of half the screen, each carrying a two-line
- * explanation and a tick: those take three times the height, for a choice with two answers, and
- * read as two things you could add rather than one thing you could flip. The two halves stand side
- * by side in one track, and the explanation of whichever half is lit is written once underneath,
- * where it is a caption instead of competing body text.
- */
-@Composable
-private fun MealBasisSelector(basis: MealBasis, servingG: Double, onBasis: (MealBasis) -> Unit) {
-    val locale = LocalLocale.current.platformLocale
-    val caption = if (basis.per100) {
-        stringResource(R.string.editor_basis_per_100_body)
-    } else if (servingG > 0.0) {
-        stringResource(R.string.editor_basis_portion_body, servingG.asWeightText(locale))
-    } else {
-        stringResource(R.string.editor_basis_portion_body_empty)
-    }
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            // The house segmented control rather than two outlined tiles of its own, which would
-            // light the chosen half with a fill barely apart from the unlit one and a border that
-            // changes only in hue, and at night make the chosen word the dimmer of the two. The control's
-            // solid pill, its tab semantics and its words that wrap instead of being cut all come
-            // with it. No tick: on two halves the fill is the whole answer.
-            PwnSegmentedControl(
-                options = listOf(
-                    stringResource(R.string.editor_basis_per_100) to null,
-                    stringResource(R.string.editor_basis_portion) to null,
-                ),
-                selected = if (basis.per100) 0 else 1,
-                onSelected = { onBasis(if (it == 0) MealBasis.PER_100G else MealBasis.PER_PORTION) },
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(caption, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-        }
-    }
-}
-
-@Composable
-private fun NutritionCard(state: FoodState, onState: (FoodState) -> Unit) {
-    val locale = LocalLocale.current.platformLocale
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.editor_macros),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        Text(
-            if (state.servingG > 0.0) {
-                stringResource(R.string.editor_calculated_for, state.servingG.asWeightText(locale))
-            } else {
-                stringResource(R.string.editor_calculated_for_empty)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = PwnMuted,
-        )
-    }
-    Spacer(Modifier.height(10.dp))
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            MacroRow(
-                label = stringResource(R.string.editor_protein),
-                state = state,
-                typed = state.protein,
-                onTyped = { onState(state.copy(protein = it.decimalInput(), reportedEnergy = "")) },
-                share = macroShare(
-                    state.portionProtein,
-                    state.portionProtein,
-                    state.portionFat,
-                    state.portionCarbs,
-                ),
-                unit = stringResource(R.string.unit_grams),
-            )
-            MacroRow(
-                label = stringResource(R.string.editor_fat),
-                state = state,
-                typed = state.fat,
-                onTyped = { onState(state.copy(fat = it.decimalInput(), reportedEnergy = "")) },
-                share = macroShare(
-                    state.portionFat,
-                    state.portionProtein,
-                    state.portionFat,
-                    state.portionCarbs,
-                ),
-                unit = stringResource(R.string.unit_grams),
-            )
-            MacroRow(
-                label = stringResource(R.string.editor_carbs),
-                state = state,
-                typed = state.carbs,
-                onTyped = { onState(state.copy(carbs = it.decimalInput(), reportedEnergy = "")) },
-                share = macroShare(
-                    state.portionCarbs,
-                    state.portionProtein,
-                    state.portionFat,
-                    state.portionCarbs,
-                ),
-                unit = stringResource(R.string.unit_grams),
-            )
-            // Energy is never typed here: it is the source's own figure when a catalogue row, a label
-            // or a repeated meal supplied one, and the Atwater 4/9/4 estimate otherwise, so this row
-            // is read-only in both bases. Its bar is the share of the macro mass that carries energy —
-            // always full when anything is entered — so it tracks the day's budget instead.
-            EnergyRow(state)
-        }
-    }
-}
-
-/**
- * One nutrient, both ways round: the portion figure large on the left, the per-100 g figure in the
- * accent on the right. Whichever of the two the current basis
- * says is the *typed* one is an editable field; the other is computed and read-only.
- */
-@Composable
-private fun MacroRow(
-    label: String,
-    state: FoodState,
-    typed: String,
-    onTyped: (String) -> Unit,
-    share: Float,
-    unit: String,
-) {
-    val locale = LocalLocale.current.platformLocale
-    val portionText = state.portionOf(typed).asGramText(locale)
-    val per100Text = state.per100Of(typed).asGramText(locale)
-    // The field's own name: which nutrient, and on which of the two bases it is typed. Filled, it
-    // would otherwise read as a bare "14.1, edit box" with nothing to say protein from carbs.
-    val basisWord = stringResource(
-        if (state.basis.per100) R.string.editor_basis_per_100 else R.string.editor_basis_portion,
-    )
-    val fieldName = "$label, $basisWord"
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
-        Spacer(Modifier.height(2.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MacroValue(
-                text = portionText,
-                typed = typed,
-                editable = !state.basis.per100,
-                onTyped = onTyped,
-                unit = unit,
-                accent = false,
-                description = fieldName,
-                modifier = Modifier.weight(1f),
-            )
-            MacroValue(
-                text = per100Text,
-                typed = typed,
-                editable = state.basis.per100,
-                onTyped = onTyped,
-                unit = unit,
-                accent = true,
-                description = fieldName,
-                modifier = Modifier.wrapContentWidth(),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        // Silent: the grams printed above already say what the bar draws, and a bare percentage
-        // after every nutrient would be three unnamed stops in a row.
-        NutrientBar(progress = { share }, modifier = Modifier.clearAndSetSemantics {})
-    }
-}
-
-/**
- * The thin bar under a nutrient's figures.
- *
- * The track is the outline role, 3.61:1 against the card by day and 4.32:1 at night, where the
- * container role would all but vanish. The fill and that track are close to each
- * other (1.53:1 and 1.73:1), so a small gap is left between them to mark where the fill stops, as
- * Material's own indicator does.
- */
-@Composable
-private fun NutrientBar(progress: () -> Float, modifier: Modifier = Modifier) {
-    LinearProgressIndicator(
-        progress = progress,
-        modifier = modifier.fillMaxWidth().height(4.dp),
-        color = MaterialTheme.colorScheme.primary,
-        trackColor = MaterialTheme.colorScheme.outline,
-        strokeCap = StrokeCap.Round,
-        gapSize = 4.dp,
-        drawStopIndicator = {},
-    )
-}
-
-/**
- * A nutrient's figure: the typed one as a bare field in the figure's own type, with its unit
- * beside it, and the computed one as plain text. The product label page types its figures here
- * too, so a packet is corrected in the same field a meal is.
- */
-@Composable
-internal fun MacroValue(
-    text: String,
-    typed: String,
-    editable: Boolean,
-    onTyped: (String) -> Unit,
-    unit: String,
-    accent: Boolean,
-    description: String,
-    modifier: Modifier = Modifier,
-) {
-    val style = if (accent) {
-        MaterialTheme.typography.titleMedium
-    } else {
-        MaterialTheme.typography.headlineSmall
-    }
-    val color = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    if (!editable) {
-        Text("$text $unit", style = style, fontWeight = FontWeight.SemiBold, color = color, modifier = modifier)
-        return
-    }
-    Row(modifier, verticalAlignment = Alignment.Bottom) {
-        val text = rememberSyncedText(typed, onTyped)
-        BasicTextField(
-            state = text.state,
-            inputTransformation = text.handOff,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            textStyle = style.copy(color = color, fontWeight = FontWeight.SemiBold),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            outputTransformation = rememberDecimalSeparator(),
-            // On the default per-100 g basis this is the field protein, fat and carbs are typed
-            // into, and a raw BasicTextField gets none of Material's 48dp minimum: at titleMedium
-            // it would measure ~32x24dp, a third of the 2304dp² the platform asks for. The height goes
-            // into the decoration box, which is inside the node carrying the tap gesture; aligned
-            // to the bottom, the digits keep the baseline they share with the unit beside them.
-            modifier = Modifier.widthIn(min = 48.dp).width(IntrinsicSize.Min).semantics {
-                contentDescription = description
-            },
-            decorator = TextFieldDecorator { field ->
-                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.BottomStart) {
-                    if (typed.isEmpty()) {
-                        Text(
-                            "0",
-                            Modifier.clearAndSetSemantics {},
-                            style = style,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PwnMuted,
-                        )
-                    }
-                    field()
-                }
-            },
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(unit, style = MaterialTheme.typography.bodyMedium, color = color)
-    }
-}
-
-@Composable
-private fun EnergyRow(state: FoodState) {
-    val shareName = stringResource(R.string.m3_editor_energy_share)
-    val sharePercent = NumberFormat.getPercentInstance(LocalLocale.current.platformLocale)
-        .format(state.energyShareOfDay)
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text(
-            stringResource(R.string.editor_calories),
-            style = MaterialTheme.typography.bodySmall,
-            color = PwnMuted,
-        )
-        Spacer(Modifier.height(2.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.editor_kcal_value, state.portionCalories.asKcalText()),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                stringResource(R.string.editor_kcal_value, state.per100Calories.asKcalText()),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = PwnAccentInk,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        // Unlike the macro bars this one says something printed nowhere else on the form — how
-        // much of the day's energy target the portion is — so it is named rather than silenced.
-        // With no target there is nothing to be a share of, and it says nothing at all.
-        NutrientBar(
-            progress = { state.energyShareOfDay.toFloat().coerceIn(0f, 1f) },
-            modifier = if (state.dailyBudgetKcal > 0.0) {
-                Modifier.semantics {
-                    contentDescription = shareName
-                    stateDescription = sharePercent
-                }
-            } else {
-                Modifier.clearAndSetSemantics {}
-            },
-        )
-    }
-}
-
-/**
- * Fibre, sugar and the rest: the second half of a nutrition table, folded away until wanted.
- *
- * All five lines are here, always, rather than behind a "+" in a disc and a dialog offering the five
- * nutrients one at a time — three controls and a window to type a number the card can simply have
- * a line for. The header keeps one control: the chevron that folds them away.
- *
- * The values are typed straight into the row rather than into a boxed field: plain figures at the
- * right margin, which is also what they look like on a packet. A bordered input per line would turn
- * the card into a form and push the label and its number to opposite ends of the screen.
- */
-@Composable
-private fun ExtraNutrientsCard(state: FoodState, onState: (FoodState) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(true) }
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 4.dp)) {
-            // A bare clickable Row is announced as static text, and the standard expand/collapse
-            // actions say the fold state without asking fifteen locales for two new strings.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button) { open = !open }
-                    .semantics {
-                        if (open) {
-                            collapse {
-                                open = false
-                                true
-                            }
-                        } else {
-                            expand {
-                                open = true
-                                true
-                            }
-                        }
-                    }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.editor_extra_title),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Icon(
-                    if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                    // The clickable Row merges its children, so describing the chevron with the
-                    // title would repeat it: "Additional information, Additional information". Every
-                    // other collapsible header in the app leaves it null for the same reason.
-                    contentDescription = null,
-                    tint = PwnMuted,
-                )
-            }
-            InlineReveal(open) {
-                Column {
-                    ExtraNutrient.entries.forEachIndexed { index, nutrient ->
-                        if (index > 0) {
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = PwnBorder)
-                        }
-                        ExtraNutrientRow(nutrient, state.extra[nutrient].orEmpty()) {
-                            onState(state.withExtra(nutrient, it.decimalInput()))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** One line of the table: what it is, and how much of it — typed in place, at the right margin. */
-@Composable
-private fun ExtraNutrientRow(nutrient: ExtraNutrient, typed: String, onTyped: (String) -> Unit) {
-    val label = stringResource(nutrient.labelRes)
-    // No padding of its own: the row's height is the field's 48dp floor, so the height belongs to
-    // the thing being tapped rather than to padding around it.
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Image(themePainterResource(nutrient.art), contentDescription = null, modifier = Modifier.size(24.dp))
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        val text = rememberSyncedText(typed, onTyped)
-        BasicTextField(
-            state = text.state,
-            inputTransformation = text.handOff,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            outputTransformation = rememberDecimalSeparator(),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End,
-            ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            // Row padding sits outside its children, so without a floor this field's own bounds would be
-            // 72x24dp — half the 48dp minimum on the axis that matters, for five rows that exist to be typed
-            // into. The decoration box below centres its content, so the digits and the
-            // dash stay where they are drawn.
-            modifier = Modifier
-                .width(EXTRA_VALUE_WIDTH)
-                .heightIn(min = 48.dp)
-                .semantics { contentDescription = label },
-            decorator = TextFieldDecorator { field ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                    // A dash rather than a blank: an empty right margin on a line that is asking
-                    // for a number looks like the line failed to load.
-                    if (typed.isEmpty()) {
-                        Text(
-                            stringResource(R.string.editor_extra_blank),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = PwnMuted,
-                        )
-                    }
-                    field()
-                }
-            },
-        )
-        Text(
-            stringResource(nutrient.unitRes),
-            style = MaterialTheme.typography.bodyMedium,
-            color = PwnMuted,
-        )
-    }
-}
-
-/** Wide enough for a four-figure sodium reading without the unit beside it moving. */
-private val EXTRA_VALUE_WIDTH = 72.dp
-
-/**
  * Shows the locale's decimal separator over the '.' the field actually stores.
  *
  * [decimalInput] normalises a typed comma to a dot so the string can be parsed, which would leave the
@@ -6292,7 +3478,7 @@ internal fun FoodCategory.art(): Int = when (this) {
 
 /**
  * The catalogue is thirty-five exercises long, which a dropdown cannot show: it opens over the field,
- * scrolls badly and gives no room for a thumbnail. A dialog with a scrolling list does all three.
+ * scrolls badly and gives no room for a thumbnail. A sheet with a scrolling list does all three.
  */
 @Composable
 internal fun ActivityPicker(
@@ -6329,40 +3515,37 @@ internal fun ActivityPicker(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.editor_pick_activity)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.editor_search_activity)) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+    PwnPickerSheet(
+        title = stringResource(R.string.editor_pick_activity),
+        subtitle = stringResource(selected.titleRes),
+        onDismiss = onDismiss,
+        action = null,
+    ) {
+        Column {
+            TextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.editor_search_activity)) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                singleLine = true,
+                shape = SheetFieldShape,
+                modifier = Modifier.fillMaxWidth(),
+                colors = sheetFieldColors(),
+            )
+            Spacer(Modifier.height(8.dp))
+            if (shown.isEmpty()) {
+                // The exercises' own words: the food catalogue's line offered to enter a product by hand.
+                Text(
+                    stringResource(R.string.routines_pick_empty),
+                    color = PwnMuted,
+                    modifier = Modifier.padding(vertical = 12.dp),
                 )
-                Spacer(Modifier.height(8.dp))
-                if (shown.isEmpty()) {
-                    // The exercises' own words: the food catalogue's line offered to enter a product by hand.
-                    Text(
-                        stringResource(R.string.routines_pick_empty),
-                        color = PwnMuted,
-                        modifier = Modifier.padding(vertical = 12.dp),
-                    )
-                } else {
-                    LazyColumn {
-                        items(shown, key = ActivitySpec::code) { spec ->
-                            ActivityRow(spec, spec.code == selected.code) { onPick(spec) }
-                        }
-                    }
-                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
-        },
-    )
+            shown.forEach { spec ->
+                key(spec.code) { ActivityRow(spec, spec.code == selected.code) { onPick(spec) } }
+            }
+        }
+    }
 }
 
 /** How many of the person's own exercises are lifted to the top of the catalogue. */
@@ -6382,7 +3565,6 @@ private const val ACTIVITY_MOST_USED = 6
 private fun ActivityFields(
     spec: ActivitySpec,
     reported: Boolean = false,
-    sex: String,
     duration: String,
     sets: String,
     reps: String,
@@ -6417,64 +3599,22 @@ private fun ActivityFields(
     onTemplates: (() -> Unit)?,
     /** The saved row this form edits, left out of its own records; null for a new entry. */
     entryId: Long? = null,
+    /** The list of machines, and the step-by-step, both opened by an icon beside the page's title. */
+    machineOpen: Boolean,
+    onMachineOpen: (Boolean) -> Unit,
+    howTo: Boolean,
 ) {
     var picking by remember { mutableStateOf(false) }
     // The pair's second exercise is chosen from the same catalogue by the same picker; only the
     // list it is given differs, and only where the answer lands.
     var pairing by remember { mutableStateOf(false) }
-    // The step-by-step is asked for beside the label rather than from inside the picker: the
-    // question is about the exercise already chosen, and the picker is where a person goes to
-    // change it.
-    var howTo by rememberSaveable { mutableStateOf(false) }
-    // Whether the equipment list is up. The section it opens renders under the name, in this form's
-    // own scroll, so choosing a bike never takes the person off the exercise they were logging.
-    var machineOpen by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.editor_activity_type),
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge,
-        )
-        // Beside the exercise's own name, because the machine is a property of this exercise: the
-        // rower under you while you log rowing, not a device somebody set up once in a settings
-        // screen.
-        IconButton(onClick = {
-            machineOpen = true
-        }, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-            Icon(
-                Icons.Outlined.Bluetooth,
-                contentDescription = stringResource(R.string.machine_connect),
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        TextButton(
-            onClick = { howTo = !howTo },
-            modifier = Modifier.semantics {
-                if (howTo) {
-                    collapse {
-                        howTo = false
-                        true
-                    }
-                } else {
-                    expand {
-                        howTo = true
-                        true
-                    }
-                }
-            },
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.HelpOutline,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = PwnMuted,
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.workout_how_to))
-        }
-    }
-    ExerciseNameButton(stringResource(spec.titleRes)) { picking = true }
-    MachineSection(open = machineOpen, onOpen = { machineOpen = it }, imperial, onMachineResult)
+    ExerciseRow(
+        spec,
+        stringResource(spec.titleRes),
+        spec.musclesLine().ifBlank { stringResource(R.string.editor_activity_type) },
+        onClick = { picking = true },
+    ) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PwnMuted) }
+    MachineSection(open = machineOpen, onOpen = onMachineOpen, imperial, onMachineResult)
     InlineReveal(howTo) {
         Column {
             Spacer(Modifier.height(10.dp))
@@ -6505,58 +3645,20 @@ private fun ActivityFields(
             onDismiss = { pairing = false },
         )
     }
-    if (spec.muscles.isNotEmpty()) {
-        Spacer(Modifier.height(10.dp))
-        MuscleMap(spec.muscles, sex)
-    }
     LastSession(spec.code, loadUnitRes, excludeId = entryId)
     // The best this exercise has been done, under the last time: the number to aim at, not only the
     // one to match.
     ExerciseRecordLine(spec.code, imperial = loadUnitRes == R.string.unit_lb, excludeId = entryId)
     Spacer(Modifier.height(12.dp))
     if (reported) {
-        NumberField(
-            duration,
-            onDuration,
-            stringResource(R.string.editor_time),
-            stringResource(R.string.unit_minutes),
-            decimal = true,
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NumberField(
-                sets,
-                onSets,
-                stringResource(R.string.editor_sets),
-                stringResource(R.string.editor_count_support),
-                Modifier.weight(1f),
-            )
-            NumberField(
-                reps,
-                onReps,
-                stringResource(R.string.editor_reps),
-                stringResource(R.string.editor_reps_support),
-                Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        NumberField(
-            load,
-            onLoad,
-            stringResource(R.string.editor_working_weight),
-            stringResource(loadUnitRes),
-            decimal = true,
-        )
+        WorkoutFigure(R.string.editor_time, duration, onDuration, stringResource(R.string.unit_minutes), MINUTES_STEP)
+        WorkoutFigure(R.string.editor_sets, sets, onSets)
+        WorkoutFigure(R.string.editor_reps, reps, onReps, sub = stringResource(R.string.editor_reps_support))
+        WorkoutFigure(R.string.editor_working_weight, load, onLoad, stringResource(loadUnitRes), LOAD_STEP)
     } else if (spec.countedForm(workoutSetsJson)) {
         // For a timed exercise too, which the counter adds its own time to: one done yesterday, or without
         // the phone, has no other place for its minutes.
-        NumberField(
-            duration,
-            onDuration,
-            stringResource(R.string.editor_time),
-            stringResource(R.string.unit_minutes),
-            decimal = true,
-        )
+        WorkoutFigure(R.string.editor_time, duration, onDuration, stringResource(R.string.unit_minutes), MINUTES_STEP)
         Spacer(Modifier.height(12.dp))
         RepCounterCard(spec, onTemplates, onPhoneCounting) { counted, seconds ->
             if (spec.input == ActivityInput.DURATION) {
@@ -6578,42 +3680,18 @@ private fun ActivityFields(
         // not overwrite the first. Sets get the rest timer, which changes no field.
         if (spec.input != ActivityInput.DURATION) {
             ExerciseTimer(R.string.editor_rest_timer, R.string.editor_rest_start)
+            WorkoutFigure(R.string.editor_sets, sets, onSets)
+            WorkoutFigure(R.string.editor_reps, reps, onReps, sub = stringResource(R.string.editor_reps_support))
         } else {
-            NumberField(
+            WorkoutFigure(
+                R.string.editor_repetitions,
                 reps,
                 onReps,
-                stringResource(R.string.editor_repetitions),
-                stringResource(R.string.editor_repetitions_support),
+                sub = stringResource(R.string.editor_repetitions_support),
             )
-        }
-        if (spec.input != ActivityInput.DURATION) {
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumberField(
-                    sets,
-                    onSets,
-                    stringResource(R.string.editor_sets),
-                    stringResource(R.string.editor_count_support),
-                    modifier = Modifier.weight(1f),
-                )
-                NumberField(
-                    reps,
-                    onReps,
-                    stringResource(R.string.editor_reps),
-                    stringResource(R.string.editor_reps_support),
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
         if (spec.input == ActivityInput.WEIGHTED_SETS) {
-            Spacer(Modifier.height(12.dp))
-            NumberField(
-                load,
-                onLoad,
-                stringResource(R.string.editor_working_weight),
-                stringResource(loadUnitRes),
-                decimal = true,
-            )
+            WorkoutFigure(R.string.editor_working_weight, load, onLoad, stringResource(loadUnitRes), LOAD_STEP)
         }
     } else {
         // Every field below — duration, sets, reps, load — is the session's own result now, not
@@ -6644,7 +3722,7 @@ private fun ActivityFields(
         // The estimate, where it is what Save will write: not beside a console's figure.
         if (machineKcal == null) {
             Spacer(Modifier.height(14.dp))
-            CalculationCard(
+            CalculationLine(
                 stringResource(R.string.entry_energy, calories),
                 stringResource(R.string.editor_met_calculation, spec.met),
             )
@@ -6652,52 +3730,68 @@ private fun ActivityFields(
     }
 }
 
-/**
- * The exercise's name on the note button's own height, radius and weight of word. Nothing about
- * being the first control on the form makes it a different kind of button from the ones below it,
- * and what the chevron says here it says everywhere else in the app: this opens a list.
- *
- * Outlined, as the note button is: it chooses a value, and a filled one would make it as loud as Save.
- * The edge is the outline role rather than the note button's hairline, because this is the one
- * line saying what is being logged and its box has to be seen. A floor instead of a height, and a
- * second line for the name, so a long catalogue name or a large font size grows the button instead
- * of being cut.
- */
+/** The exercise being written down; it opens the catalogue it is chosen from. */
 @Composable
-private fun ExerciseNameButton(name: String, onClick: () -> Unit) {
-    OutlinedButton(
+private fun ExerciseRow(name: String, onClick: () -> Unit) {
+    PwnRow(
+        name,
+        sub = stringResource(R.string.editor_activity_type),
+        icon = Icons.Outlined.FitnessCenter,
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = NOTE_BUTTON_HEIGHT),
-        shape = RoundedCornerShape(NOTE_BUTTON_RADIUS),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    ) {
-        Text(
-            name,
-            Modifier.weight(1f, fill = false),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            Icons.Outlined.KeyboardArrowDown,
-            contentDescription = null,
-            tint = PwnMuted,
-            modifier = Modifier.size(20.dp),
-        )
+    )
+}
+
+/** One figure of a workout that is over: typed as it was read off, or put right a step at a time. */
+@Composable
+private fun WorkoutFigure(
+    title: Int,
+    typed: String,
+    onTyped: (String) -> Unit,
+    unit: String = "",
+    step: Double = 1.0,
+    sub: String? = null,
+) {
+    val now = typed.number()
+    StepRow(
+        title = stringResource(title),
+        figure = typed,
+        onLess = { onTyped((now - step).coerceAtLeast(0.0).asTypedInput()) }.takeIf { now > 0 },
+        onMore = { onTyped((now + step).asTypedInput()) },
+        sub = sub,
+        unit = unit,
+        onTyped = onTyped,
+    )
+}
+
+/** A panel an icon at the top folds out, told to a screen reader as open or shut. */
+private fun Modifier.foldSemantics(open: Boolean, onFold: () -> Unit): Modifier = semantics {
+    if (open) {
+        collapse {
+            onFold()
+            true
+        }
+    } else {
+        expand {
+            onFold()
+            true
+        }
     }
 }
+
+private const val ENERGY_SHARE = 0.32f
+private const val MINUTES_STEP = 5.0
+private const val LOAD_STEP = 2.5
+private const val KCAL_STEP = 10.0
 
 /** A console's energy for the session, typed over as the summary lets it be: empty is "none said". */
 @Composable
 private fun MachineEnergyField(kcal: Int?, onKcal: (Int?) -> Unit) {
-    NumberField(
+    WorkoutFigure(
+        R.string.direct_bluetooth_energy,
         kcal?.toString().orEmpty(),
         { typed -> onKcal(typed.digitsOnly().toIntOrNull()) },
-        stringResource(R.string.direct_bluetooth_energy),
         stringResource(R.string.unit_kcal),
+        KCAL_STEP,
     )
 }
 
@@ -6723,21 +3817,12 @@ private fun ImportedSessionFields(
     onSpec: (ActivitySpec) -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
-    Text(stringResource(R.string.editor_activity_type), style = MaterialTheme.typography.labelLarge)
-    Spacer(Modifier.height(8.dp))
-    ExerciseNameButton(session.title) { picking = true }
-    Spacer(Modifier.height(12.dp))
-    NumberField(
-        duration,
-        onDuration,
-        stringResource(R.string.editor_time),
-        stringResource(R.string.unit_minutes),
-        decimal = true,
-    )
+    ExerciseRow(session.title) { picking = true }
+    WorkoutFigure(R.string.editor_time, duration, onDuration, stringResource(R.string.unit_minutes), MINUTES_STEP)
     if (session.calories > 0) {
         val kcal = session.energyOver(session.copy(durationMinutes = duration.toDoubleOrNull()))
         Spacer(Modifier.height(14.dp))
-        CalculationCard(stringResource(R.string.entry_energy, kcal), explanation = null)
+        CalculationLine(stringResource(R.string.entry_energy, kcal), explanation = null)
     }
     if (picking) {
         ActivityPicker(
@@ -6758,24 +3843,14 @@ private fun ImportedSessionFields(
 private val ACTIVITY_HOW_TO_ART = 160.dp
 
 /**
- * How far the step-by-step panel is held off the card's edge, and the radius its own corners are
- * rounded to. The panel is an opaque, pale-backed picture rather than a glyph, so left square it
- * would poke out of the card's [PwnCorners.extraLarge] corner; the inset and the radius add back up
- * to that corner, which is what makes the two curves read as concentric instead of merely both
- * round.
- */
-private val ACTIVITY_HOW_TO_PANEL_INSET = 12.dp
-private val ACTIVITY_HOW_TO_PANEL_RADIUS = PwnCorners.large
-
-/**
  * How the exercise is done, answered in place under the picker.
  *
  * A panel and not a window, because a sub-view of a form belongs inside that form's own scroll: the
  * picture arrives where the question was asked, and scrolling back to the fields costs nothing.
  *
- * Where the wordless step-by-step has been drawn, it is what the card shows: the start pose, the end
+ * Where the wordless step-by-step has been drawn, it is what is shown: the start pose, the end
  * pose, the arrow between them and the rings on the joints that must not travel say the movement
- * without a sentence, so it takes the card's whole width at its own proportions and no line is
+ * without a sentence, so it takes the form's whole width at its own proportions and no line is
  * printed under it promising something that has already arrived. An exercise without one shows the
  * catalogue's portrait of the exercise, its name, and the muted line saying the step-by-step is not
  * drawn yet.
@@ -6783,72 +3858,57 @@ private val ACTIVITY_HOW_TO_PANEL_RADIUS = PwnCorners.large
 @Composable
 internal fun ActivityHowTo(spec: ActivitySpec) {
     val panel = spec.howTo()
-    // The portrait is text-shaped and wants the card's usual margins round it; the panel wants to be
-    // as wide as the card will let it be, and is held off the edge by only enough to keep its own
-    // corners inside the card's.
-    val horizontalInset = if (panel == null) 20.dp else ACTIVITY_HOW_TO_PANEL_INSET
-    val verticalInset = if (panel == null) 18.dp else ACTIVITY_HOW_TO_PANEL_INSET
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = horizontalInset, vertical = verticalInset),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (panel == null) {
-                Image(
-                    themePainterResource(spec.art()),
-                    contentDescription = null,
-                    modifier = Modifier.size(ACTIVITY_HOW_TO_ART),
-                )
-            } else {
-                // No height is imposed: the panel is about twice as wide as it is tall, and reading
-                // the grip and the arrow is the entire point, so it is given the width and left to
-                // work out its own height from that. Unlabelled on purpose — the exercise's name is
-                // right underneath it and the button that opened the card already said "How to?",
-                // so a screen reader that announced a description here would only say one of those
-                // twice, and there is no drawn-per-exercise sentence to say instead.
-                Image(
-                    themePainterResource(panel),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(ACTIVITY_HOW_TO_PANEL_RADIUS)),
-                    contentScale = ContentScale.FillWidth,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (panel == null) {
+            Image(
+                themePainterResource(spec.art()),
+                contentDescription = null,
+                modifier = Modifier.size(ACTIVITY_HOW_TO_ART),
+            )
+        } else {
+            // No height is imposed: the panel is about twice as wide as it is tall, and reading
+            // the grip and the arrow is the entire point, so it is given the width and left to
+            // work out its own height from that. Unlabelled on purpose — the exercise's name is
+            // right underneath it and the button that opened it already said "How to?",
+            // so a screen reader that announced a description here would only say one of those
+            // twice, and there is no drawn-per-exercise sentence to say instead.
+            Image(
+                themePainterResource(panel),
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(PwnCorners.large)),
+                contentScale = ContentScale.FillWidth,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(spec.titleRes),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        if (panel == null) {
+            Spacer(Modifier.height(8.dp))
             Text(
-                stringResource(spec.titleRes),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                stringResource(R.string.workout_how_to_soon),
+                style = MaterialTheme.typography.bodySmall,
+                color = PwnMuted,
                 textAlign = TextAlign.Center,
             )
-            if (panel == null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.workout_how_to_soon),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PwnMuted,
-                    textAlign = TextAlign.Center,
-                )
-            }
         }
     }
 }
 
+/** What the workout comes to in energy, with the arithmetic behind the question mark beside it. */
 @Composable
-private fun CalculationCard(value: String, explanation: String?) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(value, style = MaterialTheme.typography.headlineSmall)
-            // The arithmetic behind the number is worth reading once. Printed under it, it is two
-            // lines of grey type on every exercise the form is ever opened for. Behind the shared
-            // dot it is named "What is this?" rather than making the whole formula the
-            // button's name and reading it again in the window. A figure this form did not work
-            // out — an imported session's — has no arithmetic here to show, and no dot.
-            explanation?.let { HelpDot(title = value) { Text(it) } }
-        }
+private fun CalculationLine(value: String, explanation: String?) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        // A figure this form did not work out — an imported session's — has no arithmetic here to
+        // show, and no dot. The dot is named "What is this?" rather than by the whole formula.
+        explanation?.let { HelpDot(title = value) { Text(it) } }
     }
 }
 
@@ -6861,9 +3921,6 @@ private fun Double.timerMinutes(): String =
 
 /** A name long enough for "Куриная грудка запечённая с овощами", short enough for one line. */
 internal const val FOOD_NAME_MAX = 80
-private const val FOOD_SUBTITLE_MAX = 40
-private const val CATALOG_INLINE_QUERY_MIN = 2
-private const val CATALOG_DIALOG_RESULT_LIMIT = 60
 
 /** One name, overwritten per shot: the classifier reads it, and nothing else ever wants it back. */
 internal const val MEAL_PHOTO_FILE = "meal-photo.jpg"

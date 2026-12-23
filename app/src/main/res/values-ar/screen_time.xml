@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">وقت الشاشة</string>
-    <string name="screen_time_add_body">الوقت في التواصل الاجتماعي والفيديو والمراسلة والألعاب مع استراحات للعينين والذهن</string>
     <string name="screen_time_help">كم بقيت تطبيقات التواصل الاجتماعي والخلاصات والفيديو والمراسلة والألعاب على الشاشة اليوم وهذا الأسبوع، من سجل استخدام Android. تذكيرات العينين والذهن تتابع التواصل الاجتماعي والخلاصات فقط، والتنقل بينها دون استراحة يُحسب جلسة واحدة. أما الباقي فيُعدّ فقط. لا يُكتب شيء في اليوميات ولا يغادر شيء الهاتف.</string>
     <string name="screen_time_channel">استراحات الشاشة</string>
     <string name="screen_time_access_title">يلزم الوصول إلى بيانات الاستخدام</string>

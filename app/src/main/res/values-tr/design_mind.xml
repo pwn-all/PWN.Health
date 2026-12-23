@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="breathing_pace_light">Hafif</string>
+    <string name="breathing_pace_calm">Sakin</string>
+    <string name="breathing_pace_slow">Yavaş</string>
+    <string name="breathing_pace_deep">Derin</string>
+    <string name="breathing_pace_very_deep">Çok derin</string>
+    <string name="breathing_sound_body">Telefon sessizdeyse titreşim</string>
+    <string name="work_this_week">bu hafta</string>
+    <string name="work_last_week">geçen hafta</string>
+</resources>

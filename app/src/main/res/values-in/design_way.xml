@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">Terbang di atas rute</string>
+    <string name="track_map_flat">Lihat dari atas</string>
+    <string name="track_map_tilted">Lihat miring</string>
+    <string name="track_map_north">Putar peta ke utara</string>
+    <string name="track_map_turn">Putar peta mengikuti ponsel</string>
+    <string name="walk_open_route">Buka rute</string>
+    <string name="walk_from_start">%1$s dari awal, %2$s</string>
+    <string name="walk_month_distance">%1$s bulan ini</string>
+    <string name="walk_figure_time">waktu</string>
+    <string name="walk_figure_distance">jarak</string>
+    <string name="walk_figure_speed">kecepatan</string>
+    <string name="walk_figure_energy">terbakar</string>
+    <plurals name="device_nearby">
+        <item quantity="other">Di sekitar: %1$d perangkat</item>
+    </plurals>
+    <string name="device_looking">Mencari perangkat…</string>
+    <string name="device_search_hint">Nama atau jenis perangkat</string>
+    <string name="device_filter">Saring menurut jenis</string>
+    <string name="device_filter_clear">Hapus saringan: %1$s</string>
+    <string name="device_group_scale">Timbangan</string>
+    <string name="device_group_vital">Tekanan darah, denyut, glukosa</string>
+    <string name="device_group_sport">Olahraga</string>
+    <string name="device_group_wearable">Cincin dan jam tangan</string>
+    <string name="device_state_connecting">Menghubungkan…</string>
+    <string name="device_state_waiting">Menunggu data…</string>
+    <string name="device_state_received">Data diterima</string>
+    <string name="device_state_failed">Tidak terhubung</string>
+    <string name="device_state_connected">Terhubung</string>
+    <string name="device_state_nearby">Di sekitar</string>
+    <string name="device_sends">Yang dikirimnya</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

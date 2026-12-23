@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">Защита</string>
+    <string name="security_body">Вход в приложение, снимки экрана, шифрование</string>
+    <string name="security_locked">Приложение открывается по отпечатку или лицу</string>
+    <string name="security_open">Приложение открывается без блокировки</string>
+    <string name="backup_bring_back">Восстановление из файла</string>
+    <string name="backup_merge_body">Добавит записи из копии к тем, что уже есть</string>
+    <string name="backup_profile_body">Рост, вес, цели и настройки, без записей</string>
+    <string name="health_advice_title">Советы</string>
+    <string name="health_page_sub">Ваши записи и опубликованные нормы</string>
+    <string name="onboarding_tagline">Дневник здоровья, который живёт только на вашем телефоне</string>
+</resources>

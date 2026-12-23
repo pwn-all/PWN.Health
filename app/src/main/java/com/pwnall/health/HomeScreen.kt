@@ -10,41 +10,30 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -53,18 +42,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
@@ -101,19 +87,8 @@ private const val HOME_JOURNAL_DAYS = 366L
 /** The kinds read whole, however old: a cycle is judged by its history, and lab panels are few and lasting. */
 private val HOME_HISTORY_KINDS = listOf(KIND_CYCLE, KIND_CYCLE_END, KIND_LABS)
 
-/** The air between the home page's parts, and under the cards' dots above the bar. */
+/** The air between the home page's parts, and under the last of them above the bar. */
 private val HOME_GAP = 16.dp
-
-/** The chat's circle: the pill's own air at its side, and a little over the air above the pill. */
-private val HOME_CHAT_SIDE = 12.dp
-private val HOME_CHAT_LIFT = 4.dp
-
-/** Two seconds of rings, each living half of them and starting a quarter after the one before. */
-private const val CHAT_WAVE_MS = 2_000
-private const val CHAT_WAVES = 3
-
-/** Set in the "home" preferences the first time the chat opens, by whatever way it was reached. */
-internal const val CHAT_SEEN = "chat_seen"
 
 @Composable
 fun HomeScreen(
@@ -213,12 +188,12 @@ fun HomeScreen(
             }
         }
     }
-    val missedDoses = remember(medications, homeToday.journal, todayDate, minuteOfDay) {
-        val wake = wakeMinuteOf(homeToday.journal, todayDate, ZoneId.systemDefault())
-        plannedDoses(medications, homeToday.journal, todayDate, wake)
-            .filterNot(PlannedDose::taken)
-            .filter { it.minuteOfDay < minuteOfDay }
+    val zone = rememberZone()
+    val doses = remember(medications, homeToday.journal, todayDate, zone) {
+        plannedDoses(medications, homeToday.journal, todayDate, wakeMinuteOf(homeToday.journal, todayDate, zone))
     }
+    val missedDoses = doses.filterNot(PlannedDose::taken).filter { it.minuteOfDay < minuteOfDay }
+    val quickLog = rememberQuickLog()
     // Keyed by what each says, not by where it stands — see [adviceNoticeKeys].
     val shownAdvice = (homeToday.nutritionAdvice + advice).filterNot { it.topic.name in hiddenTopics }
     val adviceKeys = adviceNoticeKeys(shownAdvice)
@@ -239,7 +214,14 @@ fun HomeScreen(
                             clockText(dose.minuteOfDay)
                         },
                     ),
-                    art = R.drawable.ic_art_hint,
+                    icon = Icons.Outlined.Medication,
+                    action = resources.getString(R.string.med_action_taken) to {
+                        quickLog.log(scope, "dose:${dose.medicationId}:${dose.slot}", dose.name) {
+                            db.markDosesTaken(
+                                listOf(medTakenEntry(dose, dose.day ?: todayDate, System.currentTimeMillis())),
+                            ) > 0
+                        }
+                    },
                     // No dismissal: it goes when the dose is marked, and nothing else should make
                     // a record of an unmarked dose disappear.
                     pinned = true,
@@ -268,7 +250,7 @@ fun HomeScreen(
                     },
                     // The word for what the tap offers, so the card reads as the button it is.
                     message = resources.getString(cycleNudgeAction(it.kind)),
-                    art = R.drawable.ic_art_cycle,
+                    icon = Icons.Outlined.CalendarMonth,
                     // Pinned, and still refusable for good: pinning decides where it sorts and how
                     // long it stays, not whether a person may answer no to it once and for all.
                     pinned = true,
@@ -291,7 +273,7 @@ fun HomeScreen(
                         label = resources.getString(item.topic.titleRes),
                         headline = resources.getString(item.titleRes),
                         message = resources.formatAdviceBody(item),
-                        art = R.drawable.ic_art_hint,
+                        icon = Icons.Outlined.Lightbulb,
                     ) { selectedAdviceKey = key },
                 )
             }
@@ -319,7 +301,7 @@ fun HomeScreen(
                         label = resources.getString(R.string.cycle_title),
                         headline = headline,
                         message = message,
-                        art = R.drawable.ic_art_cycle,
+                        icon = Icons.Outlined.CalendarMonth,
                         onClick = onCycle,
                     ),
                 )
@@ -337,7 +319,7 @@ fun HomeScreen(
                     label = resources.getString(R.string.home_focus),
                     headline = resources.getString(R.string.home_focus_headline),
                     message = resources.getString(R.string.home_focus_message),
-                    art = R.drawable.ic_art_hint,
+                    icon = Icons.Outlined.WbSunny,
                 ),
             )
         }
@@ -346,73 +328,69 @@ fun HomeScreen(
     // the order above — a missed dose before a cycle ask.
     val ordered = notices.sortedByDescending(HomeNotice::pinned)
     val unread = ordered.count { it.key !in seenNotices }
-    BoxWithConstraints(
-        modifier.fillMaxSize().background(
-            androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(PwnBlueSoft.copy(alpha = 0.55f), MaterialTheme.colorScheme.background),
-            ),
-        ),
-    ) {
-        // What is left of the viewport once the head has had its share, so the first screenful
-        // holds the whole page and nothing has to be scrolled to. The share is measured with the
-        // permission card still standing — the tallest the head ever is — so the last line inside
-        // the card and the dots under it stay on screen on a first run as well as on every run
-        // after it. Taking the dead band under the card is worth about 38dp; the card's real gain
-        // is its width.
-        val cardHeight = (maxHeight - LocalBottomBarInset.current - 220.dp).coerceIn(340.dp, 480.dp) * 0.90f
-        // The same gap the column puts between its children, so the air under the dots matches the
-        // air over the cards once the two spacers below have shared out the rest.
-        val foot = LocalBottomBarInset.current + HOME_GAP
-        Column(
-            Modifier.fillMaxSize()
+    var metricName by rememberSaveable { mutableStateOf(HomeMetric.STEPS.name) }
+    val metric = HomeMetric.entries.firstOrNull { it.name == metricName } ?: HomeMetric.STEPS
+    // The ground is the figure's own: walking is blue, food teal, what is burned coral.
+    PwnSection(metric.ground()) {
+        Box(modifier.fillMaxSize()) {
+            Column(
                 // While the notice shade is down the page behind it is scenery: a screen reader
-                // would otherwise walk the page's cards from under the shade.
-                .then(if (shade) Modifier.clearAndSetSemantics { } else Modifier)
-                .panelVerticalScroll(rememberScrollState())
-                .padding(bottom = foot)
-                // At least the viewport tall, so the spacers have the leftover to divide: inside a
-                // scroll a column is measured unbounded, and weights then share out its minimum.
-                .heightIn(min = maxHeight - foot),
-            verticalArrangement = Arrangement.spacedBy(HOME_GAP),
-        ) {
-            HomeGreeting(
-                xp = xp,
-                unread = unread,
-                onNotices = {
-                    shade = true
-                    // Marked on the way in rather than on the next visit, the way the blood work's
-                    // bell does it, and pruned to what is on screen in the same breath.
-                    val keys = ordered.map(HomeNotice::key).toSet()
-                    HomeNoticeLog.markSeen(context, keys)
-                    seenNotices = keys
-                },
-                onLevels = onLevels,
-            )
-            PermissionGate()
-            // The cards stand in the middle of what the greeting leaves above the bar, with as much
-            // room over them as under them, rather than right under the greeting with the whole of
-            // the spare height piled up between their dots and the bar.
-            Spacer(Modifier.weight(1f))
-            HomeMetricCarousel(homeToday.faces, onOpenMetric, cardHeight)
-            Spacer(Modifier.weight(1f))
-        }
-        // Over the page, not in it: the circle stays put while the page scrolls under it, a little
-        // above the floating bar, and goes with the rest of the page under the notices.
-        if (!shade) {
-            HomeChatButton(
-                onChat,
-                Modifier.align(Alignment.BottomEnd)
-                    .padding(end = HOME_CHAT_SIDE, bottom = LocalBottomBarInset.current + HOME_CHAT_LIFT),
-            )
-        }
-        NoticeShade(shade, stringResource(R.string.home_notices_title), { shade = false }) {
-            if (ordered.isEmpty()) {
-                Text(stringResource(R.string.home_notices_empty), color = PwnMuted)
-            } else {
-                ordered.forEach { notice ->
-                    HomeNoticeRow(notice, unread = notice.key !in seenNotices)
+                // would otherwise walk the page's rows from under the shade.
+                Modifier.fillMaxSize().then(if (shade) Modifier.clearAndSetSemantics { } else Modifier),
+            ) {
+                HomeHero(homeToday, homeToday.faces.first { it.metric == metric }, doses, zone) {
+                    // The bell sits beside the level because the home screen has no bar of its own.
+                    NoticeBell(
+                        unread = unread > 0,
+                        contentDescription = stringResource(
+                            if (unread > 0) R.string.home_notices_unread else R.string.home_notices_open,
+                        ),
+                        onOpen = {
+                            shade = true
+                            // Marked on the way in rather than on the next visit, the way the blood work's
+                            // bell does it, and pruned to what is on screen in the same breath.
+                            val keys = ordered.map(HomeNotice::key).toSet()
+                            HomeNoticeLog.markSeen(context, keys)
+                            seenNotices = keys
+                        },
+                    )
+                    LevelBadge(xp, onLevels)
+                }
+                Column(
+                    Modifier.fillMaxSize()
+                        .panelVerticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = LocalBottomBarInset.current + HOME_GAP),
+                    verticalArrangement = Arrangement.spacedBy(HOME_GAP),
+                ) {
+                    val faces = homeToday.faces
+                    PwnLens(
+                        faces.map { it.value to it.title },
+                        faces.indexOfFirst { it.metric == metric },
+                        { metricName = faces[it].metric.name },
+                    )
+                    PermissionGate()
+                    HomeAsk(ordered.firstOrNull())
+                    HomeRows(
+                        face = faces.first { it.metric == metric },
+                        journal = homeToday.journal,
+                        profile = profile,
+                        quickLog = quickLog,
+                        onOpenMetric = { onOpenMetric(metric) },
+                        onChat = onChat,
+                    )
                 }
             }
+            NoticeShade(shade, stringResource(R.string.home_notices_title), { shade = false }) {
+                if (ordered.isEmpty()) {
+                    Text(stringResource(R.string.home_notices_empty), color = PwnMuted)
+                } else {
+                    ordered.forEach { notice ->
+                        HomeNoticeRow(notice, unread = notice.key !in seenNotices)
+                    }
+                }
+            }
+            QuickLogFlash(quickLog, Modifier.align(Alignment.Center))
         }
     }
     selectedAdviceKey?.let { key -> shownAdvice.getOrNull(adviceKeys.indexOf(key)) }?.let { item ->
@@ -569,17 +547,13 @@ private fun PermissionGate() {
     // dialog at the person on every return to this tab — over the card explaining it, and over the
     // lock screen at a cold start — and two of those reflexive denials deny the permission for good.
     if (missing.isEmpty() || dismissed) return
-    PwnCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    PwnCard(Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Image(
-                themePainterResource(R.drawable.ic_art_sensors),
-                contentDescription = null,
-                modifier = Modifier.size(46.dp),
-            )
+            PwnDisc(Icons.Outlined.Sensors)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.permission_intro_title),
@@ -828,11 +802,7 @@ private fun CycleNudgeCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                themePainterResource(R.drawable.ic_art_cycle),
-                contentDescription = null,
-                modifier = Modifier.size(46.dp),
-            )
+            PwnDisc(Icons.Outlined.CalendarMonth)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(message, style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = onLog) {
@@ -841,7 +811,7 @@ private fun CycleNudgeCard(
                 // While a period runs there are two things to do about it, and the front page
                 // carries both rather than making her open the screen to find the second.
                 if (nudge.kind == CycleNudgeKind.PERIOD_RUNNING) {
-                    OutlinedButton(onClick = onSymptom) {
+                    PwnOutlinedButton(onClick = onSymptom) {
                         Text(stringResource(R.string.cycle_symptoms_add))
                     }
                 }
@@ -860,68 +830,4 @@ private fun cycleNudgeAction(kind: CycleNudgeKind): Int = when (kind) {
     CycleNudgeKind.FIRST_CYCLE -> R.string.cycle_first_action
     CycleNudgeKind.PERIOD_RUNNING -> R.string.cycle_finish
     CycleNudgeKind.LOG_START -> R.string.cycle_add
-}
-
-/**
- * The chat, a circle in the bottom right corner over the floating bar, worn the way the bar is: its
- * container, its resting grey ink and its shadow. Until the chat has been opened once, it wears a
- * red dot, and every time the home screen opens rings spread from the circle
- * for two seconds — once, then still, so a page left open does not keep twitching in the corner of
- * the eye. Off with the phone's animations. The home page leaves composition under the chat's panel,
- * so the flag is read afresh on the way back.
- */
-@Composable
-private fun HomeChatButton(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val seen = remember(context) {
-        context.getSharedPreferences("home", Context.MODE_PRIVATE).getBoolean(CHAT_SEEN, false)
-    }
-    var wave by remember { mutableFloatStateOf(1f) }
-    LaunchedEffect(lifecycle, seen) {
-        if (seen || !context.animationsOn()) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            try {
-                animate(0f, 1f, animationSpec = tween(CHAT_WAVE_MS, easing = LinearEasing)) { value, _ -> wave = value }
-            } finally {
-                wave = 1f // a pause in the middle must not leave a ring frozen round the circle
-            }
-        }
-    }
-    val ring = PwnIndigo
-    FloatingActionButton(
-        onClick = onOpen,
-        modifier = modifier
-            .drawBehind {
-                val from = size.minDimension / 2
-                repeat(CHAT_WAVES) { i ->
-                    val t = (wave - i / (CHAT_WAVES + 1f)) * 2
-                    if (t > 0f && t < 1f) {
-                        drawCircle(
-                            ring.copy(alpha = (1 - t) / 2),
-                            radius = lerp(from, from + 10.dp.toPx(), t),
-                            style = Stroke(2.dp.toPx()),
-                        )
-                    }
-                }
-            }
-            .dropShadow(CircleShape, BAR_SHADOW),
-        shape = CircleShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = PwnMuted,
-        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-    ) {
-        Box {
-            Icon(Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.symptom_chat_title))
-            if (!seen) {
-                Box(
-                    Modifier.align(Alignment.TopEnd)
-                        .size(NOTICE_DOT)
-                        // Said in the icon's own label, as the bell's dot is.
-                        .clearAndSetSemantics { }
-                        .background(PwnBleed, CircleShape),
-                )
-            }
-        }
-    }
 }

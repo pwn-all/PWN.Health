@@ -24,21 +24,24 @@ import android.os.ParcelUuid
 import android.provider.Settings
 import android.text.format.DateUtils
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,7 +52,6 @@ import androidx.compose.runtime.retain.RetainedEffect
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -57,7 +59,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -2397,12 +2398,21 @@ internal fun glucoseSavedRes(inserted: Int): Int =
     if (inserted > 0) R.string.direct_bluetooth_saved else R.string.direct_bluetooth_glucose_already_saved
 
 /**
+ * The Bluetooth devices: the list of what is near the phone, opened narrowed to the group the person came
+ * for ([asked]), and over it the page of the device picked, which connects it and shows what it sends.
+ * Going back from a device keeps its link; the cross at its page's top ends it.
+ *
  * [onSaved] receives the confirmation of a saved reading or workout, for the page to show as its
- * centre flash: a line printed at the foot of this card would be below the fold, silent to a screen
+ * centre flash: a line printed at the foot of the sheet would be below the fold, silent to a screen
  * reader, and the tap that wrote it has just removed the button focus was on.
  */
 @Composable
-internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> Unit) {
+internal fun DirectBluetoothPages(
+    profile: UserProfile,
+    asked: DeviceGroup?,
+    onBack: () -> Unit,
+    onSaved: (String) -> Unit,
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val db = remember { StepsDb.get(context) }
@@ -2724,188 +2734,236 @@ internal fun DirectBluetoothSection(profile: UserProfile, onSaved: (String) -> U
             bangleSync,
         ).all { it == null }
 
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.padding(PwnDimensions.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // What the section scans for and which standards it speaks is worth reading once.
-            // Printed open, it would be two grey paragraphs on every visit, one of them a row of
-            // protocol acronyms.
-            DeviceCardTitle(stringResource(R.string.direct_bluetooth_title)) {
-                Text(stringResource(R.string.direct_bluetooth_body))
-                Text(stringResource(R.string.direct_bluetooth_standards_note))
-            }
-            when {
-                !granted && shutOut -> BluetoothGate(
-                    message = stringResource(R.string.device_picker_permission),
-                    action = stringResource(R.string.permission_intro_settings),
-                    onAction = {
-                        context.startSettings(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                "package:${context.packageName}".toUri(),
-                            ),
-                        )
-                    },
-                )
+    // The training machines are chosen from the exercise being logged, where the ride belongs. A Keiser
+    // in particular has nothing to connect to, so a row for it here would do nothing at all.
+    val found = devices.filterNot { it.kind == DirectDeviceKind.KEISER_M3I }
+    val linking = connection == DirectConnectionState.CONNECTED || connection == DirectConnectionState.CONNECTING
+    val linked = found.firstOrNull { linking && directSourceId(context, it.address) == connectionSourceId }?.address
+    // The device whose page is open, by its address; empty for the page of a reading whose sender is no
+    // longer in the list, and null for the list.
+    var viewed by rememberSaveable { mutableStateOf<String?>(null) }
+    val figure = readingFigure(session, imperial)
 
-                !granted -> Button(
-                    onClick = { permissionLauncher.launch(BLUETOOTH_PERMISSIONS) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.direct_bluetooth_allow)) }
-
-                // The line says to turn Bluetooth on in Android settings, so the card holds the
-                // door to that page, the way the device picker does.
-                !manager.bluetoothEnabled -> BluetoothGate(
-                    message = stringResource(R.string.direct_bluetooth_disabled),
-                    action = stringResource(R.string.device_picker_open_settings),
-                    onAction = { context.startSettings(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
-                )
-
-                // Once a device is connected or a reading waits to be saved, saving is the step in
-                // hand: the search steps back to an outlined button and leaves the filled weight to
-                // Save and Finish.
-                else -> ScanToggle(
-                    scanning = scanning,
-                    secondary = connection == DirectConnectionState.CONNECTED || !noMeasurementYet,
-                    onClick = { if (scanning) manager.stopScan() else manager.startScan() },
-                )
-            }
-
-            // The scan stops itself after 15 s (startScan posts stopScan on a 15,000 ms delay),
-            // so reporting only the searching half would erase the status line the moment the search
-            // ends: 15 s of "Looking for…" followed by nothing at all, indistinguishable from a
-            // screen where Scan had never been pressed. Both halves are answered here, the way
-            // DevicePicker's DeviceList already answers them with the same two strings. The two
-            // swap in place — the line neither appears nor moves focus when the search ends — and
-            // TalkBack does not speak a content change it was not told to watch, so the live
-            // region is what makes the end of the search audible at all. A search that could not
-            // start beside an open link is said on the same line: see searchStatusRes.
-            searchStatusRes(searched, scanning, devices.isNotEmpty(), session.searchFailed.value)?.let { line ->
-                Text(
-                    stringResource(line),
-                    color = if (line == R.string.m3_sync_error_scan) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-            // The training machines are chosen from the exercise being logged, where the ride
-            // belongs. A Keiser in particular has nothing to connect to, so a row for it here
-            // would be a row that does nothing at all.
-            devices.filterNot { it.kind == DirectDeviceKind.KEISER_M3I }.forEach { device ->
-                DeviceCardDivider()
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(device.name, style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            stringResource(device.kind.labelRes()),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val hint = when {
-                            device.advertisementOnly && device.kind == DirectDeviceKind.SCALE ->
-                                R.string.direct_bluetooth_advertisement_hint
-
-                            device.kind == DirectDeviceKind.BANGLE_JS2 -> R.string.direct_bluetooth_banglejs_hint
-
-                            else -> null
-                        }
-                        hint?.let {
-                            Text(
-                                stringResource(it),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (!device.advertisementOnly) {
-                        // Every row's button says "Connect"; spoken, it names the device as well,
-                        // or a list of found devices is a list of identical buttons.
-                        val connectLabel = stringResource(R.string.m3_sync_connect_named, device.name)
-                        OutlinedButton(
-                            onClick = {
-                                connectionKind = device.kind
-                                connectionSourceId = directSourceId(context, device.address)
-                                // Not connect(): that one refuses while a link is open, and a page
-                                // showing a failure beside a live link would then have no way out of it.
-                                manager.choose(device)
+    BackHandler(viewed != null) { viewed = null }
+    val address = viewed
+    if (address == null) {
+        val ready = granted && manager.bluetoothEnabled
+        // Opening the list is the request to search, as in the picker over a form: nothing here makes the
+        // person press a button first. Once a page, so a search stopped by hand stays stopped.
+        LaunchedEffect(ready) { if (ready && !searched && !scanning) manager.startScan() }
+        DeviceListPage(
+            title = stringResource(R.string.device_title),
+            devices = found,
+            scanning = scanning,
+            near = nearbyWords(found.size, scanning),
+            linked = linked,
+            asked = asked,
+            onBack = onBack,
+            onOpen = { viewed = it.address },
+            notice = if (ready) {
+                null
+            } else {
+                {
+                    when {
+                        !granted && shutOut -> BluetoothGate(
+                            message = stringResource(R.string.device_picker_permission),
+                            action = stringResource(R.string.permission_intro_settings),
+                            onAction = {
+                                context.startSettings(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        "package:${context.packageName}".toUri(),
+                                    ),
+                                )
                             },
-                            // The manager holds one link at a time, and choosing another device
-                            // drops the open one with whatever it sent and nobody saved. So the
-                            // rows wait for Disconnect.
-                            enabled = connection != DirectConnectionState.CONNECTING &&
-                                connection != DirectConnectionState.CONNECTED,
-                            modifier = Modifier.semantics { contentDescription = connectLabel },
-                        ) {
-                            Text(stringResource(R.string.direct_bluetooth_connect))
-                        }
+                        )
+
+                        !granted -> BluetoothGate(
+                            message = stringResource(R.string.device_picker_permission),
+                            action = stringResource(R.string.direct_bluetooth_allow),
+                            onAction = { permissionLauncher.launch(BLUETOOTH_PERMISSIONS) },
+                        )
+
+                        // The line says to turn Bluetooth on in Android settings, so the page holds the
+                        // door to them, the way the device picker does.
+                        else -> BluetoothGate(
+                            message = stringResource(R.string.direct_bluetooth_disabled),
+                            action = stringResource(R.string.device_picker_open_settings),
+                            onAction = { context.startSettings(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                        )
                     }
                 }
-            }
-
-            // One line follows the connection from start to finish, and it stays one node while its
-            // words change: TalkBack speaks a live region's changes, but a line that appears for
-            // the first time is not reliably announced, and Connect would start a silent sequence
-            // of connecting, waiting, a failure or a hang-up.
-            ConnectionStatusLine(
-                connection = connection,
-                deviceName = connectionName,
-                errorDetail = connectionDetail,
-                connected = connectedLine(noMeasurementYet, glucoseSyncedCount, glucoseRecords.isNotEmpty()),
-                glucoseSynced = glucoseSyncedCount ?: 0,
-            )
-            if (glucoseUnreadable > 0) {
-                // Outside the glucose card, which is not drawn when every record was turned away —
-                // and then this line is all there is to say the meter was not empty.
-                Text(
-                    pluralStringResource(
-                        R.plurals.direct_bluetooth_glucose_unreadable,
-                        glucoseUnreadable,
-                        glucoseUnreadable,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            // A connection still being made can be called off too: a wrong device, or one switched off,
-            // would otherwise hold the page for the thirty seconds it is given.
-            if (connection == DirectConnectionState.CONNECTING) {
-                OutlinedButton(
-                    onClick = manager::disconnect,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.direct_bluetooth_disconnect)) }
-            }
-            if (connection == DirectConnectionState.CONNECTED) {
-                // The waiting text goes away once something arrives; the way out of the connection
-                // must not. Gating the button on "no measurement yet" would leave a heart-rate strap
-                // connected with no way to release it short of leaving the screen.
-                OutlinedButton(
-                    onClick = manager::disconnect,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.direct_bluetooth_disconnect)) }
-                val identity = listOfNotNull(
-                    deviceMetadata.manufacturer,
-                    deviceMetadata.model,
-                    deviceMetadata.firmwareRevision?.let { stringResource(R.string.m3_sync_firmware, it) },
-                ).joinToString(" · ")
-                if (identity.isNotBlank()) {
-                    Text(identity, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                deviceMetadata.batteryPercent?.let {
-                    DirectMetric(
-                        stringResource(R.string.direct_bluetooth_battery),
-                        stringResource(R.string.direct_bluetooth_percent, it),
+            },
+            banner = {
+                // A reading waiting to be saved — a scale that only broadcasts sends one with no link at
+                // all — is one tap away from the list it came in over.
+                if (!noMeasurementYet) {
+                    PwnRow(
+                        stringResource(R.string.device_state_received),
+                        sub = listOfNotNull(connectionName, figure).joinToString(" · "),
+                        icon = (connectionKind ?: DirectDeviceKind.SCALE).icon(),
+                        chosen = true,
+                        onClick = { viewed = linked.orEmpty() },
                     )
                 }
-            }
+                // The scan stops itself after 15 s, so reporting only the searching half would erase the
+                // status the moment the search ends: 15 s of "Looking for…" followed by nothing at all.
+                // Both halves are answered here, the way DevicePicker's DeviceList answers them, and a
+                // search that could not start beside an open link on the same line: see searchStatusRes.
+                // The pill over the picture says the first, this line the other; the live region is what
+                // makes the end of the search audible.
+                val said = searchStatusRes(searched, scanning, found.isNotEmpty(), session.searchFailed.value)
+                said?.takeIf { it != R.string.direct_bluetooth_searching }?.let { line ->
+                    Text(
+                        stringResource(line),
+                        color = if (line == R.string.m3_sync_error_scan) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            },
+            // Once a device is connected or a reading waits to be saved, saving is the step in hand: the
+            // search steps back to an outlined button.
+            foot = {
+                if (ready) {
+                    ScanToggle(
+                        scanning = scanning,
+                        secondary = scanning || linking || !noMeasurementYet,
+                        onClick = { if (scanning) manager.stopScan() else manager.startScan() },
+                    )
+                }
+            },
+            help = {
+                Text(stringResource(R.string.direct_bluetooth_body))
+                Text(stringResource(R.string.direct_bluetooth_standards_note))
+            },
+        )
+        return
+    }
 
+    val device = found.firstOrNull { it.address == address }
+    // What came stands on the page of the device it came from, and on the page of a reading alone; another
+    // device's page shows none of it.
+    val source = device?.let { remember(it.address) { directSourceId(context, it.address) } }
+    val sent = source == null || source == connectionSourceId || source == scaleSourceId
+    val status = if (source == null || source == connectionSourceId) connection else DirectConnectionState.IDLE
+    val open = status == DirectConnectionState.CONNECTING || status == DirectConnectionState.CONNECTED
+    val waiting =
+        connectedLine(noMeasurementYet, glucoseSyncedCount, glucoseRecords.isNotEmpty()) == ConnectedLine.WAITING
+    val received = sent && !noMeasurementYet
+    val kind = device?.kind ?: connectionKind
+    DevicePage(
+        top = {
+            DeviceHero(
+                name = device?.name ?: connectionName ?: stringResource(R.string.device_title),
+                kind = kind,
+                pair = when {
+                    received -> PairState.TOGETHER
+                    status == DirectConnectionState.CONNECTING -> PairState.WAITING
+                    status == DirectConnectionState.CONNECTED && waiting -> PairState.WAITING
+                    status == DirectConnectionState.CONNECTED -> PairState.TOGETHER
+                    status == DirectConnectionState.ERROR -> PairState.FAILED
+                    else -> PairState.APART
+                },
+                figure = figure.takeIf { received },
+                state = stringResource(
+                    when {
+                        received -> R.string.device_state_received
+                        status == DirectConnectionState.CONNECTING -> R.string.device_state_connecting
+                        status == DirectConnectionState.CONNECTED && waiting -> R.string.device_state_waiting
+                        status == DirectConnectionState.CONNECTED -> R.string.device_state_connected
+                        status == DirectConnectionState.ERROR -> R.string.device_state_failed
+                        else -> R.string.device_state_nearby
+                    },
+                ).takeIf { received || device != null },
+                onBack = { viewed = null },
+                // A connection still being made can be called off too: a wrong device, or one switched off,
+                // would otherwise hold the page for the thirty seconds it is given.
+                content = if (open) {
+                    {
+                        IconButton(manager::disconnect) {
+                            Icon(Icons.Outlined.LinkOff, stringResource(R.string.direct_bluetooth_disconnect))
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+        },
+        foot = {
+            if (device != null && !device.advertisementOnly && !open) {
+                Button(
+                    onClick = {
+                        connectionKind = device.kind
+                        connectionSourceId = directSourceId(context, device.address)
+                        // Not connect(): that one refuses while a link is open, and a page
+                        // showing a failure beside a live link would then have no way out of it.
+                        manager.choose(device)
+                    },
+                    // The manager holds one link at a time, and choosing another device drops the open
+                    // one with whatever it sent and nobody saved. So the button waits for Disconnect.
+                    enabled = !linking,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = FOOT_BUTTON),
+                ) { Text(stringResource(R.string.direct_bluetooth_connect)) }
+            }
+        },
+    ) {
+        kind?.let { Text(stringResource(it.labelRes()), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val hint = when {
+            device?.advertisementOnly == true && device.kind == DirectDeviceKind.SCALE ->
+                R.string.direct_bluetooth_advertisement_hint
+
+            kind == DirectDeviceKind.BANGLE_JS2 -> R.string.direct_bluetooth_banglejs_hint
+
+            else -> null
+        }
+        hint?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // One line follows the connection from start to finish, and it stays one node while its
+        // words change: TalkBack speaks a live region's changes, but a line that appears for
+        // the first time is not reliably announced, and Connect would start a silent sequence
+        // of connecting, waiting, a failure or a hang-up.
+        ConnectionStatusLine(
+            connection = status,
+            deviceName = connectionName,
+            errorDetail = connectionDetail,
+            connected = connectedLine(noMeasurementYet, glucoseSyncedCount, glucoseRecords.isNotEmpty()),
+            glucoseSynced = glucoseSyncedCount ?: 0,
+        )
+        if (sent && glucoseUnreadable > 0) {
+            // Outside the glucose readings, which are not drawn when every record was turned away —
+            // and then this line is all there is to say the meter was not empty.
+            Text(
+                pluralStringResource(
+                    R.plurals.direct_bluetooth_glucose_unreadable,
+                    glucoseUnreadable,
+                    glucoseUnreadable,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (status == DirectConnectionState.CONNECTED) {
+            val identity = listOfNotNull(
+                deviceMetadata.manufacturer,
+                deviceMetadata.model,
+                deviceMetadata.firmwareRevision?.let { stringResource(R.string.m3_sync_firmware, it) },
+            ).joinToString(" · ")
+            if (identity.isNotBlank()) {
+                Text(identity, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            deviceMetadata.batteryPercent?.let {
+                DirectMetric(
+                    stringResource(R.string.direct_bluetooth_battery),
+                    stringResource(R.string.direct_bluetooth_percent, it),
+                )
+            }
+        }
+        if (!received && kind != null) DeviceSends(kind)
+
+        if (received) {
             scaleMeasurement?.let { measurement ->
                 DeviceCardDivider()
                 Text(massText(measurement.weightKg, imperial), style = MaterialTheme.typography.headlineSmall)
@@ -4078,22 +4136,53 @@ private val UNANSWERED_PREFIXES = listOf("link:", "connect:")
 
 private const val DIRECT_BLUETOOTH_LOG_TAG = "DirectBluetooth"
 
+/** The reading that waits on the page, as the one figure it is taken for; null when none does. */
+@Composable
+private fun readingFigure(session: DirectBluetoothSession, imperial: Boolean): String? =
+    session.scaleMeasurement.value?.let { massText(it.weightKg, imperial) }
+        ?: session.glucoseRecords.readingsToSave().maxByOrNull { it.measurement.sequenceNumber }
+            ?.let { glucoseText(it.measurement) }
+        ?: session.heartRateMeasurement.value?.let { stringResource(R.string.measurement_heart_rate_value, it.bpm) }
+        ?: session.runningMeasurement.value?.let { speedText(it.speedKph, imperial) }
+        ?: session.cyclingMeasurement.value?.powerWatts?.let { stringResource(R.string.machine_power_value, it) }
+        ?: session.fitnessMeasurement.value?.speedKph?.let { speedText(it, imperial) }
+        ?: clinicalFigure(session.clinicalMeasurement.value, imperial)
+
+@Composable
+private fun clinicalFigure(reading: DirectProfileMeasurement?, imperial: Boolean): String? = when (reading) {
+    is DirectProfileMeasurement.BloodPressure -> {
+        val high = reading.value.systolicMmhg
+        val low = reading.value.diastolicMmhg
+        if (high == null || low == null) null else "${high.roundToInt()}/${low.roundToInt()}"
+    }
+
+    is DirectProfileMeasurement.PulseOximeter -> reading.value.spo2Percent?.let { percentText(it) }
+
+    is DirectProfileMeasurement.Temperature -> reading.value.temperatureCelsius?.let {
+        valueWithUnit(fixed(temperatureValue(it, imperial), 1), temperatureUnitRes(imperial))
+    }
+
+    is DirectProfileMeasurement.BodyComposition -> reading.value.weightKg?.let { massText(it, imperial) }
+
+    else -> null
+}
+
 /** Why the search cannot start, and the one door past it. */
 @Composable
 private fun BluetoothGate(message: String, action: String, onAction: () -> Unit) {
-    Text(message, color = MaterialTheme.colorScheme.error)
-    Button(onClick = onAction, modifier = Modifier.fillMaxWidth()) { Text(action) }
+    Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Button(onClick = onAction, modifier = Modifier.fillMaxWidth().heightIn(min = FOOT_BUTTON)) { Text(action) }
 }
 
 @Composable
 private fun ScanToggle(scanning: Boolean, secondary: Boolean, onClick: () -> Unit) {
     val label = stringResource(if (scanning) R.string.direct_bluetooth_stop_scan else R.string.direct_bluetooth_scan)
-    if (secondary) {
-        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
-    } else {
-        Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
-    }
+    val whole = Modifier.fillMaxWidth().heightIn(min = FOOT_BUTTON)
+    if (secondary) PwnOutlinedButton(onClick, whole) { Text(label) } else Button(onClick, whole) { Text(label) }
 }
+
+/** How tall the one button a page of devices ends in stands: the size of every main button of the app. */
+private val FOOT_BUTTON = 56.dp
 
 /** A settings page is another app's activity, and a device can lack any one of them. */
 internal fun Context.startSettings(intent: Intent) {

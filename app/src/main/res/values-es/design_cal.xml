@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">Cuanto mayor el punto, más pasos</string>
+    <string name="cal_dots_filtered">Puntos grandes: días con «%1$s»</string>
+    <string name="cal_one_day">Un día</string>
+    <string name="cal_whole_month">Todo el mes</string>
+    <string name="cal_to_today">Volver a hoy</string>
+    <string name="cal_filter_clear">Quitar el filtro</string>
+    <string name="cal_steps_in_hour">%1$s, pasos en la hora</string>
+    <string name="prize_day_part">pasos, %1$s del objetivo</string>
+    <string name="prize_day_done">pasos, objetivo cumplido</string>
+    <string name="prize_month">pasos en el mes</string>
+    <string name="prize_year">pasos en el año</string>
+    <string name="prize_average">media por día</string>
+    <string name="prize_goal_days">días con objetivo</string>
+    <string name="prize_best_day">mejor día</string>
+    <string name="prize_best_month">mejor mes</string>
+    <string name="poster_title">Imagen del logro</string>
+    <string name="poster_note">La imagen no lleva nombre ni otros datos: solo lo que se ve.</string>
+    <string name="poster_open">Compartir imagen</string>
+    <string name="poster_send">Enviar</string>
+    <string name="poster_saved">Imagen guardada</string>
+    <string name="level_dots">Cada punto es un día del año</string>
+    <string name="level_step_medals">Medallas por pasos</string>
+    <string name="level_rule_opens">1 XP al día; 2 desde el 7.º día seguido, 3 desde el 30.º</string>
+    <string name="level_rule_steps">1 XP por cada mil pasos</string>
+    <string name="level_rule_meals">1 XP por cada registro</string>
+    <string name="level_rule_workouts">2 XP por día</string>
+    <string name="level_rule_visits">2 XP por visita al médico</string>
+    <string name="level_rule_medals">50 XP por medalla</string>
+    <string name="medal_left">Pasos que faltan: %1$s</string>
+</resources>

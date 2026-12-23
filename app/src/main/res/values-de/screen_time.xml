@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">Bildschirmzeit</string>
-    <string name="screen_time_add_body">Zeit in sozialen Apps, Video, Messengern und Spielen, mit Pausen für Augen und Kopf</string>
     <string name="screen_time_help">Wie lange soziale Apps und Feeds, Video, Messenger und Spiele heute und diese Woche auf dem Bildschirm waren, aus dem Nutzungsverlauf von Android. Die Erinnerungen für Augen und Kopf beobachten nur soziale Apps und Feeds; ein Wechsel zwischen ihnen ohne Pause zählt als eine Sitzung. Der Rest wird nur gezählt. Nichts wird ins Tagebuch geschrieben und nichts verlässt das Telefon.</string>
     <string name="screen_time_channel">Bildschirmpausen</string>
     <string name="screen_time_access_title">Nutzungszugriff nötig</string>

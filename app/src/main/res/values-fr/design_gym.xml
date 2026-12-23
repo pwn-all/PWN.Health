@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Allongez-vous sur le dos, genoux pliés, pieds au sol. Mains près de la tête, coudes ouverts.</item>
+        <item>En soufflant, enroulez les épaules vers le bassin. Le bas du dos reste au sol.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Bassin sur le coussin, pieds sous le boudin. Penchez-vous, dos droit.</item>
+        <item>Relevez le buste jusqu’à l’aligner avec les jambes, pas plus loin.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Tenez-vous bras tendus, épaules basses, jambes pendantes.</item>
+        <item>En soufflant, montez les jambes tendues à l’horizontale. Redescendez lentement, sans élan.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Penchez-vous, dos droit, genoux un peu pliés. La barre pend au bout des bras tendus.</item>
+        <item>Tirez la barre vers la taille, coudes en arrière le long du corps. Redescendez en contrôlant.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Genoux pliés, poids sur l’avant des pieds. Dribblez sur le côté, regard devant.</item>
+        <item>Faites un pas de côté et changez de main devant vous, en protégeant le ballon.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Pieds au sol, omoplates serrées. Descendez la barre au milieu de la poitrine.</item>
+        <item>En soufflant, tendez les bras au-dessus de la poitrine. Bassin et omoplates restent sur le banc.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>Debout, coudes près du corps, haltères le long des cuisses.</item>
+        <item>Montez les haltères aux épaules sans bouger les coudes. Redescendez lentement.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Omoplates décollées du sol. Amenez un coude au genou opposé, l’autre jambe tendue.</item>
+        <item>Changez de jambe en souplesse et tournez le buste. Le bas du dos reste au sol.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>Debout, pieds à largeur d’épaules.</item>
+        <item>Accroupissez-vous et posez les mains au sol devant vous.</item>
+        <item>Sautez pieds en arrière, le corps forme une ligne droite.</item>
+        <item>Ramenez les pieds vers les mains et sautez, bras au-dessus de la tête.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Placez-vous entre les poulies, un pas en avant. Coudes un peu pliés, poitrine ouverte.</item>
+        <item>Réunissez les poignées en arc sans changer l’angle des coudes. Revenez lentement.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Avant des pieds au bord de la plateforme. Descendez les talons.</item>
+        <item>Montez le plus haut possible, tenez une seconde et redescendez en douceur.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Dos contre le dossier, poignées à la poitrine, coudes un peu sous les épaules.</item>
+        <item>En soufflant, poussez jusqu’à avoir les bras presque tendus. Les omoplates restent contre le dossier.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>La barre au-dessus du milieu du pied. Bassin en arrière, dos et bras droits.</item>
+        <item>Poussez dans le sol et guidez la barre le long des jambes jusqu’à être debout.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Tenez-vous bras tendus, épaules basses, buste légèrement penché.</item>
+        <item>Pliez les coudes à peu près à angle droit, puis remontez.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Asseyez-vous au fond, dos appuyé, boudins à l’extérieur des genoux.</item>
+        <item>Écartez les boudins en douceur, tenez, puis revenez sans choc.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Asseyez-vous au fond, jambes écartées, boudins à l’intérieur des genoux.</item>
+        <item>En soufflant, resserrez les genoux, puis relâchez lentement.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Omoplates sur le banc, barre sur le bassin, pieds sous les genoux.</item>
+        <item>Poussez sur les talons jusqu’à aligner buste et cuisses. Menton vers la poitrine.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Coudes près du corps, la corde derrière vous touche le sol.</item>
+        <item>Tournez avec les poignets et sautez bas, sur l’avant des pieds. Atterrissez en souplesse.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>Debout, pieds joints, bras le long du corps.</item>
+        <item>Sautez pieds plus larges que les épaules, bras levés par les côtés. Revenez en sautant.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Saisissez la barre plus large que les épaules, cuisses sous le boudin, bras tendus vers le haut.</item>
+        <item>Tirez la barre vers le haut de la poitrine, coudes vers le bas. Ne balancez pas le buste.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Prenez la poignée étroite, paumes face à face, bras tendus vers le haut.</item>
+        <item>Descendez les coudes le long du corps, poignée vers la poitrine. Relâchez lentement.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>Debout, coudes un peu pliés, haltères le long des cuisses.</item>
+        <item>Levez les bras sur les côtés, pas plus haut que les épaules. Redescendez en douceur.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Allongez-vous sur le ventre, boudin juste au-dessus des talons, bassin plaqué.</item>
+        <item>Ramenez le boudin vers les fessiers sans lever le bassin. Redescendez lentement.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Asseyez-vous au fond, boudin sur les tibias, juste au-dessus des pieds.</item>
+        <item>Tendez les jambes, tenez une seconde et redescendez sans à-coup.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Pieds à largeur d’épaules. Descendez la plateforme, genoux vers la poitrine, bassin sur le siège.</item>
+        <item>Poussez avec tout le pied. En haut, gardez les genoux un peu pliés.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Faites un grand pas. Buste droit, regard devant, poids entre les jambes.</item>
+        <item>Descendez jusqu’à ce que le genou arrière frôle le sol. Remontez par le talon avant.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Barre au niveau des clavicules, coudes dessous, ventre et fessiers serrés.</item>
+        <item>Passez la barre près du visage et tendez les bras au-dessus de la tête. Ne cambrez pas.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Dos appuyé, bras ouverts, coudes à hauteur d’épaules.</item>
+        <item>Réunissez les poignées, tenez une seconde et revenez en douceur.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Avant-bras au sol, coudes sous les épaules, pieds joints.</item>
+        <item>Gardez une ligne droite de la tête aux talons. Respirez régulièrement.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Suspendez-vous bras tendus, mains un peu plus larges que les épaules.</item>
+        <item>Tirez les coudes vers le bas jusqu’à passer le menton au-dessus de la barre. Redescendez en contrôlant.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Mains sous les épaules, corps aligné de la tête aux talons.</item>
+        <item>Pliez les coudes jusqu’à frôler le sol avec la poitrine. Soufflez et remontez.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Asseyez-vous face au dossier, poignées devant vous à hauteur d’épaules.</item>
+        <item>Écartez les bras vers l’arrière en serrant les omoplates. Ne haussez pas les épaules.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Genoux pliés, bras tendus, buste légèrement en avant.</item>
+        <item>D’abord les jambes, puis le buste, enfin les mains vers le ventre. Revenez dans l’ordre inverse.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Pieds sur les appuis, genoux un peu pliés, dos droit. Allongez-vous vers l’avant.</item>
+        <item>Tirez la poignée vers le ventre, coudes en arrière. Le buste ne bouge pas.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Dos contre le dossier, poignées aux épaules, coudes dessous.</item>
+        <item>En soufflant, tendez les bras. Redescendez les poignées à hauteur d’oreilles.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Barre en haut du dos, pieds à largeur d’épaules, pointes un peu ouvertes.</item>
+        <item>Reculez le bassin et descendez, genoux dans l’axe des pieds. Remontez avec tout le pied.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Posez le talon, regard devant, épaules relâchées.</item>
+        <item>Déroulez sur tout le pied ; le pied arrière quitte la marche.</item>
+        <item>Le poids sur une jambe pendant que l’autre passe. Buste droit.</item>
+        <item>Poussez sur les orteils arrière, bras en opposition avec les jambes.</item>
+        <item>L’autre pied se pose sur le talon. Respirez régulièrement.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Un bras tendu devant, l’autre passe au-dessus de l’eau. Inspirez sur le côté.</item>
+        <item>La main entre devant l’épaule, l’autre tire sous le corps. Les jambes battent depuis la hanche.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Mains sur le bord du banc derrière vous, bras tendus, bassin près du banc.</item>
+        <item>Pliez les coudes vers l’arrière à peu près à angle droit, puis poussez vers le haut.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Assis bien droit, haltère derrière la tête, coudes vers le haut.</item>
+        <item>Montez l’haltère au-dessus de la tête sans écarter les coudes.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>Face à la poulie, coudes près du corps, poignée à hauteur de poitrine.</item>
+        <item>Tendez complètement les bras, seuls les avant-bras bougent. Revenez lentement.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Chien tête en bas : poussez le bassin vers le haut et l’arrière, bras et dos alignés, talons vers le sol.</item>
+        <item>Cobra : baissez le bassin au sol et ouvrez la poitrine. Épaules basses, regard devant.</item>
+    </string-array>
+    <string name="gym_history">Historique et records</string>
+    <string name="gym_history_sub">12 semaines, une barre par semaine</string>
+    <string name="gym_history_empty">Aucun entraînement ces 12 dernières semaines. Le premier terminé apparaîtra ici.</string>
+    <string name="gym_week_empty">Aucun entraînement cette semaine-là.</string>
+    <string name="gym_week_from">Semaine du %1$s</string>
+    <string name="gym_records">Records personnels</string>
+    <string name="gym_today_plan">Au programme : %1$s</string>
+    <string name="gym_no_templates">Pas encore de modèle. Réunissez une fois vos exercices, séries et repos, puis lancez-les d’un geste.</string>
+    <string name="gym_choose">Choisir cet exercice</string>
+    <string name="gym_muscle_filter">Filtrer par groupe musculaire</string>
+    <string name="gym_filter_off">Retirer le filtre : %1$s</string>
+    <string name="gym_details">Détails de l’exercice</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d série</item>
+        <item quantity="many">%1$d de séries</item>
+        <item quantity="other">%1$d séries</item>
+    </plurals>
+</resources>

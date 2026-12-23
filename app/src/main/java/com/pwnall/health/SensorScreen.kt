@@ -11,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -42,8 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +67,7 @@ fun SensorScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     val latest = state.samples.lastOrNull()
     val context = LocalContext.current
     // Held one level above the recorder that writes it: the confirmation is drawn over the whole
-    // screen, and a composable cannot paint outside the card it sits in. The recorder still owns
+    // screen, and a composable cannot paint outside the scroll it sits in. The recorder still owns
     // every `status =` — it is handed the same holder rememberStatusLine gives it, which still takes
     // the word back down after the window.
     val traceStatus = rememberStatusLine()
@@ -97,75 +94,59 @@ fun SensorScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         onDispose { sensors.unregisterListener(listener) }
     }
 
-    Column(modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(R.string.sensors_title), onBack)
-        // The trace recorder sits below the fold on a phone screen. Without a scroll it would simply be
-        // cut off, which reads as a missing feature rather than as content further down.
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(
-                Modifier.fillMaxSize().panelVerticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 32.dp),
-            ) {
-                GateBanner(reading)
-                Spacer(Modifier.height(16.dp))
-
-                Wave(state.samples)
-                Spacer(Modifier.height(20.dp))
-
-                PwnCard(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(PwnDimensions.cardPadding),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        // Words on screen; the trace CSV keeps the enum names, so shared traces
-                        // stay comparable across languages.
-                        Field(stringResource(R.string.field_motion), stringResource(reading.motion.label()))
-                        Field(stringResource(R.string.field_posture), stringResource(reading.posture.label()))
-                        Field(stringResource(R.string.field_energy), "%.2f m/s²".format(Locale.US, reading.std))
-                        Field(stringResource(R.string.field_cadence), "%.2f Hz".format(Locale.US, reading.cadenceHz))
-                        Field(
-                            stringResource(R.string.field_periodicity),
-                            "%.2f".format(Locale.US, reading.periodicity),
-                        )
-                        Field(stringResource(R.string.field_tilt), "%.0f°".format(Locale.US, reading.tiltDeg))
-                        Field(
-                            stringResource(R.string.field_screen),
-                            stringResource(if (reading.screenOn) R.string.on else R.string.off),
-                        )
-                        latest?.let {
-                            Field(
-                                stringResource(R.string.field_axes),
-                                "%.1f  %.1f  %.1f".format(Locale.US, it.x, it.y, it.z),
-                            )
-                        }
-                    }
+    // The page's colour is the gate's answer, and the words under its name say the same.
+    PwnSection(if (reading.stepsAllowed) PwnGround.FOREST else PwnGround.SLATE) {
+        PwnPage(modifier) {
+            Column(Modifier.fillMaxSize()) {
+                PwnTopBar(
+                    stringResource(R.string.sensors_title),
+                    onBack,
+                    sub = stringResource(if (reading.stepsAllowed) R.string.gate_open else R.string.gate_blocked),
+                    scene = TraceScene(reading.motion != Motion.STILL && reading.motion != Motion.UNKNOWN),
+                    share = 0.4f,
+                )
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp).padding(bottom = 32.dp),
+                ) {
+                    Wave(state.samples)
+                    Readings(state, latest)
+                    TraceRecorder(traceStatus)
+                    RepTraceAnalyser()
                 }
-
-                Spacer(Modifier.height(12.dp))
-                PwnCard(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(PwnDimensions.cardPadding),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Field(stringResource(R.string.field_raw_counter), state.rawCounter.formatted())
-                        Field(stringResource(R.string.field_credited), state.credited.formatted())
-                        Field(stringResource(R.string.field_rejected), state.rejected.formatted())
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-                TraceRecorder(traceStatus)
-                Spacer(Modifier.height(12.dp))
-                RepTraceAnalyser()
             }
-            // "Saved" over the middle of the screen instead of a line at the foot of the recorder's
-            // card. That card is the third of four here, under a 160dp graph and two tables, which
-            // is the reason the scroll above it exists at all: a line there would be written below the
-            // fold, where the news of the write could not be read without going to look for it. It hangs
-            // off the Box rather than the scrolling Column so it neither travels with the content
-            // nor is clipped by the Card it is announcing.
+            // "Saved" over the middle of the screen instead of a line at the foot of the recorder,
+            // which stands under a graph and a table: a line there would be written below the
+            // fold, where the news of the write could not be read without going to look for it. It
+            // stands outside of the scroll so it does not travel with the content.
             PwnActionFlash(traceStatus.value)
         }
+    }
+}
+
+/** What the gate reads and what it let through, a line a figure. */
+@Composable
+private fun Readings(state: DevState, latest: Accel?) {
+    val reading = state.reading
+    // Words on screen; the trace CSV keeps the enum names, so shared traces
+    // stay comparable across languages.
+    val lines = listOfNotNull(
+        stringResource(R.string.field_motion) to stringResource(reading.motion.label()),
+        stringResource(R.string.field_posture) to stringResource(reading.posture.label()),
+        stringResource(R.string.field_energy) to "%.2f m/s²".format(Locale.US, reading.std),
+        stringResource(R.string.field_cadence) to "%.2f Hz".format(Locale.US, reading.cadenceHz),
+        stringResource(R.string.field_periodicity) to "%.2f".format(Locale.US, reading.periodicity),
+        stringResource(R.string.field_tilt) to "%.0f°".format(Locale.US, reading.tiltDeg),
+        stringResource(R.string.field_screen) to stringResource(if (reading.screenOn) R.string.on else R.string.off),
+        latest?.let {
+            stringResource(R.string.field_axes) to "%.1f  %.1f  %.1f".format(Locale.US, it.x, it.y, it.z)
+        },
+        stringResource(R.string.field_raw_counter) to state.rawCounter.formatted(),
+        stringResource(R.string.field_credited) to state.credited.formatted(),
+        stringResource(R.string.field_rejected) to state.rejected.formatted(),
+    )
+    Column(Modifier.padding(top = 16.dp)) {
+        lines.forEachIndexed { index, (label, value) -> Field(label, value, Modifier.striped(index)) }
     }
 }
 
@@ -242,28 +223,14 @@ private fun RepTraceAnalyser() {
         }
     }
 
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.rep_trace_title),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                stringResource(R.string.rep_trace_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedButton(
-                // Files apps hand CSVs out under all three types, and a picker that greys out the
-                // file the app itself just wrote is worse than one that shows a text file too.
-                onClick = { open.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain")) },
-            ) {
-                Text(stringResource(R.string.rep_trace_load))
-            }
-            status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        }
-    }
+    SheetSection(stringResource(R.string.rep_trace_title), help = stringResource(R.string.rep_trace_body))
+    status?.let { Text(it, Modifier.padding(bottom = 10.dp), color = MaterialTheme.colorScheme.primary) }
+    PwnOutlinedButton(
+        // Files apps hand CSVs out under all three types, and a picker that greys out the
+        // file the app itself just wrote is worse than one that shows a text file too.
+        onClick = { open.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain")) },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(R.string.rep_trace_load)) }
 }
 
 /**
@@ -307,103 +274,89 @@ private fun TraceRecorder(statusLine: MutableState<String?>) {
         }
     }
 
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.trace_title),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                stringResource(R.string.trace_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Field(
-                stringResource(R.string.trace_rows),
-                pluralStringResource(R.plurals.trace_rows_value, trace.rows, trace.rows),
-            )
-            if (trace.dropped > 0) {
-                Field(stringResource(R.string.trace_dropped), trace.dropped.toLong().formatted())
+    SheetSection(
+        stringResource(R.string.trace_title),
+        help = stringResource(R.string.trace_body),
+        trailing = if (trace.recording) stringResource(R.string.trace_recording) else null,
+    )
+    Field(
+        stringResource(R.string.trace_rows),
+        pluralStringResource(R.plurals.trace_rows_value, trace.rows, trace.rows),
+        Modifier.striped(0),
+    )
+    if (trace.dropped > 0) {
+        Field(stringResource(R.string.trace_dropped), trace.dropped.toLong().formatted())
+    }
+    Spacer(Modifier.height(10.dp))
+    // Save goes onto a line of its own when the two do not fit side by side. In a Row the
+    // first button would take its whole width and Save be given what was left, which a long
+    // locale or a large font leaves too narrow to hold its label.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (trace.recording) {
+            Button(onClick = {
+                // The same three counters the recording started with, so the file carries
+                // its own before/after and the session's deltas need no row arithmetic.
+                SensorTrace.stopCounters(SensorFeed.state.value)
+                SensorTrace.stop()
+            }) {
+                Text(stringResource(R.string.trace_stop))
             }
-            if (trace.recording) {
-                Text(
-                    stringResource(R.string.trace_recording),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-            }
-            // Save goes onto a line of its own when the two do not fit side by side. In a Row the
-            // first button would take its whole width and Save be given what was left, which a long
-            // locale or a large font leaves too narrow to hold its label.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        } else {
+            Button(
+                onClick = {
+                    scope.launch {
+                        val dao = StepsDb.get(context).dao()
+                        val persisted = dao.state()
+                        val today = LocalDate.now().toString()
+                        val startedAtEpochMillis = System.currentTimeMillis()
+                        val startedElapsedNanos = SystemClock.elapsedRealtimeNanos()
+                        val snapshot = persisted?.toStepState()
+                        val dev = SensorFeed.state.value
+                        SensorTrace.start(
+                            TraceSessionMetadata(
+                                startedAtEpochMillis = startedAtEpochMillis,
+                                startedAtElapsedRealtimeNanos = startedElapsedNanos,
+                                baselineRawCounter = snapshot?.lastCumulative
+                                    ?: dev.rawCounter,
+                                bootId = snapshot?.bootId ?: startedAtEpochMillis -
+                                    startedElapsedNanos / 1_000_000L,
+                                day = today,
+                                accumulatorState = snapshot,
+                                // A feed that has seen no step event still reads 0, which
+                                // is not a baseline; the persisted counter is.
+                                startRawCounter = dev.rawCounter.takeIf { it > 0 }
+                                    ?: snapshot?.lastCumulative,
+                                startCredited = dev.credited,
+                                startRejected = dev.rejected,
+                                // Which of the three step tables the day's figure comes
+                                // from. A total above the local one means the number on
+                                // screen is Health Connect's or a band's, and its movement
+                                // is not what the accumulator credited — see the dao's
+                                // day(), which is a MAX over days, external_step_days and
+                                // direct_ble_step_days. Without this pair a trace cannot
+                                // tell a step the gate refused from a step this phone
+                                // never counted in the first place.
+                                extras = mapOf(
+                                    "day.local" to (dao.localStepsOn(today) ?: 0L).toString(),
+                                    "day.total" to (dao.stepsOn(today) ?: 0L).toString(),
+                                ),
+                            ),
+                        )
+                    }
+                },
             ) {
-                if (trace.recording) {
-                    Button(onClick = {
-                        // The same three counters the recording started with, so the file carries
-                        // its own before/after and the session's deltas need no row arithmetic.
-                        SensorTrace.stopCounters(SensorFeed.state.value)
-                        SensorTrace.stop()
-                    }) {
-                        Text(stringResource(R.string.trace_stop))
-                    }
-                } else {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                val dao = StepsDb.get(context).dao()
-                                val persisted = dao.state()
-                                val today = LocalDate.now().toString()
-                                val startedAtEpochMillis = System.currentTimeMillis()
-                                val startedElapsedNanos = SystemClock.elapsedRealtimeNanos()
-                                val snapshot = persisted?.toStepState()
-                                val dev = SensorFeed.state.value
-                                SensorTrace.start(
-                                    TraceSessionMetadata(
-                                        startedAtEpochMillis = startedAtEpochMillis,
-                                        startedAtElapsedRealtimeNanos = startedElapsedNanos,
-                                        baselineRawCounter = snapshot?.lastCumulative
-                                            ?: dev.rawCounter,
-                                        bootId = snapshot?.bootId ?: startedAtEpochMillis -
-                                            startedElapsedNanos / 1_000_000L,
-                                        day = today,
-                                        accumulatorState = snapshot,
-                                        // A feed that has seen no step event still reads 0, which
-                                        // is not a baseline; the persisted counter is.
-                                        startRawCounter = dev.rawCounter.takeIf { it > 0 }
-                                            ?: snapshot?.lastCumulative,
-                                        startCredited = dev.credited,
-                                        startRejected = dev.rejected,
-                                        // Which of the three step tables the day's figure comes
-                                        // from. A total above the local one means the number on
-                                        // screen is Health Connect's or a band's, and its movement
-                                        // is not what the accumulator credited — see the dao's
-                                        // day(), which is a MAX over days, external_step_days and
-                                        // direct_ble_step_days. Without this pair a trace cannot
-                                        // tell a step the gate refused from a step this phone
-                                        // never counted in the first place.
-                                        extras = mapOf(
-                                            "day.local" to (dao.localStepsOn(today) ?: 0L).toString(),
-                                            "day.total" to (dao.stepsOn(today) ?: 0L).toString(),
-                                        ),
-                                    ),
-                                )
-                            }
-                        },
-                    ) {
-                        Text(stringResource(R.string.trace_start))
-                    }
-                }
-                // Saving mid-recording writes a snapshot rather than refusing: a disabled button
-                // with no explanation is indistinguishable from a broken one.
-                OutlinedButton(
-                    onClick = { save.launch("pwnfit-trace.csv") },
-                    enabled = trace.rows > 0,
-                ) { Text(stringResource(R.string.trace_save)) }
+                Text(stringResource(R.string.trace_start))
             }
         }
+        // Saving mid-recording writes a snapshot rather than refusing: a disabled button
+        // with no explanation is indistinguishable from a broken one.
+        PwnOutlinedButton(
+            onClick = { save.launch("pwnfit-trace.csv") },
+            enabled = trace.rows > 0,
+        ) { Text(stringResource(R.string.trace_save)) }
     }
 }
 
@@ -429,30 +382,18 @@ private fun StateRow.toStepState() = StepState(
     pendingDaySteps = pendingDaySteps,
 )
 
-@Composable
-private fun GateBanner(reading: MotionReading) {
-    val open = reading.stepsAllowed
-    Text(
-        text = stringResource(if (open) R.string.gate_open else R.string.gate_blocked),
-        style = MaterialTheme.typography.titleMedium,
-        // Status colour always ships with its label, never on its own.
-        color = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-    )
-}
-
 /** Acceleration magnitude over the last few seconds. One series, so no legend — the title names it. */
 @Composable
 private fun Wave(samples: List<Accel>) {
     val line = MaterialTheme.colorScheme.primary
     val axis = MaterialTheme.colorScheme.outlineVariant
 
-    Text(
-        text = stringResource(R.string.wave_title),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    SheetSection(
+        stringResource(R.string.wave_title),
+        trailing = samples.lastOrNull()?.let { "%.2f m/s²".format(Locale.US, it.magnitude) },
+        first = true,
     )
-    Spacer(Modifier.height(8.dp))
-    Canvas(Modifier.fillMaxWidth().height(160.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(120.dp)) {
         if (samples.size < 2) return@Canvas
         val magnitudes = samples.map { it.magnitude }
         val low = magnitudes.min()
@@ -475,17 +416,20 @@ private fun Wave(samples: List<Accel>) {
 }
 
 @Composable
-private fun Field(label: String, value: String) {
+private fun Field(label: String, value: String, modifier: Modifier = Modifier) {
     // The label yields and the reading does not, as in the route page's telemetry rows: with
     // neither weighted, a label long enough to take the whole row would leave the value no width at all.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         Text(
             label,
             Modifier.weight(1f, fill = false).padding(end = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
 

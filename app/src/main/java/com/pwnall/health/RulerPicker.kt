@@ -22,14 +22,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -56,13 +61,20 @@ private val TICK_SPACING = 9.dp
 private const val MAJOR_EVERY = 5
 
 /** The strip's own height where a caller does not ask for another. */
-private val RULER_HEIGHT = 64.dp
+private val RULER_HEIGHT = 56.dp
+
+/** The least room between two numbers of the scale. */
+private val LABEL_GAP = 4.dp
+
+/** The pale strip the scale runs on, and the knob standing over the value. */
+private val TRACK_THICKNESS = 28.dp
+private val KNOB_RADIUS = 22.dp
 
 /**
  * A horizontal tick ruler, for a weight or a height.
  *
- * Drag moves the strip under a fixed indicator, which is the part that makes it a ruler rather than
- * a slider: the number under the needle is the value, and the neighbouring numbers stay on screen
+ * Drag moves the strip under a fixed knob, which is the part that makes it a ruler rather than
+ * a slider: the number under the knob is the value, and the neighbouring numbers stay on screen
  * so the choice has context. A slider would hide them and, over a 40-to-140 range on a phone, spend
  * several units on every pixel.
  *
@@ -77,7 +89,7 @@ internal fun RulerPicker(
     onValue: (Int) -> Unit,
     label: (Int) -> String,
     modifier: Modifier = Modifier,
-    accent: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+    accent: Color = PwnSun,
     /**
      * How tall the strip stands and how far apart its ticks are. The defaults are the entry editor's,
      * where the ruler is one field among many; a screen whose whole question
@@ -99,11 +111,11 @@ internal fun RulerPicker(
     val spacingPx = with(density) { spacing.toPx() }
     val index = values.indexOf(value).takeIf { it >= 0 } ?: (values.size / 2)
     val motion = rememberRulerMotion(index, values.lastIndex) { onValue(values[it]) }
-    // The graduations are drawn in onSurfaceVariant: on the PwnCard these rulers usually sit in it
-    // is 4.90:1 in daylight and 6.02:1 by night, and the 0.8-alpha minor ticks composite to 3.33:1
-    // and 4.44:1, past the 3:1 a non-text graphic has to hold. The outline role would leave the minor
-    // ticks under that line in daylight.
+    // The graduations are drawn in onSurfaceVariant, which holds the 3:1 of a non-text graphic on the
+    // track even at the minor ticks' 0.8 alpha; the outline role would not in daylight.
     val tick = MaterialTheme.colorScheme.onSurfaceVariant
+    val track = MaterialTheme.colorScheme.surfaceContainerHigh
+    val rim = MaterialTheme.colorScheme.surface
     val increaseLabel = stringResource(R.string.ruler_increase)
     val decreaseLabel = stringResource(R.string.ruler_decrease)
     // One road for every way of setting a value without dragging: the screen reader's actions and
@@ -127,28 +139,32 @@ internal fun RulerPicker(
                 .rulerKeys(values, index, Orientation.Horizontal, jump)
                 .rulerDraggable(motion, spacingPx, Orientation.Horizontal),
         ) {
-            Canvas(Modifier.fillMaxWidth().height(height).clipToBounds()) {
+            Canvas(Modifier.fillMaxWidth().height(height)) {
                 val centre = size.width / 2f
+                val thick = TRACK_THICKNESS.toPx()
+                val top = (size.height - thick) / 2
+                drawRoundRect(track, Offset(0f, top), Size(size.width, thick), CornerRadius(thick / 2))
                 val visible = (size.width / spacingPx).toInt() / 2 + 2
                 for (offset in -visible..visible) {
                     val at = index + offset
-                    if (at !in values.indices) continue
                     val x = centre + (at - motion.position) * spacingPx
+                    // Inside the track's round ends.
+                    if (at !in values.indices || x !in thick / 2..size.width - thick / 2) continue
                     val tall = major?.invoke(values[at]) ?: (at % MAJOR_EVERY == 0)
-                    val tickHeight = if (tall) size.height * 0.42f else size.height * 0.24f
+                    val tickHeight = thick * if (tall) 0.62f else 0.34f
                     drawLine(
                         color = if (tall) tick else tick.copy(alpha = 0.8f),
-                        start = Offset(x, size.height / 2f - tickHeight / 2f),
-                        end = Offset(x, size.height / 2f + tickHeight / 2f),
+                        start = Offset(x, (size.height - tickHeight) / 2f),
+                        end = Offset(x, (size.height + tickHeight) / 2f),
                         strokeWidth = if (tall) 2.dp.toPx() else 1.dp.toPx(),
+                        cap = StrokeCap.Round,
                     )
                 }
-                drawLine(
-                    color = accent,
-                    start = Offset(centre, size.height * 0.16f),
-                    end = Offset(centre, size.height * 0.84f),
-                    strokeWidth = 3.dp.toPx(),
-                )
+                // The knob stands still and the scale goes under it.
+                val knob = Offset(centre, size.height / 2)
+                drawCircle(tick.copy(alpha = 0.16f), KNOB_RADIUS.toPx() + 1.5.dp.toPx(), knob + Offset(0f, 1.dp.toPx()))
+                drawCircle(rim, KNOB_RADIUS.toPx(), knob)
+                drawCircle(accent, KNOB_RADIUS.toPx() - 4.dp.toPx(), knob)
             }
         }
         // The scale under the ticks: the value at the needle in the middle, its neighbours around
@@ -187,10 +203,17 @@ internal fun RulerPicker(
             val labels = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
             val width = if (constraints.hasBoundedWidth) constraints.maxWidth else labels.sumOf { it.width }
             layout(width, labels.maxOfOrNull { it.height } ?: 0) {
-                labels.forEachIndexed { i, laid ->
-                    rulerLabelLeft(width, laid.width, (slots[i] * step + index - motion.position) * spacingPx)?.let {
-                        laid.place(it, 0)
-                    }
+                // From the needle outward and only where there is room: set large, the outer numbers
+                // would run into their neighbours.
+                val taken = mutableListOf<IntRange>()
+                slots.indices.sortedBy { abs(slots[it]) }.forEach { i ->
+                    val laid = labels[i]
+                    val tick = (slots[i] * step + index - motion.position) * spacingPx
+                    val left = rulerLabelLeft(width, laid.width, tick) ?: return@forEach
+                    val span = left..left + laid.width + LABEL_GAP.roundToPx()
+                    if (taken.any { it.first <= span.last && span.first <= it.last }) return@forEach
+                    taken += span
+                    laid.place(left, 0)
                 }
             }
         }
@@ -321,7 +344,7 @@ internal fun VerticalRulerPicker(
     onValue: (Int) -> Unit,
     label: (Int) -> String,
     modifier: Modifier = Modifier,
-    accent: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+    accent: Color = MaterialTheme.colorScheme.primary,
     /** What the ruler sets, for a screen reader; see [RulerPicker]. */
     name: String? = null,
 ) {

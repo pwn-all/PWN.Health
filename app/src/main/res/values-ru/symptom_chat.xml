@@ -187,7 +187,6 @@
     <string name="symptom_chat_queued">Спасибо. Давайте сначала закончим с этим, а потом вернёмся к тому.</string>
     <!-- The router, the saved records' cards and the history over the chats -->
     <string name="symptom_chat_title">Разговор</string>
-    <string name="symptom_chat_add_body">Боль, настроение, лекарство или то, что беспокоит</string>
     <string name="symptom_chat_carry_on">Продолжить прошлый разговор</string>
     <string name="symptom_chat_for_day">Всё, что вы здесь отметите, запишется на %1$s.</string>
     <string name="symptom_chat_that_is_all">Пока всё</string>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="one">volta al giorno</item>
+        <item quantity="many">volte al giorno</item>
+        <item quantity="other">volte al giorno</item>
+    </plurals>
+    <string name="visit_search">Medico, luogo o nota</string>
+    <string name="visit_filter">Filtro</string>
+    <string name="visit_none_found">Nessuna visita corrisponde.</string>
+</resources>

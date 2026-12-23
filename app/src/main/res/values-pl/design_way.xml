@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">Przelot</string>
+    <string name="track_map_flat">Widok z góry</string>
+    <string name="track_map_tilted">Widok pod kątem</string>
+    <string name="track_map_north">Obróć mapę na północ</string>
+    <string name="track_map_turn">Obracaj mapę z telefonem</string>
+    <string name="walk_open_route">Otwórz trasę</string>
+    <string name="walk_from_start">%1$s od startu, %2$s</string>
+    <string name="walk_month_distance">%1$s w tym miesiącu</string>
+    <string name="walk_figure_time">czas</string>
+    <string name="walk_figure_distance">dystans</string>
+    <string name="walk_figure_speed">prędkość</string>
+    <string name="walk_figure_energy">spalono</string>
+    <plurals name="device_nearby">
+        <item quantity="one">W pobliżu: %1$d urządzenie</item>
+        <item quantity="few">W pobliżu: %1$d urządzenia</item>
+        <item quantity="many">W pobliżu: %1$d urządzeń</item>
+        <item quantity="other">W pobliżu: %1$d urządzenia</item>
+    </plurals>
+    <string name="device_looking">Szukam urządzeń…</string>
+    <string name="device_search_hint">Nazwa lub rodzaj urządzenia</string>
+    <string name="device_filter">Filtruj według rodzaju</string>
+    <string name="device_filter_clear">Usuń filtr: %1$s</string>
+    <string name="device_group_scale">Wagi</string>
+    <string name="device_group_vital">Ciśnienie, tętno, glukoza</string>
+    <string name="device_group_sport">Sport</string>
+    <string name="device_group_wearable">Pierścienie i zegarki</string>
+    <string name="device_state_connecting">Łączenie…</string>
+    <string name="device_state_waiting">Czekam na dane…</string>
+    <string name="device_state_received">Dane odebrane</string>
+    <string name="device_state_failed">Brak połączenia</string>
+    <string name="device_state_connected">Połączono</string>
+    <string name="device_state_nearby">W pobliżu</string>
+    <string name="device_sends">Co przesyła</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

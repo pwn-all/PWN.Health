@@ -11,29 +11,27 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -286,7 +284,7 @@ class MultiWidgetConfigActivity : ComponentActivity() {
             val initial = WidgetSlots.slots(this@MultiWidgetConfigActivity, widgetId, offered)
             setContent {
                 PwnFitTheme(darkTheme = isSystemInDarkTheme()) {
-                    SlotPicker(initial = initial, offered = offered) { chosen ->
+                    SlotPicker(initial = initial, offered = offered, onBack = ::finish) { chosen ->
                         WidgetSlots.save(this@MultiWidgetConfigActivity, widgetId, chosen)
                         // The redraw has to outlive this activity — a widget with a configuration
                         // screen gets no first APPWIDGET_UPDATE of its own — so it holds the
@@ -304,9 +302,10 @@ class MultiWidgetConfigActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SlotPicker(
+internal fun SlotPicker(
     initial: List<WidgetSlot>,
     offered: List<WidgetSlot>,
+    onBack: () -> Unit,
     onDone: (List<WidgetSlot>) -> Unit,
 ) {
     // Saved by name so a half-picked row survives the rotation that recreates the activity.
@@ -317,59 +316,79 @@ private fun SlotPicker(
             restore = { names -> names.map(WidgetSlot::valueOf) },
         ),
     ) { mutableStateOf(initial) }
-    // The palette's own ground under the page, and with it the ink every Text here inherits. The
-    // window behind this activity is the platform's, dark or light as the system is, and a Text with
-    // no Surface over it is drawn in Material's default black whatever that window is.
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            // No Scaffold here to keep the title out from under the status bar, so the inset is
-            // taken by hand.
-            Modifier.fillMaxSize().safeDrawingPadding().panelVerticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
+    // The button being chosen: the yellow card of the picture, and the one the list below is for.
+    var editing by rememberSaveable { mutableIntStateOf(0) }
+    val position = editing.coerceIn(chosen.indices)
+    PwnWindow(PwnGround.BLUE) {
+        Column(Modifier.fillMaxSize()) {
+            PwnTopBar(
                 stringResource(R.string.widget_config_title),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
+                onBack,
+                scene = CardsScene(chosen.size, position),
+                share = 0.34f,
             )
-            Text(stringResource(R.string.widget_config_body), color = PwnMuted)
-            Text(stringResource(R.string.widget_icon_count), style = MaterialTheme.typography.titleSmall)
-            // One answer to each of these rows, so each is a group of radio buttons to a screen
-            // reader rather than a row of boxes to tick.
-            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (count in 1..WIDGET_SLOT_COUNT) {
-                    PwnFilterChip(
-                        selected = chosen.size == count,
-                        onClick = {
-                            chosen = List(count) { index -> chosen.getOrNull(index) ?: offered[index % offered.size] }
-                        },
-                        label = count.toString(),
-                        modifier = Modifier.semantics { role = Role.RadioButton },
-                    )
-                }
-            }
-            chosen.forEachIndexed { position, current ->
-                Text(
-                    stringResource(R.string.widget_config_position, position + 1),
-                    style = MaterialTheme.typography.titleSmall,
-                )
+            Column(
+                Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .panelVerticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 16.dp),
+            ) {
+                Text(stringResource(R.string.widget_config_body), color = PwnMuted)
+                SheetSection(stringResource(R.string.widget_icon_count))
+                // One answer to each of these rows, so each is a group of radio buttons to a screen
+                // reader rather than a row of boxes to tick.
                 FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    offered.forEach { slot ->
-                        PwnFilterChip(
-                            selected = slot == current,
+                    for (count in 1..WIDGET_SLOT_COUNT) {
+                        PwnChoiceChip(
+                            selected = chosen.size == count,
                             onClick = {
-                                chosen = chosen.toMutableList().also { it[position] = slot }
+                                chosen = List(count) { index ->
+                                    chosen.getOrNull(index) ?: offered[index % offered.size]
+                                }
                             },
-                            label = stringResource(slot.labelRes),
-                            modifier = Modifier.semantics { role = Role.RadioButton },
+                            label = count.toString(),
                         )
                     }
                 }
+                chosen.forEachIndexed { index, slot ->
+                    SlotRow(index, slot, open = index == position) { editing = index }
+                    if (index == position) {
+                        FlowRow(
+                            Modifier.selectableGroup().padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            offered.forEach { option ->
+                                PwnChoiceChip(
+                                    selected = option == slot,
+                                    onClick = { chosen = chosen.toMutableList().also { it[index] = option } },
+                                    label = stringResource(option.labelRes),
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(4.dp))
-            Button(onClick = { onDone(chosen) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.common_save))
-            }
+            FootButton(stringResource(R.string.common_save)) { onDone(chosen) }
         }
     }
+}
+
+/** A button of the widget and what it is for; [open] while the choices under it are its own. */
+@Composable
+private fun SlotRow(index: Int, slot: WidgetSlot, open: Boolean, onOpen: () -> Unit) {
+    PwnRow(
+        stringResource(slot.labelRes),
+        Modifier.semantics { selected = open },
+        sub = stringResource(R.string.widget_config_position, index + 1),
+        rule = !open,
+        onClick = onOpen,
+        trailing = {
+            Icon(
+                if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                contentDescription = null,
+                tint = PwnMuted,
+            )
+        },
+    )
 }

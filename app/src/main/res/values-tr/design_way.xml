@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">Üstünden uç</string>
+    <string name="track_map_flat">Üstten bak</string>
+    <string name="track_map_tilted">Açılı bak</string>
+    <string name="track_map_north">Haritayı kuzeye çevir</string>
+    <string name="track_map_turn">Haritayı telefonla birlikte döndür</string>
+    <string name="walk_open_route">Rotayı aç</string>
+    <string name="walk_from_start">başlangıçtan %1$s, %2$s</string>
+    <string name="walk_month_distance">bu ay %1$s</string>
+    <string name="walk_figure_time">süre</string>
+    <string name="walk_figure_distance">mesafe</string>
+    <string name="walk_figure_speed">hız</string>
+    <string name="walk_figure_energy">yakılan</string>
+    <plurals name="device_nearby">
+        <item quantity="one">Yakında: %1$d cihaz</item>
+        <item quantity="other">Yakında: %1$d cihaz</item>
+    </plurals>
+    <string name="device_looking">Cihazlar aranıyor…</string>
+    <string name="device_search_hint">Cihazın adı veya türü</string>
+    <string name="device_filter">Türe göre filtrele</string>
+    <string name="device_filter_clear">Filtreyi kaldır: %1$s</string>
+    <string name="device_group_scale">Tartılar</string>
+    <string name="device_group_vital">Tansiyon, nabız, glikoz</string>
+    <string name="device_group_sport">Spor</string>
+    <string name="device_group_wearable">Yüzükler ve saatler</string>
+    <string name="device_state_connecting">Bağlanıyor…</string>
+    <string name="device_state_waiting">Veri bekleniyor…</string>
+    <string name="device_state_received">Veri alındı</string>
+    <string name="device_state_failed">Bağlantı yok</string>
+    <string name="device_state_connected">Bağlı</string>
+    <string name="device_state_nearby">Yakında</string>
+    <string name="device_sends">Ne gönderir</string>
+    <string name="device_title">Bluetooth</string>
+</resources>

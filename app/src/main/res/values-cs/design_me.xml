@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">Zabezpečení</string>
+    <string name="security_body">Zámek aplikace, snímky obrazovky, šifrování</string>
+    <string name="security_locked">Aplikace se otevírá otiskem prstu nebo tváří</string>
+    <string name="security_open">Aplikace se otevírá bez zámku</string>
+    <string name="backup_bring_back">Obnovit ze souboru</string>
+    <string name="backup_merge_body">Přidá záznamy ze zálohy k těm, které tu jsou</string>
+    <string name="backup_profile_body">Výška, váha, cíle a nastavení, bez záznamů</string>
+    <string name="health_advice_title">Doporučení</string>
+    <string name="health_page_sub">Vaše záznamy a publikovaná rozmezí</string>
+    <string name="onboarding_tagline">Zdravotní deník, který zůstává jen ve vašem telefonu</string>
+</resources>

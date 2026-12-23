@@ -3,23 +3,22 @@ package com.pwnall.health
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,28 +32,28 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -69,12 +68,17 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -89,12 +93,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -109,28 +114,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** How many days the summary's body and the list of most-hurt areas look back. */
 private const val PAIN_SUMMARY_DAYS = 30L
 
 /** How long the saved or deleted flash stands before the page goes back to where it came from. */
 private const val PAIN_SAVED_HOLD_MS = 700L
-
-/**
- * How faint an area chosen from the list is lit at its fewest days. It rises with its days on the
- * scale of the most-hurt area of all, painted or chosen, so it is full colour only where it is that
- * area too.
- */
-private const val PAIN_HEAT_FLOOR = 0.35f
-
-/**
- * How strongly an area chosen from the list on [count] days is lit, when the most-hurt area of all hurt
- * on [most]: from [PAIN_HEAT_FLOOR] up to full colour and never past it, for the list's days are counted
- * through [litOn] — a first-map "Knee" lights the back of the knee too — and can come to more than the
- * named areas' most. Nothing at all with no day counted, rather than a strength divided by nought.
- */
-internal fun painHeatStrength(count: Int, most: Int): Float =
-    if (most <= 0) 0f else (PAIN_HEAT_FLOOR + (1f - PAIN_HEAT_FLOOR) * count / most).coerceAtMost(1f)
 
 /** How many of the most-hurt areas are named under the body. */
 private const val PAIN_TOP_AREAS = 5
@@ -186,16 +176,16 @@ private data class PainOverview(
     val journal: List<JournalEntry> = emptyList(),
     val recent: List<JournalEntry> = emptyList(),
     val days: Map<RegionSide, Int> = emptyMap(),
-    val heat: PainHeat = PainHeat(emptyList(), emptyMap()),
+    val glow: PainGlow = PainGlow.NONE,
     val todayNone: Boolean = false,
     val todayPain: Boolean = false,
 )
 
 /**
- * The pain page: the last month's paintings on the body as they were painted, the areas chosen from
- * the list lit by their days and the most-hurt areas named by theirs, the entries themselves, and
- * the two answers a day can be given. No form — logging opens its own page, and an
- * entry opens the editor.
+ * The pain page: the last month's paintings lit in the body on the field where they were painted, with
+ * the areas chosen from the list, the most-hurt areas named by their days, the entries themselves, and
+ * at the foot the two answers a day can be given. No form — logging opens its own page, and an entry
+ * opens the editor.
  *
  * [analysisCards] is where the analyses of the record go ([PainInsightsCards]). It is handed the last
  * half year of the journal: the patterns read ninety days, and the months before them show where an
@@ -234,7 +224,7 @@ fun PainScreen(
             analysisCards = analysisCards,
         )
 
-        PainPage.HISTORY -> PainHistoryPage(modifier, onBack = back) { id ->
+        PainPage.HISTORY -> PainHistoryPage(modifier, profile.sex, onBack = back) { id ->
             openEntry = id
             page = PainPage.ENTRY
         }
@@ -291,7 +281,7 @@ private fun PainMainPage(
                     journal = journal,
                     recent = recent,
                     days = painDaysByArea(recent),
-                    heat = painHeat(recent),
+                    glow = painHeat(recent).let { painGlow(it.marks, it.listedDays) },
                     // A pain logged after the morning's "no pain" is the answer that stands.
                     todayNone = today.toString() in painFreeDays(todays),
                     todayPain = todays.any { !decodePainPayload(it.measurementPayloadJson).none },
@@ -305,61 +295,190 @@ private fun PainMainPage(
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            PwnTopBar(stringResource(R.string.pain_title), onBack) {
-                IconButton(onClick = onHistory, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                    Icon(Icons.Outlined.History, historyLabel)
-                }
+            PwnTopBar(
+                stringResource(R.string.pain_title),
+                onBack,
+                sub = stringResource(R.string.pain_last_days),
+                scene = rememberBodyScene(profile.sex, overview.glow),
+                share = BODY_SHARE,
+                over = { PainBodyNames(overview.days) },
+            ) {
+                IconButton(onClick = onHistory) { Icon(Icons.Outlined.History, historyLabel) }
             }
             Column(
                 Modifier.weight(1f)
                     .fillMaxWidth()
                     .panelVerticalScroll(scroll)
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = LocalBottomBarInset.current),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Spacer(Modifier.height(4.dp))
-                PainHeatCard(overview.days, overview.heat, profile.sex)
-                PainPrimaryButton(stringResource(R.string.pain_log), onClick = onAdd)
-                when (painNoneControl(overview.loaded, overview.todayNone, overview.todayPain)) {
-                    PainNoneControl.HIDDEN -> Unit
-
-                    PainNoneControl.ANSWERED -> Text(
-                        stringResource(R.string.pain_none_answered),
-                        Modifier.fillMaxWidth(),
-                        color = PwnMuted,
-                    )
-
-                    PainNoneControl.OFFERED -> OutlinedButton(
-                        onClick = {
-                            val entry = painEntry(
-                                title = resources.getString(R.string.pain_title),
-                                report = PainReport(none = true),
-                                day = today,
-                                today = today,
-                                now = System.currentTimeMillis(),
-                            )
-                            quickLog.log(scope, "none", noneAdded) { db.saveJournalEvent(entry) }
-                        },
-                        enabled = !quickLog.locked("none"),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
-                        border = painOutline(!quickLog.locked("none")),
-                    ) { Text(stringResource(R.string.pain_none_today)) }
-                }
+                PainBodySays(overview, profile.sex)
                 if (overview.loaded) analysisCards(overview.journal)
                 if (overview.recent.isNotEmpty()) {
-                    PwnSectionTitle(stringResource(R.string.pain_recent))
-                    PwnCard(Modifier.fillMaxWidth()) {
-                        Column {
-                            overview.recent.forEach { entry -> PainRecentRow(entry) { onEdit(entry.id) } }
-                        }
+                    Column {
+                        PwnSectionTitle(stringResource(R.string.pain_recent))
+                        overview.recent.forEach { entry -> PainRecentRow(entry) { onEdit(entry.id) } }
                     }
                 }
                 DataNoteLink(R.string.pain_local_only)
                 Spacer(Modifier.height(12.dp))
             }
+            PainFoot(painNoneControl(overview.loaded, overview.todayNone, overview.todayPain), onAdd, quickLog) {
+                val entry = painEntry(
+                    title = resources.getString(R.string.pain_title),
+                    report = PainReport(none = true),
+                    day = today,
+                    today = today,
+                    now = System.currentTimeMillis(),
+                )
+                quickLog.log(scope, NONE_TODAY, noneAdded) { db.saveJournalEvent(entry) }
+            }
         }
         QuickLogFlash(quickLog)
+    }
+}
+
+private const val NONE_TODAY = "none"
+
+/** How much of the window the body takes on the pain page and on the page it is painted on. */
+private const val BODY_SHARE = 0.57f
+
+/** The room under the body for the names of its two views, at the size the letters are shown at. */
+@Composable
+private fun bodyFoot(): Dp = with(LocalDensity.current) { 20.sp.toDp() } + 6.dp
+
+@Composable
+internal fun rememberBodyScene(sex: String, glow: PainGlow): BodyScene {
+    val body = rememberBodyDots(sex)
+    val foot = bodyFoot().value
+    return remember(body, glow, foot) { BodyScene(body, glow, foot) }
+}
+
+/**
+ * The names of the two views under them, each saying to a screen reader the areas that hurt on its
+ * view and on how many days: the body on the field behind has no words of its own.
+ */
+@Composable
+internal fun BoxScope.PainBodyNames(days: Map<RegionSide, Int>) {
+    val foot = bodyFoot()
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val frame = BodyFrame(maxWidth.value, maxHeight.value, foot.value)
+        PainView.entries.forEach { view ->
+            val description = painViewSays(view, days)
+            Box(
+                Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(
+                    (frame.left + view.ordinal * (frame.wide + BodyFrame.GAP)).dp,
+                    frame.top.dp,
+                )
+                    .size(frame.wide.dp, frame.tall.dp + foot)
+                    .clearAndSetSemantics { contentDescription = description },
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Text(
+                    stringResource(if (view == PainView.FRONT) R.string.pain_view_front else R.string.pain_view_back),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun painViewSays(view: PainView, days: Map<RegionSide, Int>): String {
+    val resources = LocalResources.current
+    val shown = mostHurt(days).filter { (area, _) -> painSpokenOn(view, area) }
+        .map { (area, count) -> resources.painAreaDays(area, count) }
+    return listOf(stringResource(viewName(view))).plus(shown).joinToString(". ")
+}
+
+private fun mostHurt(days: Map<RegionSide, Int>): List<Pair<RegionSide, Int>> = days.toList().sortedWith(
+    compareByDescending<Pair<RegionSide, Int>> { it.second }.thenBy(REGION_SIDE_ORDER) { it.first },
+)
+
+/**
+ * What the body on the field shows, in words: what it is of, and the most-hurt areas by how many days
+ * they hurt. A window with no room for the field gets the body itself here.
+ */
+@Composable
+private fun PainBodySays(overview: PainOverview, sex: String) {
+    val resources = LocalResources.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!heroFits()) {
+            OnGround {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background, RoundedCornerShape(PwnCorners.extraLarge))
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PainView.entries.forEach { view ->
+                        val description = painViewSays(view, overview.days)
+                        PainFigure(
+                            view,
+                            sex,
+                            overview.glow,
+                            Modifier.weight(1f).height(280.dp).semantics { contentDescription = description },
+                        )
+                    }
+                }
+            }
+        }
+        if (overview.loaded) {
+            Text(
+                stringResource(if (overview.days.isEmpty()) R.string.pain_map_empty else R.string.pain_summary_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PwnMuted,
+            )
+        }
+        // Silent: the body says them, each on the view it is drawn on.
+        FlowRow(
+            Modifier.clearAndSetSemantics {},
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            mostHurt(overview.days).take(PAIN_TOP_AREAS).forEach { (area, count) ->
+                Text(
+                    resources.painAreaDays(area, count),
+                    Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The two answers a day can be given, side by side under the page's scroll. A day answered "no pain"
+ * says so where its button was, and one with a pain on it has only the other.
+ */
+@Composable
+private fun PainFoot(none: PainNoneControl, onAdd: () -> Unit, quickLog: QuickLogState, onNone: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .padding(bottom = LocalBottomBarInset.current),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when (none) {
+            PainNoneControl.HIDDEN -> Unit
+
+            PainNoneControl.ANSWERED -> Text(
+                stringResource(R.string.pain_none_answered),
+                Modifier.weight(1f),
+                color = PwnMuted,
+                textAlign = TextAlign.Center,
+            )
+
+            PainNoneControl.OFFERED -> PwnOutlinedButton(
+                onClick = onNone,
+                enabled = !quickLog.locked(NONE_TODAY),
+                modifier = Modifier.weight(1f).heightIn(min = PwnDimensions.mediumButtonHeight),
+            ) { Text(stringResource(R.string.pain_none_today), textAlign = TextAlign.Center) }
+        }
+        PainPrimaryButton(stringResource(R.string.pain_log), onAdd, Modifier.weight(1f))
     }
 }
 
@@ -369,56 +488,6 @@ private fun PainMainPage(
  * running into them began.
  */
 private const val ANALYSIS_DAYS = 180L
-
-/**
- * The two views side by side and the most-hurt areas named under them, by how many days they hurt.
- *
- * The body shows the month's paintings as they were painted ([PainHeat.marks]), stronger where more
- * entries painted the same place, and never the whole of an area a stroke fell on: a dab on the right
- * of the lower back is not shown as the whole lower back. An area chosen from the list, with nothing
- * painted, is lit whole by the days it was chosen on, on the scale the named areas are counted by.
- */
-@Composable
-private fun PainHeatCard(days: Map<RegionSide, Int>, heat: PainHeat, sex: String) {
-    val resources = LocalResources.current
-    val most = days.values.maxOrNull() ?: 0
-    val lit = heat.listedDays.mapValues { (_, count) -> painHeatStrength(count, most) }
-    val ranked = days.entries.sortedWith(
-        compareByDescending<Map.Entry<RegionSide, Int>> { it.value }.thenBy(REGION_SIDE_ORDER) { it.key },
-    )
-    // Cut like the cards under it on the same page, not a size smaller.
-    Surface(shape = RoundedCornerShape(PwnCorners.extraLarge), color = musclePanel()) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PainView.entries.forEach { view ->
-                    val side = stringResource(viewName(view))
-                    val shown = ranked.filter { entry -> painSpokenOn(view, entry.key) }
-                        .map { (area, count) -> resources.painAreaDays(area, count) }
-                    val description = listOf(side).plus(shown).joinToString(". ")
-                    PainFigure(
-                        view,
-                        sex,
-                        lit,
-                        Modifier.weight(1f).height(280.dp).semantics { contentDescription = description },
-                        marks = heat.marks,
-                    )
-                }
-            }
-            Text(
-                stringResource(if (days.isEmpty()) R.string.pain_map_empty else R.string.pain_summary_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ranked.take(PAIN_TOP_AREAS).forEach { (area, count) ->
-                Text(
-                    resources.painAreaDays(area, count),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-            }
-        }
-    }
-}
 
 /**
  * Which of the two figures says [area] to a screen reader: the one it is drawn on, on either map —
@@ -438,55 +507,16 @@ internal fun painSpokenOn(view: PainView, area: RegionSide): Boolean {
 }
 
 /**
- * One entry in the list: its glyph, what it says, and the day it was told on. Not named after the
+ * One entry in the list: its icon, what it says, and the day it was told on. Not named after the
  * decoded row it shows, [PainRow], which shares the package.
  */
 @Composable
 private fun PainRecentRow(entry: JournalEntry, onClick: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
-    val visual = entry.visual()
     val date = remember(entry.day, locale) {
         runCatching { painDayText("dMMM", locale, LocalDate.parse(entry.day)) }.getOrDefault(entry.day)
     }
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PwnGlyph(visual.art, visual.icon, visual.background, null, Modifier.size(40.dp))
-        Text(
-            entry.painDetails(),
-            Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(date, color = PwnMuted)
-    }
-}
-
-/** The door on the profile's health section, cut like the blood tests' beside it. */
-@Composable
-internal fun PainDoorCard(onClick: () -> Unit) {
-    PwnCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(
-            Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            PwnGlyph(R.drawable.ic_art_pain, PainIcon, PwnBlueSoft, null)
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.pain_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.pain_door_body),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            // Drawn rather than typed: a "›" character would join the card's spoken name.
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = PwnMuted)
-        }
-    }
+    PwnRow(entry.painDetails(), icon = entry.visual().icon, onClick = onClick) { Text(date, color = PwnMuted) }
 }
 
 /**
@@ -519,7 +549,7 @@ internal val PAIN_DURATIONS: List<Int> =
 
 private const val DEFAULT_LASTED_MINUTES = 60
 
-/** Where the 1–10 ruler's needle rests while nothing is set: the middle of the scale. */
+/** Where the 1–10 slider rests while nothing is set: the middle of the scale. */
 internal const val DEFAULT_NRS = 5
 
 internal fun durationLabel(resources: Resources, minutes: Int): String = when {
@@ -531,9 +561,9 @@ internal fun durationLabel(resources: Resources, minutes: Int): String = when {
 /**
  * The page a pain is painted on — a new one, or [entry] opened again to correct it.
  *
- * The canvas takes about half the height and consumes its own touches; everything else is in the
- * page's scroll beneath it, so the page scrolls only where it is dragged outside the body. Saving
- * flashes and goes back. Correcting an entry keeps its id and the moment it was told; its day list
+ * The canvas stands on the page's ground and consumes its own touches; everything else is on the sheet
+ * under it, so the page scrolls only where it is dragged outside the body, and Save waits at the foot.
+ * Saving flashes and goes back. Correcting an entry keeps its id and the moment it was told; its day list
  * row reads the new answers.
  *
  * A new entry asks nothing until an area is marked: the questions are about a place, and a page of
@@ -546,7 +576,7 @@ internal fun durationLabel(resources: Resources, minutes: Int): String = when {
  *
  * The questions come one at a time, as the period log asks a day's ([painProgress]): the one being
  * put under the answers already given, each a row a tap reopens in its place. There is no "Next" and
- * no "Skip": a choice is taken on the tap, and the words and the two rulers three seconds after the
+ * no "Skip": a choice is taken on the tap, and the words and the slider and the knob three seconds after the
  * last change to them ([AutoTakeClock]); nothing is passed over by being left alone — first-noticed
  * waits for its tap, "No clear moment" among its answers. Save waits for every answer, and while it
  * does, the line under it says what is still to answer. Correcting an entry opens with every answer
@@ -604,8 +634,8 @@ internal fun PainEntryPage(
     // page coming back to it takes it as given rather than waiting for a touch that already came.
     var touchedSteps by rememberSaveable(key) { mutableStateOf(emptySet<String>()) }
     var touches by remember { mutableIntStateOf(0) }
-    // A finger resting on a ruler mid-drag changes nothing, and is not three seconds without action.
-    var rulerHeld by remember { mutableStateOf(false) }
+    // A finger resting on a slider mid-drag changes nothing, and is not three seconds without action.
+    var sliderHeld by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     // Written, or deleted, and only waiting to close: a turn of the phone in that moment must not bring the form
     // back to be saved a second time.
@@ -673,14 +703,14 @@ internal fun PainEntryPage(
 
     // The thin line under a question that settles rather than ends with a tap, filling over the three
     // seconds before its answer is taken. It stands still by itself under the area picker or a "?",
-    // which take the window's focus, and under a finger on a ruler by [rulerHeld].
+    // which take the window's focus, and under a finger on a slider by [sliderHeld].
     val clock: @Composable (PainStep, Boolean) -> Unit = { step, holds ->
         val touched = step.name in touchedSteps
         AutoTakeClock(
             armed = autoTakeArmed(step.answerKind, holds, touched, answered = step in flow.done),
             restart = touches,
             onTaken = { take(step) },
-            held = rulerHeld,
+            held = sliderHeld,
         )
     }
 
@@ -703,7 +733,7 @@ internal fun PainEntryPage(
         answeredFor = match.entry.id
         samePain = isSame
         if (isSame) {
-            // The earlier rating and words are where the ruler and the chips start, not answers
+            // The earlier rating and words are where the slider and the chips start, not answers
             // given today: the two questions are put again, already filled in.
             nrs = match.report.nrs
             types = match.report.types.map { it.name }
@@ -823,10 +853,42 @@ internal fun PainEntryPage(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val canvasHeight = maxHeight * 0.55f
+    val views = PainView.entries.map {
+        stringResource(if (it == PainView.FRONT) R.string.pain_view_front else R.string.pain_view_back)
+    }
+    val canvas: @Composable (Modifier) -> Unit = { place ->
+        PainCanvas(
+            drawing = drawing,
+            sex = profile.sex,
+            lit = painLitAreas(marked, painted),
+            description = description,
+            // A stroke over an area struck off the list marks it again: painting over it is
+            // as plain an answer as a tap would be. Its Undo strikes the area off again.
+            onStroke = { stroke ->
+                val back = removed.intersect(paintedRegions(listOf(stroke), map).map { it.code }.toSet())
+                removed = removed - back
+                drawing.alsoUndo { removed = (removed + back).distinct() }
+            },
+            onCleared = { status = clearedText },
+            onListAreas = { areaPicker = true },
+            modifier = place,
+            map = map,
+        )
+    }
+    // Never so little that the column of buttons down the canvas's edge has no room.
+    val share = maxOf(PAINTING_SHARE, (LocalPageTop.current + PAINTING_WORDS + PAIN_CANVAS_MIN_HEIGHT) / windowHeight())
+    Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            PwnTopBar(stringResource(R.string.pain_title), onBack) {
+            PwnTopBar(
+                stringResource(R.string.pain_title),
+                onBack,
+                share = share,
+                below = { HeroTabs(views, drawing.view.ordinal, { drawing.show(PainView.entries[it]) }) },
+                over = {
+                    canvas(Modifier.matchParentSize().padding(bottom = 10.dp))
+                    UnderSheet()
+                },
+            ) {
                 entry?.let { row ->
                     IconButton(
                         onClick = {
@@ -850,15 +912,7 @@ internal fun PainEntryPage(
                             }
                         },
                         enabled = !saving,
-                    ) {
-                        // A drawing ignores the colour the button dims its content to when it is off,
-                        // so it fades itself by Material's disabled opacity.
-                        Image(
-                            themePainterResource(R.drawable.ic_art_delete),
-                            stringResource(R.string.common_delete),
-                            Modifier.size(26.dp).alpha(if (saving) DISABLED_ALPHA else 1f),
-                        )
-                    }
+                    ) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.common_delete)) }
                 }
             }
             Column(
@@ -868,37 +922,23 @@ internal fun PainEntryPage(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                PwnSegmentedControl(
-                    options = listOf(
-                        stringResource(R.string.pain_view_front) to null,
-                        stringResource(R.string.pain_view_back) to null,
-                    ),
-                    selected = drawing.view.ordinal,
-                    onSelected = { drawing.show(PainView.entries[it]) },
-                )
-                PainCanvas(
-                    drawing = drawing,
-                    sex = profile.sex,
-                    lit = painLitAreas(marked, painted),
-                    description = description,
-                    // A stroke over an area struck off the list marks it again: painting over it is
-                    // as plain an answer as a tap would be. Its Undo strikes the area off again.
-                    onStroke = { stroke ->
-                        val back = removed.intersect(paintedRegions(listOf(stroke), map).map { it.code }.toSet())
-                        removed = removed - back
-                        drawing.alsoUndo { removed = (removed + back).distinct() }
-                    },
-                    onCleared = { status = clearedText },
-                    onListAreas = { areaPicker = true },
-                    // Never shorter than the column of buttons down its edge: in a short window —
-                    // a phone held sideways — the last of them, the one-finger move, would be squeezed
-                    // under its target size. The canvas is in the scroll, so a floor costs nothing.
-                    modifier = Modifier.fillMaxWidth().height(maxOf(canvasHeight, PAIN_CANVAS_MIN_HEIGHT)),
-                    map = map,
-                )
+                // A phone held sideways has no room over the sheet: the body is painted in the scroll.
+                if (!heroFits()) {
+                    PwnSegmentedControl(
+                        options = views.map { it to null },
+                        selected = drawing.view.ordinal,
+                        onSelected = { drawing.show(PainView.entries[it]) },
+                    )
+                    canvas(
+                        Modifier.fillMaxWidth()
+                            .height(maxOf(windowHeight() * 0.55f, PAIN_CANVAS_MIN_HEIGHT))
+                            .clip(RoundedCornerShape(PwnCorners.extraLarge))
+                            .background(groundColor(LocalPwnGround.current)),
+                    )
+                }
                 Text(
                     stringResource(R.string.pain_paint_hint),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = PwnMuted,
                 )
                 // Said as soon as it is true, while an Undo still mends it, and in the words a chat
@@ -906,7 +946,7 @@ internal fun PainEntryPage(
                 if (tooMuch) {
                     Text(
                         stringResource(R.string.pain_chat_map_too_much),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = PwnMuted,
                     )
                 }
@@ -933,7 +973,7 @@ internal fun PainEntryPage(
                                 PainStep.TYPES -> PainAsked {
                                     // Words carried from the same pain are where the question starts,
                                     // not an answer; the list opened and closed again keeps them as
-                                    // they are, as a tap on the ruler keeps its number.
+                                    // they are, as a tap on the slider keeps its number.
                                     val keep = { touch(PainStep.TYPES) }.takeIf {
                                         painTypesKeepOffered(types, PainStep.TYPES.name in touchedSteps, flow.done)
                                     }
@@ -978,7 +1018,7 @@ internal fun PainEntryPage(
                                         touch(PainStep.INTENSITY)
                                         flow = flow.stay(PainStep.INTENSITY)
                                     },
-                                    onHeld = { rulerHeld = it },
+                                    onHeld = { sliderHeld = it },
                                 ) { clock(PainStep.INTENSITY, nrs != null) }
 
                                 // A tap is the answer, and nothing passes the question over: "No
@@ -1016,7 +1056,7 @@ internal fun PainEntryPage(
                                                 gone = false
                                                 flow = flow.status(gone = false)
                                                 // Still there takes back how long it lasted, and with
-                                                // it the change to the ruler: asked again, the length
+                                                // it the change to the knob: asked again, the length
                                                 // waits for a touch of its own.
                                                 touchedSteps = touchedSteps - PainStep.LASTED.name
                                             },
@@ -1034,14 +1074,14 @@ internal fun PainEntryPage(
                                 }
 
                                 PainStep.LASTED -> PainAsked {
-                                    PainLastedRuler(
+                                    PainLastedKnob(
                                         lasted = lasted,
                                         onLasted = {
                                             lasted = it
                                             touch(PainStep.LASTED)
                                             flow = flow.stay(PainStep.LASTED)
                                         },
-                                        onHeld = { rulerHeld = it },
+                                        onHeld = { sliderHeld = it },
                                         label = stringResource(R.string.pain_lasted),
                                     ) { clock(PainStep.LASTED, true) }
                                 }
@@ -1087,16 +1127,20 @@ internal fun PainEntryPage(
                 val correcting = entry != null && !initial.none
                 if (progress.canSave || note.isNotEmpty() || correcting) NoteField(note, { note = it })
                 entry?.let { PainSorenessCard(it) }
+                DataNoteLink(R.string.pain_local_only)
+                Spacer(Modifier.height(12.dp))
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Save off says why, in one line: six questions in, it would read as a button that did nothing.
+                wait?.let { PainSaveWaitLine(it) }
                 PainPrimaryButton(
                     stringResource(R.string.common_save),
                     ::save,
-                    enabled =
-                    progress.canSave && !saving && !finished,
+                    enabled = progress.canSave && !saving && !finished,
                 )
-                // Save off says why, in one line: six questions in, it would read as a button that did nothing.
-                wait?.let { PainSaveWaitLine(it) }
-                DataNoteLink(R.string.pain_local_only)
-                Spacer(Modifier.height(12.dp))
             }
         }
         if (areaPicker) PainAreaPicker(marked, map, onToggle = ::toggle, onDismiss = { areaPicker = false })
@@ -1105,9 +1149,31 @@ internal fun PainEntryPage(
     }
 }
 
+/** How much of the window the body to paint takes, and the words over it at their usual size. */
+private const val PAINTING_SHARE = 0.6f
+private val PAINTING_WORDS = 120.dp
+
+/**
+ * What the sheet has slid over, out of reach: a finger on the sheet's own edge would otherwise go on
+ * painting the body under it, where nobody sees the stroke.
+ */
+@Composable
+private fun BoxScope.UnderSheet() {
+    val hero = LocalHero.current ?: return
+    Spacer(
+        Modifier.align(Alignment.BottomCenter)
+            .layout { measurable, constraints ->
+                val gone = hero.gone.roundToInt().coerceIn(0, constraints.maxHeight)
+                val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, gone))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
+            .pointerInput(Unit) {},
+    )
+}
+
 /**
  * [onDown] true from a finger's press on the control to its lift, whether the control consumes the
- * drag or not: the three-second clock stands still while a finger rests on a ruler ([AutoTakeClock]).
+ * drag or not: the three-second clock stands still while a finger rests on a slider ([AutoTakeClock]).
  */
 internal fun Modifier.whileFingerDown(onDown: (Boolean) -> Unit): Modifier = pointerInput(Unit) {
     awaitEachGesture {
@@ -1123,48 +1189,59 @@ internal fun Modifier.whileFingerDown(onDown: (Boolean) -> Unit): Modifier = poi
     }
 }
 
-/** A stored duration put back on the ruler at the nearest step it offers. */
+/** A stored duration put back on the knob at the nearest step it offers. */
 private fun nearestDuration(minutes: Int): Int = PAIN_DURATIONS.minBy { kotlin.math.abs(it - minutes) }
 
 /**
- * How long a pain that has gone lasted, on the app's ruler, under [label] (none where the question
- * is asked above it) and its length in large type. [onLasted] is every change, and a tap that stays a
- * tap — or a screen reader's double tap — gives the length the needle stands on: without one, nothing
- * the ruler shows untouched is taken for the answer. The ruler's own actions stay, so it is still set
- * by steps too. [onHeld] says while a finger rests on it, which stops the clock under it ([content]).
+ * How long a pain that has gone lasted, on the app's knob, under [label] (none where the question is
+ * asked above it). [onLasted] is every change, and a touch that turns nothing — or a screen reader's
+ * double tap — gives the length the knob stands on: without one, nothing it shows untouched is taken
+ * for the answer. The knob's own actions stay, so it is still set by steps too. [onHeld] says while a
+ * finger rests on it, which stops the clock under it ([content]).
  */
 @Composable
-internal fun PainLastedRuler(
+internal fun PainLastedKnob(
     lasted: Int,
     onLasted: (Int) -> Unit,
     onHeld: (Boolean) -> Unit,
     label: String?,
     content: @Composable () -> Unit,
 ) {
-    val resources = LocalResources.current
-    val recordLasted = stringResource(R.string.pain_nrs_record, durationLabel(resources, lasted))
+    val length = durationLabel(LocalResources.current, lasted)
+    val recordLasted = stringResource(R.string.pain_nrs_record, length)
     val record by rememberUpdatedState(onLasted)
     val shown by rememberUpdatedState(lasted)
-    label?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = PwnMuted) }
-    Text(
-        durationLabel(resources, lasted),
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.Bold,
-    )
-    RulerPicker(
-        values = PAIN_DURATIONS,
-        value = lasted,
-        onValue = onLasted,
-        label = { durationLabel(resources, it) },
-        modifier = Modifier.whileFingerDown(onHeld)
-            .pointerInput(Unit) { detectTapGestures { record(shown) } }
-            .semantics {
-                onClick(label = recordLasted) {
-                    record(shown)
-                    true
-                }
+    var turned by remember { mutableStateOf(false) }
+    label?.let { Text(it, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        PwnKnob(
+            count = PAIN_DURATIONS.size,
+            at = PAIN_DURATIONS.indexOf(lasted).coerceAtLeast(0),
+            onAt = {
+                turned = true
+                onLasted(PAIN_DURATIONS[it])
             },
-    )
+            label = stringResource(R.string.pain_lasted),
+            unit = length,
+            modifier = Modifier.whileFingerDown(onHeld)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        turned = false
+                        do {
+                            val event = awaitPointerEvent()
+                        } while (event.changes.any { it.pressed })
+                        if (!turned) record(shown)
+                    }
+                }
+                .semantics {
+                    onClick(label = recordLasted) {
+                        record(shown)
+                        true
+                    }
+                },
+        )
+    }
     content()
 }
 
@@ -1180,13 +1257,8 @@ internal fun PainChoice(
     single: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            label,
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.labelLarge,
-            color = PwnMuted,
-        )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         FlowRow(
             if (single) Modifier.selectableGroup() else Modifier,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1239,16 +1311,14 @@ private fun PainTypes(types: List<String>, onKeep: (() -> Unit)?, onTypes: (List
     )
 }
 
-/** The question being put, on a card of its own so it stands apart from the answers above it. */
+/** The question being put, straight on the sheet: the answers above it are the ones that are tinted. */
 @Composable
 internal fun PainAsked(content: @Composable ColumnScope.() -> Unit) {
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.padding(PwnDimensions.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content,
-        )
-    }
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
 }
 
 /**
@@ -1303,7 +1373,12 @@ private fun PainStep.waitQuestion(): Int =
  * under the finger and spring back, the pressed shape the app's wide buttons have.
  */
 @Composable
-internal fun PainPrimaryButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+internal fun PainPrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val corner by animateDpAsState(
@@ -1313,31 +1388,12 @@ internal fun PainPrimaryButton(label: String, onClick: () -> Unit, enabled: Bool
     )
     Button(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
+        modifier = modifier.fillMaxWidth().heightIn(min = PwnDimensions.mediumButtonHeight),
         enabled = enabled,
         shape = RoundedCornerShape(corner),
         interactionSource = interaction,
-    ) { Text(label) }
+    ) { Text(label, textAlign = TextAlign.Center) }
 }
-
-/**
- * An outlined button's edge in the outline colour. Material draws it in outlineVariant, a tonal
- * hairline that all but vanishes on this palette's page and cards, where `outline` clears 3:1 on
- * both; switched off, it fades as Material's own does.
- */
-@Composable
-private fun painOutline(enabled: Boolean): BorderStroke = BorderStroke(
-    1.dp,
-    if (enabled) {
-        MaterialTheme.colorScheme.outline
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_OUTLINE_ALPHA)
-    },
-)
-
-/** Material's opacities for switched-off content and for a switched-off outline. */
-private const val DISABLED_ALPHA = 0.38f
-private const val DISABLED_OUTLINE_ALPHA = 0.12f
 
 /** What an answer row says was asked: the question without the hint it carries while it is put. */
 private fun PainStep.rowQuestion(): Int = when (this) {
@@ -1488,12 +1544,7 @@ internal fun PainAreas(marked: Set<RegionSide>, onOpenList: () -> Unit, onRemove
         // Where the picture ends, at the palm and at the neck, is behind the dot beside the label
         // rather than printed under the list.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title,
-                Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.labelLarge,
-                color = PwnMuted,
-            )
+            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             HelpDot(title) {
                 Text(stringResource(R.string.pain_hand_note))
                 Text(stringResource(R.string.pain_head_note))
@@ -1602,13 +1653,15 @@ internal fun PainAreaList(
     }
     val shown = remember(names, query) { painAreasMatching(names, query) }
     Column(modifier.fillMaxWidth().heightIn(max = maxHeight)) {
-        OutlinedTextField(
+        TextField(
             value = query,
             onValueChange = { query = it.take(PAIN_AREA_QUERY_MAX) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             label = { Text(stringResource(R.string.pain_area_search)) },
+            shape = SheetFieldShape,
+            colors = sheetFieldColors(),
         )
         Spacer(Modifier.height(8.dp))
         if (shown.isEmpty()) {
@@ -1665,7 +1718,7 @@ private fun PainAreaRow(name: String, marked: Boolean, onToggle: () -> Unit) {
  * The line for the chest, and for a severe head pain: what can be urgent, never what it is.
  *
  * It comes onto the page above the questions while a screen reader's focus is elsewhere — in the list
- * of areas, or on the ruler that reached eight — so its text is a live region, as the flash of a saved
+ * of areas, or on the slider that reached eight — so its text is a live region, as the flash of a saved
  * entry is ([PwnActionFlash]): spoken when it appears, not found only by whoever swipes back up to it.
  */
 @Composable
@@ -1687,17 +1740,18 @@ private fun PainSafetyLine() {
 }
 
 /**
- * The 1–10 scale, "on average today", on the app's ruler, under [label] — none where the question is
- * asked above it, as in a chat. Nothing is recorded until the ruler is moved or tapped: a number the
- * person never chose would read in the record exactly like one they did. Until then the needle rests
- * on [resting] — 5, or in a chat the earlier rating of the same pain or the person's own number — but
- * a screen reader hears "not set", and a tap — or a double tap from a screen reader — records the
- * number under the needle, after which the ruler speaks as usual.
- * A tap or a double tap on a number already set — the earlier pain's, where the ruler starts for the
- * same pain — records it again, as the person's own. The ruler moves on every pixel of a drag, so no
- * one position of it can be the moment the answer is given: [content], the three-second clock, takes
- * it after the last, and [onHeld] says while a finger rests on the ruler, which stops it.
+ * The 1–10 scale, "on average today", on the app's slider, under [label] — none where the question is
+ * asked above it, as in a chat. Nothing is recorded until the knob is moved or tapped: a number the
+ * person never chose would read in the record exactly like one they did. Until then the knob rests,
+ * faded, on [resting] — 5, or in a chat the earlier rating of the same pain or the person's own number
+ * — but a screen reader hears "not set", and a tap — or a double tap from a screen reader — records the
+ * number under it, after which the slider speaks as usual.
+ * A tap or a double tap on a number already set — the earlier pain's, where the slider starts for the
+ * same pain — records it again, as the person's own. The knob moves all through a drag, so no one
+ * position of it can be the moment the answer is given: [content], the three-second clock, takes it
+ * after the last, and [onHeld] says while a finger rests on the slider, which stops it.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PainIntensity(
     nrs: Int?,
@@ -1708,66 +1762,70 @@ internal fun PainIntensity(
     content: @Composable () -> Unit,
 ) {
     val unset = stringResource(R.string.pain_nrs_unset)
-    val setLabel = stringResource(R.string.pain_nrs_record, stringResource(R.string.pain_nrs_value, nrs ?: resting))
-    val record by rememberUpdatedState(onNrs)
-    val shown by rememberUpdatedState(nrs)
-    val held by rememberUpdatedState(onHeld)
-    val rest by rememberUpdatedState(resting)
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            label?.let { Text(it, color = PwnMuted) }
+    val at = nrs ?: resting
+    val score = stringResource(R.string.pain_nrs_value, at)
+    val setLabel = stringResource(R.string.pain_nrs_record, score)
+    val name = label ?: stringResource(R.string.pain_intensity)
+    val haptic = LocalHapticFeedback.current
+    val slider = remember {
+        SliderState(
+            at.toFloat(),
+            steps = PAIN_NRS_RANGE.count() - 2,
+            trackRange = PAIN_NRS_RANGE.first.toFloat()..PAIN_NRS_RANGE.last.toFloat(),
+        )
+    }.also { it.value = at.toFloat() }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                nrs?.let { stringResource(R.string.pain_nrs_value, it) } ?: "–",
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
+                label.orEmpty(),
+                Modifier.weight(1f).then(if (label == null) Modifier else Modifier.semantics { heading() }),
+                style = MaterialTheme.typography.titleMedium,
             )
-            // A drag is the ruler's own and consumed there, so only a tap that stayed a tap reaches
-            // this; it records what the needle shows.
-            val tap = Modifier.whileFingerDown { held(it) }
-                .pointerInput(Unit) { detectTapGestures { record(shown ?: rest) } }
-            val untouched = if (nrs == null) {
-                tap
-                    .clearAndSetSemantics {
+            Text(if (nrs == null) "–" else score, style = MaterialTheme.typography.titleLarge)
+        }
+        PwnSlider(
+            state = slider,
+            onValueChange = {
+                // At once, not with the next frame: the lift that may come before it reads it back.
+                slider.value = it
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onNrs(it.roundToInt())
+            },
+            // A tap that moved nothing ends here too, and is the answer it stands on.
+            onValueChangeFinished = { onNrs(slider.value.roundToInt()) },
+            modifier = Modifier.whileFingerDown(onHeld).then(
+                if (nrs == null) {
+                    Modifier.alpha(UNSET_ALPHA).clearAndSetSemantics {
                         contentDescription = unset
                         onClick(label = setLabel) {
-                            record(resting)
+                            onNrs(resting)
                             true
                         }
                     }
-            } else {
-                // The ruler's own actions stay beside the one that confirms the number as it is.
-                tap.semantics {
-                    onClick(label = setLabel) {
-                        record(nrs)
-                        true
+                } else {
+                    // The slider's own actions stay beside the one that confirms the number as it is.
+                    Modifier.semantics {
+                        contentDescription = name
+                        stateDescription = score
+                        onClick(label = setLabel) {
+                            onNrs(nrs)
+                            true
+                        }
                     }
-                }
-            }
-            RulerPicker(
-                values = PAIN_NRS_RANGE.toList(),
-                value = nrs ?: resting,
-                onValue = onNrs,
-                label = { it.toString() },
-                modifier = untouched,
-                spacing = 26.dp,
-                // Tall on 5 and 10, as on any scale that counts in fives; the ruler's own rule counts
-                // from the first tick, which on a scale from 1 is 1 and 6.
-                major = { it % 5 == 0 },
-            )
-            // Laid out left to right in every language, as the ruler above is: its 1 is at the left
-            // and its 10 at the right even in Arabic, and a row that mirrored would put "mild" under the 10.
-            // The words themselves still read in their own direction.
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    val anchor = MaterialTheme.typography.labelSmall
-                    Text(stringResource(R.string.pain_nrs_mild), style = anchor, color = PwnMuted)
-                    Text(stringResource(R.string.pain_nrs_unbearable), style = anchor, color = PwnMuted)
-                }
-            }
-            content()
+                },
+            ),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            val anchor = MaterialTheme.typography.bodySmall
+            Text(stringResource(R.string.pain_nrs_mild), style = anchor, color = PwnMuted)
+            Text(stringResource(R.string.pain_nrs_unbearable), style = anchor, color = PwnMuted)
         }
+        content()
     }
 }
+
+/** How strong the knob is while the number under it is nobody's answer yet. */
+private const val UNSET_ALPHA = 0.55f
 
 /**
  * What the entry's timing says against the workouts before it — shown when a session of a group

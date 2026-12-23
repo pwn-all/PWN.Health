@@ -27,7 +27,6 @@
         <item quantity="many">%1$d ćwiczeń</item>
         <item quantity="other">%1$d ćwiczenia</item>
     </plurals>
-    <string name="routines_menu">Działania szablonu</string>
     <string name="routines_overall">Postęp ogólny</string>
     <string name="routines_left">Zostało</string>
     <string name="routines_set">Seria</string>
@@ -39,8 +38,6 @@
     <string name="routines_leave_title">Opuścić trening?</string>
     <string name="routines_leave_body">To, co udało się dotąd zrobić, nie zostanie zapisane. Aby to zachować, dotknij „Zakończ”.</string>
     <string name="routines_pick_title">Wybór ćwiczenia</string>
-    <string name="routines_pick_lead">Znajdź potrzebne ćwiczenie</string>
-    <string name="routines_setup_lead">Ustawienia ćwiczenia</string>
     <string name="routines_sets_count">Liczba serii</string>
     <string name="routines_sets_count_lead">Wybierz, ile razy wykonać to ćwiczenie</string>
     <string name="routines_not_done">Niewykonane</string>

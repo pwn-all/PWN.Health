@@ -13,16 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -205,28 +199,13 @@ private fun DeviceList(devices: List<DirectDevice>, scanning: Boolean, onPick: (
         return
     }
     Column {
-        devices.forEachIndexed { index, device ->
-            if (index > 0) HorizontalDivider()
-            DeviceRow(device) { onPick(device) }
-        }
-    }
-}
-
-@Composable
-private fun DeviceRow(device: DirectDevice, onPick: () -> Unit) {
-    TextButton(onClick = onPick, modifier = Modifier.fillMaxWidth()) {
-        Icon(Icons.Outlined.Bluetooth, null, Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-            Text(
+        devices.forEach { device ->
+            PwnRow(
                 device.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                stringResource(device.kind.labelRes()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                sub = stringResource(device.kind.labelRes()),
+                icon = device.kind.icon(),
+                rule = device !== devices.last(),
+                onClick = { onPick(device) },
             )
         }
     }

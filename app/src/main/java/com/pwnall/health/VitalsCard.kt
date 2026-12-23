@@ -1,6 +1,7 @@
 package com.pwnall.health
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,21 +25,24 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import kotlin.math.round
 
 /**
  * The measurements a person's own cuff, oximeter, thermometer and scale have been writing into the
@@ -72,13 +77,15 @@ import kotlin.math.abs
 internal fun VitalCards(
     history: Map<Vital, List<VitalReading>>,
     profile: UserProfile,
+    moment: Long?,
+    onPick: (Vital, Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The heading belongs to the cards rather than to the page above them: a section title standing
     // over nothing is the same furniture as an empty row, and this way both leave together.
     if (history.isEmpty()) return
     val today = rememberToday()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val title = stringResource(R.string.vitals_title)
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Said as a heading, so a screen reader can jump to the section by it.
@@ -92,15 +99,33 @@ internal fun VitalCards(
         }
         // Vital's own order rather than the map's: what a person reads first should not depend on
         // which device happened to connect first.
-        Vital.entries.forEach { vital ->
-            history[vital]?.let { series -> VitalCard(series, profile, today) }
+        val tint = PwnSurfaceElevated
+        Vital.entries.filter { it in history }.forEachIndexed { index, vital ->
+            // Every other one on a tint: a dozen of them in a row, and each is several lines long.
+            VitalCard(
+                history.getValue(vital),
+                profile,
+                today,
+                moment,
+                { onPick(vital, it) },
+                Modifier.bleed(12.dp)
+                    .then(
+                        if (index % 2 == 1) {
+                            Modifier.background(tint, RoundedCornerShape(PwnCorners.extraLarge))
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+            )
         }
     }
 }
 
 /**
- * One vital: the latest reading and when it was taken, the spread across the range, and the series
- * drawn against the band.
+ * One vital: a reading and when it was taken, the spread across the range, and the series drawn
+ * against the band. The reading is the one nearest to [moment], so that all the cards of a page tell
+ * of the same day; it is the latest where nothing was picked, and a finger on the series picks another.
  *
  * [readings] is one vital's series, oldest first — a value out of [vitalHistory], or a
  * [vitalSeries] call. Stateless: the caller owns the rows and the range they came from.
@@ -111,7 +136,7 @@ internal fun VitalCards(
  * the band they have now, while the older readings keep the verdict — none — they were graded with
  * on the day they were taken.
  *
- * What wrote the latest reading is that reading's own [VitalReading.source]; a row that named none
+ * What wrote the reading is that reading's own [VitalReading.source]; a row that named none
  * simply says nothing rather than guessing at one. Looking it up by the instant in a map of every
  * journal row would let a weight imported for 08:00 sharp put its device's name under a pressure
  * typed in for the same minute.
@@ -121,10 +146,14 @@ internal fun VitalCard(
     readings: List<VitalReading>,
     profile: UserProfile,
     today: LocalDate,
+    moment: Long?,
+    onPick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val stats = remember(readings) { vitalStats(readings) } ?: return
     val vital = stats.vital
+    val chosen = readings.nearestTo(moment)
+    val reading = readings[chosen]
     val band = vital.bandFor(profile.sex, ageOn(stats.latest.day, profile.birthDate), stats.latest.pregnant)
     val source = vital.sourceRes
     // Which scale this profile reads on. The thermometer, the scale's two masses and the tape's three
@@ -134,6 +163,7 @@ internal fun VitalCard(
     val unit = stringResource(vital.displayUnitRes(imperial))
     val locale = LocalLocale.current.platformLocale
     val dayFormat = remember(locale) { localizedDatePattern(locale, "dMMM", "d MMM") }
+    val figure = readingText(vital, reading.value, reading.secondary, imperial, locale)
     // Three answers, not two. A reading nobody could grade is not a normal one: it colours nothing,
     // it is not counted outside, and it says for itself which of the two silences it is — a band
     // written for a site this reading was not taken at, or an adult band on somebody younger.
@@ -188,185 +218,187 @@ internal fun VitalCard(
 
     val explained = vitalExplanations(vital, graded = band != null)
     val baseline = remember(readings) { if (vital in BASELINE_VITALS) vitalBaseline(readings) else null }
-    PwnCard(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    val title = stringResource(vital.titleRes)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            title,
-                            Modifier.weight(1f, fill = false),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        if (explained.isNotEmpty()) {
-                            HelpDot(title) { explained.forEach { Text(stringResource(it)) } }
-                        }
-                    }
-                    // The instant rather than the day: two pressures taken the same morning are two
-                    // readings, and which of them is the latest is the whole of what this line says.
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                val title = stringResource(vital.titleRes)
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        dayMonthClock(
-                            Instant.ofEpochMilli(stats.latest.occurredAt)
-                                .atZone(stats.latest.offset ?: ZoneId.systemDefault()),
-                            dayFormat,
-                        ),
+                        title,
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (explained.isNotEmpty()) {
+                        HelpDot(title) { explained.forEach { Text(stringResource(it)) } }
+                    }
+                }
+                // The instant rather than the day: two pressures taken the same morning are two
+                // readings, and which of them this is, is the whole of what this line says.
+                Text(
+                    reading.clock(dayFormat),
+                    color = PwnMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        figure,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = reading.status.vitalTint(band),
+                    )
+                    Text(
+                        unit,
+                        Modifier.padding(start = 4.dp),
                         color = PwnMuted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            readingText(vital, stats.latest.value, stats.latest.secondary, imperial, locale),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = stats.latest.status.vitalTint(band),
-                        )
-                        Text(
-                            unit,
-                            Modifier.padding(start = 4.dp),
-                            color = PwnMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    // The verdict said rather than only tinted. Two of the three tints are the same
-                    // blue to most eyes and none of them is anything at all to a screen reader, so
-                    // the word is what a person actually reads off this card.
-                    stats.latest.status.vitalVerdictRes(band)?.let { verdict ->
-                        Text(
-                            stringResource(verdict),
-                            color = PwnMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+                // The verdict said rather than only tinted. Two of the three tints are the same
+                // blue to most eyes and none of them is anything at all to a screen reader, so
+                // the word is what a person actually reads off this card.
+                reading.status.vitalVerdictRes(band)?.let { verdict ->
+                    Text(
+                        stringResource(verdict),
+                        color = PwnMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
+        }
 
-            vitalActionRes(stats.latest, today)?.let { action ->
-                Text(stringResource(action), color = PwnWarn, style = MaterialTheme.typography.bodyMedium)
-            }
+        vitalActionRes(stats.latest, today)?.let { action ->
+            Text(stringResource(action), color = PwnWarn, style = MaterialTheme.typography.bodyMedium)
+        }
 
-            // Whose reading it is. A pulse typed into the editor, a chest strap's, a cuff's and a
-            // wearable's one sample of the day are four different measurements of four different
-            // things, and without this line the card would draw all four identically.
-            stats.latest.source?.takeIf(String::isNotBlank)?.let { wroteIt ->
-                VitalNote(stringResource(R.string.measurement_source_value, vitalSourceLabel(wroteIt)))
-            }
-            // Where the thermometer says it read, on the reading printed above it: 37.6 at an
-            // armpit and 37.6 in the mouth are not the same measurement, and the site is the whole
-            // of the difference.
-            stats.latest.site?.let { site ->
-                VitalNote(stringResource(R.string.vitals_site_measured_at, stringResource(site.labelRes)))
-            }
+        // Whose reading it is. A pulse typed into the editor, a chest strap's, a cuff's and a
+        // wearable's one sample of the day are four different measurements of four different
+        // things, and without this line the card would draw all four identically.
+        reading.source?.takeIf(String::isNotBlank)?.let { wroteIt ->
+            VitalNote(stringResource(R.string.measurement_source_value, vitalSourceLabel(wroteIt)))
+        }
+        // Where the thermometer says it read, on the reading printed above it: 37.6 at an
+        // armpit and 37.6 in the mouth are not the same measurement, and the site is the whole
+        // of the difference.
+        reading.site?.let { site ->
+            VitalNote(stringResource(R.string.vitals_site_measured_at, stringResource(site.labelRes)))
+        }
 
-            VitalTrend(readings, band, outside, ungraded.isNotEmpty(), spoken)
+        VitalTrend(
+            readings,
+            chosen,
+            band,
+            outside,
+            ungraded.isNotEmpty(),
+            spoken,
+            "${reading.clock(dayFormat)}: $figure $unit",
+        ) { onPick(readings[it].occurredAt) }
 
-            if (siteless) {
-                VitalNote(stringResource(R.string.vitals_no_verdict_site))
-            }
-            if (expecting) {
-                VitalNote(stringResource(R.string.vitals_no_verdict_pregnancy))
-            }
-            if (ageless) {
-                // Withheld for want of an age and withheld because the age is under eighteen are
-                // not the same silence, and only one of them is a statement about the person.
-                VitalNote(
-                    stringResource(
-                        if (birthDateKnown(profile.birthDate)) {
-                            R.string.vitals_no_verdict_age
-                        } else {
-                            R.string.vitals_no_verdict_birthdate
-                        },
-                    ),
-                )
-            }
-
-            // One reading has no spread, and printing it three times under three different words
-            // would dress a single measurement up as a statistic.
-            if (stats.count > 1) {
-                VitalFigures(
-                    listOf(
-                        R.string.vitals_lowest to
-                            readingText(vital, stats.lowest.value, stats.lowest.secondary, imperial, locale),
-                        R.string.vitals_mean to averageText(vital, stats.mean, stats.meanSecondary, imperial, locale),
-                        R.string.vitals_highest to
-                            readingText(vital, stats.highest.value, stats.highest.secondary, imperial, locale),
-                    ),
-                )
-            }
-
-            // The person's own usual figure and where the latest sits against it — for the two
-            // vitals whose meaning is that comparison. The difference is of the two figures as they are
-            // printed, so one that rounds to nothing is said to be nothing.
-            baseline?.let { usual ->
-                VitalNote(
-                    pluralStringResource(
-                        R.plurals.vitals_baseline,
-                        usual.count,
-                        averageText(vital, usual.median, null, imperial, locale),
-                        unit,
-                        usual.count,
-                    ),
-                )
-                val shift = averageText(vital, abs(usual.delta), null, imperial, locale)
-                VitalNote(
-                    when {
-                        usual.delta == 0.0 -> stringResource(R.string.vitals_baseline_same)
-                        usual.delta > 0 -> stringResource(R.string.vitals_baseline_above, shift, unit)
-                        else -> stringResource(R.string.vitals_baseline_below, shift, unit)
+        if (siteless) {
+            VitalNote(stringResource(R.string.vitals_no_verdict_site))
+        }
+        if (expecting) {
+            VitalNote(stringResource(R.string.vitals_no_verdict_pregnancy))
+        }
+        if (ageless) {
+            // Withheld for want of an age and withheld because the age is under eighteen are
+            // not the same silence, and only one of them is a statement about the person.
+            VitalNote(
+                stringResource(
+                    if (birthDateKnown(profile.birthDate)) {
+                        R.string.vitals_no_verdict_age
+                    } else {
+                        R.string.vitals_no_verdict_birthdate
                     },
-                )
-            }
+                ),
+            )
+        }
 
-            VitalNote(pluralStringResource(R.plurals.count_readings, stats.count, stats.count))
-            // Where an adult band was withheld the card says nothing here at all: the line above
-            // has already said why, and "nobody published a band" would be untrue of a figure whose
-            // band exists and is simply not this person's yet.
-            val bandLine = when {
-                band != null && source != null ->
-                    stringResource(
-                        R.string.vitals_band,
-                        vitalRangeText(vital, band, imperial),
-                        stringResource(source),
-                    )
+        // One reading has no spread, and printing it three times under three different words
+        // would dress a single measurement up as a statistic.
+        if (stats.count > 1) {
+            VitalFigures(
+                listOf(
+                    R.string.vitals_lowest to
+                        readingText(vital, stats.lowest.value, stats.lowest.secondary, imperial, locale),
+                    R.string.vitals_mean to averageText(vital, stats.mean, stats.meanSecondary, imperial, locale),
+                    R.string.vitals_highest to
+                        readingText(vital, stats.highest.value, stats.highest.secondary, imperial, locale),
+                ),
+            )
+        }
 
-                vital.banded -> null
+        // The person's own usual figure and where the latest sits against it — for the two
+        // vitals whose meaning is that comparison. The difference is of the two figures as they are
+        // printed, so one that rounds to nothing is said to be nothing.
+        baseline?.let { usual ->
+            VitalNote(
+                pluralStringResource(
+                    R.plurals.vitals_baseline,
+                    usual.count,
+                    averageText(vital, usual.median, null, imperial, locale),
+                    unit,
+                    usual.count,
+                ),
+            )
+            val shift = averageText(vital, abs(usual.delta), null, imperial, locale)
+            VitalNote(
+                when {
+                    usual.delta == 0.0 -> stringResource(R.string.vitals_baseline_same)
+                    usual.delta > 0 -> stringResource(R.string.vitals_baseline_above, shift, unit)
+                    else -> stringResource(R.string.vitals_baseline_below, shift, unit)
+                },
+            )
+        }
 
-                else -> stringResource(R.string.vitals_no_band)
-            }
-            bandLine?.let { line -> VitalNote(line) }
-            // The card changes colour twice and only one of the two thresholds was printed. A
-            // person can check a number; they cannot check a shade of orange they have to guess at.
-            band?.veryHigh?.let { edge ->
-                VitalNote(
-                    stringResource(
-                        R.string.vitals_band_far_above,
-                        vital.printed(edge, vital.secondaryBand?.veryHigh, imperial, locale),
-                    ),
+        VitalNote(pluralStringResource(R.plurals.count_readings, stats.count, stats.count))
+        // Where an adult band was withheld the card says nothing here at all: the line above
+        // has already said why, and "nobody published a band" would be untrue of a figure whose
+        // band exists and is simply not this person's yet.
+        val bandLine = when {
+            band != null && source != null ->
+                stringResource(
+                    R.string.vitals_band,
+                    vitalRangeText(vital, band, imperial),
+                    stringResource(source),
                 )
-            }
-            band?.veryLow?.let { edge ->
-                VitalNote(
-                    stringResource(
-                        R.string.vitals_band_far_below,
-                        vital.printed(edge, vital.secondaryBand?.veryLow, imperial, locale),
-                    ),
-                )
-            }
-            // Body fat is the one band that genuinely differs by sex, so the card that prints 25 to
-            // one person and 35 to another has to say which of the two cut-offs it just printed.
-            if (band != null && vital.femaleBand != null) {
-                VitalNote(
-                    stringResource(
-                        if (band == vital.femaleBand) R.string.vitals_band_women else R.string.vitals_band_men,
-                    ),
-                )
-            }
-            if (band != null && vital.adultOnly) {
-                VitalNote(stringResource(R.string.vitals_note_adult_band))
-            }
+
+            vital.banded -> null
+
+            else -> stringResource(R.string.vitals_no_band)
+        }
+        bandLine?.let { line -> VitalNote(line) }
+        // The card changes colour twice and only one of the two thresholds was printed. A
+        // person can check a number; they cannot check a shade of orange they have to guess at.
+        band?.veryHigh?.let { edge ->
+            VitalNote(
+                stringResource(
+                    R.string.vitals_band_far_above,
+                    vital.printed(edge, vital.secondaryBand?.veryHigh, imperial, locale),
+                ),
+            )
+        }
+        band?.veryLow?.let { edge ->
+            VitalNote(
+                stringResource(
+                    R.string.vitals_band_far_below,
+                    vital.printed(edge, vital.secondaryBand?.veryLow, imperial, locale),
+                ),
+            )
+        }
+        // Body fat is the one band that genuinely differs by sex, so the card that prints 25 to
+        // one person and 35 to another has to say which of the two cut-offs it just printed.
+        if (band != null && vital.femaleBand != null) {
+            VitalNote(
+                stringResource(
+                    if (band == vital.femaleBand) R.string.vitals_band_women else R.string.vitals_band_men,
+                ),
+            )
+        }
+        if (band != null && vital.adultOnly) {
+            VitalNote(stringResource(R.string.vitals_note_adult_band))
         }
     }
 }
@@ -446,10 +478,13 @@ private fun VitalFigure(labelRes: Int, figure: String, modifier: Modifier) {
 @Composable
 private fun VitalTrend(
     readings: List<VitalReading>,
+    chosen: Int,
     band: LabBand?,
     outside: Boolean,
     ungraded: Boolean,
     description: String,
+    reading: String,
+    onChoose: (Int) -> Unit,
 ) {
     val low = band?.low ?: band?.veryLow
     val high = band?.high ?: band?.veryHigh
@@ -463,6 +498,7 @@ private fun VitalTrend(
     val bottom = floor - span * 0.2
 
     val line = PwnIndigo
+    val sheet = MaterialTheme.colorScheme.background
     // Three tones for the three answers this card can give — the warning ink, the app's green, and
     // the grey that is the answer saying nothing — the ones the lab cards grade in. The edges are
     // drawn in them at full strength and in dp: they are the only drawing of which readings fell
@@ -477,7 +513,7 @@ private fun VitalTrend(
     Canvas(
         Modifier.fillMaxWidth()
             .height(VITAL_TREND_HEIGHT)
-            .semantics { contentDescription = description },
+            .picksSlot(readings.size, chosen, description, reading, onChoose),
     ) {
         fun y(value: Double) = (((top - value) / (top - bottom)) * size.height).toFloat()
         fun x(index: Int) = (index + 0.5f) * size.width / readings.size
@@ -498,7 +534,8 @@ private fun VitalTrend(
             }
             val dash = VITAL_EDGE_DASH.toPx()
             val dashes = PathEffect.dashPathEffect(floatArrayOf(dash, dash))
-            listOfNotNull(high?.let(::y), low?.let(::y)).forEach { edgeY ->
+            // On whole pixels: an edge between two of them is a grey smear and not a line.
+            listOfNotNull(high?.let(::y), low?.let(::y)).map { round(it) + 0.5f }.forEach { edgeY ->
                 drawLine(edge, Offset(0f, edgeY), Offset(size.width, edgeY), 1.dp.toPx(), pathEffect = dashes)
             }
         }
@@ -533,7 +570,34 @@ private fun VitalTrend(
                 )
             }
         }
+        val mark = Offset(x(chosen), y(readings[chosen].value))
+        val stem = round(mark.x) + 0.5f
+        drawLine(line.copy(alpha = 0.35f), Offset(stem, 0f), Offset(stem, size.height), 1.dp.toPx())
+        drawCircle(sheet, 7.dp.toPx(), mark)
+        drawCircle(line, 5.dp.toPx(), mark)
     }
+}
+
+/** The reading taken nearest to [moment], or the latest where none is asked for. */
+internal fun List<VitalReading>.nearestTo(moment: Long?): Int =
+    if (moment == null) lastIndex else indices.minByOrNull { abs(this[it].occurredAt - moment) } ?: lastIndex
+
+/** No more than [most] of them at even steps, the latest always among them. */
+internal fun List<VitalReading>.thinned(most: Int): List<VitalReading> {
+    val step = (size + most - 1) / most
+    return if (step <= 1) this else filterIndexed { index, _ -> (lastIndex - index) % step == 0 }
+}
+
+/** When it was taken, on the clock it was taken by. */
+internal fun VitalReading.clock(dayMonth: DateTimeFormatter): String =
+    dayMonthClock(Instant.ofEpochMilli(occurredAt).atZone(offset ?: ZoneId.systemDefault()), dayMonth)
+
+/** As wide as its column and [by] more on either side, so that a tint's edge stands clear of the words on it. */
+private fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
+    val more = by.roundToPx() * 2
+    val wide = constraints.maxWidth + more
+    val placed = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+    layout(constraints.maxWidth, placed.height) { placed.place(-more / 2, 0) }
 }
 
 /**
@@ -722,7 +786,7 @@ internal fun vitalExplanations(vital: Vital, graded: Boolean): List<Int> = build
 /** How every direct-connection source in this app is spelled — see [vitalSourceLabel]. */
 private const val BLUETOOTH_SOURCE_PREFIX = "BLUETOOTH_"
 
-private val VITAL_TREND_HEIGHT = 56.dp
+private val VITAL_TREND_HEIGHT = 84.dp
 
 /** The gap between the three figures under the trend. */
 private val VITAL_FIGURE_GAP = 10.dp

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">Temps d’écran</string>
-    <string name="screen_time_add_body">Temps dans les réseaux sociaux, la vidéo, les messageries et les jeux, avec des pauses pour les yeux et la tête</string>
     <string name="screen_time_help">Combien de temps les réseaux sociaux et fils, la vidéo, les messageries et les jeux ont été à l’écran aujourd’hui et cette semaine, d’après l’historique d’utilisation d’Android. Les rappels pour les yeux et la tête ne suivent que les réseaux sociaux et fils ; passer de l’un à l’autre sans pause compte comme une seule séance. Le reste est seulement compté. Rien n’est écrit dans le journal et rien ne quitte le téléphone.</string>
     <string name="screen_time_channel">Pauses d’écran</string>
     <string name="screen_time_access_title">Accès aux données d’utilisation requis</string>

@@ -93,17 +93,13 @@
     <string name="editor_edit_title">記録を編集</string>
     <string name="add_sheet_title">追加</string>
     <string name="add_sheet_subtitle">追加するものを選んでください</string>
-    <string name="add_section_food">食事と習慣</string>
     <string name="add_section_activity">運動</string>
-    <string name="add_section_health">健康</string>
     <string name="add_meal">食事</string>
     <string name="add_meal_body">朝食、昼食、夕食、間食</string>
     <string name="add_workout">運動</string>
     <string name="add_workout_body">筋力トレーニング、有酸素運動など</string>
     <string name="add_walk_route">散歩／ルート</string>
     <string name="add_walk_route_body">歩いたルートを記録します</string>
-    <string name="add_bathroom_body">排便と排尿、それぞれ 1 タップで</string>
-    <string name="add_intimate_body">性行為、メモ、関連づけられること</string>
     <string name="add_local_body">この端末に保存されます。このアプリ自体はインターネットにアクセスできません。記録がスマートフォンの外に出るのは、書き出しや共有をしたとき、毎日のコピーを同期されるフォルダに保存したとき、新しいスマートフォンに移行したとき、またはヘルスコネクト経由でほかのアプリに読み取りを許可したときだけです。</string>
     <string name="quick_log_added">記録しました</string>
     <string name="quick_log_not_saved">保存されませんでした</string>
@@ -194,7 +190,6 @@
     <string name="food_add_another">さらに追加</string>
     <string name="food_add">食事を追加</string>
     <string name="food_catalog_title">食品カタログ</string>
-    <string name="food_catalog_search">食品または料理を検索</string>
     <string name="food_catalog_empty">一致するものがありません。手入力でも登録できます。</string>
     <string name="food_enter_manually">手入力する</string>
     <string name="food_catalog_suggestions">オフラインカタログの候補</string>
@@ -247,7 +242,6 @@
     <string name="editor_sets">セット数</string>
     <string name="editor_reps">回数</string>
     <string name="editor_reps_support">1 セットあたり</string>
-    <string name="editor_count_support">回数</string>
     <string name="editor_working_weight">使用重量</string>
     <string name="editor_save_changes">変更を保存</string>
     <string name="editor_met_calculation">(%1$.1f − 1) MET × 1時間あたりの安静時エネルギー（体重・身長・年齢）× 時間。セット数と器具の重量は保存されますが、MET による計算の代わりにはなりません。</string>
@@ -255,9 +249,7 @@
     <string name="add_measurement">データを記録</string>
     <string name="add_measurement_body">体重・身長・心拍・メジャー計測・睡眠</string>
     <string name="measurement_history">履歴</string>
-    <string name="measurement_history_all">すべて見る</string>
     <string name="measurement_history_empty">まだ記録がありません。</string>
-    <string name="measurement_tip">ヒント</string>
     <string name="measurement_tip_weight">体重は毎日同じ時刻に量ってください。体重計の数字は、1 週間の差よりも 1 日のうちの時刻で動きます。</string>
     <string name="measurement_tip_height">身長は 20 歳を過ぎるとほとんど変わりません。一度記録して、測り直して違ったときに直してください。</string>
     <string name="measurement_tip_heart_rate">安静時の脈拍は、座るか横になり、コーヒーの前に、静かに数分過ごしてから測ります。</string>
@@ -276,7 +268,6 @@
     <string name="sleep_dial_end_later">起床を遅くする</string>
     <string name="sleep_dial_end_earlier">起床を早くする</string>
     <string name="sleep_clock_summary">%1$s — %2$s</string>
-    <string name="sleep_time_label">睡眠の時刻</string>
     <string name="sleep_duration_label">睡眠時間</string>
     <string name="sleep_duration_mismatch">下の時計は %1$s 分を示しています。保存するには、この長さをここに入力するか、針を動かして両方を合わせてください。</string>
     <string name="measurement_source_value">取得元：%1$s</string>
@@ -294,8 +285,6 @@
     <string name="measurement_source_ring">スマートリング</string>
     <string name="measurement_source_bluetooth">Bluetooth デバイス</string>
     <string name="measurement_device_sync">デバイスから取り込む</string>
-    <string name="measurement_device_sync_body">Bluetooth 体重計は体重と体組成をそのまま日誌に送ります。</string>
-    <string name="measurement_device_sync_heart_rate">胸ベルトとパルスオキシメーターは心拍を、オキシメーターは SpO₂ も送ります。</string>
     <string name="measurement_source_watch">スマートウォッチ</string>
     <string name="measurement_source_machine">フィットネス機器</string>
     <string name="measurement_source_phone_estimate">スマートフォン未使用時間からの推定</string>
@@ -368,7 +357,6 @@
     <string name="muscle_glutes">臀部</string>
     <string name="muscle_legs">脚</string>
     <string name="editor_pick_activity">運動を選択</string>
-    <string name="muscle_map_note">個々の筋ではなく、筋群を示します。</string>
     <string name="muscle_map_front">体の前面</string>
     <string name="muscle_map_back">体の背面</string>
     <string name="activity_yoga">ヨガ</string>
@@ -394,7 +382,6 @@
     <string name="profile_title">プロフィール</string>
     <string name="profile_summary_menu">個人サマリー</string>
     <string name="profile_summary_menu_body">BMI、体重、1 日のエネルギー</string>
-    <string name="profile_data_menu_body">データの書き出しと読み込み</string>
     <string name="report_menu">医師に渡すレポート</string>
     <string name="report_menu_body">3 か月・6 か月・12 か月の推移を PDF に</string>
     <string name="report_intro">期間、医師、そしてレポートに載せるデータを選んでください。</string>
@@ -804,7 +791,6 @@
     <string name="profile_days">日数</string>
     <string name="profile_with_steps">歩数のある</string>
     <string name="profile_energy_guide">エネルギーの目安</string>
-    <string name="profile_energy_value">%1$.0f kcal/日</string>
     <string name="profile_energy_note">安静時エネルギー（Mifflin–St Jeor、18 歳未満は Schofield）× 1.2（座りがちな一日の分）を、目標に応じて増減したものです。歩数と運動はその上に、記録されるたびに加算されます。これは推定値です。</string>
     <string name="profile_settings">設定</string>
     <string name="profile_step_goal">歩数の目標</string>
@@ -1089,19 +1075,12 @@
     <string name="breathing_hold_hint">息を止めます</string>
     <string name="breathing_exhale_hint">口から息を吐きます</string>
     <string name="breathing_pause_hint">休止</string>
-    <string name="breathing_cycles_progress">%1$d / %2$d</string>
     <string name="breathing_headline">ひと息ついて、落ち着きを取り戻す</string>
-    <string name="breathing_subtitle">深い呼吸はストレスを和らげ、集中力とウェルビーイングを高めます</string>
-    <string name="breathing_tab_practice">呼吸</string>
     <string name="breathing_tab_stats">統計</string>
     <string name="breathing_pause">止める</string>
     <string name="breathing_duration">長さ</string>
-    <string name="breathing_duration_value">%1$d 分</string>
     <string name="breathing_tempo">呼吸のペース</string>
-    <string name="breathing_tempo_value">%1$d 秒</string>
-    <string name="breathing_tempo_pattern">吸う — 止める — 吐く — 止める</string>
     <string name="breathing_sound">音のガイド</string>
-    <string name="breathing_info">呼吸のエクササイズ</string>
     <string name="breathing_info_body">決めた秒数で息を吸い、その半分だけ止め、1.5 倍かけて吐き、もう一度止めます。脈と注意を落ち着かせるのは、長く吐く部分です。</string>
     <string name="breathing_suggestion">最近の記録が低めです。ゆっくりした呼吸を 1 セット行うと、いま役に立ちます。</string>
     <string name="breathing_suggestion_tense">ここ数日は張りつめた日が続いています。ゆっくりした呼吸を 1 セット行うと、いま役に立ちます。</string>
@@ -1119,9 +1098,7 @@
     <string name="breathing_minutes">分</string>
     <string name="breathing_never">まだ実施していません</string>
     <string name="add_mood">気分</string>
-    <string name="add_mood_body">いまの気分</string>
     <string name="add_breathing">呼吸</string>
-    <string name="add_breathing_body">ゆっくりしたガイド付きの 1 セット</string>
     <string name="add_labs">臨床検査</string>
     <string name="add_labs_body">血液または尿、検査結果の用紙から書き写して</string>
 
@@ -1164,7 +1141,6 @@
     <string name="labs_panel_filled">入力済み：%1$d</string>
     <string name="labs_age_note_title">基準範囲は年齢と性別で変わります</string>
     <string name="labs_age_note_body">検査当日の年齢は、検査結果の日付から計算します</string>
-    <string name="labs_norm">基準範囲：%1$s</string>
     <string name="labs_diet_title">%2$s までの %1$s の食事</string>
     <string name="labs_diet_logged">そのうち食事を記録した %1$s をもとにしています。</string>
     <string name="labs_diet_thin">この採血までの %2$s のうち、食事を記録したのは %1$s です。当時の食事を示すには足りません。</string>
@@ -1183,7 +1159,6 @@
     <string name="labs_norm_up_to">%1$s 以下</string>
     <string name="labs_norm_from">%1$s 以上</string>
     <string name="labs_age">年齢：%1$s</string>
-    <string name="labs_current_age">あなたの年齢</string>
     <string name="labs_norm_status">基準範囲との関係</string>
     <plurals name="labs_years">
         <item quantity="other">%1$d 歳</item>
@@ -1342,8 +1317,6 @@
     <string name="stool_loose_detail">水様、急に催す</string>
     <string name="stool_entry_value">%1$s</string>
     <string name="urination_title">排尿</string>
-    <string name="urination_detail">1 回</string>
-    <string name="bathroom_pick">どれでしたか？</string>
     <string name="bathroom_notes_title">そのときの感じ</string>
     <string name="bathroom_note_burning">灼熱感</string>
     <string name="bathroom_note_tingling">ピリピリ感</string>
@@ -1479,12 +1452,9 @@
     <string name="editor_saturated_fat">飽和脂肪酸</string>
 
     <string name="achievement_year_value">今年 %1$s</string>
-    <string name="achievement_progress_value">%1$d%%</string>
-    <string name="achievement_year_section">今年</string>
     <string name="achievement_earned_value">%1$s 達成</string>
     <string name="achievement_locked">未達成</string>
     <string name="achievement_share">共有</string>
-    <string name="achievement_share_title">歩数メダル</string>
 
     <string name="permission_intro_title">PWN.Health にはいくつかの権限が必要です</string>
     <string name="permission_intro_body">歩数計には身体活動、ルート記録には位置情報、進行中の歩数表示には通知が必要です。すべてこの端末の中に残ります。</string>
@@ -1650,7 +1620,6 @@
       sentence has exactly one grammatical form in every locale this app ships.
     -->
     <string name="pulse_measure_how" tools:ignore="PluralsCandidate">「測定」を押して横になり、スマートフォンを画面を上にして胸の心臓の上に置いてください。その上にうつ伏せになる方法でも測れますが、時間はかかります。3–2–1 のビープ音のあと、長いビープ音で約 %1$d 秒の聴取が始まり、ビープ 2 回で終わりです。呼吸はふだんどおりに — ただし動かないでください。</string>
-    <string name="pulse_measure_ready">準備ができたらどうぞ</string>
     <string name="pulse_measure_place">スマートフォンを胸に置いてください</string>
     <string name="pulse_measure_hold">聴取中 — 動かずに</string>
     <string name="pulse_measure_done">測定しました。必要ならスライダーで値を調整してください。</string>
@@ -1712,9 +1681,6 @@
     <string name="cycle_mucus_egg_white">卵白状</string>
     <string name="cycle_sex_protected">避妊あり</string>
     <string name="cycle_sex_unprotected">避妊なし</string>
-    <string name="cycle_window_week">週</string>
-    <string name="cycle_window_month">月</string>
-    <string name="cycle_window_quarter">3ヶ月</string>
     <string name="cycle_section_pain">生理痛</string>
     <string name="cycle_section_desire">性欲</string>
     <string name="cycle_pain_none">痛みなし</string>
@@ -2040,7 +2006,6 @@
     <plurals name="count_readings">
         <item quantity="other">測定 %1$d 件</item>
     </plurals>
-    <string name="routines_empty">テンプレートがまだありません。+ をタップして作成してください。</string>
     <string name="routines_name">テンプレート名</string>
     <string name="routines_create">テンプレートを作成</string>
     <string name="routines_add_exercise">種目を追加</string>
@@ -2078,7 +2043,6 @@
     <string name="home_notices_empty">今のところお知らせはありません。</string>
     <string name="home_dose_missed">%1$s：まだ記録されていません</string>
     <string name="home_dose_missed_at">%1$s の予定です。タップして記録してください。</string>
-    <string name="med_subtitle">服薬、通院の予約、そして時期が来た検診。</string>
     <string name="med_disclaimer">このアプリが持っているのは入力された予定だけです。処方はしませんし、用量を確かめることもできません。処方した人の代わりにもなりません。</string>
     <string name="med_today_title">今日</string>
     <string name="med_today_all_done">すべて記録済み</string>
@@ -2088,7 +2052,6 @@
     <string name="med_dose_at">%1$s に</string>
     <string name="med_dose_on_waking">起きたとき</string>
     <string name="med_dose_taken_at">%1$s に記録</string>
-    <string name="med_dose_take">記録</string>
     <string name="med_dose_undo">取り消す</string>
     <string name="med_dose_late">時間を過ぎています</string>
     <string name="med_entry_value">服薬</string>
@@ -2114,13 +2077,11 @@
     <string name="med_schedule_clock">時刻で</string>
     <string name="med_schedule_wake">起きたとき</string>
     <string name="med_schedule_wake_hint">時刻はその夜の睡眠記録から決まります。記録がない間は %1$s にお知らせします。スマートフォン未使用時間からの推定は、アプリを開いたときにだけ計算されます。</string>
-    <string name="med_times">時刻</string>
     <string name="med_add_time">時刻を追加</string>
     <string name="med_times_empty">時刻はまだ選ばれていません。</string>
     <string name="med_course_until">%1$s まで</string>
     <string name="med_end_open">終了日なし</string>
     <string name="med_end_clear">終了日を消す</string>
-    <string name="med_step_medicine">薬</string>
     <string name="med_step_dates">服薬の期間</string>
     <string name="med_history">終了した服薬</string>
     <string name="med_history_empty">終了した服薬がここに表示されます。</string>
@@ -2149,7 +2110,6 @@
     <string name="visit_past">日付が過去です。保存すると、すでに済んだ受診として記録されます。</string>
     <string name="visit_reminder_title">通院の予約</string>
     <string name="visit_reminder_body">%1$s %2$s。</string>
-    <string name="visit_details">予約の内容</string>
     <string name="visit_when">日時</string>
     <string name="visit_note">メモ</string>
     <string name="visit_not_set">未設定</string>
@@ -2194,9 +2154,6 @@
     <plurals name="med_chart_days_ago">
         <item quantity="other">%1$d 日前</item>
     </plurals>
-    <string name="med_chart_full">すべて</string>
-    <string name="med_chart_partial">一部</string>
-    <string name="med_chart_none">なし</string>
     <string name="med_course_edit_title">服薬を編集</string>
     <string name="med_course_blood_tests_body">この服薬のラベルと照らして読む検査項目について、記録にある結果を服用の日付と並べたものです。服薬についての判定ではありません。</string>
     <string name="med_start_label">開始日</string>
@@ -2373,7 +2330,6 @@
     <string name="vitals_source_waist">WHO 2008: 男性94cm、女性80cmから危険が高まり、102cmと88cmを超えると大きく高まります。数値はヨーロッパの成人から得られたものです。</string>
     <string name="direct_bluetooth_hrv">変動 (RMSSD)</string>
     <string name="history_title">既往歴</string>
-    <string name="history_card_body">診断・手術・予防接種 — 医師が薬を出す前に必ず尋ねること。</string>
     <string name="history_open">開く</string>
     <string name="history_none">記載なし</string>
     <string name="history_caveat">ここに残るのは、あなたが言われた内容を、そのまま書いたものです。アプリは何も確認せず、判定せず、独自のコードも付けません。</string>
@@ -2428,9 +2384,6 @@
     <string name="report_symptom_consent_note">これらは性交の記録時に選ぶものなので、レポートに症状があること自体は性交があったことを示します。それ以上は示しません。</string>
     <string name="report_symptom_consent_agree">症状を含める</string>
     <string name="report_caveat_sexual_symptoms">患者の申告です。この欄に回数、日付、避妊に関する記載はありません。アプリは一人での記録と性交に同じ言葉を用いており、ここでは両者を区別できません。</string>
-    <plurals name="allergy_chosen_count">
-        <item quantity="other">14項目中 %1$d</item>
-    </plurals>
     <string name="nutrient_vitamin_a">ビタミン A</string>
     <string name="nutrient_vitamin_c">ビタミン C</string>
     <string name="nutrient_vitamin_d">ビタミン D</string>
@@ -2496,7 +2449,6 @@
     </plurals>
     <string name="vitamins_nothing_yet">まだ表示するものがありません。1 日は、その日の食事のうち 2 回以上を食品カタログから選んで記録すると数えられます。サプリメントは、服薬に 1 回分の含有量が書かれ、服用が記録されると数えられます。</string>
     <string name="work_title">仕事</string>
-    <string name="work_add_body">タイマーを開始・停止するか、あとからセッションを追加</string>
     <string name="work_start">開始</string>
     <string name="work_pause">一時停止</string>
     <string name="work_resume">再開</string>
@@ -2510,7 +2462,6 @@
     <string name="work_widget_since">%1$s〜 · %2$s</string>
     <string name="work_hours_short">%1$d時間%2$02d分</string>
     <string name="work_today">今日 %1$s</string>
-    <string name="work_week">今週 %1$s</string>
     <plurals name="work_pauses">
         <item quantity="other">一時停止 %1$d 回</item>
     </plurals>
@@ -2528,7 +2479,6 @@
     <string name="work_capped_card">%2$s、タイマーは %1$d 時間で自動停止しました。</string>
     <string name="work_set_end">実際の終了時刻を設定</string>
     <string name="work_history_title">仕事の履歴</string>
-    <string name="work_bar_value">%1$s · %2$s</string>
     <string name="work_history_week">%1$s の週</string>
     <plurals name="work_history_window">
         <item quantity="other">直近 %1$d 週間を表示</item>
@@ -2559,7 +2509,6 @@
     <string name="work_settings_note">週の読み取りに使います：ふだん休みの曜日と、何時間から長い日とするか。アプリ独自の目安であって、健康上の上限ではありません。</string>
     <string name="widget_work_description">ホーム画面から仕事のタイマーを開始・一時停止・停止</string>
     <string name="pain_title">痛み</string>
-    <string name="pain_add_body">痛む場所を体の図に塗って記録</string>
     <string name="pain_door_body">直近 30 日間に痛んだ場所と、その頻度</string>
     <string name="pain_log">痛みを記録</string>
     <string name="pain_none_today">今日は痛みなし</string>

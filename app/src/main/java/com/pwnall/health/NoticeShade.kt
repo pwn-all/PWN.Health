@@ -66,13 +66,13 @@ internal val SHADE_MAX_HEIGHT = 420.dp
 /** How far up a finger has to travel in one step before the shade goes back. */
 internal const val SHADE_DISMISS_DRAG = 6f
 
-/** The red dot, on the bell and beside each notice. */
+/** The dot on the bell and beside each notice. */
 internal val NOTICE_DOT = 8.dp
 
 /** The way into the shade, with the dot that says something in it has not been read. */
 @Composable
 internal fun NoticeBell(unread: Boolean, contentDescription: String, onOpen: () -> Unit) {
-    IconButton(onClick = onOpen, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
+    IconButton(onClick = onOpen) {
         Box {
             Icon(
                 Icons.Outlined.NotificationsNone,
@@ -85,7 +85,7 @@ internal fun NoticeBell(unread: Boolean, contentDescription: String, onOpen: () 
                         // Said in the icon's own label: a second node here would announce the dot
                         // as a control of its own, which is not what it is.
                         .clearAndSetSemantics { }
-                        .background(PwnBleed, CircleShape),
+                        .background(PwnSun, CircleShape),
                 )
             }
         }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="labs_latest">최근: %1$s</string>
+    <string name="cycle_ahead">앞으로의 일정</string>
+    <string name="cycle_day_caption">주기 일차</string>
+</resources>

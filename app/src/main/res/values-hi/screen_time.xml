@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_time_title">स्क्रीन टाइम</string>
-    <string name="screen_time_add_body">सोशल, वीडियो, मैसेंजर और गेम में समय, आँखों और दिमाग के लिए ब्रेक के साथ</string>
     <string name="screen_time_help">आज और इस हफ़्ते सोशल और फ़ीड ऐप, वीडियो, मैसेंजर और गेम कितनी देर स्क्रीन पर रहे, Android के उपयोग इतिहास से। आँखों और दिमाग के रिमाइंडर केवल सोशल और फ़ीड ऐप देखते हैं; बिना ब्रेक के इनके बीच आना-जाना एक सत्र गिना जाता है। बाकी केवल गिना जाता है। जर्नल में कुछ नहीं लिखा जाता और फ़ोन से कुछ बाहर नहीं जाता।</string>
     <string name="screen_time_channel">स्क्रीन ब्रेक</string>
     <string name="screen_time_access_title">उपयोग एक्सेस चाहिए</string>

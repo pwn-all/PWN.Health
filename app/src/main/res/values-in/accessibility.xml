@@ -21,25 +21,14 @@
     <string name="m3_editor_attachment_remove">Hapus %1$s</string>
     <string name="m3_editor_attachment_read_result">Tambah hasil dari %1$s</string>
     <string name="m3_editor_energy_share">Bagian dari target energi hari ini</string>
-    <string name="bathroom_kind_previous">Jenis sebelumnya</string>
-    <string name="bathroom_kind_next">Jenis berikutnya</string>
-    <string name="smoking_bowl_smaller">Kepala lebih kecil</string>
-    <string name="smoking_bowl_larger">Kepala lebih besar</string>
-    <string name="smoking_less_nicotine">Nikotin lebih sedikit</string>
-    <string name="smoking_more_nicotine">Nikotin lebih banyak</string>
     <string name="progress_photo_delete_dated">Hapus foto tanggal %1$s</string>
     <string name="home_notice_dismiss">Tutup “%1$s”</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">Kartu %1$d dari %2$d</string>
-    <string name="home_chart_busiest">%1$s: jam tersibuk %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">Tampilkan halaman yang dikenali</string>
     <string name="m3_labs_open_chart">Buka grafik</string>
     <string name="m3_labs_chart_sideways">Putar grafik ke samping</string>
     <string name="m3_labs_chart_earlier">Hasil sebelumnya</string>
     <string name="m3_labs_chart_later">Hasil berikutnya</string>
-    <string name="med_a11y_mark_dose">Tandai %1$s, %2$s</string>
-    <string name="med_a11y_undo_dose">Batalkan %1$s, %2$s</string>
     <string name="med_a11y_edit_course">Ubah %1$s</string>
-    <string name="med_a11y_delete_course">Hapus %1$s</string>
     <string name="med_history_current">Saat ini</string>
     <string name="m3_pain_time_left">Tersisa %1$s</string>
     <string name="m3_pain_remove_area">Hapus</string>
@@ -59,7 +48,6 @@
     <string name="m3_sync_error_generic">Tidak dapat terhubung ke perangkat. Coba lagi.</string>
     <string name="m3_sync_no_skin_contact">Sabuk melaporkan tidak ada kontak dengan kulit. Basahi elektrodenya dan kencangkan hingga pas.</string>
     <string name="m3_sync_reading_incomplete">Perangkat tidak mengirim pembacaan yang lengkap, sehingga tidak dapat disimpan.</string>
-    <string name="m3_sync_connect_named">Hubungkan %1$s</string>
     <string name="m3_sync_firmware">Firmware %1$s</string>
     <string name="m3_sync_scale_clock_unset">Diberi tanggal saat diterima: jam timbangan belum diatur</string>
     <string name="m3_sync_health_running">Bertukar data dengan Health Connect di ponsel ini…</string>

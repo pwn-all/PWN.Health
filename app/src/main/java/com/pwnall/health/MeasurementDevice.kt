@@ -7,13 +7,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -52,15 +53,20 @@ internal fun measurementDeviceKinds(mode: String): Set<DirectDeviceKind> = when 
 }
 
 /**
- * "Take it from a device", answered where it is asked.
+ * "Take it from a device", answered where it is asked: [open] is the list of them over the form.
  *
  * Not a door to the Sync tab, where the person would leave the half-filled form, find their scale
  * on another screen, save a row from there, and come back to a form that knew nothing about it.
- * The list opens over this form, the reading lands in the fields already on screen, and Save is
- * still the person's own — a scale is allowed to suggest a number, not to file it.
+ * The reading lands in the fields already on screen, and Save is still the person's own — a scale is
+ * allowed to suggest a number, not to file it. Nothing is drawn until a device has been chosen.
  */
 @Composable
-internal fun MeasurementDeviceCard(mode: String, onReading: (DeviceReading) -> Unit) {
+internal fun MeasurementDevicePanel(
+    mode: String,
+    open: Boolean,
+    onOpen: (Boolean) -> Unit,
+    onReading: (DeviceReading) -> Unit,
+) {
     val kinds = measurementDeviceKinds(mode)
     if (kinds.isEmpty()) return
 
@@ -72,7 +78,6 @@ internal fun MeasurementDeviceCard(mode: String, onReading: (DeviceReading) -> U
     var connection by remember { mutableStateOf(DirectConnectionState.IDLE) }
     var deviceName by remember { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf<DeviceReading?>(null) }
-    var open by remember { mutableStateOf(false) }
     // A scale that speaks both services sends one weighing twice, a service at a time: the card shows
     // the two as one ([foldWeighingIntoComposition]), whichever came first.
     var weighing by remember { mutableStateOf<StandardScaleMeasurement?>(null) }
@@ -173,30 +178,27 @@ internal fun MeasurementDeviceCard(mode: String, onReading: (DeviceReading) -> U
                 forget()
                 deviceName = device.name
                 manager.choose(device)
-                open = false
+                onOpen(false)
             },
-            onDismiss = { open = false },
+            onDismiss = { onOpen(false) },
         )
     }
 
-    PwnCard(Modifier.fillMaxWidth(), onClick = { open = true }) {
+    // The slot of the line that is announced stays from the first choice on, empty or not.
+    if (deviceName == null && connection == DirectConnectionState.IDLE && reading == null) return
+    Surface(
+        Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        shape = RoundedCornerShape(PwnCorners.largeIncreased),
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Bluetooth, null, tint = PwnMuted, modifier = Modifier.size(24.dp))
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text(
-                        stringResource(R.string.measurement_device_sync),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        deviceName ?: stringResource(deviceSyncBodyRes(mode)),
-                        color = PwnMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                // The card opens the list: an arrow that points on, drawn and mirrored with the
-                // layout, and silent, where a typed "›" would be read out as a character.
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = PwnMuted)
+                Icon(Icons.Outlined.Bluetooth, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    deviceName ?: stringResource(R.string.measurement_device_sync),
+                    Modifier.weight(1f).padding(start = 12.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                )
             }
             // Only what this form asks for is offered: a weight taken on the height form would file the
             // height the form already held as the scale's.
@@ -234,7 +236,7 @@ internal fun MeasurementDeviceCard(mode: String, onReading: (DeviceReading) -> U
             }
             if (connection == DirectConnectionState.CONNECTED || connection == DirectConnectionState.CONNECTING) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(
+                PwnOutlinedButton(
                     onClick = {
                         manager.disconnect()
                         forget()
@@ -315,10 +317,4 @@ internal fun DeviceReading.answers(mode: String): Boolean = when (mode) {
     "HEIGHT" -> heightCm != null
     "HEART_RATE" -> heartRateBpm != null
     else -> weightKg != null
-}
-
-private fun deviceSyncBodyRes(mode: String): Int = if (mode == "HEART_RATE") {
-    R.string.measurement_device_sync_heart_rate
-} else {
-    R.string.measurement_device_sync_body
 }

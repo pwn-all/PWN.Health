@@ -11,8 +11,8 @@ import java.io.File
  * JVM test cannot turn a phone or tap a tab.
  */
 class EditorWiringTest {
-    private fun function(name: String): String {
-        val text = File("src/main/java/com/pwnall/health/EntryEditorScreen.kt").readText()
+    private fun function(name: String, file: String = "EntryEditorScreen"): String {
+        val text = File("src/main/java/com/pwnall/health/$file.kt").readText()
         assertTrue("fun $name(", "fun $name(" in text)
         return text.substringAfter("fun $name(").substringBefore("\n}\n")
     }
@@ -65,7 +65,8 @@ class EditorWiringTest {
     /** No strip without a way to change tabs, and a saved row is handed none — [measurementTabsOffered]. */
     @Test
     fun aSavedMeasurementDrawsNoTabStrip() {
-        assertTrue("if (onMode != null) {\n        MeasurementTabs(mode, onMode)" in function("MeasurementFields"))
+        val form = function("MeasurementForm", "MeasurementForm")
+        assertTrue("below = onMode?.let { { MeasurementTabs(mode, it) } }," in form)
         assertTrue("onMode = if (measurementTabsOffered(entryId)) {" in function("EntryEditorScreen"))
     }
 
@@ -77,7 +78,7 @@ class EditorWiringTest {
         assertFalse("writeLocalHealthIfAvailable(context, db)\n" in editor)
         // And both by the one way out, under the one flag: a bin tapped twice would otherwise leave twice.
         assertEquals(2, Regex("release = leaveSaved,").findAll(editor).count())
-        assertTrue("if (!saving) {\n                                saving = true" in editor)
+        assertTrue("if (!saving) {\n                                    saving = true" in editor)
     }
 
     /**
@@ -106,7 +107,7 @@ class EditorWiringTest {
      */
     @Test
     fun aPulseMeasurementEndsWhenTheActivityStops() {
-        val card = function("PulseMeasureCard")
+        val card = function("PulseMeasurePage", "PulseMeasure")
         assertTrue(card, "pass = coroutineContext.job" in card)
         assertTrue(card, "onStopOrDispose {\n            pass?.cancel()\n            run = 0" in card)
     }

@@ -10,27 +10,21 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PriorityHigh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
@@ -71,25 +65,18 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 
 /**
- * Everything the track screen lays over its map, clear of the status and navigation bars: the way
- * back and the saved routes in the top corner, the GPS signal in the other, and at the foot the
- * camera beside the recording control. The saved routes are there only while no walk is open: while
- * one records or stands paused the map is that walk's, and nothing else stands over it.
+ * The recording's own row at the foot of the map: the camera beside the control. It stands whatever
+ * else the page shows, full screen included, so a walk can always be paused.
  *
  * [state] is null until the database has said whether a walk is open, and the recording control is
  * not drawn until it has — see [RecordControl]. The camera is drawn from the first frame, greyed
- * out until a walk records or stands paused, since a photograph belongs to a walk. [imperial] is the
- * unit the pill speaks the accuracy in. Stop asks before it calls [onFinish]; the others act at once.
+ * out until a walk records or stands paused, since a photograph belongs to a walk. Stop asks before
+ * it calls [onFinish]; the others act at once.
  */
 @Composable
-internal fun TrackOverlays(
+internal fun RecordRow(
     state: RecordState?,
-    signal: GpsSignal,
-    imperial: Boolean,
     startEnabled: Boolean,
-    onBack: () -> Unit,
-    onHistory: () -> Unit,
-    onSignal: () -> Unit,
     onPhoto: () -> Unit,
     onStart: () -> Unit,
     onFinish: () -> Unit,
@@ -101,36 +88,22 @@ internal fun TrackOverlays(
     // by another road — the notification, the widget — or it would come back with the next walk.
     var finishing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state) { if (state == RecordState.IDLE) finishing = false }
-    Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(OVERLAY_EDGE)) {
-        Row(Modifier.align(Alignment.TopStart), horizontalArrangement = Arrangement.spacedBy(OVERLAY_GAP)) {
-            OverlayDisc(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back), onBack)
-            if (state ==
-                RecordState.IDLE
-            ) {
-                OverlayDisc(Icons.Outlined.History, stringResource(R.string.track_history), onHistory)
-            }
-        }
-        SignalPill(signal, imperial, onSignal, Modifier.align(Alignment.TopEnd))
-        Row(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            WalkPhotoButton(onPhoto, enabled = state == RecordState.RECORDING || state == RecordState.PAUSED)
-            Spacer(Modifier.width(RECORD_BESIDE))
-            // A wide pill on a phone, and no wider than a button is ever drawn on a tablet: it keeps
-            // to the end side, where it shrinks to once a walk records.
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                state?.let {
-                    RecordControl(
-                        state = it,
-                        startEnabled = startEnabled,
-                        onStart = onStart,
-                        onStop = { finishing = true },
-                        onPause = onPause,
-                        onResume = onResume,
-                        modifier = Modifier.widthIn(max = PwnDimensions.maxButtonWidth).fillMaxWidth(),
-                    )
-                }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        WalkPhotoButton(onPhoto, enabled = state == RecordState.RECORDING || state == RecordState.PAUSED)
+        Spacer(Modifier.width(RECORD_BESIDE))
+        // A wide pill on a phone, and no wider than a button is ever drawn on a tablet: it keeps
+        // to the end side, where it shrinks to once a walk records.
+        Box(Modifier.weight(1f).height(RECORD_SIZE), contentAlignment = Alignment.CenterEnd) {
+            state?.let {
+                RecordControl(
+                    state = it,
+                    startEnabled = startEnabled,
+                    onStart = onStart,
+                    onStop = { finishing = true },
+                    onPause = onPause,
+                    onResume = onResume,
+                    modifier = Modifier.widthIn(max = PwnDimensions.maxButtonWidth).fillMaxWidth(),
+                )
             }
         }
     }
@@ -169,9 +142,22 @@ internal fun OverlayDisc(
     size: Dp = DISC_SIZE,
     enabled: Boolean = true,
 ) {
+    MapDisc(label, onClick, modifier, size, enabled) { Icon(icon, contentDescription = null) }
+}
+
+/** The disc [OverlayDisc] draws, round any [content]: a compass's needle, or the two letters of a view. */
+@Composable
+internal fun MapDisc(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = DISC_SIZE,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     FilledIconButton(
         onClick = onClick,
-        modifier = modifier.size(size).dropShadow(CircleShape, BAR_SHADOW),
+        modifier = modifier.size(size).dropShadow(CircleShape, BAR_SHADOW).semantics { contentDescription = label },
         enabled = enabled,
         shape = CircleShape,
         colors = IconButtonDefaults.filledIconButtonColors(
@@ -180,17 +166,17 @@ internal fun OverlayDisc(
             disabledContainerColor = PwnSurfaceElevated,
             disabledContentColor = PwnMuted.copy(alpha = DISABLED_ALPHA),
         ),
-    ) { Icon(icon, label) }
+        content = content,
+    )
 }
 
 /**
- * The GPS signal as bars, and beside them the mark that opens what the screen knows right now — one
- * button, the whole pill, which a screen reader hears as the signal in words and where the tap goes.
- * The mark turns the error colour while location is off or not granted, which is when the bars
- * cannot say why they are empty.
+ * The GPS signal over the map: its bars, and how close the position is, or the mark of a location that
+ * is off or not granted, which the empty bars cannot tell from a search. The whole pill is one button to
+ * the page that says it at length, and a screen reader hears the signal in words and where the tap goes.
  */
 @Composable
-private fun SignalPill(signal: GpsSignal, imperial: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SignalPill(signal: GpsSignal, imperial: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val words = signalWords(signal)
     val accuracy = signalAccuracy(signal, imperial)
     val spoken = if (accuracy == null) {
@@ -207,20 +193,21 @@ private fun SignalPill(signal: GpsSignal, imperial: Boolean, onOpen: () -> Unit,
             .clickable(role = Role.Button, onClick = onOpen)
             .semantics { contentDescription = spoken }
             .padding(horizontal = PILL_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(PILL_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SignalBars(signal.level, Modifier.size(BARS_WIDTH, BARS_HEIGHT))
-        Box(
-            Modifier.padding(horizontal = PILL_DIVIDER_GAP)
-                .size(width = 1.dp, height = PILL_DIVIDER_HEIGHT)
-                .background(PwnBorder),
-        )
-        Icon(
-            Icons.Outlined.PriorityHigh,
-            contentDescription = null,
-            modifier = Modifier.size(PILL_MARK),
-            tint = if (signal.blocked) MaterialTheme.colorScheme.error else PwnMuted,
-        )
+        accuracy?.let {
+            Text(it, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge)
+        }
+        if (signal.blocked) {
+            Icon(
+                Icons.Outlined.PriorityHigh,
+                contentDescription = null,
+                modifier = Modifier.size(PILL_MARK),
+                tint = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 
@@ -441,13 +428,10 @@ private fun FinishDialog(onKeep: () -> Unit, onFinish: () -> Unit) {
     )
 }
 
-/** How far the overlays stand in from the safe edges of the window. */
+/** How far a map page's own things stand in from the safe edges of the window. */
 internal val OVERLAY_EDGE = 16.dp
 
-/** Between the two discs in the top corner. */
-private val OVERLAY_GAP = 8.dp
-
-/** The back and history discs and the signal pill's height: the minimum a finger is owed. */
+/** The map's discs and the signal pill's height: the minimum a finger is owed. */
 internal val DISC_SIZE = PwnDimensions.minimumTarget
 
 /** The camera and the recording control's height, and each disc the control parts into. */
@@ -468,8 +452,7 @@ private val RECORD_LABEL_PADDING = 16.dp
 private const val DISABLED_ALPHA = 0.38f
 
 private val PILL_PADDING = 14.dp
-private val PILL_DIVIDER_GAP = 10.dp
-private val PILL_DIVIDER_HEIGHT = 20.dp
+private val PILL_GAP = 8.dp
 private val PILL_MARK = 18.dp
 private val BARS_WIDTH = 20.dp
 private val BARS_HEIGHT = 16.dp

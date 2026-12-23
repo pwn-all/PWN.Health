@@ -23,25 +23,14 @@
     <string name="m3_editor_attachment_remove">Quitar %1$s</string>
     <string name="m3_editor_attachment_read_result">Añadir un resultado de %1$s</string>
     <string name="m3_editor_energy_share">Parte del objetivo de energía de hoy</string>
-    <string name="bathroom_kind_previous">Tipo anterior</string>
-    <string name="bathroom_kind_next">Tipo siguiente</string>
-    <string name="smoking_bowl_smaller">Cazoleta más pequeña</string>
-    <string name="smoking_bowl_larger">Cazoleta más grande</string>
-    <string name="smoking_less_nicotine">Menos nicotina</string>
-    <string name="smoking_more_nicotine">Más nicotina</string>
     <string name="progress_photo_delete_dated">Eliminar la foto del %1$s</string>
     <string name="home_notice_dismiss">Descartar «%1$s»</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">Tarjeta %1$d de %2$d</string>
-    <string name="home_chart_busiest">%1$s: hora punta %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">Mostrar las páginas reconocidas</string>
     <string name="m3_labs_open_chart">Abrir el gráfico</string>
     <string name="m3_labs_chart_sideways">Girar el gráfico en horizontal</string>
     <string name="m3_labs_chart_earlier">Lecturas anteriores</string>
     <string name="m3_labs_chart_later">Lecturas posteriores</string>
-    <string name="med_a11y_mark_dose">Marcar %1$s, %2$s</string>
-    <string name="med_a11y_undo_dose">Desmarcar %1$s, %2$s</string>
     <string name="med_a11y_edit_course">Editar %1$s</string>
-    <string name="med_a11y_delete_course">Eliminar %1$s</string>
     <string name="med_history_current">En curso</string>
     <string name="m3_pain_time_left">Tiempo restante: %1$s</string>
     <string name="m3_pain_remove_area">Quitar</string>
@@ -61,7 +50,6 @@
     <string name="m3_sync_error_generic">No se pudo conectar con el dispositivo. Inténtalo de nuevo.</string>
     <string name="m3_sync_no_skin_contact">La banda indica que no hay contacto con la piel. Humedece los electrodos y ajústala bien.</string>
     <string name="m3_sync_reading_incomplete">El dispositivo no envió una medición completa, así que no se puede guardar.</string>
-    <string name="m3_sync_connect_named">Conectar %1$s</string>
     <string name="m3_sync_firmware">Firmware %1$s</string>
     <string name="m3_sync_scale_clock_unset">Fecha de llegada: el reloj de la báscula no estaba en hora</string>
     <string name="m3_sync_health_running">Intercambiando datos con Health Connect en este teléfono…</string>

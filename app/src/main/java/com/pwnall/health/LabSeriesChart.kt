@@ -42,18 +42,18 @@ import kotlin.math.roundToLong
 
 /**
  * One marker's readings over a stretch of time: the band tinted, the dated marks under it, the
- * curve through the results and the newest figure called out.
+ * curve through the results and the chosen figure called out.
  *
- * The same drawing on the card and in the page the card opens — a card shows the whole record at
- * once and the page shows whatever the fingers have left in the window, which is the only
+ * The same drawing on a marker's page and in the window it opens out to — the page shows the whole
+ * record at once and the window whatever the fingers have left in it, which is the only
  * difference between them. Values are printed beside their dots while there is room for them and
- * dropped to the newest one alone when there is not, on the measured width rather than on a count:
+ * dropped to the [chosen] one alone when there is not, on the measured width rather than on a count:
  * "21.3" and "0.0043" are not the same number of millimetres.
  *
- * The readings' figures are printed at [places] — the precision the card around it prints the
- * figure and the range at — and a band's edge is labelled as the card's range names it, the last
+ * The readings' figures are printed at [places] — the precision the page around it prints the
+ * figure and the range at — and a band's edge is labelled as the page's range names it, the last
  * figure inside, at the same precision: glucose's line at 6.1 mmol/L says "109" in mg/dL beside the
- * card's "up to 109", not "110". So the drawing never rounds a figure across an edge the card does
+ * page's "up to 109", not "110". So the drawing never rounds a figure across an edge the page does
  * not. The full-screen ladder is printed to the decimals its own step needs — see [labLadderText].
  */
 @Composable
@@ -67,6 +67,8 @@ internal fun LabSeriesChart(
     window: LabChartWindow,
     modifier: Modifier = Modifier,
     detailed: Boolean = false,
+    /** The reading picked beside the chart, its figure in the filled chip; the newest when null. */
+    chosen: LabReading? = null,
 ) {
     // Room for a whole axis: the default cache holds eight strings, and a chart being pinched
     // re-measures four figures up the side, six dates under it and a chip per reading every frame.
@@ -81,36 +83,22 @@ internal fun LabSeriesChart(
         }
     }
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = PwnMuted)
-    // The band's caption is printed on the tinted strip rather than on the card, and the muted ink
-    // reads under 4.5:1 on both strips where they lie on a card in daylight; the full ink clears it
-    // on either strip, on the card and on the full-screen page alike.
+    // The band's caption is printed on the tinted strip, in the full ink that clears it by day and by night.
     val captionStyle = labelStyle.copy(color = MaterialTheme.colorScheme.onSurface)
     val valueStyle = MaterialTheme.typography.labelMedium.copy(
         color = MaterialTheme.colorScheme.onSurface,
         fontWeight = FontWeight.SemiBold,
     )
-    val outside = remember(readings) { readings.any(LabReading::outside) }
-    val edge = if (outside) PwnWarn else PwnGreen
-    // The strip outside the band is a whisper of the warning ink its edge is drawn in, so the two
-    // verdicts differ in their fill as well as their line; inside, see [IN_BAND_TINT].
-    val tint = (if (outside) PwnWarn else IN_BAND_TINT).copy(alpha = 0.14f)
-    // The deepened blue: a chart's line is the data, drawn in the ink a lab figure is printed in.
-    val line = PwnBlueInk
+    val edge = MaterialTheme.colorScheme.outline
+    val tint = MaterialTheme.colorScheme.surfaceContainerHigh
+    val line = MaterialTheme.colorScheme.primary
     val grid = PwnBorder
-    val dot = PwnBlueInk
-    val outsideDot = PwnWarn
-    // The chip the newest figure stands in is a verdict, not a decoration: green where that reading
-    // was inside its band, and the warning ink where it was not: green either way would put a pass
-    // under a figure the card above it has just called too high. A reading with no verdict — an
-    // ungraded marker, a band withheld at that age — gets the chart's own ink: green there would be
-    // a pass under a figure whose note says nothing calls it high or low.
-    val latest = readings.lastOrNull()
-    val latestChip = when {
-        latest?.status == null -> PwnBlueInk
-        latest.outside -> PwnWarn
-        else -> PwnGreen
-    }
-    val latestInk = MaterialTheme.colorScheme.background
+    val outsideDot = MaterialTheme.colorScheme.error
+    // The chip the chosen figure stands in is a verdict: the warning's colour where that reading was
+    // outside of its band, and the line's own everywhere else — inside, or graded by nobody.
+    val marked = chosen ?: readings.lastOrNull()
+    val markedChip = if (marked?.outside == true) outsideDot else line
+    val markedInk = MaterialTheme.colorScheme.run { if (marked?.outside == true) onError else onPrimary }
     val bandCaption = stringResource(R.string.labs_typical_range)
     // One band is drawn where every reading was read against it. A fed glucose of 8.0 beside a fasting
     // ceiling would stand outside a strip it was never held to; the dots keep each its own verdict.
@@ -262,38 +250,43 @@ internal fun LabSeriesChart(
             // food, at another age — none is drawn, and the dot is all that says which was outside.
             points.forEach { point ->
                 val px = x(point.at)
-                val ink = if (point.outside) outsideDot else dot
+                val ink = if (point.outside) outsideDot else line
                 if (px in plot.left..plot.right) drawCircle(ink, 3.5.dp.toPx() / 2f, Offset(px, y(point.value)))
             }
 
-            // The figures themselves, where they fit. The newest one is always printed, in a filled
-            // chip: it is the number the card's headline already says, and the dot it belongs to is
-            // what says when it was taken.
-            //
-            // Drawn from the newest backwards, so the one figure that is always printed is the one
-            // that gets the room: two panels drawn a day apart put their dots within a few pixels
-            // of each other, and a chip for the older of them would be printed through the newer.
+            // The figures themselves, where they fit. The chosen one is always printed, in a filled
+            // chip on a line down to its date; the rest from the newest backwards, each where neither
+            // the one after it nor the chosen one has taken the room.
             // Each figure is laid out once: years of a meter's readings are thousands of dots and a
             // hundred figures.
             val laidOut = HashMap<String, TextLayoutResult>()
             val chips = points.map { (at, _, figure) ->
                 at to laidOut.getOrPut(figure) { measurer.measure(figure, valueStyle) }
             }
+            val pick = points.indexOfLast { it.at == marked?.occurredAt }
+                .takeIf { it >= 0 && x(points[it].at) in plot.left..plot.right }
+            pick?.let {
+                val at = x(points[it].at)
+                drawLine(edge, Offset(at, plot.top), Offset(at, plot.bottom), 1.dp.toPx())
+            }
             var taken = plot.right + gap
             chips.indices.reversed().forEach { index ->
                 val (at, text) = chips[index]
-                val last = index == chips.lastIndex && at == readings.last().occurredAt
                 val px = x(at)
                 if (px !in plot.left..plot.right) return@forEach
-                if (!last && px + text.size.width / 2f + gap > taken) return@forEach
+                if (index != pick) {
+                    if (px + text.size.width / 2f + gap > taken) return@forEach
+                    val near = pick?.let { abs(px - x(chips[it].first)) - chips[it].second.size.width / 2f }
+                    if (near != null && near < text.size.width / 2f + gap * 2) return@forEach
+                }
                 taken = px - text.size.width / 2f
-                drawValueChip(text, px, y(points[index].value), plot, gap, last, latestChip, latestInk)
+                drawValueChip(text, px, y(points[index].value), plot, gap, index == pick, markedChip, markedInk)
             }
         }
     }
 }
 
-/** The pill a figure stands in over its dot, filled for the newest reading and bare for the rest. */
+/** The pill a figure stands in over its dot, filled for the chosen reading and bare for the rest. */
 private fun DrawScope.drawValueChip(
     text: TextLayoutResult,
     px: Float,
@@ -434,11 +427,9 @@ private const val GRID_ALPHA = 0.5f
 private val AXIS_GAP = 6.dp
 
 /**
- * The green a band is tinted with where every reading in it landed inside, here and on the vitals'
- * strip, so the two pages grade in one green.
+ * The green the vitals' strip tints a band with where every reading in it landed inside.
  *
  * A fill rather than a token: it is laid at 14% over the card, where the app's own green would come
- * out as a grey. Its edge is drawn in the
- * app's green, which carries the contrast the fill does not have to.
+ * out as a grey.
  */
 internal val IN_BAND_TINT = Color(0xFF2FA968)

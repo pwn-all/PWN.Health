@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The number stands above the word, as large as the page allows. -->
+    <plurals name="med_times_a_day" tools:ignore="ImpliedQuantity">
+        <item quantity="one">fois par jour</item>
+        <item quantity="many">fois par jour</item>
+        <item quantity="other">fois par jour</item>
+    </plurals>
+    <string name="visit_search">Médecin, lieu ou note</string>
+    <string name="visit_filter">Filtre</string>
+    <string name="visit_none_found">Aucune visite ne correspond.</string>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_fly">ऊपर से उड़ान</string>
+    <string name="track_map_flat">ऊपर से देखें</string>
+    <string name="track_map_tilted">तिरछे कोण से देखें</string>
+    <string name="track_map_north">नक्शा उत्तर की ओर घुमाएँ</string>
+    <string name="track_map_turn">नक्शा फ़ोन के साथ घुमाएँ</string>
+    <string name="walk_open_route">रूट खोलें</string>
+    <string name="walk_from_start">शुरुआत से %1$s, %2$s</string>
+    <string name="walk_month_distance">इस महीने %1$s</string>
+    <string name="walk_figure_time">समय</string>
+    <string name="walk_figure_distance">दूरी</string>
+    <string name="walk_figure_speed">गति</string>
+    <string name="walk_figure_energy">खर्च हुई</string>
+    <plurals name="device_nearby">
+        <item quantity="one">आस-पास: %1$d डिवाइस</item>
+        <item quantity="other">आस-पास: %1$d डिवाइस</item>
+    </plurals>
+    <string name="device_looking">डिवाइस खोजे जा रहे हैं…</string>
+    <string name="device_search_hint">डिवाइस का नाम या प्रकार</string>
+    <string name="device_filter">प्रकार से छाँटें</string>
+    <string name="device_filter_clear">फ़िल्टर हटाएँ: %1$s</string>
+    <string name="device_group_scale">वज़न मशीनें</string>
+    <string name="device_group_vital">रक्तचाप, नाड़ी, ग्लूकोज़</string>
+    <string name="device_group_sport">खेल</string>
+    <string name="device_group_wearable">अंगूठियाँ और घड़ियाँ</string>
+    <string name="device_state_connecting">कनेक्ट हो रहा है…</string>
+    <string name="device_state_waiting">डेटा का इंतज़ार…</string>
+    <string name="device_state_received">डेटा मिल गया</string>
+    <string name="device_state_failed">कनेक्शन नहीं</string>
+    <string name="device_state_connected">कनेक्ट है</string>
+    <string name="device_state_nearby">आस-पास</string>
+    <string name="device_sends">यह क्या भेजता है</string>
+    <string name="device_title">ब्लूटूथ</string>
+</resources>

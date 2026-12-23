@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">Im większa kropka, tym więcej kroków</string>
+    <string name="cal_dots_filtered">Duże kropki: dni z wpisem „%1$s”</string>
+    <string name="cal_one_day">Jeden dzień</string>
+    <string name="cal_whole_month">Cały miesiąc</string>
+    <string name="cal_to_today">Wróć do dzisiaj</string>
+    <string name="cal_filter_clear">Usuń filtr</string>
+    <string name="cal_steps_in_hour">%1$s, kroki w godzinie</string>
+    <string name="prize_day_part">kroków, %1$s celu</string>
+    <string name="prize_day_done">kroków, cel osiągnięty</string>
+    <string name="prize_month">kroków w miesiącu</string>
+    <string name="prize_year">kroków w roku</string>
+    <string name="prize_average">średnio dziennie</string>
+    <string name="prize_goal_days">dni z celem</string>
+    <string name="prize_best_day">najlepszy dzień</string>
+    <string name="prize_best_month">najlepszy miesiąc</string>
+    <string name="poster_title">Obrazek osiągnięcia</string>
+    <string name="poster_note">Na obrazku nie ma imienia ani innych danych, tylko to, co widać.</string>
+    <string name="poster_open">Udostępnij obrazek</string>
+    <string name="poster_send">Wyślij</string>
+    <string name="poster_saved">Obrazek zapisany</string>
+    <string name="level_dots">Każda kropka to dzień roku</string>
+    <string name="level_step_medals">Medale za kroki</string>
+    <string name="level_rule_opens">1 XP dziennie; 2 od 7. dnia z rzędu, 3 od 30.</string>
+    <string name="level_rule_steps">1 XP za każdy tysiąc kroków</string>
+    <string name="level_rule_meals">1 XP za każdy wpis</string>
+    <string name="level_rule_workouts">2 XP za dzień</string>
+    <string name="level_rule_visits">2 XP za wizytę u lekarza</string>
+    <string name="level_rule_medals">50 XP za medal</string>
+    <string name="medal_left">Pozostało kroków: %1$s</string>
+</resources>

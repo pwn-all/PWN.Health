@@ -1,16 +1,11 @@
 package com.pwnall.health
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
@@ -33,34 +28,6 @@ import kotlin.math.roundToInt
 // [morningShares] and the rest) and never count anything themselves: the doctor's sheet reads
 // the same functions, and a card and the sheet must not disagree about the same days. Which verdict
 // line a comparison gets is [contrastLine]'s.
-
-/**
- * A card: its title over whatever it says, in the Mood screen's card. The title and the headings
- * inside are headings to a screen reader too, so a card of five areas can be walked area by area.
- * [help], where a card has it, is what the card's notes, rules and research say, behind a
- * [HelpDot] beside the title rather than printed under the figures.
- */
-@Composable
-internal fun PatternCard(
-    title: String,
-    modifier: Modifier = Modifier,
-    help: (@Composable ColumnScope.() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    PwnCard(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    title,
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                help?.let { HelpDot(title, it) }
-            }
-            content()
-        }
-    }
-}
 
 /** A heading inside a card: the area, the muscle group or the item a few lines are about. */
 @Composable

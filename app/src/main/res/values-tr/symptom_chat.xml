@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">Bu sohbet sizin nasıl olduğunuzu kaydeder ve kayıtları kendi günlüğünüze gider. Başka birinin acil yardıma ihtiyacı olabilirse acil yardım hattını arayın.</string>
     <string name="symptom_chat_queued">Teşekkürler. Önce bunu bitirelim, sonra ona geçeriz.</string>
     <string name="symptom_chat_title">Sohbet</string>
-    <string name="symptom_chat_add_body">Bir ağrı, ruh hâliniz, bir ilaç ya da sizi rahatsız eden herhangi bir şey</string>
     <string name="symptom_chat_carry_on">Son sohbete devam et</string>
     <string name="symptom_chat_for_day">Burada not ettiğiniz her şey %1$s tarihine kaydedilir.</string>
     <string name="symptom_chat_that_is_all">Şimdilik bu kadar</string>

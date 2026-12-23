@@ -21,25 +21,14 @@
     <string name="m3_editor_attachment_remove">%1$s 제거</string>
     <string name="m3_editor_attachment_read_result">%1$s에서 결과 추가</string>
     <string name="m3_editor_energy_share">오늘 열량 목표에서 차지하는 비율</string>
-    <string name="bathroom_kind_previous">이전 종류</string>
-    <string name="bathroom_kind_next">다음 종류</string>
-    <string name="smoking_bowl_smaller">더 작은 볼</string>
-    <string name="smoking_bowl_larger">더 큰 볼</string>
-    <string name="smoking_less_nicotine">니코틴 더 적게</string>
-    <string name="smoking_more_nicotine">니코틴 더 많이</string>
     <string name="progress_photo_delete_dated">%1$s의 사진 삭제</string>
     <string name="home_notice_dismiss">「%1$s」 닫기</string>
-    <string name="home_card_position" tools:ignore="PluralsCandidate">%2$d개 중 %1$d번째 카드</string>
-    <string name="home_chart_busiest">%1$s: 가장 많았던 시간대 %2$s, %3$s</string>
     <string name="m3_labs_import_reopen">인식한 페이지 보기</string>
     <string name="m3_labs_open_chart">차트 열기</string>
     <string name="m3_labs_chart_sideways">차트 가로로 돌리기</string>
     <string name="m3_labs_chart_earlier">이전 측정값</string>
     <string name="m3_labs_chart_later">이후 측정값</string>
-    <string name="med_a11y_mark_dose">%1$s, %2$s 복용 기록</string>
-    <string name="med_a11y_undo_dose">%1$s, %2$s 기록 되돌리기</string>
     <string name="med_a11y_edit_course">%1$s 편집</string>
-    <string name="med_a11y_delete_course">%1$s 삭제</string>
     <string name="med_history_current">현재</string>
     <string name="m3_pain_time_left">%1$s 남음</string>
     <string name="m3_pain_remove_area">제거</string>
@@ -59,7 +48,6 @@
     <string name="m3_sync_error_generic">기기에 연결하지 못했습니다. 다시 시도하세요.</string>
     <string name="m3_sync_no_skin_contact">스트랩이 피부에 닿지 않았다고 알립니다. 전극을 적시고 스트랩을 몸에 꼭 맞게 채우세요.</string>
     <string name="m3_sync_reading_incomplete">기기가 완전한 측정값을 보내지 않아 저장할 수 없습니다.</string>
-    <string name="m3_sync_connect_named">%1$s 연결</string>
     <string name="m3_sync_firmware">펌웨어 %1$s</string>
     <string name="m3_sync_scale_clock_unset">수신 시각으로 기록됨: 체중계 시계가 설정되지 않았습니다</string>
     <string name="m3_sync_health_running">이 휴대폰의 Health Connect와 주고받는 중…</string>

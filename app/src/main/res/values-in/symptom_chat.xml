@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">Obrolan ini mencatat keadaan Anda sendiri, dan entrinya masuk ke jurnal Anda sendiri. Jika orang lain mungkin memerlukan pertolongan segera, hubungi layanan gawat darurat.</string>
     <string name="symptom_chat_queued">Terima kasih. Mari kita selesaikan ini dulu, lalu beralih ke hal itu.</string>
     <string name="symptom_chat_title">Obrolan</string>
-    <string name="symptom_chat_add_body">Nyeri, suasana hati, obat, atau apa pun yang mengganggu Anda</string>
     <string name="symptom_chat_carry_on">Lanjutkan obrolan terakhir</string>
     <string name="symptom_chat_for_day">Semua yang Anda catat di sini akan disimpan untuk tanggal %1$s.</string>
     <string name="symptom_chat_that_is_all">Itu saja untuk sekarang</string>

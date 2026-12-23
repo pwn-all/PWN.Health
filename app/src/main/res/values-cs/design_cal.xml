@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">Čím větší tečka, tím víc kroků</string>
+    <string name="cal_dots_filtered">Velké tečky: dny s „%1$s“</string>
+    <string name="cal_one_day">Jeden den</string>
+    <string name="cal_whole_month">Celý měsíc</string>
+    <string name="cal_to_today">Zpět na dnešek</string>
+    <string name="cal_filter_clear">Zrušit filtr</string>
+    <string name="cal_steps_in_hour">%1$s, kroky za hodinu</string>
+    <string name="prize_day_part">kroků, %1$s cíle</string>
+    <string name="prize_day_done">kroků, cíl splněn</string>
+    <string name="prize_month">kroků za měsíc</string>
+    <string name="prize_year">kroků za rok</string>
+    <string name="prize_average">průměr za den</string>
+    <string name="prize_goal_days">dní s cílem</string>
+    <string name="prize_best_day">nejlepší den</string>
+    <string name="prize_best_month">nejlepší měsíc</string>
+    <string name="poster_title">Obrázek úspěchu</string>
+    <string name="poster_note">V obrázku není jméno ani jiné údaje, jen to, co je vidět.</string>
+    <string name="poster_open">Sdílet obrázek</string>
+    <string name="poster_send">Odeslat</string>
+    <string name="poster_saved">Obrázek uložen</string>
+    <string name="level_dots">Každá tečka je den v roce</string>
+    <string name="level_step_medals">Medaile za kroky</string>
+    <string name="level_rule_opens">1 XP denně; 2 od 7. dne v řadě, 3 od 30.</string>
+    <string name="level_rule_steps">1 XP za každý tisíc kroků</string>
+    <string name="level_rule_meals">1 XP za každý záznam</string>
+    <string name="level_rule_workouts">2 XP za den</string>
+    <string name="level_rule_visits">2 XP za návštěvu lékaře</string>
+    <string name="level_rule_medals">50 XP za medaili</string>
+    <string name="medal_left">Zbývá kroků: %1$s</string>
+</resources>

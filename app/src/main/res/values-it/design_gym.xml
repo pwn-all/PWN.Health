@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Sdraiati sulla schiena, ginocchia piegate, piedi a terra. Mani alla testa, gomiti in fuori.</item>
+        <item>Espirando, arrotola le spalle verso il bacino. La zona lombare resta a terra.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Bacino sul cuscino, piedi sotto il rullo. Piegati in giù con la schiena dritta.</item>
+        <item>Solleva il busto fino ad allinearlo alle gambe, non oltre.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Reggiti a braccia tese, spalle basse, gambe libere.</item>
+        <item>Espirando, alza le gambe tese fino all’orizzontale. Abbassale piano, senza slancio.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Piegati in avanti con la schiena dritta, ginocchia un po’ flesse. Il bilanciere pende dalle braccia tese.</item>
+        <item>Tira il bilanciere alla vita, gomiti indietro lungo il corpo. Abbassalo con controllo.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Ginocchia piegate, peso sull’avampiede. Palleggia di lato, sguardo avanti.</item>
+        <item>Fai un passo di lato e cambia mano davanti a te, proteggendo la palla col corpo.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Piedi a terra, scapole unite. Abbassa il bilanciere al centro del petto.</item>
+        <item>Espirando, distendi le braccia sopra il petto. Bacino e scapole restano sulla panca.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>In piedi, gomiti vicini al corpo, manubri alle cosce.</item>
+        <item>Porta i manubri alle spalle senza muovere i gomiti. Abbassali piano.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Scapole staccate da terra. Porta un gomito al ginocchio opposto, l’altra gamba tesa.</item>
+        <item>Cambia gamba con fluidità e ruota il busto. La zona lombare resta a terra.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>In piedi, piedi alla larghezza delle spalle.</item>
+        <item>Accovacciati e appoggia le mani a terra davanti a te.</item>
+        <item>Salta con i piedi indietro, il corpo forma una linea retta.</item>
+        <item>Riporta i piedi alle mani e salta con le braccia sopra la testa.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Mettiti tra i cavi, un passo avanti. Gomiti un po’ flessi, petto aperto.</item>
+        <item>Unisci le maniglie ad arco senza cambiare l’angolo dei gomiti. Torna piano.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Avampiedi sul bordo della pedana. Abbassa i talloni.</item>
+        <item>Sali più in alto che puoi, tieni un secondo e scendi con calma.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Schiena allo schienale, maniglie al petto, gomiti poco sotto le spalle.</item>
+        <item>Espirando, spingi in avanti finché le braccia sono quasi tese. Le scapole restano appoggiate.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>Bilanciere sopra il centro del piede. Bacino indietro, schiena e braccia dritte.</item>
+        <item>Spingi il pavimento e guida il bilanciere lungo le gambe fino a essere in piedi.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Reggiti a braccia tese, spalle basse, busto un po’ inclinato in avanti.</item>
+        <item>Piega i gomiti fin quasi ad angolo retto e torna su.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Siediti in fondo, schiena appoggiata, rulli all’esterno delle ginocchia.</item>
+        <item>Allarga i rulli con dolcezza, tieni e torna senza colpi.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Siediti in fondo, gambe aperte, rulli all’interno delle ginocchia.</item>
+        <item>Espirando, unisci le ginocchia e rilascia piano.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Scapole sulla panca, bilanciere sul bacino, piedi sotto le ginocchia.</item>
+        <item>Spingi con i talloni finché busto e cosce sono in linea. Mento al petto.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Gomiti vicini al corpo, la corda dietro di te tocca terra.</item>
+        <item>Gira con i polsi e salta basso, sull’avampiede. Atterra morbido.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>In piedi, piedi uniti, braccia lungo i fianchi.</item>
+        <item>Salta allargando i piedi oltre le spalle, braccia in alto dai lati. Torna con un salto.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Impugna la sbarra più larga delle spalle, cosce sotto il rullo, braccia tese in alto.</item>
+        <item>Tira la sbarra alla parte alta del petto, gomiti in giù. Non oscillare col busto.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Prendi la maniglia stretta, palmi uno di fronte all’altro, braccia tese in alto.</item>
+        <item>Porta i gomiti in giù lungo il corpo, la maniglia al petto. Rilascia piano.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>In piedi, gomiti un po’ flessi, manubri alle cosce.</item>
+        <item>Alza le braccia di lato, non oltre le spalle. Abbassale con calma.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Sdraiati a pancia in giù, rullo appena sopra i talloni, bacino aderente.</item>
+        <item>Porta il rullo ai glutei senza alzare il bacino. Abbassalo piano.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Siediti in fondo, rullo sugli stinchi, appena sopra i piedi.</item>
+        <item>Distendi le gambe, tieni un secondo e abbassa senza strappi.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Piedi alla larghezza delle spalle. Abbassa la pedana, ginocchia al petto, bacino sul sedile.</item>
+        <item>Spingi con tutto il piede. In alto lascia le ginocchia un po’ flesse.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Fai un passo lungo. Busto dritto, sguardo avanti, peso tra le gambe.</item>
+        <item>Scendi finché il ginocchio dietro sfiora terra. Risali dal tallone davanti.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Bilanciere all’altezza delle clavicole, gomiti sotto, addome e glutei contratti.</item>
+        <item>Passa vicino al viso e distendi le braccia sopra la testa. Non inarcare la schiena.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Schiena appoggiata, braccia aperte, gomiti all’altezza delle spalle.</item>
+        <item>Unisci le maniglie, tieni un secondo e torna con calma.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Avambracci a terra, gomiti sotto le spalle, piedi uniti.</item>
+        <item>Tieni una linea retta dalla testa ai talloni. Respira in modo regolare.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Appenditi a braccia tese, mani poco più larghe delle spalle.</item>
+        <item>Tira i gomiti in giù finché il mento supera la sbarra. Scendi con controllo.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Mani sotto le spalle, corpo in linea dalla testa ai talloni.</item>
+        <item>Piega i gomiti finché il petto sfiora terra. Espira e torna su.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Siediti di fronte allo schienale, maniglie davanti all’altezza delle spalle.</item>
+        <item>Apri le braccia indietro unendo le scapole. Non alzare le spalle.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Ginocchia piegate, braccia tese, busto un po’ in avanti.</item>
+        <item>Prima le gambe, poi il busto, infine le mani all’addome. Torna nell’ordine inverso.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Piedi sugli appoggi, ginocchia un po’ flesse, schiena dritta. Allungati in avanti.</item>
+        <item>Tira la maniglia all’addome, gomiti indietro. Il busto resta fermo.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Schiena allo schienale, maniglie alle spalle, gomiti sotto.</item>
+        <item>Espirando, distendi le braccia. Abbassa le maniglie all’altezza delle orecchie.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Bilanciere sulla parte alta della schiena, piedi alla larghezza delle spalle, punte un po’ in fuori.</item>
+        <item>Porta il bacino indietro e scendi, ginocchia in linea con le punte. Risali con tutto il piede.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Appoggia il tallone, sguardo avanti, spalle rilassate.</item>
+        <item>Passa su tutto il piede; quello dietro si stacca dal gradino.</item>
+        <item>Il peso su una gamba mentre l’altra passa. Busto dritto.</item>
+        <item>Spingi con la punta dietro, braccia opposte alle gambe.</item>
+        <item>L’altro piede appoggia il tallone. Respira in modo regolare.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Un braccio teso avanti, l’altro passa sopra l’acqua. Inspira di lato.</item>
+        <item>La mano entra davanti alla spalla, l’altra tira sotto il corpo. Le gambe si muovono dall’anca.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Mani sul bordo della panca dietro di te, braccia tese, bacino vicino alla panca.</item>
+        <item>Piega i gomiti indietro fin quasi ad angolo retto e spingi su.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Seduto dritto, manubrio dietro la testa, gomiti verso l’alto.</item>
+        <item>Porta il manubrio sopra la testa senza allargare i gomiti.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>In piedi al cavo, gomiti vicini al corpo, maniglia al petto.</item>
+        <item>Distendi del tutto le braccia muovendo solo gli avambracci. Torna piano.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Cane a testa in giù: spingi il bacino in alto e indietro, braccia e schiena in linea, talloni verso terra.</item>
+        <item>Cobra: abbassa il bacino a terra e apri il petto. Spalle basse, sguardo avanti.</item>
+    </string-array>
+    <string name="gym_history">Storico e record</string>
+    <string name="gym_history_sub">12 settimane, una barra a settimana</string>
+    <string name="gym_history_empty">Nessun allenamento nelle ultime 12 settimane. Il primo che finirai apparirà qui.</string>
+    <string name="gym_week_empty">Nessun allenamento in questa settimana.</string>
+    <string name="gym_week_from">Settimana dal %1$s</string>
+    <string name="gym_records">Record personali</string>
+    <string name="gym_today_plan">In programma oggi: %1$s</string>
+    <string name="gym_no_templates">Ancora nessuna scheda. Metti insieme una volta esercizi, serie e pause e avviali con un tocco.</string>
+    <string name="gym_choose">Scegli questo esercizio</string>
+    <string name="gym_muscle_filter">Filtra per gruppo muscolare</string>
+    <string name="gym_filter_off">Togli il filtro: %1$s</string>
+    <string name="gym_details">Dettagli dell’esercizio</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d serie</item>
+        <item quantity="many">%1$d di serie</item>
+        <item quantity="other">%1$d serie</item>
+    </plurals>
+</resources>

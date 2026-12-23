@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cal_dots_legend">Plus le point est gros, plus il y a de pas</string>
+    <string name="cal_dots_filtered">Gros points : jours avec « %1$s »</string>
+    <string name="cal_one_day">Un jour</string>
+    <string name="cal_whole_month">Mois entier</string>
+    <string name="cal_to_today">Revenir à aujourd’hui</string>
+    <string name="cal_filter_clear">Retirer le filtre</string>
+    <string name="cal_steps_in_hour">%1$s, pas dans l’heure</string>
+    <string name="prize_day_part">pas, %1$s de l’objectif</string>
+    <string name="prize_day_done">pas, objectif atteint</string>
+    <string name="prize_month">pas dans le mois</string>
+    <string name="prize_year">pas dans l’année</string>
+    <string name="prize_average">en moyenne par jour</string>
+    <string name="prize_goal_days">jours à l’objectif</string>
+    <string name="prize_best_day">meilleur jour</string>
+    <string name="prize_best_month">meilleur mois</string>
+    <string name="poster_title">Image de la réussite</string>
+    <string name="poster_note">L’image ne contient ni nom ni autre donnée, seulement ce qui se voit.</string>
+    <string name="poster_open">Partager une image</string>
+    <string name="poster_send">Envoyer</string>
+    <string name="poster_saved">Image enregistrée</string>
+    <string name="level_dots">Chaque point est un jour de l’année</string>
+    <string name="level_step_medals">Médailles de pas</string>
+    <string name="level_rule_opens">1 XP par jour ; 2 dès le 7e jour d’affilée, 3 dès le 30e</string>
+    <string name="level_rule_steps">1 XP tous les mille pas</string>
+    <string name="level_rule_meals">1 XP par saisie</string>
+    <string name="level_rule_workouts">2 XP par jour</string>
+    <string name="level_rule_visits">2 XP par visite chez le médecin</string>
+    <string name="level_rule_medals">50 XP par médaille</string>
+    <string name="medal_left">Pas restants : %1$s</string>
+</resources>

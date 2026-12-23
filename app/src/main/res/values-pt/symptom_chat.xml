@@ -179,7 +179,6 @@
     <string name="symptom_chat_someone_else">Este chat registra como você está, e os registros dele vão para o seu próprio diário. Caso outra pessoa possa precisar de ajuda urgente, ligue para os serviços de emergência.</string>
     <string name="symptom_chat_queued">Obrigado. Vamos terminar isto primeiro e depois passamos àquilo.</string>
     <string name="symptom_chat_title">Conversa</string>
-    <string name="symptom_chat_add_body">Uma dor, o seu humor, um medicamento ou qualquer coisa que incomode você</string>
     <string name="symptom_chat_carry_on">Continuar a última conversa</string>
     <string name="symptom_chat_for_day">Tudo o que você registrar aqui será salvo em %1$s.</string>
     <string name="symptom_chat_that_is_all">Por enquanto é só</string>

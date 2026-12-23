@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="technique_abs">
+        <item>Deite-se de costas, joelhos dobrados, pés no chão. Mãos junto à cabeça, cotovelos abertos.</item>
+        <item>Ao soltar o ar, enrole os ombros em direção ao quadril. A lombar fica no chão.</item>
+    </string-array>
+    <string-array name="technique_back_extension">
+        <item>Quadril na almofada, pés sob o rolo. Incline-se com as costas retas.</item>
+        <item>Suba o tronco até alinhar com as pernas, sem passar disso.</item>
+    </string-array>
+    <string-array name="technique_bar_leg_raise">
+        <item>Sustente-se com os braços retos, ombros baixos, pernas soltas.</item>
+        <item>Ao soltar o ar, eleve as pernas retas até a horizontal. Desça devagar, sem balanço.</item>
+    </string-array>
+    <string-array name="technique_barbell_row">
+        <item>Incline-se com as costas retas e os joelhos levemente dobrados. A barra pende dos braços retos.</item>
+        <item>Puxe a barra até a cintura, cotovelos para trás junto ao corpo. Desça com controle.</item>
+    </string-array>
+    <string-array name="technique_basketball">
+        <item>Joelhos dobrados, peso na ponta dos pés. Drible ao lado, olhar à frente.</item>
+        <item>Dê um passo lateral e troque a bola à sua frente, protegendo-a com o corpo.</item>
+    </string-array>
+    <string-array name="technique_bench_press">
+        <item>Pés no chão, escápulas unidas. Desça a barra até o meio do peito.</item>
+        <item>Ao soltar o ar, estenda os braços acima do peito. Quadril e escápulas ficam no banco.</item>
+    </string-array>
+    <string-array name="technique_biceps_curl">
+        <item>Em pé, cotovelos junto ao corpo, halteres nas coxas.</item>
+        <item>Suba os halteres até os ombros sem mover os cotovelos. Desça devagar.</item>
+    </string-array>
+    <string-array name="technique_bicycle_crunch">
+        <item>Escápulas fora do chão. Leve um cotovelo ao joelho oposto, com a outra perna estendida.</item>
+        <item>Troque as pernas com suavidade e gire o tronco. A lombar fica no chão.</item>
+    </string-array>
+    <string-array name="technique_burpees">
+        <item>Em pé, pés na largura dos ombros.</item>
+        <item>Agache e apoie as mãos no chão à sua frente.</item>
+        <item>Salte com os pés para trás até o corpo formar uma linha reta.</item>
+        <item>Traga os pés até as mãos e salte com os braços acima da cabeça.</item>
+    </string-array>
+    <string-array name="technique_cable_crossover">
+        <item>Fique entre as polias e dê um passo à frente. Cotovelos levemente dobrados, peito aberto.</item>
+        <item>Una as alças em arco sem mudar o ângulo dos cotovelos. Volte devagar.</item>
+    </string-array>
+    <string-array name="technique_calf_raise">
+        <item>Pontas dos pés na borda da plataforma. Desça os calcanhares.</item>
+        <item>Suba o máximo que puder, segure um segundo e desça com suavidade.</item>
+    </string-array>
+    <string-array name="technique_chest_press">
+        <item>Costas no encosto, alças junto ao peito, cotovelos pouco abaixo dos ombros.</item>
+        <item>Ao soltar o ar, empurre até quase estender os braços. As escápulas ficam no encosto.</item>
+    </string-array>
+    <string-array name="technique_deadlift">
+        <item>A barra sobre o meio do pé. Quadril para trás, costas e braços retos.</item>
+        <item>Empurre o chão e leve a barra rente às pernas até ficar em pé.</item>
+    </string-array>
+    <string-array name="technique_dips">
+        <item>Sustente-se com os braços retos, ombros baixos, tronco levemente à frente.</item>
+        <item>Dobre os cotovelos até quase um ângulo reto e suba de novo.</item>
+    </string-array>
+    <string-array name="technique_hip_abduction">
+        <item>Sente-se bem no fundo, costas apoiadas, rolos por fora dos joelhos.</item>
+        <item>Afaste os rolos com suavidade, segure e volte sem bater.</item>
+    </string-array>
+    <string-array name="technique_hip_adduction">
+        <item>Sente-se bem no fundo, pernas abertas, rolos por dentro dos joelhos.</item>
+        <item>Ao soltar o ar, una os joelhos e solte devagar.</item>
+    </string-array>
+    <string-array name="technique_hip_thrust">
+        <item>Escápulas no banco, barra no quadril, pés sob os joelhos.</item>
+        <item>Empurre com os calcanhares até alinhar tronco e coxas. Queixo no peito.</item>
+    </string-array>
+    <string-array name="technique_jump_rope">
+        <item>Cotovelos junto ao corpo, a corda atrás de você tocando o chão.</item>
+        <item>Gire com os punhos e salte baixo, na ponta dos pés. Aterrisse com leveza.</item>
+    </string-array>
+    <string-array name="technique_jumping_jacks">
+        <item>Em pé, pés juntos, braços ao lado do corpo.</item>
+        <item>Salte abrindo os pés além dos ombros e eleve os braços pelos lados. Volte com um salto.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown">
+        <item>Segure a barra além da largura dos ombros, coxas sob o rolo, braços estendidos para cima.</item>
+        <item>Puxe a barra até o alto do peito, cotovelos para baixo. Não balance o corpo.</item>
+    </string-array>
+    <string-array name="technique_lat_pulldown_close">
+        <item>Pegue a alça estreita, palmas frente a frente, braços estendidos para cima.</item>
+        <item>Desça os cotovelos junto ao corpo, a alça até o peito. Solte devagar.</item>
+    </string-array>
+    <string-array name="technique_lateral_raise">
+        <item>Em pé, cotovelos levemente dobrados, halteres nas coxas.</item>
+        <item>Eleve os braços pelos lados, não acima dos ombros. Desça com suavidade.</item>
+    </string-array>
+    <string-array name="technique_leg_curl">
+        <item>Deite-se de bruços, rolo logo acima dos calcanhares, quadril apoiado.</item>
+        <item>Puxe o rolo até os glúteos sem levantar o quadril. Desça devagar.</item>
+    </string-array>
+    <string-array name="technique_leg_extension">
+        <item>Sente-se bem no fundo, rolo nas canelas, logo acima dos pés.</item>
+        <item>Estenda as pernas, segure um segundo e desça sem tranco.</item>
+    </string-array>
+    <string-array name="technique_leg_press">
+        <item>Pés na largura dos ombros. Desça a plataforma, joelhos ao peito, quadril no assento.</item>
+        <item>Empurre com o pé inteiro. No alto, deixe os joelhos levemente dobrados.</item>
+    </string-array>
+    <string-array name="technique_lunges">
+        <item>Dê um passo largo. Tronco ereto, olhar à frente, peso entre as pernas.</item>
+        <item>Desça até o joelho de trás quase tocar o chão. Suba pelo calcanhar da frente.</item>
+    </string-array>
+    <string-array name="technique_overhead_press">
+        <item>Barra na altura das clavículas, cotovelos embaixo, abdômen e glúteos firmes.</item>
+        <item>Passe a barra perto do rosto e estenda os braços acima da cabeça. Não arqueie as costas.</item>
+    </string-array>
+    <string-array name="technique_pec_deck">
+        <item>Costas apoiadas, braços abertos, cotovelos na altura dos ombros.</item>
+        <item>Una as alças, segure um segundo e volte com suavidade.</item>
+    </string-array>
+    <string-array name="technique_plank">
+        <item>Antebraços no chão, cotovelos sob os ombros, pés juntos.</item>
+        <item>Mantenha uma linha reta da cabeça aos calcanhares. Respire de forma regular.</item>
+    </string-array>
+    <string-array name="technique_pullups">
+        <item>Pendure-se com os braços retos, mãos pouco além dos ombros.</item>
+        <item>Puxe os cotovelos para baixo até o queixo passar da barra. Desça com controle.</item>
+    </string-array>
+    <string-array name="technique_pushups">
+        <item>Mãos sob os ombros, corpo em linha da cabeça aos calcanhares.</item>
+        <item>Dobre os cotovelos até o peito quase tocar o chão. Solte o ar e suba.</item>
+    </string-array>
+    <string-array name="technique_reverse_fly">
+        <item>Sente-se de frente para o encosto, alças à frente na altura dos ombros.</item>
+        <item>Abra os braços para trás unindo as escápulas. Não encolha os ombros.</item>
+    </string-array>
+    <string-array name="technique_rowing_machine">
+        <item>Joelhos dobrados, braços estendidos, tronco levemente à frente.</item>
+        <item>Primeiro as pernas, depois o tronco e por fim as mãos ao abdômen. Volte na ordem inversa.</item>
+    </string-array>
+    <string-array name="technique_seated_row">
+        <item>Pés nos apoios, joelhos levemente dobrados, costas retas. Alongue-se à frente.</item>
+        <item>Puxe a alça até o abdômen, cotovelos para trás. O tronco fica parado.</item>
+    </string-array>
+    <string-array name="technique_shoulder_press_machine">
+        <item>Costas no encosto, alças nos ombros, cotovelos embaixo.</item>
+        <item>Ao soltar o ar, estenda os braços. Desça as alças até a altura das orelhas.</item>
+    </string-array>
+    <string-array name="technique_squats">
+        <item>Barra no alto das costas, pés na largura dos ombros, pontas levemente para fora.</item>
+        <item>Leve o quadril para trás e desça, joelhos seguindo as pontas dos pés. Suba com o pé inteiro.</item>
+    </string-array>
+    <string-array name="technique_stairs">
+        <item>Apoie o calcanhar, olhar à frente, ombros relaxados.</item>
+        <item>Passe para o pé inteiro; o de trás sai do degrau.</item>
+        <item>O peso em uma perna enquanto a outra passa. Tronco ereto.</item>
+        <item>Empurre com a ponta de trás; os braços vão ao contrário das pernas.</item>
+        <item>O outro pé apoia o calcanhar. Respire de forma regular.</item>
+    </string-array>
+    <string-array name="technique_swimming">
+        <item>Um braço estendido à frente, o outro passa sobre a água. Inspire de lado.</item>
+        <item>A mão entra à frente do ombro e a outra puxa sob o corpo. As pernas batem a partir do quadril.</item>
+    </string-array>
+    <string-array name="technique_triceps_body">
+        <item>Mãos na borda do banco atrás de você, braços retos, quadril perto do banco.</item>
+        <item>Dobre os cotovelos para trás até quase um ângulo reto e empurre para cima.</item>
+    </string-array>
+    <string-array name="technique_triceps_dumbbell">
+        <item>Sente-se ereto, halter atrás da cabeça, cotovelos para cima.</item>
+        <item>Suba o halter acima da cabeça sem abrir os cotovelos.</item>
+    </string-array>
+    <string-array name="technique_triceps_pushdown">
+        <item>De pé junto à polia, cotovelos junto ao corpo, alça na altura do peito.</item>
+        <item>Estenda os braços por completo, movendo só os antebraços. Volte devagar.</item>
+    </string-array>
+    <string-array name="technique_yoga">
+        <item>Cachorro olhando para baixo: leve o quadril para cima e para trás, braços e costas em linha, calcanhares ao chão.</item>
+        <item>Cobra: desça o quadril ao chão e abra o peito. Ombros baixos, olhar à frente.</item>
+    </string-array>
+    <string name="gym_history">Histórico e recordes</string>
+    <string name="gym_history_sub">12 semanas, cada barra é uma semana</string>
+    <string name="gym_history_empty">Nenhum treino nas últimas 12 semanas. O primeiro que você terminar aparecerá aqui.</string>
+    <string name="gym_week_empty">Nenhum treino nesta semana.</string>
+    <string name="gym_week_from">Semana de %1$s</string>
+    <string name="gym_records">Recordes pessoais</string>
+    <string name="gym_today_plan">Plano de hoje: %1$s</string>
+    <string name="gym_no_templates">Ainda não há modelos. Junte uma vez seus exercícios, séries e descansos e comece com um toque.</string>
+    <string name="gym_choose">Escolher este exercício</string>
+    <string name="gym_muscle_filter">Filtrar por grupo muscular</string>
+    <string name="gym_filter_off">Remover o filtro: %1$s</string>
+    <string name="gym_details">Detalhes do exercício</string>
+    <plurals name="gym_sets">
+        <item quantity="one">%1$d série</item>
+        <item quantity="many">%1$d de séries</item>
+        <item quantity="other">%1$d séries</item>
+    </plurals>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="med_times_a_day">
+        <item quantity="one">kez/gün</item>
+        <item quantity="other">kez/gün</item>
+    </plurals>
+    <string name="visit_search">Doktor, yer veya not</string>
+    <string name="visit_filter">Filtre</string>
+    <string name="visit_none_found">Eşleşen ziyaret yok.</string>
+</resources>

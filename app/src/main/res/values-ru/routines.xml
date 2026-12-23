@@ -27,7 +27,6 @@
         <item quantity="many">%1$d упражнений</item>
         <item quantity="other">%1$d упражнения</item>
     </plurals>
-    <string name="routines_menu">Действия с шаблоном</string>
     <string name="routines_overall">Общий прогресс</string>
     <string name="routines_left">Осталось</string>
     <string name="routines_set">Подход</string>
@@ -39,8 +38,6 @@
     <string name="routines_leave_title">Выйти из тренировки?</string>
     <string name="routines_leave_body">То, что вы уже сделали, не сохранится. Чтобы сохранить, нажмите «Завершить».</string>
     <string name="routines_pick_title">Выбор упражнения</string>
-    <string name="routines_pick_lead">Найдите нужное упражнение</string>
-    <string name="routines_setup_lead">Настройка упражнения</string>
     <string name="routines_sets_count">Количество подходов</string>
     <string name="routines_sets_count_lead">Выберите, сколько раз выполнить это упражнение</string>
     <string name="routines_not_done">Не сделано</string>

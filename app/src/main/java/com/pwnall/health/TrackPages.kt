@@ -6,13 +6,16 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.text.format.DateUtils
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,34 +29,55 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.YearMonth
 import java.time.ZoneId
 
 /**
@@ -82,10 +106,30 @@ internal fun TrackInfoPage(
     onSaved: (String) -> Unit,
     onFailed: (String) -> Unit,
 ) {
+    val searching = signal.level == 0 && !signal.blocked
+    val signalTitle = stringResource(R.string.track_signal_title)
     Column(Modifier.fillMaxSize()) {
-        PwnTopBar(stringResource(R.string.track_info_title), onBack)
+        PwnTopBar(
+            stringResource(R.string.track_info_title),
+            onBack,
+            sub = listOfNotNull(signalWords(signal), signalAccuracy(signal, imperial))
+                .joinToString(stringResource(R.string.list_comma)),
+            scene = remember(signal.level, searching) { RadarScene(signalMarks(signal.level), searching) },
+        ) {
+            // The accuracy each count of bars stands for, in the unit the pill speaks.
+            val accuracy = if (imperial) R.string.track_accuracy_value_ft else R.string.track_accuracy_value
+            HelpDot(signalTitle) {
+                Text(
+                    stringResource(
+                        R.string.track_signal_note,
+                        stringResource(accuracy, heightValue(GOOD_ACCURACY_M.toDouble(), imperial)),
+                        stringResource(accuracy, heightValue(FAIR_ACCURACY_M.toDouble(), imperial)),
+                    ),
+                )
+            }
+        }
         PageColumn {
-            GpsSection(signal, waiting = state == RecordState.RECORDING && points.isEmpty(), imperial)
+            GpsSection(signal, waiting = state == RecordState.RECORDING && points.isEmpty())
             route?.let {
                 RouteFigures(it, state, allPoints, points, rejected, kcal, altitudes, imperial, onSaved, onFailed)
             }
@@ -94,13 +138,22 @@ internal fun TrackInfoPage(
 }
 
 /**
- * The position in words beside its bars, and how close it is — or, with location off or not
- * granted, why there is none and the way to the switch: the device's for location turned off, the
- * app's own page in Settings for the permission. [waiting] is a walk recording with no fix
- * on its line yet; a paused one is waiting for nothing, since it keeps no fix until it is resumed.
+ * How good the signal is, drawn as it is on the page's ground: a few bright points round the phone for
+ * each bar, nearer the more bars there are. How many satellites answer the app is not told, and does not say.
+ */
+private fun signalMarks(level: Int): List<RadarMark> = List(level * MARKS_A_BAR) { index ->
+    val distance = 0.94f - 0.13f * level + 0.14f * (index % MARKS_A_BAR) / MARKS_A_BAR
+    RadarMark("bar$index", distance, index * GOLDEN_TURN % 1f, on = false)
+}
+
+/**
+ * Why there is no position, with location off or not granted, and the way to the switch: the device's for
+ * location turned off, the app's own page in Settings for the permission. [waiting] is a walk recording
+ * with no fix on its line yet; a paused one is waiting for nothing, since it keeps no fix until it is
+ * resumed. How good the position is stands in the page's head.
  */
 @Composable
-private fun GpsSection(signal: GpsSignal, waiting: Boolean, imperial: Boolean) {
+private fun GpsSection(signal: GpsSignal, waiting: Boolean) {
     val context = LocalContext.current
 
     // A device whose Settings has no such page is a device, not a bug: the tap does nothing rather
@@ -108,22 +161,11 @@ private fun GpsSection(signal: GpsSignal, waiting: Boolean, imperial: Boolean) {
     fun open(intent: Intent) {
         runCatching { context.startActivity(intent) }.onFailure { if (it !is ActivityNotFoundException) throw it }
     }
-    // The note names the accuracy each count of bars stands for, in the unit the pill speaks.
-    val accuracy = if (imperial) R.string.track_accuracy_value_ft else R.string.track_accuracy_value
-    TrackSectionTitle(
-        stringResource(R.string.track_signal_title),
-        stringResource(
-            R.string.track_signal_note,
-            stringResource(accuracy, heightValue(GOOD_ACCURACY_M.toDouble(), imperial)),
-            stringResource(accuracy, heightValue(FAIR_ACCURACY_M.toDouble(), imperial)),
-        ),
-    )
-    Spacer(Modifier.height(4.dp))
     when {
         !signal.locationOn -> {
             Message(stringResource(R.string.track_location_off))
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
+            PwnOutlinedButton(
                 onClick = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.track_location_settings)) }
@@ -134,7 +176,7 @@ private fun GpsSection(signal: GpsSignal, waiting: Boolean, imperial: Boolean) {
             Spacer(Modifier.height(8.dp))
             // Refused twice, Android answers every later request at once without showing its
             // question, and the app's page in Settings is the only place left to allow it.
-            OutlinedButton(
+            PwnOutlinedButton(
                 onClick = {
                     open(
                         Intent(
@@ -147,26 +189,7 @@ private fun GpsSection(signal: GpsSignal, waiting: Boolean, imperial: Boolean) {
             ) { Text(stringResource(R.string.permission_intro_settings)) }
         }
 
-        else -> {
-            // One stop for a screen reader: the bars are paint, and the words beside them say it all.
-            Row(
-                Modifier.semantics(mergeDescendants = true) { },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                SignalBars(signal.level, Modifier.size(30.dp, 24.dp))
-                Column {
-                    Text(signalWords(signal), style = MaterialTheme.typography.titleMedium)
-                    signalAccuracy(signal, imperial)?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = PwnMuted)
-                    }
-                }
-            }
-            if (waiting) {
-                Spacer(Modifier.height(8.dp))
-                Message(stringResource(R.string.waiting_for_fix))
-            }
-        }
+        waiting -> Message(stringResource(R.string.waiting_for_fix))
     }
 }
 
@@ -215,17 +238,14 @@ private fun RouteFigures(
     val resources = LocalResources.current
     val title = route.title(resources)
     val standing = standingWord(state)
-    Spacer(Modifier.height(24.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         if (state == RecordState.IDLE) HelpDot(title) { Text(stringResource(R.string.track_showing_last)) }
     }
-    Spacer(Modifier.height(8.dp))
-    RouteTiles(route, points, standing, kcal, imperial)
+    RouteDistances(route, imperial)
     RouteLegend(mapStyle())
-    Spacer(Modifier.height(16.dp))
+    RouteTotals(route, points, standing, kcal, imperial)
     RouteTelemetry(allPoints, points, rejected, altitudes, standing, imperial)
-    Spacer(Modifier.height(16.dp))
     val splitMetres = if (imperial) METRES_IN_A_MILE else METRES_IN_A_KILOMETRE
     SplitsTable(remember(points, splitMetres) { routeSplits(points, splitMetres) }, imperial)
     RouteExportButton(route, allPoints, onSaved = onSaved, onFailed = onFailed)
@@ -242,89 +262,70 @@ internal fun standingWord(state: RecordState): Int? = when (state) {
     RecordState.IDLE -> R.string.track_value_ended
 }
 
+/** How far the walk went, and how: a ride is marked, since none of it is walking. */
+@Composable
+private fun RouteDistances(route: TrackEntity, imperial: Boolean) {
+    val resources = LocalResources.current
+    val ways = listOf(
+        Triple(R.string.track_total_route, Icons.Outlined.Route, route.distanceMeters),
+        Triple(R.string.track_walking_counted, Icons.AutoMirrored.Outlined.DirectionsWalk, route.walkingDistanceMeters),
+        Triple(R.string.track_running, Icons.AutoMirrored.Outlined.DirectionsRun, route.runningDistanceMeters),
+        Triple(R.string.track_vehicle, Icons.Outlined.DirectionsBus, route.vehicleDistanceMeters),
+    )
+    Column(Modifier.padding(bottom = 16.dp)) {
+        ways.forEach { (name, icon, metres) ->
+            PwnRow(stringResource(name), icon = icon, rule = name != R.string.track_vehicle) {
+                Text(
+                    formatDistance(resources, metres, imperial),
+                    color = if (name == R.string.track_vehicle && metres > 0) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+    }
+}
+
 /**
- * Nine tiles, two to a row and the energy across the last. Speed borrows the distance conversion
- * rather than owning one: metres a second times the seconds in an hour is metres an hour, and
- * kilometres or miles out of that is the same question the distance tiles ask. The current speed is
- * the last fix's, or [standing] where that fix is not now.
+ * The rest of the walk's figures. Speed borrows the distance conversion rather than owning one: metres
+ * a second times the seconds in an hour is metres an hour, and kilometres or miles out of that is the
+ * same question the distances ask. The current speed is the last fix's, or [standing] where that fix is
+ * not now.
  */
 @Composable
-private fun RouteTiles(
+private fun RouteTotals(
     route: TrackEntity,
     points: List<TrackPointEntity>,
     standing: Int?,
     kcal: Double,
     imperial: Boolean,
 ) {
-    val resources = LocalResources.current
     // Held against the fixes rather than walked again on every recomposition: a long recording is
     // tens of thousands of them.
     val stopCount = remember(points) { points.stopCount() }
     val speed = if (imperial) R.string.track_speed_value_mph else R.string.track_speed_value
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TrackStat(
-            stringResource(R.string.track_total_route),
-            formatDistance(resources, route.distanceMeters, imperial),
-            Modifier.weight(1f),
-        )
-        TrackStat(
-            stringResource(R.string.track_walking_counted),
-            formatDistance(resources, route.walkingDistanceMeters, imperial),
-            Modifier.weight(1f),
-        )
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TrackStat(
-            stringResource(R.string.track_running),
-            formatDistance(resources, route.runningDistanceMeters, imperial),
-            Modifier.weight(1f),
-        )
-        TrackStat(
-            stringResource(R.string.track_vehicle),
-            formatDistance(resources, route.vehicleDistanceMeters, imperial),
-            Modifier.weight(1f),
-            warning = route.vehicleDistanceMeters > 0,
-        )
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TrackStat(
-            stringResource(R.string.track_speed_now),
-            if (standing != null) {
-                stringResource(standing)
-            } else {
-                val metresAnHour = (points.lastOrNull()?.speedMps ?: 0f) * SECONDS_PER_HOUR
-                stringResource(speed, distanceValue(metresAnHour, imperial))
-            },
-            Modifier.weight(1f),
-        )
-        TrackStat(
-            stringResource(R.string.track_speed_max),
-            stringResource(speed, distanceValue(route.maxSpeedMps * SECONDS_PER_HOUR, imperial)),
-            Modifier.weight(1f),
-        )
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TrackStat(
-            stringResource(R.string.track_stops),
-            stringResource(R.string.track_stops_value, stopCount, route.stoppedMillis / 60_000),
-            Modifier.weight(1f),
-        )
-        TrackStat(
-            stringResource(R.string.track_elevation_gain),
-            stringResource(
+    val metresAnHour = (points.lastOrNull()?.speedMps ?: 0f) * SECONDS_PER_HOUR
+    Spacer(Modifier.height(16.dp))
+    DetailList(
+        listOf(
+            stringResource(R.string.track_speed_now) to
+                (standing?.let { stringResource(it) } ?: stringResource(speed, distanceValue(metresAnHour, imperial))),
+            stringResource(R.string.track_speed_max) to
+                stringResource(speed, distanceValue(route.maxSpeedMps * SECONDS_PER_HOUR, imperial)),
+            stringResource(R.string.track_stops) to
+                stringResource(R.string.track_stops_value, stopCount, route.stoppedMillis / 60_000),
+            stringResource(R.string.track_elevation_gain) to stringResource(
                 if (imperial) R.string.track_elevation_gain_value_ft else R.string.track_elevation_gain_value,
                 heightValue(route.elevationGainM, imperial),
                 heightValue(route.elevationLossM, imperial),
             ),
-            Modifier.weight(1f),
-        )
-    }
-    // By [walkCalories]: the pace, the height and weight on the profile, and the climb and descent.
-    // Through a template, as every tile above it: the figure in the digits the language writes.
-    TrackStat(
-        stringResource(R.string.track_burned),
-        stringResource(R.string.entry_energy, kcal),
-        Modifier.fillMaxWidth(),
+            // By [walkCalories]: the pace, the height and weight on the profile, and the climb and descent.
+            // Through a template, as every figure above it: in the digits the language writes.
+            stringResource(R.string.track_burned) to stringResource(R.string.entry_energy, kcal),
+        ),
     )
 }
 
@@ -346,31 +347,26 @@ private fun RouteTelemetry(
     val spikes = remember(points) { points.count(TrackPointEntity::environmentSpike) }
     val current = points.lastOrNull()
     val unavailable = stringResource(R.string.track_sensor_unavailable)
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(PwnDimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TrackSectionTitle(stringResource(R.string.track_telemetry), stringResource(R.string.track_environment_note))
-            TrackDetail(stringResource(R.string.track_gps_points), points.size.toLong().formatted())
-            TrackDetail(stringResource(R.string.track_raw_gps_points), allPoints.size.toLong().formatted())
-            TrackDetail(stringResource(R.string.track_rejected_points), rejected.size.toLong().formatted())
-            TrackDetail(
-                stringResource(R.string.track_last_filter_reason),
+    Spacer(Modifier.height(16.dp))
+    TrackSectionTitle(stringResource(R.string.track_telemetry), stringResource(R.string.track_environment_note))
+    DetailList(
+        listOf(
+            stringResource(R.string.track_gps_points) to points.size.toLong().formatted(),
+            stringResource(R.string.track_raw_gps_points) to allPoints.size.toLong().formatted(),
+            stringResource(R.string.track_rejected_points) to rejected.size.toLong().formatted(),
+            stringResource(R.string.track_last_filter_reason) to
                 stringResource(filterReasonLabel(rejected.lastOrNull()?.filterReason) ?: R.string.track_filter_none),
-            )
-            TrackDetail(
-                stringResource(R.string.track_gps_accuracy),
+            stringResource(R.string.track_gps_accuracy) to (
                 current?.accuracyM?.let {
                     stringResource(
                         if (imperial) R.string.track_accuracy_value_ft else R.string.track_accuracy_value,
                         heightValue(it.toDouble(), imperial),
                     )
-                } ?: unavailable,
-            )
-            TrackDetail(
-                stringResource(R.string.track_movement),
+                } ?: unavailable
+                ),
+            stringResource(R.string.track_movement) to
                 stringResource(standing ?: movementLabel(current?.movementType)),
-            )
-            TrackDetail(
-                stringResource(R.string.track_altitude),
+            stringResource(R.string.track_altitude) to (
                 altitude?.let { (last, low, high) ->
                     stringResource(
                         if (imperial) R.string.track_altitude_value_ft else R.string.track_altitude_value,
@@ -378,77 +374,160 @@ private fun RouteTelemetry(
                         heightValue(low, imperial),
                         heightValue(high, imperial),
                     )
-                } ?: unavailable,
-            )
-            TrackDetail(
-                stringResource(R.string.track_pressure),
-                current?.pressureHpa?.let { stringResource(R.string.track_pressure_value, it) } ?: unavailable,
-            )
-            TrackDetail(
-                stringResource(R.string.track_temperature),
+                } ?: unavailable
+                ),
+            stringResource(R.string.track_pressure) to
+                (current?.pressureHpa?.let { stringResource(R.string.track_pressure_value, it) } ?: unavailable),
+            stringResource(R.string.track_temperature) to (
                 current?.ambientTemperatureC?.let {
                     stringResource(
                         if (imperial) R.string.track_temperature_value_f else R.string.track_temperature_value,
                         temperatureValue(it.toDouble(), imperial),
                     )
-                } ?: unavailable,
-            )
-            TrackDetail(stringResource(R.string.track_environment_changes), spikes.toLong().formatted())
-        }
+                } ?: unavailable
+                ),
+            stringResource(R.string.track_environment_changes) to spikes.toLong().formatted(),
+        ),
+    )
+}
+
+/** The recorder's own actions: the saved routes while no walk is open, and the map alone. */
+@Composable
+internal fun TrackActions(
+    browsing: Boolean,
+    idle: Boolean,
+    whole: Boolean,
+    onHistory: () -> Unit,
+    onWhole: () -> Unit,
+) {
+    val history = stringResource(R.string.track_history)
+    if (browsing) {
+        HelpDot(history) { Text(stringResource(R.string.track_history_note)) }
+        return
+    }
+    // While a walk records or stands paused the map is that walk's, and nothing else is laid on it.
+    if (idle) IconButton(onHistory) { Icon(Icons.Outlined.History, history) }
+    IconButton(onWhole) {
+        Icon(
+            if (whole) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+            stringResource(if (whole) R.string.track_map_close else R.string.track_map_expand),
+        )
     }
 }
 
 /**
- * The walks already taken, newest first, each opening its own page through [onOpenWalk], on a page
- * of its own behind the history disc.
- * [tracks] is every route there is, in whatever order it was read; see [savedRoutes].
+ * The walk recording, in three figures that run as it does — noughts until one starts — and under them
+ * the way to the page that says how good the signal is and what the walk is made of, through [onInfo],
+ * and how the map is drawn.
  */
 @Composable
-internal fun TrackHistoryPage(
-    tracks: List<TrackEntity>,
+internal fun TrackFigures(
+    active: TrackEntity?,
+    last: TrackPointEntity?,
+    signal: GpsSignal,
     imperial: Boolean,
-    onBack: () -> Unit,
+    onInfo: () -> Unit,
+) {
+    val resources = LocalResources.current
+    val recording = recordState(active) == RecordState.RECORDING
+    // The clock runs only while a walk does.
+    val now by produceState(System.currentTimeMillis(), recording) {
+        while (recording) {
+            value = System.currentTimeMillis()
+            delay(MILLIS_PER_SECOND - value % MILLIS_PER_SECOND)
+        }
+    }
+    val metresAnHour = (last?.speedMps?.takeIf { recording } ?: 0f) * SECONDS_PER_HOUR
+    val themePreferences = LocalThemePreferences.current
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+        MapFigures(
+            listOf(
+                walkClock(active?.movingMillis(maxOf(now, active.startedAt)) ?: 0L) to
+                    stringResource(R.string.walk_figure_time),
+                formatDistance(resources, active?.distanceMeters ?: 0.0, imperial) to
+                    stringResource(R.string.walk_figure_distance),
+                stringResource(
+                    if (imperial) R.string.track_speed_value_mph else R.string.track_speed_value,
+                    distanceValue(metresAnHour, imperial),
+                ) to stringResource(R.string.walk_figure_speed),
+            ),
+        )
+        PwnRow(
+            stringResource(R.string.track_info_title),
+            Modifier.padding(top = 4.dp),
+            sub = listOfNotNull(signalWords(signal), signalAccuracy(signal, imperial)).joinToString(" · "),
+            icon = Icons.Outlined.Explore,
+            onClick = onInfo,
+        )
+        PwnSwitchRow(
+            title = stringResource(R.string.map_solid_title),
+            body = stringResource(R.string.map_solid_body),
+            checked = themePreferences.solidMap,
+            onCheckedChange = themePreferences::saveSolidMap,
+            contentPadding = PaddingValues(vertical = 12.dp),
+        )
+    }
+}
+
+/** How long a walk has gone on, as a clock reads: hours, minutes and seconds in the language's own digits. */
+internal fun walkClock(millis: Long): String =
+    DateUtils.formatElapsedTime(millis.coerceAtLeast(0L) / MILLIS_PER_SECOND)
+
+/** How far this month's walks went together, for the head of the list; null in a month without one. */
+@Composable
+internal fun monthDistance(saved: List<TrackEntity>, imperial: Boolean): String? {
+    val zone = ZoneId.systemDefault()
+    val metres = remember(saved, zone) {
+        val month = YearMonth.now(zone)
+        saved.filter { YearMonth.from(Instant.ofEpochMilli(it.startedAt).atZone(zone)) == month }
+            .sumOf { it.distanceMeters }
+    }
+    if (metres <= 0.0) return null
+    return stringResource(R.string.walk_month_distance, formatDistance(LocalResources.current, metres, imperial))
+}
+
+/**
+ * The walks already taken, newest first: a tap lays one on the map over the list, and a tap on the one
+ * laid there, or the button at the foot, opens its own page through [onOpenWalk].
+ */
+@Composable
+internal fun ColumnScope.SavedRoutes(
+    saved: List<TrackEntity>,
+    chosen: TrackEntity?,
+    imperial: Boolean,
+    onPick: (Long) -> Unit,
     onOpenWalk: (Long) -> Unit,
 ) {
+    if (chosen == null) {
+        Message(stringResource(R.string.track_history_empty))
+        return
+    }
     val context = LocalContext.current
     val resources = LocalResources.current
-    val title = stringResource(R.string.track_history)
-    val saved = remember(tracks) { savedRoutes(tracks) }
-    Column(Modifier.fillMaxSize()) {
-        PwnTopBar(title, onBack) { HelpDot(title) { Text(stringResource(R.string.track_history_note)) } }
-        PageColumn {
-            if (saved.isEmpty()) Message(stringResource(R.string.track_history_empty))
-            saved.forEach { route ->
-                // onClick rather than .clickable: both draw the same ripple, but only the card
-                // overload announces the row as a button, which is what a row that opens a walk's
-                // own page is.
-                PwnCard(
-                    onClick = { onOpenWalk(route.id) },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(PwnDimensions.cardPadding),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        // The name and the line under it yield; the distance keeps its intrinsic
-                        // width. Unweighted, this Column is measured against the whole row first, so
-                        // whatever a long locale or a large font scale leaves the distance is what
-                        // the distance gets.
-                        Column(Modifier.weight(1f, fill = false).padding(end = 12.dp)) {
-                            Text(route.title(resources), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                routeDate(context, route.startedAt) + " · " +
-                                    pluralStringResource(R.plurals.track_history_points, route.points, route.points),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Text(formatDistance(resources, route.distanceMeters, imperial))
-                    }
-                }
+    LazyColumn(Modifier.weight(1f, fill = false)) {
+        items(saved, key = { it.id }) { route ->
+            PwnRow(
+                route.title(resources),
+                Modifier.semantics { selected = route.id == chosen.id },
+                sub = listOf(
+                    routeDate(context, route.startedAt),
+                    walkClock(route.movingMillis(System.currentTimeMillis())),
+                    pluralStringResource(R.plurals.track_history_points, route.points, route.points),
+                ).joinToString(" · "),
+                icon = Icons.Outlined.Route,
+                chosen = route.id == chosen.id,
+                rule = route.id != saved.last().id,
+                onClick = { if (route.id == chosen.id) onOpenWalk(route.id) else onPick(route.id) },
+            ) {
+                Text(
+                    formatDistance(resources, route.distanceMeters, imperial),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
     }
+    Spacer(Modifier.height(12.dp))
+    Button({ onOpenWalk(chosen.id) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.walk_open_route)) }
 }
 
 /**
@@ -469,39 +548,29 @@ private fun SplitsTable(splits: List<RouteSplit>, imperial: Boolean) {
     if (splits.isEmpty()) return
     Text(
         stringResource(if (imperial) R.string.track_splits_miles else R.string.track_splits),
-        Modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
+        Modifier.padding(top = 20.dp, bottom = 6.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
     )
-    Spacer(Modifier.height(6.dp))
-    splits.forEach { split ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                if (split.partial) {
-                    stringResource(
-                        if (imperial) R.string.track_split_partial_miles else R.string.track_split_partial,
-                        split.index,
-                        distanceValue(split.metres, imperial),
-                    )
-                } else {
-                    stringResource(
-                        if (imperial) R.string.track_split_index_miles else R.string.track_split_index,
-                        split.index,
-                    )
-                },
-                Modifier.weight(1f, fill = false).padding(end = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
+    DetailList(
+        splits.map { split ->
+            val part = if (split.partial) {
                 stringResource(
-                    if (imperial) R.string.track_split_pace_miles else R.string.track_split_pace,
-                    formatPace(split.paceSeconds),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (imperial) R.string.track_split_partial_miles else R.string.track_split_partial,
+                    split.index,
+                    distanceValue(split.metres, imperial),
+                )
+            } else {
+                stringResource(
+                    if (imperial) R.string.track_split_index_miles else R.string.track_split_index,
+                    split.index,
+                )
+            }
+            part to stringResource(
+                if (imperial) R.string.track_split_pace_miles else R.string.track_split_pace,
+                formatPace(split.paceSeconds),
             )
-        }
-    }
-    Spacer(Modifier.height(16.dp))
+        },
+    )
 }
 
 /**
@@ -520,6 +589,7 @@ private fun RouteExportButton(
     onSaved: (String) -> Unit,
     onFailed: (String) -> Unit,
 ) {
+    Spacer(Modifier.height(16.dp))
     TrackSectionTitle(stringResource(R.string.track_export_title), stringResource(R.string.track_export_note))
     Spacer(Modifier.height(6.dp))
     // A save picker for each format, all registered up front: the picker's file type is fixed when it
@@ -652,41 +722,38 @@ private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
+/**
+ * Names and their values, every other row on a tint, so the eye crosses from one to the other on its
+ * own line. The name yields and the value does not: weighted but not filling, the name wraps in a long
+ * language and the figure the row is for keeps its whole width.
+ */
 @Composable
-private fun TrackStat(
-    label: String,
-    value: String,
-    modifier: Modifier,
-    warning: Boolean = false,
-) {
-    PwnCard(modifier.padding(bottom = 8.dp)) {
-        Column(Modifier.padding(PwnDimensions.cardPadding)) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            )
+private fun DetailList(rows: List<Pair<String, String>>) {
+    Column(Modifier.fillMaxWidth()) {
+        rows.forEachIndexed { index, (name, value) ->
+            val tint = if (index % 2 == 0) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(tint.copy(alpha = tint.alpha * ROW_TINT_ALPHA), RoundedCornerShape(PwnCorners.medium))
+                    .semantics(mergeDescendants = true) { }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(name, Modifier.weight(1f, fill = false).padding(end = 12.dp), color = PwnMuted)
+                Text(value, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
+            }
         }
     }
 }
 
-@Composable
-private fun TrackDetail(label: String, value: String) {
-    // The label yields, the reading does not. With neither child weighted, Row would measure the label
-    // against the whole 288dp a 360dp screen leaves inside this card and hand the value
-    // maxWidth = 0; the Russian "Скорректированные/отброшенные точки" is 314dp on its own at
-    // bodyLarge 16sp, so the number the row exists to show would be clipped away entirely. Weighted but
-    // not filling, the label wraps and the value keeps its intrinsic width in every locale.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            label,
-            Modifier.weight(1f, fill = false).padding(end = 12.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(value)
-    }
-}
+/** How strong the tint under every other row is, and how many points a bar of the signal is drawn as. */
+private const val ROW_TINT_ALPHA = 0.55f
+private const val MARKS_A_BAR = 4
+
+/** The turn between two points of the signal that keeps any number of them apart. */
+private const val GOLDEN_TURN = 0.382f
+
+private const val MILLIS_PER_SECOND = 1_000L
 
 /** What turns metres a second into metres an hour, for [distanceValue] to finish. */
 private const val SECONDS_PER_HOUR = 3_600.0
@@ -721,5 +788,5 @@ internal fun filterReasonLabel(reason: String?): Int? = when (reason) {
  * on the 24-hour clock whatever the phone is set to, as every other time in the app is: see
  * [clockText].
  */
-private fun routeDate(context: Context, startedAt: Long): String =
+internal fun routeDate(context: Context, startedAt: Long): String =
     skeletonDateText("yMMMdHm", context.resources.configuration.locales[0], startedAt, ZoneId.systemDefault())

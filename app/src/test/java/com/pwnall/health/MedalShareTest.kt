@@ -3,7 +3,6 @@ package com.pwnall.health
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -12,6 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
 
 /**
  * What a shared medal hands the chooser: a picture, by a URI of the photo provider, with a read
@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], application = android.app.Application::class)
 class MedalShareTest {
     @Test
-    fun aMedalLeavesAsAPictureAndNothingBesideIt() = runBlocking {
+    fun aMedalLeavesAsAPictureAndNothingBesideIt() {
         val app = RuntimeEnvironment.getApplication()
         val started = mutableListOf<Intent>()
         val screen = object : ContextWrapper(app) {
@@ -31,7 +31,8 @@ class MedalShareTest {
             }
         }
 
-        shareMedal(screen, 100_000L, R.drawable.ic_art_medal_100k, "2026-09-11")
+        val picture = File(sharedCacheDir(app), "medal.png").apply { writeText("") }
+        sendPicture(screen, picture, "2026")
 
         val chooser = started.single()
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)

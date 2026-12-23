@@ -1,7 +1,6 @@
 package com.pwnall.health
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,11 +21,9 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -38,8 +35,8 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,14 +47,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -66,59 +63,39 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun BurnBreakdown(today: HomeToday) {
     var showExplanation by rememberSaveable { mutableStateOf(false) }
-    PwnCard(Modifier.fillMaxWidth(), containerColor = PwnPurple.copy(alpha = 0.12f)) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            HelpTitle(stringResource(R.string.burn_total_so_far)) {
-                Text(stringResource(R.string.burn_total_note))
-            }
-            Text(
-                stringResource(R.string.burn_kcal, (today.movedKcal + today.standbyKcal).wholeKcal()),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-            )
+    Column(Modifier.fillMaxWidth()) {
+        HelpTitle(stringResource(R.string.burn_total_so_far)) {
+            Text(stringResource(R.string.burn_total_note))
         }
+        Text(
+            stringResource(R.string.burn_kcal, (today.movedKcal + today.standbyKcal).wholeKcal()),
+            style = MaterialTheme.typography.displaySmall,
+        )
     }
-    PwnCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            val sources = stringResource(R.string.burn_sources)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    sources,
-                    Modifier.weight(1f, fill = false).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                // Why a walk logged as a workout is not counted twice: read once, not every visit.
-                HelpDot(sources) { Text(stringResource(R.string.burn_overlap_note)) }
-            }
-            EnergyRow(stringResource(R.string.steps), today.walkingKcal)
-            EnergyRow(stringResource(R.string.home_workouts), (today.movedKcal - today.walkingKcal).coerceAtLeast(0.0))
-            HorizontalDivider(color = PwnBorder)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.burn_rest_so_far),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        stringResource(R.string.burn_kcal, today.standbyKcal.wholeKcal()),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    IconButton(onClick = {
-                        showExplanation = true
-                    }, colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted)) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.HelpOutline,
-                            stringResource(R.string.burn_explanation_title),
-                        )
-                    }
-                }
-                Text(
-                    stringResource(R.string.burn_daily_estimate, today.restingForecast.wholeKcal()),
-                    color = PwnMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+    Column(Modifier.fillMaxWidth()) {
+        // Why a walk logged as a workout is not counted twice: read once, not every visit.
+        HelpTitle(stringResource(R.string.burn_sources)) { Text(stringResource(R.string.burn_overlap_note)) }
+        EnergyRow(stringResource(R.string.steps), WalkIcon, today.walkingKcal)
+        EnergyRow(
+            stringResource(R.string.home_workouts),
+            CalendarFilter.WORKOUTS.icon,
+            (today.movedKcal - today.walkingKcal).coerceAtLeast(0.0),
+        )
+        PwnRow(
+            stringResource(R.string.burn_rest_so_far),
+            sub = stringResource(R.string.burn_daily_estimate, today.restingForecast.wholeKcal()),
+            icon = CalendarFilter.SLEEP.icon,
+            rule = false,
+        ) {
+            Text(
+                stringResource(R.string.burn_kcal, today.standbyKcal.wholeKcal()),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            IconButton(
+                onClick = { showExplanation = true },
+                colors = IconButtonDefaults.iconButtonColors(contentColor = PwnMuted),
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.burn_explanation_title))
             }
         }
     }
@@ -145,61 +122,50 @@ internal fun BurnBreakdown(today: HomeToday) {
 }
 
 @Composable
-private fun EnergyRow(label: String, kcal: Double) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(R.string.burn_kcal, kcal.wholeKcal()), fontWeight = FontWeight.SemiBold)
+private fun EnergyRow(label: String, icon: ImageVector, kcal: Double) {
+    PwnRow(label, icon = icon) {
+        Text(stringResource(R.string.burn_kcal, kcal.wholeKcal()), style = MaterialTheme.typography.titleMedium)
     }
 }
 
 @Composable
 internal fun FoodHistory(entries: List<JournalEntry>, onEdit: (Long) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            stringResource(R.string.food_history),
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        if (entries.isEmpty()) Text(stringResource(R.string.food_history_empty), color = PwnMuted)
+    val line = PwnBorder
+    Column(Modifier.fillMaxWidth()) {
+        PwnSectionTitle(stringResource(R.string.food_history))
+        if (entries.isEmpty()) {
+            Text(stringResource(R.string.food_history_empty), Modifier.padding(top = 8.dp), color = PwnMuted)
+        }
         entries.sortedByDescending { it.occurredAt }.forEach { entry ->
-            PwnCard(Modifier.fillMaxWidth(), onClick = { onEdit(entry.id) }) {
-                // Tighter down the page than the card's usual eighteen, and tightest under the
-                // macro line: its cells are full-size tap targets and carry their own air above and
-                // below the letters, so the card gives that much back rather than stacking a band
-                // of nothing on top of it. A note under the letters gets the ordinary margin.
-                Column(
-                    Modifier.padding(horizontal = 18.dp)
-                        .padding(top = 10.dp, bottom = if (entry.note.isNotBlank()) 10.dp else 3.dp),
+            // Tightest under the macro line: its cells are full-size tap targets and carry their own
+            // air above and below the letters. A note under the letters gets the ordinary margin.
+            Column(
+                Modifier.fillMaxWidth()
+                    .drawBehind {
+                        drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                    }
+                    .clickable(role = Role.Button) { onEdit(entry.id) }
+                    .padding(top = 12.dp, bottom = if (entry.note.isNotBlank()) 12.dp else 4.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Image(
-                            themePainterResource(rememberFoodArt(entry.title)),
-                            contentDescription = null,
-                            modifier = Modifier.size(44.dp),
-                        )
-                        Text(entry.title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            eventClock(entry.occurredAt, entry.clockZone(ZoneId.systemDefault())),
-                            color = PwnMuted,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                    FoodFigures(entry)
-                    if (entry.note.isNotBlank()) {
-                        Text(
-                            entry.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PwnMuted,
-                        )
-                    }
+                    Image(
+                        themePainterResource(rememberFoodArt(entry.title)),
+                        contentDescription = null,
+                        modifier = Modifier.size(44.dp),
+                    )
+                    Text(entry.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        eventClock(entry.occurredAt, entry.clockZone(ZoneId.systemDefault())),
+                        color = PwnMuted,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                FoodFigures(entry)
+                if (entry.note.isNotBlank()) {
+                    Text(entry.note, style = MaterialTheme.typography.bodySmall, color = PwnMuted)
                 }
             }
         }
@@ -273,10 +239,9 @@ private fun MacroCell(letter: String, name: String, grams: String) {
         state = tip,
     ) {
         Row(
-            // The full minimum target in height. The cells sit side by side inside a card that is
-            // a target of its own, so a short one would be a small target between larger ones — easy to
-            // miss into the card and open the entry instead. The card pays for the extra height
-            // out of its own padding (FoodHistory), so the row does not turn into a band of air.
+            // The full minimum target in height. The cells sit side by side inside a row that is
+            // a target of its own, so a short one would be easy to miss into the row and open the entry
+            // instead. The row pays for the extra height out of its own padding (FoodHistory).
             Modifier.heightIn(min = PwnDimensions.minimumTarget)
                 .clip(RoundedCornerShape(PwnCorners.medium))
                 .clickable(role = Role.Button) { scope.launch { tip.show() } }
@@ -348,7 +313,7 @@ internal fun eventClock(at: Long, zone: ZoneId = ZoneId.systemDefault()): String
     .format(DateTimeFormatter.ofPattern("HH:mm"))
 
 /**
- * The wall clock, read again every half-minute, for a card whose last line ends at "now". Read once
+ * The wall clock, read again every half-minute, for a list whose last line ends at "now". Read once
  * per composition instead, a page left open would keep the time it was opened at — and after the
  * hour turned, an hour that had finished would still end at that stale minute.
  */
@@ -361,28 +326,6 @@ private fun tickingNow(): java.time.LocalDateTime {
         }
     }
     return now
-}
-
-/** Today's phone activity, from midnight through the current partial hour. */
-@Composable
-internal fun StepsActivityHistory(todayFace: MetricFace) {
-    val now = tickingNow()
-    var selectedHour by rememberSaveable(now.toLocalDate().toString()) { mutableIntStateOf(-1) }
-    val hours = todayFace.hours.take(now.hour + 1)
-    val clock = now.format(DateTimeFormatter.ofPattern("HH:mm"))
-    PerformancePanel(
-        title = stringResource(R.string.steps_hourly_title),
-        interval = "00:00–$clock",
-        values = hours.map { it.toLong() },
-        labels = hours.indices.map(::hourText),
-        selectedIndex = if (selectedHour < 0) {
-            hours.indices.maxByOrNull { hours[it] } ?: 0
-        } else {
-            selectedHour.coerceAtMost(now.hour)
-        },
-        onSelect = { selectedHour = it },
-        help = if (todayFace.hoursPartial) stringResource(R.string.home_hourly_partial) else null,
-    )
 }
 
 @Composable
@@ -407,39 +350,21 @@ internal fun StepsActivityIntervals(todayFace: MetricFace) {
         )
     }
     if (!expanded) return
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            stringResource(R.string.activity_times),
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
+    Column(Modifier.fillMaxWidth()) {
         if (hours.none { it > 0 }) Text(stringResource(R.string.activity_times_empty), color = PwnMuted)
         hours.forEachIndexed { hour, steps ->
             if (steps > 0) {
                 val end = if (hour == now.hour) clock else hourText(hour + 1)
-                Row(
-                    Modifier.fillMaxWidth().background(
-                        PwnIndigoSoft,
-                        RoundedCornerShape(PwnCorners.largeIncreased),
-                    ).padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    // Left to right whatever the language: two clock times and a dash hold no
-                    // letter to set a direction, and an Arabic paragraph reverses them.
-                    Text(
-                        "${hourText(hour)}–$end",
-                        color = PwnMuted,
-                        style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-                    )
+                // Left to right whatever the language: two clock times and a dash hold no letter to set a
+                // direction, and an Arabic paragraph reverses them.
+                PwnRow("\u2066${hourText(hour)}–$end\u2069") {
                     Text(
                         stringResource(
                             R.string.home_peak_hour,
                             steps.toLong().formatted(),
                             stringResource(R.string.steps_unit),
                         ),
-                        Modifier.weight(1f),
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
             }
