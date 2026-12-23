@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -42,13 +47,16 @@ class SheetRiseTest {
 
     /** A page whose sheet has [ROOM] for its rows while it rests. */
     @Composable
-    private fun Page(content: @Composable () -> Unit) = MaterialTheme {
+    private fun Page(content: @Composable () -> Unit) = Frame { modifier ->
+        Column(modifier.panelVerticalScroll(rememberScrollState())) { content() }
+    }
+
+    @Composable
+    private fun Frame(content: @Composable (Modifier) -> Unit) = MaterialTheme {
         PwnPage {
             Column(Modifier.fillMaxSize()) {
                 PwnHero("Page", scene = RestScene, share = 0.42f)
-                Column(Modifier.weight(1f).fillMaxWidth().testTag("room").panelVerticalScroll(rememberScrollState())) {
-                    content()
-                }
+                content(Modifier.weight(1f).fillMaxWidth().testTag("room"))
             }
         }
     }
@@ -88,6 +96,35 @@ class SheetRiseTest {
         rows -= 40.dp
         compose.waitForIdle()
         assertEquals(20f, (rest - top()).value, 12f)
+    }
+
+    @Test
+    fun aListAndAGridRiseNoFurtherThanTheirRows() {
+        var grid by mutableStateOf(false)
+        compose.setContent {
+            // Eight rows of 80 dp: 640 dp, of which the sheet at rest shows some 500.
+            Frame { modifier ->
+                if (grid) {
+                    val state = rememberLazyGridState()
+                    RegisterPanelScroll(state)
+                    LazyVerticalGrid(GridCells.Fixed(2), modifier, state) {
+                        items(16) { Box(Modifier.height(80.dp).testTag("$it")) }
+                    }
+                } else {
+                    val state = rememberLazyListState()
+                    RegisterPanelScroll(state)
+                    LazyColumn(modifier, state) { items(8) { Box(Modifier.height(80.dp).testTag("$it")) } }
+                }
+            }
+        }
+        for (last in listOf("7", "15")) {
+            grid = last == "15"
+            compose.waitForIdle()
+            repeat(2) { swipe() }
+            val room = compose.onNodeWithTag("room").getUnclippedBoundsInRoot()
+            assertEquals(room.bottom.value, compose.onNodeWithTag(last).getUnclippedBoundsInRoot().bottom.value, 2f)
+            assertEquals(640f, (room.bottom - room.top).value, 2f)
+        }
     }
 
     @Test

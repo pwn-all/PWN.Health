@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -204,13 +205,23 @@ private fun ScrollableState.hidden(): Float = when {
 
     this is LazyListState -> layoutInfo.run {
         val rows = visibleItemsInfo
-        if (rows.size < totalItemsCount) return@run Float.MAX_VALUE
         val room = viewportEndOffset - afterContentPadding
-        (rows.last().offset + rows.last().size - rows.first().offset - room).coerceAtLeast(0).toFloat()
+        rows.maxOfOrNull { it.offset + it.size }.hidden(rows.firstOrNull()?.offset, room, rows.size < totalItemsCount)
+    }
+
+    this is LazyGridState -> layoutInfo.run {
+        val rows = visibleItemsInfo
+        val room = viewportEndOffset - afterContentPadding
+        val foot = rows.maxOfOrNull { it.offset.y + it.size.height }
+        foot.hidden(rows.firstOrNull()?.offset?.y, room, rows.size < totalItemsCount)
     }
 
     else -> Float.MAX_VALUE
 }
+
+/** The same for rows from [head] to this in a [room]: all there is while there are [more] than are laid out. */
+private fun Int?.hidden(head: Int?, room: Int, more: Boolean): Float =
+    if (this == null || head == null || more) Float.MAX_VALUE else (this - head - room).coerceAtLeast(0).toFloat()
 
 internal val LocalHeroPage = compositionLocalOf<HeroPage?> { null }
 
