@@ -318,4 +318,15 @@ jobs:
             mapping/**/*-mapping.txt.gz
           fail_on_unmatched_files: true
           prerelease: ${{ contains(github.ref_name, '-') }}
+          draft: ${{ contains(github.ref_name, '-') }}
           body_path: ${{ runner.temp }}/notes.md
+
+      # The action publishes a pre-release before it uploads the files, and a published release here is
+      # immutable and takes none. So a test release is filled as a draft and published after.
+      - name: Publish the test release
+        if: ${{ contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release edit "$TAG" --draft=false --prerelease

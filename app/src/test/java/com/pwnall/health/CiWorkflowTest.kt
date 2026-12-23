@@ -101,6 +101,11 @@ class CiWorkflowTest {
         }
         val published = step("Publish a release for a version tag")
         assertTrue(published, "prerelease: \${{ contains(github.ref_name, '-') }}" in published)
+        // An immutable release takes no files once it is out: they go into a draft, which is then published.
+        assertTrue(published, "draft: \${{ contains(github.ref_name, '-') }}" in published)
+        val out = step("Publish the test release")
+        assertTrue(out, "if: \${{ contains(github.ref_name, '-') }}" in out)
+        assertTrue(out, "run: gh release edit \"\$TAG\" --draft=false --prerelease" in out)
         val release = File("build.gradle.kts").readText().substringAfter("        release {")
         assertTrue(
             "applicationIdSuffix = \".preview\"" in
