@@ -421,6 +421,9 @@ class RoutineTest {
         assertEquals(400.0, totals.liftedKg, 1e-9)
         assertEquals(40 + 30 + 60, totals.workSeconds)
         assertEquals(75 + 100, totals.restSeconds)
+        // The energy the end page says is the energy the journal wrote down.
+        val rows = sessionRows(NamedResources(), profile, outcomes, LocalDate.now(), 0L)
+        assertEquals(rows.sumOf { it.calories }, sessionKcal(summary, profile), 1e-9)
         // Kept as text through a turn of the phone, and read back the same.
         val saved = with(DoneExercisesSaver) { SaverScope { true }.save(summary) }
         assertEquals(summary, DoneExercisesSaver.restore(checkNotNull(saved)))

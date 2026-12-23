@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -444,7 +445,7 @@ private fun samePickerWeight(weightKg: Double, prefillKg: Double?): Boolean {
 }
 
 /** How long one greeting stands still before the next takes its place. */
-private const val GREETING_HOLD_MS = 1_500L
+private const val GREETING_HOLD_MS = 2_800L
 
 /**
  * Hello in every language the app is translated into.
@@ -489,9 +490,9 @@ internal fun greetingsFor(language: String): List<String> {
 /**
  * The first screen: one word in dots, changing, over the app's name and what it is.
  *
- * The word does not cut to the next one: its dots go over into it. It keeps going round all sixteen for
- * as long as the page is open — a welcome, decorative and carrying no figure. A tap anywhere goes on,
- * as the button does.
+ * The word does not cut to the next one: a wind takes its dots and lays the next one down
+ * ([GreetingScene]). It keeps going round all sixteen for as long as the page is open — a welcome,
+ * decorative and carrying no figure. A tap anywhere goes on, as the button does.
  *
  * One thing may stand over it, on a phone whose keystore would not answer for the key of an
  * encrypted record ([SetAside.OWN]). The record was set aside whole and the app began an empty
@@ -518,7 +519,7 @@ private fun HelloScreen(onNext: () -> Unit) {
         if (animationsOff(context)) return@LaunchedEffect
         while (true) {
             delay(GREETING_HOLD_MS)
-            index = (index + 1) % greetings.size
+            index++
         }
     }
     // Read once, as the profile reads it, and off the main thread: the files are looked for, not watched.
@@ -530,9 +531,13 @@ private fun HelloScreen(onNext: () -> Unit) {
     val resources = LocalResources.current
 
     Column(Modifier.fillMaxSize().pointerInput(onNext) { detectTapGestures { onNext() } }) {
-        // A word every second and a half is a word a screen reader would talk over for ever,
+        // A word every few seconds is a word a screen reader would talk over for ever,
         // and none of the sixteen is information anybody needs: the drawing says nothing to it.
-        PwnHero("", scene = LettersScene(greetings[index]), share = 0.5f)
+        val word = remember(greetings, index) {
+            val before = if (index > 0) greetings[(index - 1) % greetings.size] else null
+            GreetingScene(before, greetings[index % greetings.size])
+        }
+        PwnHero("", scene = word, share = 0.5f)
         Column(
             Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState())
                 .padding(horizontal = 28.dp),
@@ -693,8 +698,10 @@ private fun AgeScreen(
     // One tick for the three wheels, held by the page: the day and month wheels are rebuilt while
     // another wheel turns, and each would build a SoundPool of its own every time it was.
     val tick = rememberRulerTick()
+    val still = standsStill()
     OnboardingPage(
         title = stringResource(R.string.age_title),
+        still = still,
         scene = if (year == BIRTH_UNSET) IconScene(Icons.Outlined.Cake) else LettersScene(year.toString()),
         share = 0.35f,
         lead = stringResource(R.string.age_body),
@@ -717,13 +724,18 @@ private fun AgeScreen(
         val spoken = picked?.format(spokenFormat)
             ?: stringResource(R.string.visit_not_set)
         val order = remember(locale) { birthWheelOrder(locale) }
-        Box(Modifier.semantics { contentDescription = spoken }) {
+        val room = if (still) Modifier.weight(1f) else Modifier.height(WHEEL_HEIGHT)
+        BoxWithConstraints(
+            room.semantics { contentDescription = spoken },
+            contentAlignment = Alignment.Center,
+        ) {
+            val row = (maxHeight / WHEEL_ROWS).coerceIn(WHEEL_ROW, TALLEST_ROW)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Recreate a shortened wheel so February cannot retain a centred 31st. The key is also
                 // the last row [keptBirthRow] is told about, so a wheel never outlives the one it knows.
                 order.forEach { field ->
                     when (field) {
-                        'd' -> Box(Modifier.weight(0.8f).heightIn(max = WHEEL_HEIGHT)) {
+                        'd' -> Box(Modifier.weight(0.8f)) {
                             androidx.compose.runtime.key(lastDay) {
                                 Wheel(
                                     listOf(BIRTH_UNSET) + (1..lastDay),
@@ -731,11 +743,12 @@ private fun AgeScreen(
                                     { if (it == BIRTH_UNSET) BIRTH_UNSET_ROW else it.toString() },
                                     { day = keptBirthRow(it, day, lastDay) },
                                     tick,
+                                    row,
                                 )
                             }
                         }
 
-                        'M' -> Box(Modifier.weight(1.2f).heightIn(max = WHEEL_HEIGHT)) {
+                        'M' -> Box(Modifier.weight(1.2f)) {
                             androidx.compose.runtime.key(lastMonth) {
                                 Wheel(
                                     listOf(BIRTH_UNSET) + (1..lastMonth),
@@ -750,17 +763,19 @@ private fun AgeScreen(
                                     },
                                     { month = keptBirthRow(it, month, lastMonth) },
                                     tick,
+                                    row,
                                 )
                             }
                         }
 
-                        else -> Box(Modifier.weight(1f).heightIn(max = WHEEL_HEIGHT)) {
+                        else -> Box(Modifier.weight(1f)) {
                             Wheel(
                                 birthYears(today),
                                 year,
                                 { if (it == BIRTH_UNSET) BIRTH_UNSET_ROW else it.toString() },
                                 { year = it },
                                 tick,
+                                row,
                             )
                         }
                     }
@@ -769,23 +784,29 @@ private fun AgeScreen(
         }
         // The age the wheels add up to, rolling as they turn: the one figure on the page the person
         // can check at a glance, and the one the rest of the app is going to read. Not drawn until
-        // they add up to a date: an age under blank wheels would be an answer nobody has given.
-        if (picked != null) {
-            val age = ageOn(today.toString(), picked.toString())
-            Spacer(Modifier.height(12.dp))
-            RollingFigure(
-                pluralStringResource(R.plurals.labs_years, age, age),
-                age.toDouble(),
-                MaterialTheme.typography.headlineSmall
-                    .copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                Modifier.align(Alignment.CenterHorizontally),
-            )
+        // they add up to a date: an age under blank wheels would be an answer nobody has given. Its line is
+        // kept from the start, so the wheels do not move under the finger as it comes.
+        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp).heightIn(min = AGE_LINE)) {
+            if (picked != null) {
+                val age = ageOn(today.toString(), picked.toString())
+                RollingFigure(
+                    pluralStringResource(R.plurals.labs_years, age, age),
+                    age.toDouble(),
+                    MaterialTheme.typography.headlineSmall
+                        .copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                )
+            }
         }
     }
 }
 
-/** Three rows of a wheel, the chosen one in the middle: what the page has room for under its drawing. */
-private val WHEEL_HEIGHT = 156.dp
+/** Three rows of a wheel, the chosen one in the middle: what it gets on a page that scrolls. */
+private val WHEEL_HEIGHT = WHEEL_ROW * 3
+
+/** On a page that does not, the wheels take all the room down to the button, in rows up to this tall. */
+private val TALLEST_ROW = 76.dp
+
+private val AGE_LINE = 44.dp
 
 /**
  * The order the day ('d'), month ('M') and year ('y') wheels stand in: the order [pattern], the
@@ -968,8 +989,10 @@ private fun HeightScreen(
     // 170 cm it came from, which would pin the imperial ruler to one value no matter the drag.
     val value = if (imperial) (heightCm / CENTIMETRES_IN_AN_INCH).roundToInt() else heightCm
     val tick: (Int) -> String = { if (imperial) "${it / 12}′ ${it % 12}″" else it.toString() }
+    val still = standsStill()
     OnboardingPage(
         title = stringResource(R.string.height),
+        still = still,
         scene = LettersScene(tick(value)),
         action = {
             FootButton(stringResource(R.string.common_next), onClick = onNext)
@@ -989,6 +1012,8 @@ private fun HeightScreen(
                 onHeightCm((if (imperial) (it * CENTIMETRES_IN_AN_INCH).roundToInt() else it).coerceIn(50, 250))
             },
             label = tick,
+            // The page's whole question: the rod runs down to the button.
+            modifier = if (still) Modifier.weight(1f) else Modifier,
             // Said with the value: TalkBack reaches the ruler on its own, after the heading has gone by.
             name = stringResource(R.string.height),
         )

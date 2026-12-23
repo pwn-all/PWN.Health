@@ -37,6 +37,13 @@ class OnboardingShotsTest {
         val dir = ScreenShots.shotsDir()
         compose.setContent { Themed(dark = dark) { OnboardingScreen(onComplete = {}) } }
         compose.shoot(dir, "$prefix-01-hello")
+        // The wind that carries one greeting into the next.
+        if (films) {
+            compose.mainClock.autoAdvance = false
+            compose.mainClock.advanceTimeBy(1_300)
+            compose.film(dir, "$prefix-film-hello", count = 18, stepMs = 100)
+            compose.mainClock.autoAdvance = true
+        }
         compose.onRoot().performClick()
         val pages = listOf("ahead", "age", "sex", "height", "weight", "allergy", "steps", "access")
         pages.forEachIndexed { index, name ->

@@ -23,7 +23,7 @@ Newest first. Each entry says what changed and, where the change is not self-evi
   a day's or a month's achievements can be shared as a picture.
 - **Workouts.** Exercises move as sharp dots. A tap on one opens it full screen with its steps in words
   and the muscles it works. During a set the sheet drops to the Stop button and comes back after it.
-  History and personal records have a page.
+  The last page says how much energy the workout took. History and personal records have a page.
 - **Walks.** The map is drawn in dots, live and in the history, and turns, tilts and flies over the
   route. The height and speed charts and the map show the same point.
 - **Bluetooth.** The devices nearby are found on a radar, searched by name and filtered by kind.

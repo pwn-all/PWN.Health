@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -34,11 +37,13 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +71,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -101,8 +107,10 @@ internal class HeroState(ground: PwnGround, scrolled: MutableFloatState) {
     var shown by mutableFloatStateOf(1f)
     private var arrived = false
 
-    /** How far the sheet has been scrolled up over the field, out of [range]. */
+    /** How far the sheet has been scrolled up over the field, out of [range]; [laid] as the page was last measured. */
     var gone by scrolled
+    var laid = 0f
+        private set
     var range = 0f
         private set
 
@@ -114,6 +122,7 @@ internal class HeroState(ground: PwnGround, scrolled: MutableFloatState) {
     /** The page has been measured: [height] is where its sheet begins now, [floor] where it rests. */
     fun lay(roof: Float, floor: Float, height: Float, range: Float) {
         this.range = range
+        laid = gone
         edge = height
         if (!arrived) {
             arrived = true
@@ -148,7 +157,10 @@ internal class HeroState(ground: PwnGround, scrolled: MutableFloatState) {
 /** The top of the page being composed, for what stands on its field; null outside of one. */
 internal val LocalHero = compositionLocalOf<HeroState?> { null }
 
-/** The page a [PwnHero] belongs to: its sheet, and the scroll that carries the sheet over the field. */
+/**
+ * The page a [PwnHero] belongs to: its sheet, and the scroll that carries the sheet over the field. The sheet
+ * rises only for rows it still hides: one whose rows all fit stands still, and none leaves bare sheet under them.
+ */
 @Stable
 internal class HeroPage(val stage: DotStage?) : NestedScrollConnection {
     var hero by mutableStateOf<HeroState?>(null)
@@ -156,21 +168,48 @@ internal class HeroPage(val stage: DotStage?) : NestedScrollConnection {
     /** How far a back gesture has drawn the sheet down, 0 to 1. */
     val back = Animatable(0f)
 
+    /** The page's own scrolls ([RegisterPanelScroll]). A wheel or a list inside the page is none of them. */
+    val scrolls = mutableStateListOf<ScrollableState>()
+
+    /** Whether the sheet stands higher than its rows need: they have become fewer since it was raised. */
+    val loose: Boolean
+        get() = (hero?.gone ?: 0f) > 0f && scrolls.isNotEmpty() &&
+            scrolls.none { it.isScrollInProgress || it.hidden() > 0f }
+
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         val hero = hero ?: return Offset.Zero
+        val hidden = scrolls.filter { it.isScrollInProgress }.maxOfOrNull { it.hidden() } ?: return Offset.Zero
         if (available.y >= 0f) return Offset.Zero
         val before = hero.gone
-        hero.gone = (before - available.y).coerceAtMost(hero.range)
+        // What it has risen by since the rows were measured is not in their count yet.
+        val left = (hidden - (before - hero.laid)).coerceIn(0f, (hero.range - before).coerceAtLeast(0f))
+        hero.gone = before + (-available.y).coerceAtMost(left)
         return Offset(0f, before - hero.gone)
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         val hero = hero ?: return Offset.Zero
-        if (available.y <= 0f) return Offset.Zero
+        if (available.y <= 0f || scrolls.none { it.isScrollInProgress }) return Offset.Zero
         val before = hero.gone
         hero.gone = (before - available.y).coerceAtLeast(0f)
         return Offset(0f, before - hero.gone)
     }
+}
+
+/** How much more there is of a scroll's rows than it shows, in pixels: all of it for a list not seen whole. */
+private fun ScrollableState.hidden(): Float = when {
+    this is ScrollState -> maxValue.toFloat()
+
+    !canScrollForward && !canScrollBackward -> 0f
+
+    this is LazyListState -> layoutInfo.run {
+        val rows = visibleItemsInfo
+        if (rows.size < totalItemsCount) return@run Float.MAX_VALUE
+        val room = viewportEndOffset - afterContentPadding
+        (rows.last().offset + rows.last().size - rows.first().offset - room).coerceAtLeast(0).toFloat()
+    }
+
+    else -> Float.MAX_VALUE
 }
 
 internal val LocalHeroPage = compositionLocalOf<HeroPage?> { null }
@@ -339,6 +378,16 @@ private fun HeroEntrance(hero: HeroState, page: HeroPage?, stage: DotStage?) {
             if (page?.hero === hero) page.hero = null
             stage?.lastEdge = hero.edge + hero.slide
             stage?.leave(hero)
+        }
+    }
+    LaunchedEffect(hero, page) {
+        // Slowly at first: a sheet that stands just as high as its rows need is not seen to move at all.
+        snapshotFlow { page?.loose == true }.collectLatest { loose ->
+            var step = 1f
+            while (loose && hero.gone > 0f) {
+                withFrameNanos { hero.gone = (hero.gone - step).coerceAtLeast(0f) }
+                step *= 1.4f
+            }
         }
     }
     LaunchedEffect(hero) {

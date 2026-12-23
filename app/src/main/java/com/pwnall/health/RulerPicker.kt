@@ -122,7 +122,7 @@ internal fun RulerPicker(
     // the keyboard's arrows. The strip stops coasting and lands on the value asked for.
     val jump: (Int) -> Unit = {
         motion.stop()
-        motion.fling(0f, false)
+        motion.fling(0f)
         onValue(it)
     }
 
@@ -367,7 +367,7 @@ internal fun VerticalRulerPicker(
     val decreaseLabel = stringResource(R.string.ruler_decrease)
     val jump: (Int) -> Unit = {
         motion.stop()
-        motion.fling(0f, false)
+        motion.fling(0f)
         onValue(it)
     }
 

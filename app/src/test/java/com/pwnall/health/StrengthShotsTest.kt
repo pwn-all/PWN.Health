@@ -134,6 +134,7 @@ class StrengthShotsTest {
                         Modifier,
                         logged = 2,
                         exercises = exercises,
+                        kcalOf = { 184.0 },
                         imperial = false,
                         sex = "FEMALE",
                         onClose = {},

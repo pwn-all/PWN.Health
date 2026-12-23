@@ -8,7 +8,7 @@ import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class RulerMotionTest {
     @Test
@@ -25,36 +25,44 @@ class RulerMotionTest {
     }
 
     @Test
-    fun strongThrowsKeepTheirDirectionAndCoastUntilStopped() {
-        assertTrue(rulerCoastSpeed(60f, 30f, true) > 0f)
-        assertTrue(rulerCoastSpeed(-60f, 30f, true) < 0f)
-        assertTrue(rulerCoastSpeed(120f, 2f, true) > rulerCoastSpeed(30f, 2f, true))
-        assertTrue(abs(rulerCoastSpeed(20f, 8f, false)) < 0.5f)
-        assertTrue(rulerCoastSpeed(10_000f, 0f, true) <= 180f)
+    fun aThrowRunsOnInItsDirectionAndIsAtRestOnATickWithinASecondAndAHalf() = runBlocking {
+        val clock = BroadcastFrameClock()
+        for (thrown in listOf(60f, -60f, 10_000f)) {
+            val picked = mutableListOf<Int>()
+            val motion = RulerMotion(100, 500, CoroutineScope(coroutineContext + clock), picked::add)
+            motion.fling(thrown)
+            clock.run(SECOND_AND_A_HALF)
+            assertTrue(!motion.moving)
+            assertEquals(motion.position, picked.last().toFloat(), 0f)
+            assertEquals(if (thrown > 100) 153f else 100f + (thrown / 4.5f).roundToInt(), motion.position, 0f)
+        }
     }
 
     @Test
-    fun flingAdvancesAcrossFramesAndTouchStopsIt() = runBlocking {
+    fun touchStopsAThrow() = runBlocking {
         val clock = BroadcastFrameClock()
-        val picked = mutableListOf<Int>()
-        val motion = RulerMotion(50, 500, CoroutineScope(coroutineContext + clock), picked::add)
-        motion.fling(60f, true)
-        yield()
-        repeat(100) { frame ->
-            clock.sendFrame(frame * 16_000_000L)
-            yield()
-        }
-        assertTrue(motion.position > 65f)
+        val motion = RulerMotion(50, 500, CoroutineScope(coroutineContext + clock)) {}
+        motion.fling(120f)
+        clock.run(20)
         assertTrue(motion.moving)
+        assertTrue(motion.position > 55f)
         motion.stop()
         yield()
         val stopped = motion.position
-        repeat(50) { frame ->
-            clock.sendFrame((100 + frame) * 16_000_000L)
-            yield()
-        }
+        clock.run(50)
         assertEquals(stopped, motion.position, 0f)
         assertTrue(!motion.moving)
+    }
+
+    private var at = 0L
+
+    private suspend fun BroadcastFrameClock.run(frames: Int) {
+        yield()
+        repeat(frames) {
+            at += 16_000_000L
+            sendFrame(at)
+            yield()
+        }
     }
 
     @Test
@@ -101,7 +109,7 @@ class RulerMotionTest {
         motion.drag(0.25f)
         motion.sync(7)
         assertEquals(7.25f, motion.position, 0f)
-        motion.fling(0f, false)
+        motion.fling(0f)
         motion.sync(8)
         assertEquals(8f, motion.position, 0f)
     }
@@ -115,7 +123,7 @@ class RulerMotionTest {
     fun aRulerHaltedWithNoFingerOnItStillTakesTheNextValue() = runBlocking {
         val clock = BroadcastFrameClock()
         val motion = RulerMotion(5, 500, CoroutineScope(coroutineContext + clock)) { }
-        motion.fling(60f, true)
+        motion.fling(60f)
         yield()
         repeat(10) { frame ->
             clock.sendFrame(frame * 16_000_000L)
@@ -126,5 +134,10 @@ class RulerMotionTest {
         motion.sync(7)
         assertEquals(7f, motion.position, 0f)
         assertTrue(!motion.moving)
+    }
+
+    private companion object {
+        /** In frames of 16 ms. */
+        const val SECOND_AND_A_HALF = 94
     }
 }

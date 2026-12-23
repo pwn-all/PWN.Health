@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -71,6 +72,8 @@ internal fun OnboardingPage(
     action: @Composable () -> Unit,
     lead: String? = null,
     share: Float = 0.38f,
+    /** The rows take the room between the drawing and the button and never scroll: see [standsStill]. */
+    still: Boolean = false,
     over: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -98,7 +101,8 @@ internal fun OnboardingPage(
             },
         )
         Column(
-            Modifier.weight(1f).fillMaxWidth().panelVerticalScroll(rememberScrollState())
+            Modifier.weight(1f).fillMaxWidth()
+                .then(if (still) Modifier else Modifier.panelVerticalScroll(rememberScrollState()))
                 .padding(horizontal = 20.dp).padding(bottom = 12.dp),
         ) {
             lead?.let {
@@ -114,6 +118,13 @@ internal fun OnboardingPage(
         action()
     }
 }
+
+/**
+ * Whether a page of wheels or of a rod can do without scrolling, so that a finger turns them and nothing else:
+ * everywhere but in a short window or at the largest letters, where the words would leave them no room.
+ */
+@Composable
+internal fun standsStill(): Boolean = heroFits() && LocalDensity.current.fontScale <= 1.3f
 
 /**
  * One segment per question, filled up to and including the one on screen.

@@ -158,6 +158,7 @@ fun RoutinesScreen(
     }
     BackHandler(enabled = page == RoutinePage.VIEW) { page = RoutinePage.LIST }
 
+    val kcalOf = { done: List<DoneExercise> -> sessionKcal(done, profile) }
     val ofOne = page == RoutinePage.EDIT || page == RoutinePage.VIEW || page == RoutinePage.PLAY
     when {
         // A page of one template, come back after a turn of the phone before the template was read again: shown
@@ -190,6 +191,7 @@ fun RoutinesScreen(
             rows = openRows,
             imperial = profile.imperial,
             sex = profile.sex,
+            kcalOf = kcalOf,
             onLog = { outcomes, endedAt ->
                 logSession(context, db, profile, outcomes, dayOf(endedAt), session = open.name, finishedAt = endedAt)
             },
@@ -203,6 +205,7 @@ fun RoutinesScreen(
                 imperial = profile.imperial,
                 sex = profile.sex,
                 restingKcalPerHour = profile.restingKcalPerHour(),
+                kcalOf = kcalOf,
                 onLog = { outcomes, endedAt ->
                     val freestyle = resources.getString(R.string.routines_freestyle)
                     val day = dayOf(endedAt)
@@ -221,6 +224,7 @@ fun RoutinesScreen(
                 day = day,
                 imperial = profile.imperial,
                 sex = profile.sex,
+                kcalOf = kcalOf,
                 onLog = { outcomes, note -> logSession(context, db, profile, outcomes, day, note) },
                 onClose = onBack,
             )

@@ -44,6 +44,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * What a screen reader is handed by the controls this app draws itself, read off the composed
@@ -244,5 +247,28 @@ class ControlSemanticsTest {
     private companion object {
         /** Long enough for a wheel to come to rest on the row it was sent to. */
         const val SETTLE_MS = 1_500L
+    }
+
+    /** Once round a knob is once through its steps, more to the right, and past the last comes the first. */
+    @Test
+    fun aKnobGoesRoundWithoutAnEnd() {
+        val picked = mutableListOf<Int>()
+        var at by mutableIntStateOf(0)
+        compose.setContent {
+            PwnKnob(count = 5, at = at, onAt = { picked += it.also { to -> at = to } }, label = "Pace", unit = "")
+        }
+        val degree = PI.toFloat() / 180
+        fun place(turned: Int, across: Float) = Offset(
+            across / 2 + across / 3 * sin(turned * degree),
+            across / 2 - across / 3 * cos(turned * degree),
+        )
+        val knob = compose.onNodeWithContentDescription("Pace")
+        knob.performTouchInput { down(place(0, width.toFloat())) }
+        for (turned in 10..360 step 10) {
+            knob.performTouchInput { moveTo(place(turned, width.toFloat())) }
+            compose.waitForIdle()
+        }
+        knob.performTouchInput { up() }
+        assertEquals(listOf(1, 2, 3, 4, 0), picked)
     }
 }

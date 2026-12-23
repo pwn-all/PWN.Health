@@ -264,6 +264,11 @@ internal class DotField {
         again = true
     }
 
+    /** Asks for another frame of a drawing that moves by itself and will come to an end. */
+    fun goOn() {
+        again = true
+    }
+
     /** The window's size. True when it changed and everything has to be laid out again. */
     fun resize(width: Float, height: Float): Boolean {
         if (width == this.width && height == this.height) return false

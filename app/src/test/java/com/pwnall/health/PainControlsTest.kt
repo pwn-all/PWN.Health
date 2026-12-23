@@ -109,11 +109,21 @@ class PainControlsTest {
     fun aTurnIsNotTakenBackWhenTheFingerLifts() {
         knob()
         dial.performTouchInput {
-            swipe(topCenter.copy(y = height * 0.1f), centerLeft.copy(x = width * 0.1f), durationMillis = 300)
+            swipe(topCenter.copy(y = height * 0.1f), centerRight.copy(x = width * 0.9f), durationMillis = 300)
         }
         compose.waitForIdle()
         assertTrue("the knob did not turn: $told", lasted > PAIN_DURATIONS[4])
         assertEquals(told.last(), lasted)
         assertEquals("the old length came back: $told", told.sorted(), told)
+    }
+
+    @Test
+    fun aTurnPastTheShortestLengthIsNotTheLongest() {
+        knob()
+        dial.performTouchInput {
+            swipe(topCenter.copy(y = height * 0.1f), centerLeft.copy(x = width * 0.1f), durationMillis = 300)
+        }
+        compose.waitForIdle()
+        assertEquals(PAIN_DURATIONS.first(), lasted)
     }
 }

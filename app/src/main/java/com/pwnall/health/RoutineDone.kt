@@ -87,6 +87,15 @@ internal fun sessionTotals(exercises: List<DoneExercise>): SessionTotals = Sessi
     restSeconds = exercises.sumOf { exercise -> exercise.restAfter + exercise.sets.sumOf { it.restSeconds } },
 )
 
+/** The energy [exercises] took [profile], by the figures the journal writes each with ([sessionRows]). */
+internal fun sessionKcal(exercises: List<DoneExercise>, profile: UserProfile): Double = exercises.sumOf { exercise ->
+    val spec = ACTIVITY_CATALOG.firstOrNull { it.code == exercise.code } ?: return@sumOf 0.0
+    val loads = exercise.sets.mapNotNull { it.loadKg?.takeIf { kg -> kg > 0.0 } }
+    val met = loadedMet(spec.code, spec.met, profile.weightKg, loads.average().takeIf { loads.isNotEmpty() })
+    val seconds = exercise.restAfter + exercise.sets.sumOf { it.seconds + it.restSeconds }
+    if (exercise.sets.isEmpty()) 0.0 else netActivityCalories(met, profile.restingKcalPerHour(), seconds / 60.0)
+}
+
 /** A set of reps as the records measure it; the end page keeps no moment for it. */
 private fun RoutineSet.strength() = StrengthSet(loadKg ?: 0.0, reps, 0L)
 
@@ -194,6 +203,8 @@ internal fun SessionDone(
     modifier: Modifier,
     logged: Int,
     exercises: List<DoneExercise>,
+    /** What the exercises cost in kcal ([sessionKcal]). */
+    kcalOf: (List<DoneExercise>) -> Double,
     imperial: Boolean,
     sex: String,
     onClose: () -> Unit,
@@ -226,7 +237,7 @@ internal fun SessionDone(
                 .padding(horizontal = GYM_SIDE),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            if (exercises.isNotEmpty()) SessionFigures(exercises, imperial)
+            if (exercises.isNotEmpty()) SessionFigures(exercises, kcalOf, imperial)
             NewRecordsCard(broken, imperial)
             exercises.forEachIndexed { at, exercise ->
                 ExerciseDone(exercise, imperial, badges[at]) { technique = it.code }
@@ -244,9 +255,14 @@ internal fun SessionDone(
 
 /** The session in figures, under a yellow cup: the largest counts up as the page opens. */
 @Composable
-private fun SessionFigures(exercises: List<DoneExercise>, imperial: Boolean) {
+private fun SessionFigures(
+    exercises: List<DoneExercise>,
+    kcalOf: (List<DoneExercise>) -> Double,
+    imperial: Boolean,
+) {
     val resources = LocalResources.current
     val totals = remember(exercises) { sessionTotals(exercises) }
+    val kcal = remember(exercises) { kcalOf(exercises).roundToInt() }
     val lifted = totals.liftedKg > 0
     val unit = stringResource(loadUnitRes(imperial))
     val sets = exercises.sumOf { it.sets.size }
@@ -267,15 +283,24 @@ private fun SessionFigures(exercises: List<DoneExercise>, imperial: Boolean) {
                         durationText(resources, it)
                     }
                 }
-                StatRow(
-                    listOfNotNull(
-                        "$sets" to stringResource(R.string.editor_sets),
-                        durationText(resources, totals.workSeconds)
-                            .takeIf { lifted }?.let { it to stringResource(R.string.routines_total_work) },
-                        durationText(resources, totals.restSeconds)
-                            .takeIf { totals.restSeconds > 0 }?.let { it to stringResource(R.string.workout_rest) },
-                    ),
+                val done = listOf(
+                    "${kcal.toLong().formatted()} ${stringResource(R.string.unit_kcal)}" to
+                        stringResource(R.string.track_burned),
+                    "$sets" to stringResource(R.string.editor_sets),
                 )
+                val times = listOfNotNull(
+                    durationText(resources, totals.workSeconds)
+                        .takeIf { lifted }?.let { it to stringResource(R.string.routines_total_work) },
+                    durationText(resources, totals.restSeconds)
+                        .takeIf { totals.restSeconds > 0 }?.let { it to stringResource(R.string.workout_rest) },
+                )
+                // Four in a row would each be too narrow for its words.
+                if (times.size > 1) {
+                    StatRow(done)
+                    StatRow(times)
+                } else {
+                    StatRow(done + times)
+                }
                 if (totals.workSeconds > 0 && totals.restSeconds > 0) {
                     PwnMeter(totals.workSeconds / (totals.workSeconds + totals.restSeconds).toFloat())
                 }

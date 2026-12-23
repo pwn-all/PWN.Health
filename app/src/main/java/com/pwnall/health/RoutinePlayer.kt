@@ -446,6 +446,7 @@ internal fun RoutinePlayer(
     rows: List<RoutineExercise>,
     imperial: Boolean,
     sex: String,
+    kcalOf: (List<DoneExercise>) -> Double,
     onLog: suspend (outcomes: List<RoutineOutcome>, endedAt: Long) -> Int,
     onAtStake: (Boolean) -> Unit,
     onClose: () -> Unit,
@@ -729,7 +730,7 @@ internal fun RoutinePlayer(
     }
     val current = phases.getOrNull(phase)
     if (logged >= 0 || current == null) {
-        SessionDone(modifier, logged, finished, imperial, sex, onClose, recordsBefore)
+        SessionDone(modifier, logged, finished, kcalOf, imperial, sex, onClose, recordsBefore)
         return
     }
     val left = (current.seconds * 1_000L - stretchRan(pausedRan, startedAt, now)).coerceAtLeast(0)

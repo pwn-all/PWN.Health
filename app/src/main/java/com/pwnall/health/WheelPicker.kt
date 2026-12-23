@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -219,6 +220,10 @@ internal fun clockText(minuteOfDay: Int): String {
  */
 internal fun hourText(hour: Int): String = String.format(Locale.ROOT, "%02d:00", hour)
 
+/** A wheel's row, and how many of them it shows at most. */
+internal val WHEEL_ROW = 52.dp
+internal const val WHEEL_ROWS = 5
+
 /**
  * The wheel itself, without the dialog around it. Onboarding puts it straight on the page — a
  * question whose whole content is one measurement has nothing to open a dialog from.
@@ -236,8 +241,10 @@ internal fun Wheel(
      * turns — the day wheel, for each month passed — would build one and release one at every step.
      */
     tick: () -> Unit = rememberRulerTick(),
+    /** How tall a row stands. A wheel that is a page's whole question asks for taller ones, with letters to match. */
+    itemHeight: Dp = WHEEL_ROW,
 ) {
-    val itemHeight = 52.dp
+    val large = itemHeight > WHEEL_ROW
     val initialIndex = values.indexOf(selected).coerceAtLeast(0)
     val state = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val fling = rememberSnapFlingBehavior(lazyListState = state)
@@ -267,10 +274,10 @@ internal fun Wheel(
     // Two rows over the chosen one and two under it, or as many as a short window leaves room for: the list's
     // own padding is what puts a row in the middle, so it follows the height there really is.
     BoxWithConstraints(
-        Modifier.fillMaxWidth().heightIn(max = itemHeight * 5),
+        Modifier.fillMaxWidth().heightIn(max = itemHeight * WHEEL_ROWS),
         contentAlignment = Alignment.Center,
     ) {
-        val wheelHeight = minOf(maxHeight, itemHeight * 5)
+        val wheelHeight = minOf(maxHeight, itemHeight * WHEEL_ROWS)
         // The band that frames the value. Its tonal fill is a step away from the dialog it sits on,
         // too slight to see in daylight, so an outline draws its edge: 3.61:1 on the dialog in
         // daylight and 4.32:1 by night, and more on the onboarding page.
@@ -309,11 +316,12 @@ internal fun Wheel(
                         }
                         .wrapContentHeight(Alignment.CenterVertically),
                     textAlign = TextAlign.Center,
-                    style = if (chosen) {
-                        MaterialTheme.typography.titleLarge
-                    } else {
-                        MaterialTheme.typography.bodyLarge
+                    style = when {
+                        chosen && large -> MaterialTheme.typography.headlineMedium
+                        chosen || large -> MaterialTheme.typography.titleLarge
+                        else -> MaterialTheme.typography.bodyLarge
                     },
+                    maxLines = 1,
                     color = if (chosen) {
                         MaterialTheme.colorScheme.onPrimaryContainer
                     } else {

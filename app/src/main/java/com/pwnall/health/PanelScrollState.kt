@@ -50,9 +50,14 @@ internal fun RegisterChildPanel(panel: PanelScrollState) {
 @Composable
 internal fun RegisterPanelScroll(state: ScrollableState) {
     val panel = LocalPanelScrollState.current
-    DisposableEffect(panel, state) {
+    val page = LocalHeroPage.current
+    DisposableEffect(panel, page, state) {
         panel?.register(state)
-        onDispose { panel?.unregister(state) }
+        page?.scrolls?.add(state)
+        onDispose {
+            panel?.unregister(state)
+            page?.scrolls?.remove(state)
+        }
     }
 }
 

@@ -1223,6 +1223,7 @@ internal fun PainLastedKnob(
             },
             label = stringResource(R.string.pain_lasted),
             unit = length,
+            ends = true,
             modifier = Modifier.whileFingerDown(onHeld)
                 .pointerInput(Unit) {
                     awaitEachGesture {

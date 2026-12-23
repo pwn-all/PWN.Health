@@ -282,7 +282,7 @@ class GymShotsTest {
                 PwnStage {
                     PwnSection(PwnGround.CORAL) {
                         PwnPage {
-                            FreestyleLog(Modifier, told, LocalDate.now(), false, "FEMALE", { _, _ -> 1 }) {}
+                            FreestyleLog(Modifier, told, LocalDate.now(), false, "FEMALE", { 120.0 }, { _, _ -> 1 }) {}
                         }
                     }
                 }

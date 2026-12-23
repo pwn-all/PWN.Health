@@ -322,8 +322,10 @@ internal fun BoxScope.HeroBars(
 
 /**
  * A knob to turn: the finger goes round it, the ticks turn under the mark at its top, and it stops on one
- * of [count] steps. [figure] and [unit] stand in its middle; [figure] left out, the word alone does, under
- * a [content] where the steps have a shape.
+ * of [count] steps, which are one whole turn of it, more to the right. It has no end: past the last step
+ * comes the first, unless [ends] — for a length, where a hair too far would turn minutes into days.
+ * [figure] and [unit] stand in its middle; [figure] left out, the word alone does, under a [content] where
+ * the steps have a shape.
  */
 @Composable
 internal fun PwnKnob(
@@ -334,13 +336,16 @@ internal fun PwnKnob(
     unit: String,
     modifier: Modifier = Modifier,
     figure: String? = null,
+    ends: Boolean = false,
     content: (@Composable () -> Unit)? = null,
 ) {
-    val step = min(36f, 320f / count)
+    val step = 360f / count
     val fine = max(1, (step / 7).roundToInt())
-    var turned by remember { mutableFloatStateOf(0f) }
+    // Where the knob stands, in steps and with every turn counted; [at] set from outside is gone to straight.
+    var stand by remember { mutableFloatStateOf(at.toFloat()) }
     var held by remember { mutableStateOf(false) }
-    val angle by animateFloatAsState(-(at + turned) * step, PwnMotion.fastSpatial(), label = "knob")
+    if (!held && stand.roundToInt().mod(count) != at) stand = at.toFloat()
+    val angle by animateFloatAsState(stand * step, PwnMotion.fastSpatial(), label = "knob")
     val now by rememberUpdatedState(at)
     val pick by rememberUpdatedState(onAt)
     val haptic = LocalHapticFeedback.current
@@ -364,26 +369,23 @@ internal fun PwnKnob(
                     // The knob is all finger: a page under it must not take the turn for a scroll.
                     down.consume()
                     held = true
-                    val from = now.toFloat()
                     var before = turn(down.position)
-                    var sum = 0f
                     while (true) {
                         val change = awaitPointerEvent().changes.first()
                         if (!change.pressed) break
                         change.consume()
                         val a = turn(change.position)
-                        sum += (a - before + 540) % 360 - 180
+                        stand += ((a - before + 540) % 360 - 180) / step
                         before = a
-                        val v = (from - sum / step).coerceIn(-0.35f, count - 0.65f)
-                        val next = v.roundToInt().coerceIn(0, count - 1)
+                        if (ends) stand = stand.coerceIn(0f, count - 1f)
+                        val next = stand.roundToInt().mod(count)
                         if (next != now) {
                             pick(next)
                             haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         }
-                        turned = v - next
                     }
                     held = false
-                    turned = 0f
+                    stand = stand.roundToInt().toFloat()
                 }
             }
             .drawBehind {
@@ -395,13 +397,8 @@ internal fun PwnKnob(
                 repeat(ticks) { i ->
                     val q = i / fine.toFloat()
                     val whole = i % fine == 0
-                    // Past the last step: the ring goes round, and is no place to turn to.
-                    val color = when {
-                        q > count - 1 -> scheme.outline.copy(alpha = 0.15f)
-                        q <= at + 0.01f -> scheme.primary
-                        else -> scheme.outline.copy(alpha = 0.6f)
-                    }
-                    rotate(angle + q * step) {
+                    val color = if (q <= at + 0.01f) scheme.primary else scheme.outline.copy(alpha = 0.6f)
+                    rotate(angle - q * step) {
                         drawLine(
                             color,
                             Offset(center.x, center.y - r + (if (whole) 10 else 14) * u),

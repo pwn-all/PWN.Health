@@ -27,14 +27,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
-import kotlin.math.sign
 
-/** Strong throws keep coasting until touched or the finite scale ends; small throws settle naturally. */
-internal fun rulerCoastSpeed(initial: Float, elapsedSeconds: Float, sustained: Boolean): Float {
-    val speed = abs(initial).coerceAtMost(180f)
-    val floor = if (sustained) (speed * 0.18f).coerceAtLeast(1.5f) else 0f
-    return initial.sign * (speed * exp(-elapsedSeconds * 1.6f)).coerceAtLeast(floor)
-}
+/** The fastest throw a ruler takes, in ticks a second, and how fast a throw dies down: the hardest in 1.4 s. */
+private const val FASTEST_THROW = 240f
+private const val THROW_DECAY = 4.5f
 
 internal class RulerMotion(
     initial: Int,
@@ -77,31 +73,29 @@ internal class RulerMotion(
         moveTo(position + delta)
     }
 
-    private fun moveTo(next: Float): Boolean {
-        val safe = next.coerceIn(0f, last.toFloat())
+    private fun moveTo(next: Float) {
         val before = position.roundToInt()
-        position = safe
-        if (safe.roundToInt() != before) select(safe.roundToInt())
-        return safe == next
+        position = next.coerceIn(0f, last.toFloat())
+        if (position.roundToInt() != before) select(position.roundToInt())
     }
 
-    fun fling(velocity: Float, sustained: Boolean) {
+    /** The finger lifts at [velocity] ticks a second: the strip runs on, slowing down onto one of its ticks. */
+    fun fling(velocity: Float) {
         dragging = false
         if (abs(velocity) < 0.5f) {
             position = position.roundToInt().toFloat()
             return
         }
+        val from = position
+        val thrown = velocity.coerceIn(-FASTEST_THROW, FASTEST_THROW) / THROW_DECAY
+        val to = (from + thrown).roundToInt().coerceIn(0, last).toFloat()
         moving = true
         animation = scope.launch {
             try {
                 val start = withFrameNanos { it }
-                var previous = start
-                while (true) {
-                    val now = withFrameNanos { it }
-                    val speed = rulerCoastSpeed(velocity, (now - start) / 1_000_000_000f, sustained)
-                    val delta = speed * ((now - previous) / 1_000_000_000f).coerceAtMost(0.05f)
-                    previous = now
-                    if (abs(speed) < 0.5f || !moveTo(position + delta)) break
+                while (abs(position - to) > 0.1f) {
+                    val seconds = (withFrameNanos { it } - start) / 1_000_000_000f
+                    moveTo(to + (from - to) * exp(-THROW_DECAY * seconds))
                 }
             } finally {
                 position = position.roundToInt().toFloat()
@@ -131,7 +125,6 @@ internal fun rememberRulerMotion(index: Int, last: Int, onIndex: (Int) -> Unit):
 
 @Composable
 internal fun Modifier.rulerDraggable(motion: RulerMotion, spacing: Float, orientation: Orientation): Modifier {
-    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 500f * density }
     val velocity = remember { RulerDragVelocity() }
     return draggable(
         state = rememberDraggableState {
@@ -145,8 +138,7 @@ internal fun Modifier.rulerDraggable(motion: RulerMotion, spacing: Float, orient
             motion.stop()
         },
         onDragStopped = {
-            val speed = velocity.released(it, SystemClock.uptimeMillis())
-            motion.fling(-speed / spacing, abs(speed) >= threshold)
+            motion.fling(-velocity.released(it, SystemClock.uptimeMillis()) / spacing)
         },
     )
 }

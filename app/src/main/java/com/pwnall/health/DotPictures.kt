@@ -449,6 +449,70 @@ internal class LettersScene(
     }
 }
 
+/**
+ * A greeting, and the way to it from the one before, [from]. A breath of wind goes over the field from side to
+ * side: it takes the dots of the old word up and off with it and lays the new one down behind it, and lights
+ * the dots it is passing.
+ */
+internal class GreetingScene(from: String?, word: String) : DotScene("greeting") {
+    private val last = from?.let { LettersScene(it) }
+    private val next = LettersScene(word)
+    private val was = DotSet()
+    private val will = DotSet()
+    private var laid = Float.NaN
+    private var begun = Float.NaN
+
+    override fun place(field: DotField, t: Float): Boolean {
+        val room = field.width + field.roof * 3 + field.floor * 7
+        if (laid != room) {
+            laid = room
+            last?.place(field, 0f)
+            was.copyFrom(field.now)
+            next.place(field, 0f)
+            will.copyFrom(field.now)
+        }
+        if (begun.isNaN()) begun = t
+        val time = t - begun
+        if (last == null || field.calm || time >= WIND_SECONDS) {
+            field.now.copyFrom(will)
+            return false
+        }
+        for (i in 0 until DOTS) blow(field, i, time)
+        field.goOn()
+        return false
+    }
+
+    private fun blow(field: DotField, i: Int, time: Float) {
+        val x = will.x[i]
+        val y = will.y[i]
+        // The front leans, and no two dots beside each other go at quite the same moment.
+        val lag = (x / field.width * 0.7f + y / field.floor * 0.15f + (i * 37 % 100) / 100f * 0.15f) * WIND_CROSSES
+        val at = ((time - lag) / WIND_PASSES).coerceIn(0f, 1f)
+        val leaving = at < 0.5f
+        val set = if (leaving) was else will
+        // How far the dot is from its place in the word it belongs to now: 0 in it, 1 gone with the wind.
+        val off = if (leaving) (at * 2) * (at * 2) else (2 - at * 2) * (2 - at * 2)
+        val drawn = set.r[i] > 1.2f
+        val way = (if (leaving) 1f else -1f) * off * if (drawn) 46f else 8f
+        val lit = drawn && at > 0f && at < 1f && off > 0.12f
+        field.now.put(
+            i,
+            x + way,
+            y - abs(way) * 0.55f + sin(x / 24 + time * 9) * 5 * off,
+            set.r[i] * (1 - off * 0.8f),
+            set.a[i] * (1 - off),
+            if (lit) DotTone.SUN.ordinal else set.tone[i],
+        )
+    }
+
+    private companion object {
+        /** How long the wind takes to cross the field, how long it holds one dot, and the two together. */
+        const val WIND_CROSSES = 0.75f
+        const val WIND_PASSES = 0.75f
+        const val WIND_SECONDS = WIND_CROSSES + WIND_PASSES
+    }
+}
+
 /** A line icon, filled up to the free room. */
 internal class IconScene(private val icon: ImageVector, private val tone: DotTone = DotTone.WHITE) :
     PictureScene("icon/${icon.name}", 104f, 104f, 104f) {

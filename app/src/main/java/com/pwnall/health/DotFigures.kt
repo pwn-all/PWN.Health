@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -15,7 +14,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 // Figures made of numbers: every dot of them has its own place, and says something.
 
@@ -831,7 +829,8 @@ internal class StarScene(key: String) : DotScene("star/$key") {
     override fun place(field: DotField, t: Float): Boolean {
         field.blank()
         val r = field.room(0.4f)
-        val y = field.middle()
+        // Its lowest points are nearer to the middle than its highest is.
+        val y = field.middle() + r * 0.09f
         val x = field.width / 2
         val spots = spots(r)
         val taken = order?.takeIf { laidFor == field.width + field.floor } ?: claim(field, spots.size).also {
@@ -846,14 +845,13 @@ internal class StarScene(key: String) : DotScene("star/$key") {
             // Out from the middle at once, then each to its place in the star.
             val out = smooth(0f, 0.45f, time)
             val home = smooth(0.35f + 0.35f * ((p * 53) % 100) / 100f, 1.5f, time)
-            val tone = if (sqrt(sx * sx + sy * sy) < r * 0.36f) DotTone.WHITE else DotTone.SUN
             field.now.put(
                 i,
                 x + mix(cos(a) * away * out, sx, home),
                 y + mix(sin(a) * away * out, sy, home),
-                mix(2f, 3.4f, home),
+                mix(2f, step(r) * 0.46f, home),
                 smooth(0f, 0.2f, time),
-                tone.ordinal,
+                DotTone.SUN.ordinal,
             )
         }
         return time < STAR_SECONDS
@@ -866,34 +864,35 @@ internal class StarScene(key: String) : DotScene("star/$key") {
         return IntArray(count) { near[it] }
     }
 
-    /** Every place of a five-pointed star of radius [r], on a grid of dots. */
+    private fun step(r: Float) = max(6.4f, r / 17)
+
+    /** Five-pointed stars one within another, the outermost of radius [r]: dots along the edges keep them straight. */
     private fun spots(r: Float): List<Pair<Float, Float>> = buildList {
-        val step = max(6.4f, r / 17)
-        var row = 0
-        var y = -r
-        while (y <= r) {
-            var x = -r + if (row % 2 == 1) step / 2 else 0f
-            while (x <= r) {
-                if (inStar(x, y, r)) add(x to y)
-                x += step
+        val step = step(r)
+        var size = r
+        while (size > step) {
+            repeat(10) { side ->
+                val (fromX, fromY) = corner(side, size)
+                val (toX, toY) = corner(side + 1, size)
+                val dots = max(1, (hypot(toX - fromX, toY - fromY) / step).roundToInt())
+                repeat(dots) { add(mix(fromX, toX, it / dots.toFloat()) to mix(fromY, toY, it / dots.toFloat())) }
             }
-            y += step * 0.87f
-            row++
+            size -= step * 0.9f / STAR_FACE
         }
+        add(0f to 0f)
     }
 
-    private fun inStar(x: Float, y: Float, r: Float): Boolean {
-        val point = TURN / 5
-        val a = kotlin.math.atan2(x, -y)
-        val within = abs(((a % point) + point * 1.5f) % point - point / 2)
-        // Between a point at r and the notch halfway to the next one, along a straight edge.
-        val notch = r * 0.46f
-        val half = point / 2
-        val edge = r * notch * sin(half) / (r * sin(within) + notch * sin(half - within))
-        return hypot(x, y) < edge
+    /** The points and the notches of a star in turn, from its top. */
+    private fun corner(at: Int, r: Float): Pair<Float, Float> {
+        val away = if (at % 2 == 0) r else r * STAR_NOTCH
+        return away * sin(at * TURN / 10) to -away * cos(at * TURN / 10)
     }
 
     private companion object {
         const val STAR_SECONDS = 1.6f
+
+        /** How deep a notch goes, and how far that leaves an edge from the middle, both for a star of one. */
+        const val STAR_NOTCH = 0.46f
+        const val STAR_FACE = 0.396f
     }
 }

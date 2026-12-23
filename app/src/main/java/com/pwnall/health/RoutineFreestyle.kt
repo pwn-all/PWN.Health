@@ -355,6 +355,7 @@ internal fun FreestyleSession(
     imperial: Boolean,
     sex: String,
     restingKcalPerHour: Double,
+    kcalOf: (List<DoneExercise>) -> Double,
     onLog: suspend (outcomes: List<RoutineOutcome>, endedAt: Long) -> Int,
     onWalk: () -> Unit,
     onClose: () -> Unit,
@@ -472,7 +473,7 @@ internal fun FreestyleSession(
     }
 
     if (logged >= 0) {
-        SessionDone(modifier, logged, finished, imperial, sex, onClose, recordsBefore)
+        SessionDone(modifier, logged, finished, kcalOf, imperial, sex, onClose, recordsBefore)
         return
     }
     if (picking || spec == null) {
@@ -668,6 +669,7 @@ internal fun FreestyleLog(
     day: LocalDate,
     imperial: Boolean,
     sex: String,
+    kcalOf: (List<DoneExercise>) -> Double,
     onLog: suspend (List<RoutineOutcome>, String) -> Int,
     onClose: () -> Unit,
 ) {
@@ -729,7 +731,7 @@ internal fun FreestyleLog(
     }
 
     if (logged >= 0) {
-        SessionDone(modifier, logged, finished, imperial, sex, onClose, recordsBefore)
+        SessionDone(modifier, logged, finished, kcalOf, imperial, sex, onClose, recordsBefore)
         return
     }
     if (picking || spec == null) {
