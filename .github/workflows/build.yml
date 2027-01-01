@@ -299,7 +299,7 @@ jobs:
       # A bundle has no unsigned name to tell it by; -PrequireReleaseSigning above is its guard.
       # `**` because where an artifact puts its files under `apk/` is the upload action's choice.
       - name: Publish a release for a version tag
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           files: |
             apk/**/*-release.apk
